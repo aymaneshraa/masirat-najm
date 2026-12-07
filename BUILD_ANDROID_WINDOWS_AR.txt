@@ -1,0 +1,21 @@
+مسيرة نجم v22 — بناء APK على Windows
+
+1) نزّل Node.js 22، وJava JDK 17، وAndroid Studio.
+2) من Android Studio > SDK Manager ثبّت:
+   - Android SDK Platform 36
+   - Android SDK Build-Tools 36.0.0
+   - Android SDK Platform-Tools
+   - Android SDK Command-line Tools (latest)
+3) افتح PowerShell داخل مجلد المشروع.
+4) نفّذ:
+   npm install
+   npm run check:web
+   npx cordova platform add android@15.1.0
+   npx cordova requirements android
+   npx cordova build android --debug
+5) APK الناتج:
+   platforms/android/app/build/outputs/apk/debug/app-debug.apk
+
+أو ارفع المشروع إلى GitHub وانتظر سير Actions ثم نزّل Artifact باسم masirat-najm-debug-apk.
+
+مهم: هذا Debug APK للتجربة. إصدار Google Play يحتاج مفتاح توقيع Release خاصًا.

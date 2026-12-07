@@ -1,0 +1,7 @@
+مسيرة نجم
+Game version: v22
+Android packaging: Apache Cordova
+Cordova CLI: 13.0.0
+Cordova Android: 15.1.0
+Orientation: landscape
+Package ID: com.masiratnajm.game

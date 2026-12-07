@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget id="com.masiratnajm.game" version="1.0.0"
+        xmlns="http://www.w3.org/ns/widgets"
+        xmlns:cdv="http://cordova.apache.org/ns/1.0">
+  <name>مسيرة نجم</name>
+  <description>لعبة كرة قدم عربية بنظام العرض الأفقي</description>
+  <content src="index.html" />
+
+  <icon src="res/icon.png" />
+
+  <access origin="*" />
+  <allow-intent href="https://*/*" />
+  <allow-intent href="market:*" />
+
+  <preference name="Orientation" value="landscape" />
+  <preference name="Fullscreen" value="true" />
+  <preference name="DisallowOverscroll" value="true" />
+  <preference name="AndroidWindowSplashScreenBackground" value="#0A0805" />
+  <preference name="android-minSdkVersion" value="24" />
+  <preference name="android-targetSdkVersion" value="36" />
+  <preference name="android-compileSdkVersion" value="36" />
+  <preference name="android-buildToolsVersion" value="36.0.0" />
+</widget>
