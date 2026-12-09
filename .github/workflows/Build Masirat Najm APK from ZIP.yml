@@ -28,6 +28,13 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Preserve V105 source archive for rig inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: masirat-najm-v105-source
+          path: masirat_najm_v105_53bone_hand_length_fix.zip
+          if-no-files-found: error
+          retention-days: 14
       - name: Find and extract uploaded project ZIP
         id: extract
         shell: bash
