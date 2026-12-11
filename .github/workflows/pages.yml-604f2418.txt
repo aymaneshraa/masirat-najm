@@ -1,0 +1,163 @@
+name: نشر اللعبة على GitHub Pages
+
+# ============================================================================
+# الهدف:
+# كل مرة تعمل push على فرع main، الوركفلو ده ياخد آخر نسخة من اللعبة
+# (ملف porject1.zip اللي في جذر المستودع)، يفك ضغطه، وينشر مجلد www اللي جواه
+# على GitHub Pages، عشان يبقى فيه لينك ثابت تفتح منه اللعبة في أي متصفح.
+#
+# ملاحظة مهمة: الملف ده مستقل تمامًا عن وركفلو بناء الـAPK الموجود عندك
+# (.github/workflows/Build Masirat Najm APK from ZIP.yml).
+# مش بيعدّل فيه، مش بيشيله، ومش بيلمس أي ملف zip في المستودع.
+# الاتنين بيشتغلوا مع بعض بعد كل push، كل واحد في حاله.
+# ============================================================================
+
+on:
+  # كل push على فرع main
+  push:
+    branches:
+      - main
+
+  # وكمان تشغيل يدوي من تبويب Actions (لو عايز تنشر من غير push)
+  workflow_dispatch:
+
+# الصلاحيات: قراءة الكود + النشر على Pages + توكن الهوية اللي Pages بيحتاجه
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# نسمح بنشر واحد بس في نفس الوقت.
+# cancel-in-progress: false يعني ما نلغيش نشر شغّال، بس نستنى اللي قبله يخلص.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # ==========================================================================
+  # المرحلة الأولى: نفك الضغط ونجهّز ملفات الموقع
+  # ==========================================================================
+  build:
+    name: فك الضغط وتجهيز ملفات الموقع
+    runs-on: ubuntu-latest
+    steps:
+      - name: تنزيل كود المستودع
+        uses: actions/checkout@v7
+
+      - name: إيجاد ملف المشروع المضغوط وفك ضغطه
+        id: unpack
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # --- (1) اختيار الملف المضغوط ------------------------------------
+          # نفضّل porject1.zip لو موجود، لأنه النسخة الحالية للمشروع.
+          if [[ -f "porject1.zip" ]]; then
+            ZIP_FILE="porject1.zip"
+            echo "لقينا porject1.zip، هنشتغل عليه."
+          else
+            # مفيش porject1.zip؟ نشوف ملفات zip في جذر المستودع بس
+            # (مش جوه مجلدات فرعية)، ونتجاهل أي نسخة قديمة اسمها يبدأ بـ
+            # masirat_najm_v105 لو لسه موجودة في المستودع.
+            mapfile -t ZIPS < <(find . -maxdepth 1 -type f -iname '*.zip' \
+              -not -iname 'masirat_najm_v105*' -print | sed 's|^\./||' | sort)
+
+            # لو لقينا نسخة قديمة متجاهلة، بنقولها في اللوج عشان يبان السبب
+            mapfile -t OLD_ZIPS < <(find . -maxdepth 1 -type f -iname 'masirat_najm_v105*' \
+              -print | sed 's|^\./||' | sort)
+            if [[ ${#OLD_ZIPS[@]} -gt 0 ]]; then
+              echo "تجاهلنا النسخة القديمة: ${OLD_ZIPS[*]}"
+            fi
+
+            if [[ ${#ZIPS[@]} -eq 0 ]]; then
+              echo "مفيش ملف zip مناسب في جذر المستودع." >&2
+              echo "النسخة القديمة masirat_najm_v105 مش بننشرها." >&2
+              echo "ارفع porject1.zip في الجذر وشغّل الوركفلو تاني." >&2
+              exit 1
+            fi
+
+            if [[ ${#ZIPS[@]} -gt 1 ]]; then
+              echo "لقينا أكثر من ملف zip في الجذر ومش عارفين نختار أنهي واحد:" >&2
+              printf ' - %s\n' "${ZIPS[@]}" >&2
+              echo "سيب porject1.zip لوحده، أو شيل الملفات الزيادة." >&2
+              exit 1
+            fi
+
+            ZIP_FILE="${ZIPS[0]}"
+          fi
+
+          echo "الملف المستخدم: $ZIP_FILE"
+
+          # --- (2) فك الضغط في مجلد مؤقت خارج المستودع ----------------------
+          # خارج المستودع عشان ما نلوّثش الشغل وما نأثرش على وركفلو الـAPK.
+          EXTRACT_DIR="$RUNNER_TEMP/project"
+          rm -rf "$EXTRACT_DIR"
+          mkdir -p "$EXTRACT_DIR"
+          unzip -q "$ZIP_FILE" -d "$EXTRACT_DIR"
+
+          # --- (3) إيجاد مجلد www اللي فيه index.html ------------------------
+          # الشكل المتوقع جوه الملف المضغوط: porject1/www/index.html
+          mapfile -t WWW_DIRS < <(find "$EXTRACT_DIR" -type d -name www -print | sort)
+
+          WWW_DIR=""
+          for d in "${WWW_DIRS[@]}"; do
+            if [[ -f "$d/index.html" ]]; then
+              # لو فيه أكثر من مجلد www، نختار الأقرب لجذر الفك (أقصر مسار)
+              if [[ -z "$WWW_DIR" || ${#d} -lt ${#WWW_DIR} ]]; then
+                WWW_DIR="$d"
+              fi
+            fi
+          done
+
+          # احتياطي: لو مفيش مجلد اسمه www خالص، ناخد مكان أول index.html
+          if [[ -z "$WWW_DIR" ]]; then
+            mapfile -t INDEXES < <(find "$EXTRACT_DIR" -type f -name index.html -print | sort)
+            if [[ ${#INDEXES[@]} -gt 0 ]]; then
+              WWW_DIR="$(dirname "${INDEXES[0]}")"
+            fi
+          fi
+
+          if [[ -z "$WWW_DIR" || ! -f "$WWW_DIR/index.html" ]]; then
+            echo "ملقيناش مجلد فيه index.html جوه $ZIP_FILE." >&2
+            echo "دي المجلدات اللي لقيناها جوه الملف المضغوط:" >&2
+            find "$EXTRACT_DIR" -maxdepth 3 -type d -print >&2
+            exit 1
+          fi
+
+          echo "مجلد الموقع اللي هننشره: $WWW_DIR"
+          echo "أول كام حاجة جواه:"
+          ls -la "$WWW_DIR" | head -n 20
+
+          # نمرر المسار للمرحلة اللي بعدها
+          echo "www_dir=$WWW_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: تجهيز إعدادات GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: رفع ملفات الموقع للنشر
+        uses: actions/upload-pages-artifact@v5
+        with:
+          # المجلد اللي طلع من خطوة فك الضغط (مثلًا .../porject1/www)
+          path: ${{ steps.unpack.outputs.www_dir }}
+
+  # ==========================================================================
+  # المرحلة الثانية: النشر الفعلي على GitHub Pages
+  # ==========================================================================
+  deploy:
+    name: النشر على GitHub Pages
+    # لازم تبدأ بعد ما التجهيز يخلص
+    needs: build
+    runs-on: ubuntu-latest
+    # صلاحيات النشر: كتابة على Pages + توكن الهوية
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # البيئة الرسمية لـPages، واللينك بيظهر في تبويب Deployments
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: نشر الموقع
+        id: deployment
+        uses: actions/deploy-pages@v5
