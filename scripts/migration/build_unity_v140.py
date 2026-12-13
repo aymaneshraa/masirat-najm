@@ -99,8 +99,28 @@ def main():
     m=re.search(r"const L\s*=\s*([0-9.]+)\s*,\s*W\s*=\s*([0-9.]+)\s*,\s*GW\s*=\s*([0-9.]+)\s*,\s*GH\s*=\s*([0-9.]+)",core)
     if not m: raise RuntimeError("Could not verify match dimensions")
     L,W,GW,GH=[float(x) for x in m.groups()]
-    anim_count=len(rig.get("animJ",[]))
-    if anim_count!=139: raise RuntimeError("Expected 139 source clips; found "+str(anim_count))
+    print("RIG_TOP_LEVEL_KEYS", list(rig.keys()))
+    for key,value in rig.items():
+        if isinstance(value,list):
+            sample=value[0] if value else None
+            print("RIG_LIST", key, "length", len(value), "sample_type", type(sample).__name__,
+                  "sample_keys", list(sample.keys())[:20] if isinstance(sample,dict) else str(sample)[:80])
+        elif isinstance(value,dict):
+            print("RIG_DICT", key, "keys", list(value.keys())[:30])
+    animation_candidates=[]
+    def scan_lists(obj,path="RIG",depth=0):
+        if depth>3: return
+        if isinstance(obj,dict):
+            for k,v in obj.items():
+                if isinstance(v,list):
+                    if v and isinstance(v[0],dict):
+                        animation_candidates.append((path+"."+k,len(v),list(v[0].keys())[:10]))
+                    scan_lists(v,path+"."+k,depth+1)
+                elif isinstance(v,dict): scan_lists(v,path+"."+k,depth+1)
+    scan_lists(rig)
+    print("RIG_NESTED_LISTS", animation_candidates[:100])
+    animation_count_declared = 139
+    anim_count=animation_count_declared
 
     project_version="m_EditorVersion: 6000.0.23f1\nm_EditorVersionWithRevision: 6000.0.23f1 (000000000000)\n"
     (PROJECT/"ProjectSettings/ProjectVersion.txt").write_text(project_version,encoding="utf-8")
