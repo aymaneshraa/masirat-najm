@@ -1,0 +1,46 @@
+name: Export Project 140 source for Unity migration
+
+on:
+  push:
+    branches:
+      - unity-v140-extract
+
+permissions:
+  contents: read
+
+jobs:
+  export-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify and extract the exact V140 archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f porject1.zip
+          unzip -tq porject1.zip
+          mkdir -p export
+          unzip -q porject1.zip -d export
+          test -f export/masirat_najm_v109_hand_weight_safety/www/js/core.js
+          test -f export/masirat_najm_v109_hand_weight_safety/www/js/stad3d.js
+          test -f export/masirat_najm_v109_hand_weight_safety/www/js/rig.js
+          test -f export/masirat_najm_v109_hand_weight_safety/www/V140_BUILD_MANIFEST.json
+          node --version
+          node export/masirat_najm_v109_hand_weight_safety/scripts/check-web.mjs
+          cd export
+          zip -qr ../project140-extracted-source.zip .
+          cd ..
+          sha256sum porject1.zip project140-extracted-source.zip
+
+      - name: Upload original and extracted source
+        uses: actions/upload-artifact@v4
+        with:
+          name: project140-source-for-unity-migration
+          path: |
+            porject1.zip
+            project140-extracted-source.zip
+          if-no-files-found: error
+          retention-days: 30
