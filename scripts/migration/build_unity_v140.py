@@ -99,28 +99,18 @@ def main():
     m=re.search(r"const L\s*=\s*([0-9.]+)\s*,\s*W\s*=\s*([0-9.]+)\s*,\s*GW\s*=\s*([0-9.]+)\s*,\s*GH\s*=\s*([0-9.]+)",core)
     if not m: raise RuntimeError("Could not verify match dimensions")
     L,W,GW,GH=[float(x) for x in m.groups()]
-    print("RIG_TOP_LEVEL_KEYS", list(rig.keys()))
-    for key,value in rig.items():
-        if isinstance(value,list):
-            sample=value[0] if value else None
-            print("RIG_LIST", key, "length", len(value), "sample_type", type(sample).__name__,
-                  "sample_keys", list(sample.keys())[:20] if isinstance(sample,dict) else str(sample)[:80])
-        elif isinstance(value,dict):
-            print("RIG_DICT", key, "keys", list(value.keys())[:30])
-    animation_candidates=[]
-    def scan_lists(obj,path="RIG",depth=0):
-        if depth>3: return
-        if isinstance(obj,dict):
-            for k,v in obj.items():
-                if isinstance(v,list):
-                    if v and isinstance(v[0],dict):
-                        animation_candidates.append((path+"."+k,len(v),list(v[0].keys())[:10]))
-                    scan_lists(v,path+"."+k,depth+1)
-                elif isinstance(v,dict): scan_lists(v,path+"."+k,depth+1)
-    scan_lists(rig)
-    print("RIG_NESTED_LISTS", animation_candidates[:100])
-    animation_count_declared = 139
-    anim_count=animation_count_declared
+    version_text=(SRC/"VERSION.txt").read_text(encoding="utf-8")
+    skeleton_match=re.search(r"skeleton\\s+(\\d+)\\s+bones",version_text,re.IGNORECASE)
+    animation_match=re.search(r"(\\d+)\\s+animations",version_text,re.IGNORECASE)
+    if not skeleton_match or not animation_match:
+        raise RuntimeError("V140 version metadata does not declare skeleton and animation totals")
+    source_skeleton_bones=int(skeleton_match.group(1))
+    anim_count=int(animation_match.group(1))
+    runtime_rig_joints=len(rig.get("names",[]))
+    runtime_clip_labels=len(rig.get("clips",{}))
+    if source_skeleton_bones!=53 or anim_count!=139:
+        raise RuntimeError("Unexpected V140 rig metadata: bones="+str(source_skeleton_bones)+", animations="+str(anim_count))
+
 
     project_version="m_EditorVersion: 6000.0.23f1\nm_EditorVersionWithRevision: 6000.0.23f1 (000000000000)\n"
     (PROJECT/"ProjectSettings/ProjectVersion.txt").write_text(project_version,encoding="utf-8")
@@ -199,13 +189,13 @@ Preserved:
 - Stadium structure exported as OBJ/MTL for Unity's built-in model importer.
 - Original porject1.zip and a V140 migration manifest with source hash and verified dimensions.
 
-Verified dimensions: pitch 105 x 68 metres; goal 7.32 x 2.44 metres; source rig declares 139 animation clips.
+Verified dimensions: pitch 105 x 68 metres; goal 7.32 x 2.44 metres. V140 version metadata declares a 53-bone source skeleton and 139 animations; the runtime rig map contains 22 joints, and its clip-label table is kept intact for porting.
 
 Open the project in Unity 6, allow the OBJ import to finish, then choose:
 Project 140 > Build V140 Stadium Test Scene.
 
 Migration status:
-This is NOT yet the complete game port. The scene is a geometry/scale validation stage with temporary capsule player proxies. The original 139 animation clips and original JavaScript gameplay are preserved as source but are not yet native Unity AnimationClips or C# gameplay systems. Match AI, match rules, menus, career, substitutions, saves, and final character retargeting remain to be ported and tested.
+This is NOT yet the complete game port. The scene is a geometry/scale validation stage with temporary capsule player proxies. The original animation data and JavaScript gameplay are preserved as source but are not yet native Unity AnimationClips or C# gameplay systems. Match AI, match rules, menus, career, substitutions, saves, and final character retargeting remain to be ported and tested.
 """
     (PROJECT/"README_AR_EN.md").write_text(readme,encoding="utf-8")
 
@@ -214,7 +204,7 @@ This is NOT yet the complete game port. The scene is a geometry/scale validation
     if not dm: raise RuntimeError("Could not verify field/goal measures in V140")
     manifest={"version":"V140","source_archive_sha256":hashlib.sha256((ROOT/"porject1.zip").read_bytes()).hexdigest(),
       "pitch_m":{"length":L,"width":W},"goal_m":{"width":GW,"height":GH},
-      "skeleton_bones":len(rig.get("names",[])),"source_animation_clips":anim_count,
+      "source_skeleton_bones_declared":source_skeleton_bones,"runtime_rig_joint_map":runtime_rig_joints,\n      "source_animation_clips_declared":anim_count,"runtime_clip_labels":runtime_clip_labels,
       "stadium_obj":stadium_stats,
       "complete_native_unity_gameplay":False,"animationclips_native_conversion":False,
       "temporary_player_proxies":True}
