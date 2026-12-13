@@ -100,8 +100,8 @@ def main():
     if not m: raise RuntimeError("Could not verify match dimensions")
     L,W,GW,GH=[float(x) for x in m.groups()]
     version_text=(SRC/"VERSION.txt").read_text(encoding="utf-8")
-    skeleton_match=re.search(r"skeleton\\s+(\\d+)\\s+bones",version_text,re.IGNORECASE)
-    animation_match=re.search(r"(\\d+)\\s+animations",version_text,re.IGNORECASE)
+    skeleton_match=re.search(r"skeleton\s+(\d+)\s+bones",version_text,re.IGNORECASE)
+    animation_match=re.search(r"(\d+)\s+animations",version_text,re.IGNORECASE)
     if not skeleton_match or not animation_match:
         raise RuntimeError("V140 version metadata does not declare skeleton and animation totals")
     source_skeleton_bones=int(skeleton_match.group(1))
