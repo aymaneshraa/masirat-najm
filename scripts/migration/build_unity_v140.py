@@ -204,7 +204,8 @@ This is NOT yet the complete game port. The scene is a geometry/scale validation
     if not dm: raise RuntimeError("Could not verify field/goal measures in V140")
     manifest={"version":"V140","source_archive_sha256":hashlib.sha256((ROOT/"porject1.zip").read_bytes()).hexdigest(),
       "pitch_m":{"length":L,"width":W},"goal_m":{"width":GW,"height":GH},
-      "source_skeleton_bones_declared":source_skeleton_bones,"runtime_rig_joint_map":runtime_rig_joints,\n      "source_animation_clips_declared":anim_count,"runtime_clip_labels":runtime_clip_labels,
+      "source_skeleton_bones_declared":source_skeleton_bones,"runtime_rig_joint_map":runtime_rig_joints,
+      "source_animation_clips_declared":anim_count,"runtime_clip_labels":runtime_clip_labels,
       "stadium_obj":stadium_stats,
       "complete_native_unity_gameplay":False,"animationclips_native_conversion":False,
       "temporary_player_proxies":True}
