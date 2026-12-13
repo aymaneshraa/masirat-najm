@@ -1,4 +1,4 @@
-name: Export Project 140 source for Unity migration
+name: Build Unity 6 V140 migration package
 
 on:
   push:
@@ -9,38 +9,66 @@ permissions:
   contents: read
 
 jobs:
-  export-source:
+  build-unity-migration-package:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify and extract the exact V140 archive
+      - name: Verify and extract exact V140 source
         shell: bash
         run: |
           set -euo pipefail
           test -f porject1.zip
           unzip -tq porject1.zip
-          mkdir -p export
-          unzip -q porject1.zip -d export
-          test -f export/masirat_najm_v109_hand_weight_safety/www/js/core.js
-          test -f export/masirat_najm_v109_hand_weight_safety/www/js/stad3d.js
-          test -f export/masirat_najm_v109_hand_weight_safety/www/js/rig.js
-          test -f export/masirat_najm_v109_hand_weight_safety/www/V140_BUILD_MANIFEST.json
-          node --version
-          node export/masirat_najm_v109_hand_weight_safety/scripts/check-web.mjs
-          cd export
-          zip -qr ../project140-extracted-source.zip .
-          cd ..
-          sha256sum porject1.zip project140-extracted-source.zip
+          mkdir -p "$RUNNER_TEMP/v140-source" "$RUNNER_TEMP/output"
+          unzip -q porject1.zip -d "$RUNNER_TEMP/v140-source"
+          cp porject1.zip "$RUNNER_TEMP/v140-source/porject1.zip"
+          if [[ -f Sports_Male_01_animations.glb ]]; then
+            cp Sports_Male_01_animations.glb "$RUNNER_TEMP/v140-source/"
+          fi
+          PROJECT_DIR="$RUNNER_TEMP/v140-source/masirat_najm_v109_hand_weight_safety"
+          test -f "$PROJECT_DIR/www/js/core.js"
+          test -f "$PROJECT_DIR/www/js/stad3d.js"
+          test -f "$PROJECT_DIR/www/js/rig.js"
+          test -f "$PROJECT_DIR/www/V140_BUILD_MANIFEST.json"
+          cd "$PROJECT_DIR"
+          npm run check:web
 
-      - name: Upload original and extracted source
+      - name: Generate Unity project and verify migration data
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/migration/build_unity_v140.py "$RUNNER_TEMP/v140-source" "$RUNNER_TEMP/output"
+          test -s "$RUNNER_TEMP/output/MasiratNajm_Unity6_V140_Foundation.zip"
+          mkdir -p "$GITHUB_WORKSPACE/unity-artifacts"
+          cp "$RUNNER_TEMP/output/MasiratNajm_Unity6_V140_Foundation.zip" "$GITHUB_WORKSPACE/unity-artifacts/"
+          python3 - <<'PY'
+          import json, zipfile, pathlib, os
+          p=pathlib.Path(os.environ["GITHUB_WORKSPACE"])/"unity-artifacts"/"MasiratNajm_Unity6_V140_Foundation.zip"
+          with zipfile.ZipFile(p) as z:
+              names=set(z.namelist())
+              required=[
+                "MasiratNajm_Unity6_V140/ProjectSettings/ProjectVersion.txt",
+                "MasiratNajm_Unity6_V140/Assets/Art/Stadium/Project140_Stadium.obj",
+                "MasiratNajm_Unity6_V140/Assets/Art/Stadium/Project140_Stadium.mtl",
+                "MasiratNajm_Unity6_V140/Assets/Editor/Project140SceneBuilder.cs",
+                "MasiratNajm_Unity6_V140/MigrationSource/ExtractedData/V140_MIGRATION_MANIFEST.json"
+              ]
+              missing=[x for x in required if x not in names]
+              if missing: raise SystemExit("Missing Unity package files: "+", ".join(missing))
+              manifest=json.loads(z.read(required[-1]))
+              assert manifest["pitch_m"] == {"length":105.0,"width":68.0}
+              assert manifest["goal_m"] == {"width":7.32,"height":2.44}
+              assert manifest["source_animation_clips"] == 139
+              print(json.dumps({"zip_bytes":p.stat().st_size,"manifest":manifest},ensure_ascii=False,indent=2))
+          PY
+
+      - name: Upload Unity 6 migration package
         uses: actions/upload-artifact@v4
         with:
-          name: project140-source-for-unity-migration
-          path: |
-            porject1.zip
-            project140-extracted-source.zip
+          name: MasiratNajm_Unity6_V140_Foundation
+          path: unity-artifacts/MasiratNajm_Unity6_V140_Foundation.zip
           if-no-files-found: error
           retention-days: 30
