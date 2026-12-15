@@ -237,6 +237,12 @@ public static class BeALegendCharacterSetup
             clip.frameRate = 30f;
             clip.legacy = false;
             clip.wrapMode = WrapMode.Once;
+            AnimationClipSettings clipSettings = AnimationUtility.GetAnimationClipSettings(clip);
+            clipSettings.startTime = 0f;
+            clipSettings.stopTime = duration;
+            clipSettings.loopTime = false;
+            clipSettings.loopBlend = false;
+            AnimationUtility.SetAnimationClipSettings(clip, clipSettings);
 
             foreach (BoneRotationSpec spec in definition.Value)
             {
@@ -327,7 +333,11 @@ public static class BeALegendCharacterSetup
 
         foreach (KeyValuePair<string, AnimationClip> generated in generatedClips)
         {
-            if (generated.Value == null || generated.Value.legacy || generated.Value.length <= 0f)
+            AnimationClipSettings generatedSettings = generated.Value != null
+                ? AnimationUtility.GetAnimationClipSettings(generated.Value)
+                : null;
+            if (generated.Value == null || generated.Value.legacy || generated.Value.length <= 0f ||
+                generatedSettings == null || generatedSettings.loopTime)
             {
                 foreach (string createdPath in createdPaths)
                     AssetDatabase.DeleteAsset(createdPath);
