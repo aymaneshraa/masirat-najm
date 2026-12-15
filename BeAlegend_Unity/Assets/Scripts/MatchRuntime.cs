@@ -6,7 +6,7 @@ public class MatchRuntime : MonoBehaviour
 {
     public Rigidbody ball; public Transform[] home, away; public Text scoreText, careerText;
     public int homeScore, awayScore; public float matchLengthMinutes = 90f;
-    float elapsed, restartDelay, nextTackleTime; int controlledIndex = 9; Vector2 mobileMove; bool sprintHeld, matchEnded; float sprintStamina = 100f;
+    float elapsed, restartDelay, nextTackleTime, nextDribbleTime; int controlledIndex = 9; Vector2 mobileMove; bool sprintHeld, matchEnded; float sprintStamina = 100f;
     public float SprintStaminaNormalized => sprintStamina / 100f;
     public bool IsSprintHeld => sprintStamina > 0.5f && (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
     public bool IsControlled(FootballerAgent p) => p != null && home != null && controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
@@ -26,13 +26,33 @@ public class MatchRuntime : MonoBehaviour
         if(restartDelay>0f){restartDelay-=Time.deltaTime;if(restartDelay<=0f)ResetForKickoff();}
         elapsed+=Time.deltaTime;
         if(scoreText){float minutes=elapsed*matchLengthMinutes/5400f;scoreText.text=$"HOME  {homeScore}  -  {awayScore}  AWAY     {Mathf.FloorToInt(minutes):00}:{Mathf.FloorToInt((minutes%1f)*60f):00}";}
-        if(careerText){CareerSaveData career=CareerProgression.Data;careerText.text=$"CAREER  LV {career.level}   XP {career.experience}   G {career.goals}   SH {career.shots}   P {career.passes}   T {career.successfulTackles}";}
-        if(Input.GetKeyDown(KeyCode.Space))Shoot(); if(Input.GetKeyDown(KeyCode.X))Pass(); if(Input.GetKeyDown(KeyCode.Tab))SwitchPlayer(); if(Input.GetKeyDown(KeyCode.C))Tackle();
+        if(careerText){CareerSaveData career=CareerProgression.Data;careerText.text=$"CAREER  LV {career.level}   XP {career.experience}   G {career.goals}   SH {career.shots}   P {career.passes}   T {career.successfulTackles}   D {career.dribbles}";}
+        if(Input.GetKeyDown(KeyCode.Space))Shoot(); if(Input.GetKeyDown(KeyCode.X))Pass(); if(Input.GetKeyDown(KeyCode.Tab))SwitchPlayer(); if(Input.GetKeyDown(KeyCode.C))Tackle(); if(Input.GetKeyDown(KeyCode.V))Dribble();
         if(elapsed>=5400f)FinishMatch();
     }
     public Vector2 ReadMoveInput(){Vector2 keyboard=new Vector2(Input.GetAxisRaw("Horizontal"),Input.GetAxisRaw("Vertical"));return mobileMove.sqrMagnitude>.001f?mobileMove:Vector2.ClampMagnitude(keyboard,1f);}
     public void SetMobileMove(Vector2 v){mobileMove=Vector2.ClampMagnitude(v,1f);} public void SetSprint(bool v){sprintHeld=v;}
     public void Shoot(){Kick(24f,4.2f,true);} public void Pass(){Kick(13f,1.4f,false);}
+public void Dribble()
+    {
+        Transform player = Controlled;
+        if (player == null || ball == null || restartDelay > 0f || Time.time < nextDribbleTime) return;
+        if (Vector3.Distance(player.position, ball.position) > 2.35f || ball.position.y > 1.25f) return;
+
+        FootballerAgent agent = player.GetComponent<FootballerAgent>();
+        float attack = agent != null && !agent.home ? -1f : 1f;
+        Vector2 input = ReadMoveInput();
+        Vector3 direction = input.sqrMagnitude > .04f
+            ? new Vector3(input.x, 0f, input.y).normalized
+            : new Vector3(attack, 0f, 0f);
+
+        Vector3 push = direction * 5.8f + Vector3.up * .28f;
+        ball.velocity = new Vector3(ball.velocity.x * .25f, ball.velocity.y, ball.velocity.z * .25f);
+        ball.AddForce(push, ForceMode.VelocityChange);
+        nextDribbleTime = Time.time + 1.05f;
+        CareerProgression.RegisterDribble();
+    }
+
     public void Tackle()
     {
         if (Time.time < nextTackleTime || Controlled == null || ball == null || away == null) return;
