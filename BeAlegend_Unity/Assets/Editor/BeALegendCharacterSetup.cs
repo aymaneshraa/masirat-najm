@@ -130,19 +130,26 @@ public static class BeALegendCharacterSetup
         }
 
         var hierarchy = new HashSet<Transform>(root.GetComponentsInChildren<Transform>(true));
+        var allSkinBones = new HashSet<Transform>();
         var boneNames = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+        var weightedFingerBones = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+        HashSet<Transform> firstSkinBoneSet = null;
+
         int totalBoneReferences = 0;
         int invalidReferences = 0;
+        int duplicateReferences = 0;
+        int invalidRootBones = 0;
         int bindPoseMismatches = 0;
         int unexpectedSkinBoneCounts = 0;
+        int skinSkeletonMismatches = 0;
         int invalidWeightIndices = 0;
         int invalidWeightSums = 0;
         int leftFingerWeightedVertices = 0;
         int rightFingerWeightedVertices = 0;
-        var weightedFingerBones = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
 
-        foreach (SkinnedMeshRenderer skin in skins)
+        for (int skinIndex = 0; skinIndex < skins.Length; skinIndex++)
         {
+            SkinnedMeshRenderer skin = skins[skinIndex];
             if (skin.sharedMesh == null || skin.bones == null || skin.bones.Length == 0)
             {
                 Debug.LogError("[Be A Legend] Invalid skin '" + skin.name + "': mesh or bone references are missing.");
@@ -150,13 +157,8 @@ public static class BeALegendCharacterSetup
             }
 
             totalBoneReferences += skin.bones.Length;
-            if (skin.bones.Length != ExpectedBonesPerSkin)
-            {
-                unexpectedSkinBoneCounts++;
-                Debug.LogError("[Be A Legend] Skin '" + skin.name + "' has " +
-                               skin.bones.Length + " bones; this source GLB must have " +
-                               ExpectedBonesPerSkin + ".");
-            }
+            var skinBoneSet = new HashSet<Transform>();
+            var skinBoneNames = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
 
             foreach (Transform bone in skin.bones)
             {
@@ -165,7 +167,29 @@ public static class BeALegendCharacterSetup
                     invalidReferences++;
                     continue;
                 }
+
+                if (!skinBoneSet.Add(bone))
+                    duplicateReferences++;
+
+                skinBoneNames.Add(bone.name);
                 boneNames.Add(bone.name);
+                allSkinBones.Add(bone);
+            }
+
+            if (skin.bones.Length != ExpectedBonesPerSkin ||
+                skinBoneSet.Count != ExpectedBonesPerSkin)
+            {
+                unexpectedSkinBoneCounts++;
+                Debug.LogError("[Be A Legend] Skin '" + skin.name + "' has " +
+                    skin.bones.Length + " references and " + skinBoneSet.Count +
+                    " unique valid bones; exactly " + ExpectedBonesPerSkin + " are required.");
+            }
+
+            if (skin.rootBone == null || !hierarchy.Contains(skin.rootBone))
+            {
+                invalidRootBones++;
+                Debug.LogError("[Be A Legend] Skin '" + skin.name +
+                    "' has a missing or external Root Bone.");
             }
 
             if (skin.sharedMesh.bindposes == null ||
@@ -175,6 +199,15 @@ public static class BeALegendCharacterSetup
                 Debug.LogError("[Be A Legend] Bind-pose count does not match bone count on skin '" + skin.name + "'.");
             }
 
+            if (firstSkinBoneSet == null)
+                firstSkinBoneSet = skinBoneSet;
+            else if (!firstSkinBoneSet.SetEquals(skinBoneSet))
+            {
+                skinSkeletonMismatches++;
+                Debug.LogError("[Be A Legend] Skin '" + skin.name +
+                    "' does not reference the exact same Transform skeleton as the other source Skinned Meshes.");
+            }
+
             // Validate the imported vertex-to-bone map, not just the existence of
             // finger transforms. This catches bad joint indices and broken weights
             // before a prefab can make stretched hands visible in gameplay.
@@ -182,7 +215,7 @@ public static class BeALegendCharacterSetup
             if (vertexWeights == null || vertexWeights.Length != skin.sharedMesh.vertexCount)
             {
                 Debug.LogError("[Be A Legend] Skin '" + skin.name +
-                               "' has no readable per-vertex bone weights. Prefab creation stopped.");
+                    "' has no readable per-vertex bone weights. Prefab creation stopped.");
                 return false;
             }
 
@@ -248,25 +281,32 @@ public static class BeALegendCharacterSetup
                                   rightFingerWeightedVertices > 0;
 
         Debug.Log("[Be A Legend] Source GLB rig/skin check: skins=" + skins.Length +
-                  ", unique bones=" + boneNames.Count +
+                  ", unique skeleton transforms=" + allSkinBones.Count +
+                  ", unique bone names=" + boneNames.Count +
                   ", bone references=" + totalBoneReferences +
                   ", hands L/R=" + leftHand + "/" + rightHand +
                   ", finger bones L/R=" + leftHandFingerCount + "/" + rightHandFingerCount +
                   ", weighted finger bones L/R=" + leftWeightedFingerCount + "/" + rightWeightedFingerCount +
                   ", weighted finger vertices L/R=" + leftFingerWeightedVertices + "/" + rightFingerWeightedVertices +
                   ", invalid references=" + invalidReferences +
+                  ", duplicate references=" + duplicateReferences +
+                  ", invalid Root Bones=" + invalidRootBones +
                   ", invalid weight indices=" + invalidWeightIndices +
                   ", invalid weight sums=" + invalidWeightSums +
-                  ", unexpected skin bone counts=" + unexpectedSkinBoneCounts +
+                  ", unexpected per-skin bone counts=" + unexpectedSkinBoneCounts +
+                  ", different skin skeletons=" + skinSkeletonMismatches +
                   ", bind-pose mismatches=" + bindPoseMismatches + ".");
 
-        if (invalidReferences > 0 || bindPoseMismatches > 0 ||
+        if (invalidReferences > 0 || duplicateReferences > 0 ||
+            invalidRootBones > 0 || bindPoseMismatches > 0 ||
             invalidWeightIndices > 0 || invalidWeightSums > 0 ||
-            unexpectedSkinBoneCounts > 0 || boneNames.Count != ExpectedBonesPerSkin ||
+            unexpectedSkinBoneCounts > 0 || skinSkeletonMismatches > 0 ||
+            allSkinBones.Count != ExpectedBonesPerSkin ||
+            boneNames.Count != ExpectedBonesPerSkin ||
             !leftHand || !rightHand || !leftFingers || !rightFingers ||
             !leftFingerWeights || !rightFingerWeights)
         {
-            Debug.LogError("[Be A Legend] Source GLB rig/skin validation failed. Prefab creation stopped to avoid broken hand/finger deformation.");
+            Debug.LogError("[Be A Legend] Source GLB rig/skin validation failed. Every source Skinned Mesh must use the same complete 80-bone skeleton, with valid Root Bones, Bind Poses, and weighted finger chains. Prefab creation stopped.");
             return false;
         }
 
