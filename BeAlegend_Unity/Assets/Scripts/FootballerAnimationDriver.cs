@@ -1,7 +1,9 @@
 using UnityEngine;
+using System;
+using System.Collections.Generic;
 
-// Drives common locomotion parameters when the imported character has a configured Animator Controller.
-// It safely does nothing when the GLB has no controller or matching parameters.
+// Safely maps gameplay actions and locomotion values to whichever compatible
+// Animator parameters exist on the imported player prefab.
 [DisallowMultipleComponent]
 public sealed class FootballerAnimationDriver : MonoBehaviour
 {
@@ -9,34 +11,63 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
     int speedHash, sprintHash, movingHash;
     bool hasSpeed, hasSprint, hasMoving;
     bool initialized;
-    System.Collections.Generic.HashSet<int> actionTriggers = new System.Collections.Generic.HashSet<int>();
+    readonly Dictionary<string, int> actionTriggers =
+        new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+    float lastActionTime = -10f;
+    int lastActionHash;
 
     void Awake()
     {
         animator = GetComponent<Animator>();
         if (animator == null) animator = GetComponentInChildren<Animator>(true);
+        CacheAnimatorParameters();
+    }
+
+    void OnEnable()
+    {
+        lastActionTime = -10f;
+        lastActionHash = 0;
+    }
+
+    void CacheAnimatorParameters()
+    {
+        initialized = false;
+        actionTriggers.Clear();
+        hasSpeed = hasSprint = hasMoving = false;
         if (animator == null || animator.runtimeAnimatorController == null) return;
 
         foreach (AnimatorControllerParameter parameter in animator.parameters)
         {
-            if (parameter.type == AnimatorControllerParameterType.Trigger && parameter.name.EndsWith("Trigger"))
-                actionTriggers.Add(Animator.StringToHash(parameter.name));
-            if (parameter.type == AnimatorControllerParameterType.Float &&
-                (parameter.name == "Speed" || parameter.name == "MoveSpeed" || parameter.name == "Velocity"))
+            string parameterName = parameter.name;
+            if (parameter.type == AnimatorControllerParameterType.Trigger)
             {
-                speedHash = Animator.StringToHash(parameter.name);
+                string actionName = parameterName;
+                if (actionName.EndsWith("Trigger", StringComparison.OrdinalIgnoreCase))
+                    actionName = actionName.Substring(0, actionName.Length - "Trigger".Length);
+                else if (actionName.EndsWith("Action", StringComparison.OrdinalIgnoreCase))
+                    actionName = actionName.Substring(0, actionName.Length - "Action".Length);
+
+                if (!string.IsNullOrEmpty(actionName))
+                    actionTriggers[actionName] = Animator.StringToHash(parameterName);
+            }
+            else if (parameter.type == AnimatorControllerParameterType.Float &&
+                (parameterName == "Speed" || parameterName == "MoveSpeed" ||
+                 parameterName == "Velocity" || parameterName == "LocomotionSpeed"))
+            {
+                speedHash = Animator.StringToHash(parameterName);
                 hasSpeed = true;
             }
             else if (parameter.type == AnimatorControllerParameterType.Bool &&
-                (parameter.name == "Sprint" || parameter.name == "IsRunning" || parameter.name == "Run"))
+                (parameterName == "Sprint" || parameterName == "IsRunning" ||
+                 parameterName == "Run"))
             {
-                sprintHash = Animator.StringToHash(parameter.name);
+                sprintHash = Animator.StringToHash(parameterName);
                 hasSprint = true;
             }
             else if (parameter.type == AnimatorControllerParameterType.Bool &&
-                (parameter.name == "Moving" || parameter.name == "IsMoving"))
+                (parameterName == "Moving" || parameterName == "IsMoving"))
             {
-                movingHash = Animator.StringToHash(parameter.name);
+                movingHash = Animator.StringToHash(parameterName);
                 hasMoving = true;
             }
         }
@@ -45,17 +76,41 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
 
     public void PlayAction(string action)
     {
-        if (!initialized || animator == null || string.IsNullOrEmpty(action)) return;
-        int hash = Animator.StringToHash(action + "Trigger");
-        if (actionTriggers.Contains(hash)) animator.SetTrigger(hash);
+        if (!IsAnimatorReady() || string.IsNullOrEmpty(action)) return;
+
+        int triggerHash;
+        if (!actionTriggers.TryGetValue(action, out triggerHash)) return;
+
+        // Prevent repeated calls from restarting the same animation every frame,
+        // and clear competing action triggers before requesting the new action.
+        if (lastActionHash == triggerHash && Time.time - lastActionTime < 0.16f)
+            return;
+
+        foreach (int otherTrigger in actionTriggers.Values)
+        {
+            if (otherTrigger != triggerHash)
+                animator.ResetTrigger(otherTrigger);
+        }
+        animator.ResetTrigger(triggerHash);
+        animator.SetTrigger(triggerHash);
+        lastActionHash = triggerHash;
+        lastActionTime = Time.time;
     }
 
     public void SetLocomotion(float normalizedSpeed, bool sprinting)
     {
-        if (!initialized || animator == null || !animator.isActiveAndEnabled) return;
+        if (!IsAnimatorReady()) return;
         float speed = Mathf.Clamp01(normalizedSpeed);
-        if (hasSpeed) animator.SetFloat(speedHash, speed, .12f, Time.deltaTime);
-        if (hasSprint) animator.SetBool(sprintHash, sprinting && speed > .05f);
-        if (hasMoving) animator.SetBool(movingHash, speed > .05f);
+        if (speed < 0.035f) speed = 0f;
+
+        if (hasSpeed) animator.SetFloat(speedHash, speed, 0.14f, Time.deltaTime);
+        if (hasSprint) animator.SetBool(sprintHash, sprinting && speed > 0.08f);
+        if (hasMoving) animator.SetBool(movingHash, speed > 0.05f);
+    }
+
+    bool IsAnimatorReady()
+    {
+        return initialized && animator != null && animator.isActiveAndEnabled &&
+            animator.runtimeAnimatorController != null;
     }
 }
