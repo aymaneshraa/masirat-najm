@@ -5,10 +5,56 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class FootballerAnimationEventRelay : MonoBehaviour
 {
+    const string ContactFootBoneName = "Bip01_R_Foot";
+    Transform contactFoot;
+
+    public bool HasContactFoot
+    {
+        get
+        {
+            CacheContactFoot();
+            return contactFoot != null;
+        }
+    }
+
+    public Vector3 ContactPoint
+    {
+        get
+        {
+            CacheContactFoot();
+            return contactFoot != null ? contactFoot.position : transform.position;
+        }
+    }
+
+    void Awake()
+    {
+        CacheContactFoot();
+    }
+
+    void CacheContactFoot()
+    {
+        if (contactFoot != null)
+            return;
+
+        Transform hierarchyRoot = transform.root;
+        if (hierarchyRoot == null)
+            return;
+
+        Transform[] hierarchy = hierarchyRoot.GetComponentsInChildren<Transform>(true);
+        foreach (Transform candidate in hierarchy)
+        {
+            if (candidate != null && candidate.name == ContactFootBoneName)
+            {
+                contactFoot = candidate;
+                return;
+            }
+        }
+    }
+
     public void OnFootballBallContact()
     {
         FootballerAgent agent = GetComponentInParent<FootballerAgent>();
         if (agent != null)
-            agent.OnFootballBallContact();
+            agent.OnFootballBallContact(ContactPoint, HasContactFoot);
     }
 }
