@@ -21,6 +21,8 @@ public static class BeALegendCharacterSetup
             Debug.LogWarning("[Be A Legend] Automatic locomotion controller skipped. Required idle, walk and run/jog clips were not all found. Use Audit GLB Character to inspect clip names.");
             return null;
         }
+        if (AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath) != null)
+            AssetDatabase.DeleteAsset(ControllerPath);
         AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
         controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
         controller.AddParameter("Sprint", AnimatorControllerParameterType.Bool);
