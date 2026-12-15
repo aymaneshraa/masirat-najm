@@ -1835,7 +1835,8 @@ public static class BeALegendCharacterSetup
             }
 
             Debug.Log("[Be A Legend] BUILT PLAYER AUDIT: PASS. Original clips=" +
-                requiredClips.Count + "/10; generated actions=4/4; Generic Avatar; " +
+                requiredClips.Count + "/10; generated actions=" + GeneratedActionNames.Length +
+                "/" + GeneratedActionNames.Length + "; Generic Avatar; " +
                 string.Join("; ", summaries.ToArray()) +
                 ". Structural checks passed. Visual animation quality still requires Play Mode review.");
         }
