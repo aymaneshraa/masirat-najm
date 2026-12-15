@@ -35,9 +35,9 @@ public class FootballerAgent : MonoBehaviour
         if (number == 1)
         {
             float ownX = home ? -47.5f : 47.5f;
-            target = new Vector3(ownX, 1, Mathf.Clamp(ballPos.z * .42f, -10, 10));
+            target = new Vector3(ownX, .9f, Mathf.Clamp(ballPos.z * .42f, -10, 10));
             if (Mathf.Abs(ballPos.x - ownX) < 12)
-                target = Vector3.Lerp(target, new Vector3(ownX + attack * 2, 1, ballPos.z), .45f);
+                target = Vector3.Lerp(target, new Vector3(ownX + attack * 2, .9f, ballPos.z), .45f);
         }
         else if (match.IsNearestTeammate(this) || (!home && Mathf.Abs(ballPos.x) < 25))
             target = ballPos + new Vector3(-attack * 1.8f, 0, Mathf.Sign(transform.position.z - ballPos.z) * 2.2f);
@@ -48,7 +48,7 @@ public class FootballerAgent : MonoBehaviour
             target.z += Mathf.Clamp((ballPos.z - formationPosition.z) * .28f, -7, 7);
             if ((home && ballPos.x > 8) || (!home && ballPos.x < -8)) target.x += attack * 4;
         }
-        target.y = 1;
+        target.y = .9f;
         Vector3 delta = target - transform.position; delta.y = 0;
         if (delta.sqrMagnitude > .12f)
         {
@@ -67,7 +67,7 @@ public class FootballerAgent : MonoBehaviour
     void ClampPitch()
     {
         Vector3 p = transform.position;
-        p.x = Mathf.Clamp(p.x, -51, 51); p.y = 1; p.z = Mathf.Clamp(p.z, -33, 33);
+        p.x = Mathf.Clamp(p.x, -51, 51); p.y = .9f; p.z = Mathf.Clamp(p.z, -33, 33);
         transform.position = p;
     }
 }

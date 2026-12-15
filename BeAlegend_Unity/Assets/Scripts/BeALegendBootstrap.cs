@@ -39,8 +39,12 @@ public class BeALegendBootstrap : MonoBehaviour
 
         var game = gameObject.AddComponent<MatchRuntime>();
         game.Initialize(ball, MakeTeam(true), MakeTeam(false));
-        var cam = new GameObject("Broadcast Camera").AddComponent<BroadcastCamera>();
-        cam.target=ball.transform;
+
+        var cameraObject = new GameObject("Broadcast Camera");
+        cameraObject.tag = "MainCamera";
+        var cam = cameraObject.AddComponent<Camera>();
+        cameraObject.AddComponent<BroadcastCamera>().target=ball.transform;
+
         BuildUI(game);
     }
 
@@ -57,8 +61,8 @@ public class BeALegendBootstrap : MonoBehaviour
             if(i==0) { x=home?-46:46; z=0; }
             var p=GameObject.CreatePrimitive(PrimitiveType.Capsule);
             p.name=(home?"Home ":"Away ")+(i+1);
-            p.transform.position=new Vector3(x,1,z);
-            p.transform.localScale=new Vector3(.72f,1.8f,.72f);
+            p.transform.position=new Vector3(x,.9f,z);
+            p.transform.localScale=new Vector3(.72f,.9f,.72f);
             p.GetComponent<Renderer>().material=Mat(c);
             p.AddComponent<Rigidbody>().isKinematic=true;
             var ctl=p.AddComponent<FootballerAgent>(); ctl.home=home; ctl.number=i+1;
