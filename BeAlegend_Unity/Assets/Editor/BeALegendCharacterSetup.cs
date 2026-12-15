@@ -390,7 +390,8 @@ public static class BeALegendCharacterSetup
                     new BoneRotationSpec("Bip01_R_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -62f), new Vector3(0f, 0f, -78f), new Vector3(0f, 0f, -52f), Vector3.zero }),
                     new BoneRotationSpec("Bip01_L_UpperArm", new Vector3[] { Vector3.zero, new Vector3(-18f, -12f, 54f), new Vector3(-32f, -16f, 68f), new Vector3(-16f, -12f, 48f), Vector3.zero }),
                     new BoneRotationSpec("Bip01_L_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -82f), new Vector3(0f, 0f, -98f), new Vector3(0f, 0f, -70f), Vector3.zero })
-                },
+                }
+            },
             {
                 "Stumble",
                 new[]
