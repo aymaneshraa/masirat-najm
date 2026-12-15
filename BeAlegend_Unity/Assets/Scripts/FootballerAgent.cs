@@ -365,7 +365,11 @@ public class FootballerAgent : MonoBehaviour
             aiAcceleration * Time.deltaTime);
         transform.position += planarMoveVelocity * Time.deltaTime;
         ResolvePlayerBodyContacts();
-        if (planarMoveVelocity.sqrMagnitude > 0.04f) Face(planarMoveVelocity);
+        if (number == 1)
+            Face(new Vector3(home ? 1f : -1f, 0f, 0f));
+        else if (planarMoveVelocity.sqrMagnitude > 0.04f)
+            Face(planarMoveVelocity);
+
         if (animationDriver != null)
             animationDriver.SetLocomotion(planarMoveVelocity.magnitude / 7.54f, false);
         ClampPitch();
@@ -1066,11 +1070,15 @@ public class FootballerAgent : MonoBehaviour
             Mathf.Abs(ballVelocity.z) < 0.55f;
         Vector3 clearance = new Vector3(home ? 1f : -1f,
             predictedCrossingY > 1.75f ? 0.32f : 0.16f, side * 0.42f).normalized;
+        Vector3 lateralTarget = new Vector3(transform.position.x, transform.position.y, predictedCrossingZ);
+        float localSaveSide = transform.InverseTransformPoint(lateralTarget).x;
+        string saveAction = centralSave ? "SaveCenter" : (localSaveSide < 0f ? "SaveLeft" : "SaveRight");
+
         match.ball.velocity = Vector3.zero;
         match.ball.angularVelocity = Vector3.zero;
         match.ball.AddForce(clearance * 9.5f, ForceMode.VelocityChange);
         if (animationDriver != null)
-            animationDriver.PlayAction(centralSave ? "SaveCenter" : (side < 0f ? "SaveLeft" : "SaveRight"));
+            animationDriver.PlayAction(saveAction);
         nextAITouchTime = Time.time + 1.0f;
     }
     Transform FindAdvancedTeammate(float attack)
