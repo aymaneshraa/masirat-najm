@@ -409,27 +409,40 @@ public class FootballerAgent : MonoBehaviour
     void TryGoalkeeperSave()
     {
         if (Time.time < nextAITouchTime) return;
+
         Vector3 ballPosition = match.ball.position;
         Vector3 ballVelocity = match.ball.velocity;
         float ownX = home ? -49.2f : 49.2f;
         bool movingTowardGoal = home ? ballVelocity.x < -0.35f : ballVelocity.x > 0.35f;
         bool beforeGoalTrigger = home ? ballPosition.x > -51.45f : ballPosition.x < 51.45f;
-        if (!movingTowardGoal || !beforeGoalTrigger ||
-            Mathf.Abs(ballPosition.x - ownX) > 3.4f ||
-            Mathf.Abs(ballPosition.z) > 4.5f || ballPosition.y > 5.2f ||
-            Vector3.Distance(transform.position, ballPosition) > 3.6f)
+        if (!movingTowardGoal || !beforeGoalTrigger || ballPosition.y > 5.2f)
             return;
 
-        // Estimate the ball's crossing point at the goalkeeper line, including lateral travel and gravity.
-        float timeToGoal = Mathf.Clamp(Mathf.Abs((ownX - ballPosition.x) / ballVelocity.x), 0f, 0.9f);
-        float predictedCrossingZ = ballPosition.z + ballVelocity.z * timeToGoal;
-        float predictedCrossingY = ballPosition.y + ballVelocity.y * timeToGoal - 4.9f * timeToGoal * timeToGoal;
+        // Predict the ball's position when it reaches the goalkeeper's line.
+        float timeToGoal = (ownX - ballPosition.x) / ballVelocity.x;
+        if (timeToGoal <= 0f || timeToGoal > 1.05f) return;
 
-        // Claim reachable aerial crosses before attempting a diving/low save.
-        bool aerialCross = ballPosition.y > 1.15f && predictedCrossingY > 0.85f &&
-            predictedCrossingY < 4.25f && Mathf.Abs(predictedCrossingZ) < 3.45f;
-        if (aerialCross && Vector3.Distance(transform.position, ballPosition) < 2.65f &&
-            ballVelocity.magnitude < 17f)
+        float predictedCrossingZ = ballPosition.z + ballVelocity.z * timeToGoal;
+        float predictedCrossingY = ballPosition.y + ballVelocity.y * timeToGoal -
+            4.9f * timeToGoal * timeToGoal;
+
+        // Ignore shots outside the posts or clearly above the crossbar/below the ground.
+        if (Mathf.Abs(predictedCrossingZ) > 3.45f ||
+            predictedCrossingY < 0.12f || predictedCrossingY > 2.75f)
+            return;
+
+        Vector3 keeperToBall = ballPosition - transform.position;
+        keeperToBall.y = 0f;
+        float lateralReach = Mathf.Abs(predictedCrossingZ - transform.position.z);
+        float reactionReach = 1.45f + Mathf.Clamp(timeToGoal, 0f, 0.8f) * 2.0f;
+        if (keeperToBall.magnitude > 4.1f || lateralReach > reactionReach + 0.9f)
+            return;
+
+        // A reachable aerial ball is claimed; lower or wider shots use a directional save.
+        bool aerialCross = ballPosition.y > 1.15f && predictedCrossingY > 0.9f &&
+            predictedCrossingY < 2.65f && lateralReach < 1.65f &&
+            ballVelocity.magnitude < 17f;
+        if (aerialCross)
         {
             match.ball.velocity = Vector3.zero;
             match.ball.angularVelocity = Vector3.zero;
@@ -441,11 +454,19 @@ public class FootballerAgent : MonoBehaviour
             return;
         }
 
-        bool centralSave = Mathf.Abs(predictedCrossingZ) < 0.45f;
-        float side = centralSave
-            ? (Random.value < 0.5f ? -1f : 1f)
-            : Mathf.Sign(predictedCrossingZ);
-        Vector3 clearance = new Vector3(home ? 1f : -1f, 0.24f, side * 0.42f).normalized;
+        // Choose a dive side from the projected shot, not a random coin flip.
+        float side;
+        if (Mathf.Abs(predictedCrossingZ - transform.position.z) > 0.35f)
+            side = Mathf.Sign(predictedCrossingZ - transform.position.z);
+        else if (Mathf.Abs(ballVelocity.z) > 0.35f)
+            side = Mathf.Sign(ballVelocity.z);
+        else
+            side = transform.position.z >= 0f ? -1f : 1f;
+
+        bool centralSave = Mathf.Abs(predictedCrossingZ - transform.position.z) < 0.55f &&
+            Mathf.Abs(ballVelocity.z) < 0.55f;
+        Vector3 clearance = new Vector3(home ? 1f : -1f,
+            predictedCrossingY > 1.75f ? 0.32f : 0.16f, side * 0.42f).normalized;
         match.ball.velocity = Vector3.zero;
         match.ball.angularVelocity = Vector3.zero;
         match.ball.AddForce(clearance * 9.5f, ForceMode.VelocityChange);
