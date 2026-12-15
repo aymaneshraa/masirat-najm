@@ -37,6 +37,13 @@ public static class BeALegendCharacterSetup
                 continue;
             }
 
+            if (clip.legacy || clip.length <= 0f)
+            {
+                invalidClips.Add(clipName + " (legacy=" + clip.legacy +
+                    ", length=" + clip.length.ToString("F3") + "s)");
+                continue;
+            }
+
             EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
             int transformBindings = 0;
             var missingPaths = new HashSet<string>();
@@ -70,14 +77,14 @@ public static class BeALegendCharacterSetup
 
         if (missingClips.Count > 0 || invalidClips.Count > 0)
         {
-            Debug.LogError("[Be A Legend] Player prefab build stopped. All 10 original GLB clips must exist by their exact names and every Transform curve path must resolve. Missing: " +
+            Debug.LogError("[Be A Legend] Player prefab build stopped. All 10 original GLB clips must exist by their exact names, be non-Legacy Mecanim-compatible clips, have valid lengths, and every Transform curve path must resolve. Missing: " +
                 (missingClips.Count == 0 ? "none" : string.Join(", ", missingClips.ToArray())) +
                 ". Invalid: " + (invalidClips.Count == 0 ? "none" : string.Join(", ", invalidClips.ToArray())) +
                 ". Check glTFast import settings and the GLB Inspector report.", root);
             return false;
         }
 
-        Debug.Log("[Be A Legend] Required source animations validated: 10/10 exact clips with resolvable Transform paths.", root);
+        Debug.Log("[Be A Legend] Required source animations validated: 10/10 non-Legacy clips with resolvable Transform paths.", root);
         return true;
     }
 
