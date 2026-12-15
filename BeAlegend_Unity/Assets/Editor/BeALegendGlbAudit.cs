@@ -324,6 +324,10 @@ public static class BeALegendGlbAudit
             return false;
 
         string name = value.ToLowerInvariant();
+        // "Bip01_MMiddleEyebrow" belongs to the face, not the hand rig.
+        if (name.Contains("eyebrow"))
+            return false;
+
         return name.Contains("hand") ||
                name.Contains("finger") ||
                name.Contains("thumb") ||
