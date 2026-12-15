@@ -958,6 +958,22 @@ public static class BeALegendCharacterSetup
             return false;
         }
 
+        bool hasRightContactFoot = false;
+        Transform[] prefabHierarchy = prefab.GetComponentsInChildren<Transform>(true);
+        foreach (Transform bone in prefabHierarchy)
+        {
+            if (bone != null && bone.name == "Bip01_R_Foot")
+            {
+                hasRightContactFoot = true;
+                break;
+            }
+        }
+        if (!hasRightContactFoot)
+        {
+            problem = "The staged Player Prefab is missing the exact Generic contact-foot bone Bip01_R_Foot.";
+            return false;
+        }
+
         foreach (string actionName in GeneratedActionNames)
         {
             string clipPath = actionFolder + "/" + actionName + "_Generic.anim";
