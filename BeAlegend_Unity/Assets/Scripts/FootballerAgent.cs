@@ -23,6 +23,9 @@ public class FootballerAgent : MonoBehaviour
         if (move.sqrMagnitude > 1) move.Normalize();
         if (move.sqrMagnitude > .0025f)
         {
+            Vector3 emergencySeparation = GetCollisionAvoidance();
+            if (emergencySeparation.sqrMagnitude > .01f)
+                move = (move + emergencySeparation * .28f).normalized;
             transform.position += move * speed * (match.IsSprintHeld ? 1.45f : 1f) * Time.deltaTime;
             Face(move);
         }
@@ -83,6 +86,7 @@ public class FootballerAgent : MonoBehaviour
         }
         target.y = .9f;
         Vector3 delta = target - transform.position; delta.y = 0;
+        delta += GetCollisionAvoidance() * 2.1f;
         if (delta.sqrMagnitude > .12f)
         {
             float pace = number == 1 ? 4.6f : speed * (Vector3.Distance(transform.position, ballPos) < 12 ? .9f : .68f);
@@ -222,6 +226,34 @@ public class FootballerAgent : MonoBehaviour
         }
         return best;
     }
+    Vector3 GetCollisionAvoidance()
+    {
+        if (match == null) return Vector3.zero;
+        Vector3 force = Vector3.zero;
+        int count = 0;
+        AccumulateAvoidance(match.home, ref force, ref count);
+        AccumulateAvoidance(match.away, ref force, ref count);
+        if (count == 0) return Vector3.zero;
+        return Vector3.ClampMagnitude(force / count, 1.5f);
+    }
+
+    void AccumulateAvoidance(Transform[] players, ref Vector3 force, ref int count)
+    {
+        if (players == null) return;
+        foreach (Transform other in players)
+        {
+            if (other == null || other == transform) continue;
+            Vector3 offset = transform.position - other.position;
+            offset.y = 0f;
+            float distance = offset.magnitude;
+            const float desiredSpacing = 1.15f;
+            if (distance < .01f || distance >= desiredSpacing) continue;
+            float strength = (desiredSpacing - distance) / desiredSpacing;
+            force += offset.normalized * strength;
+            count++;
+        }
+    }
+
     void Face(Vector3 dir)
     {
         dir.y = 0;
