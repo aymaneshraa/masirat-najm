@@ -21,7 +21,7 @@ public class MatchRuntime : MonoBehaviour
     void Update()
     {
         if(matchEnded)return;
-        bool sprintRequested = sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        bool sprintRequested = (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) && ReadMoveInput().sqrMagnitude > .04f;
         sprintStamina = Mathf.Clamp(sprintStamina + (sprintRequested ? -24f : 13f) * Time.deltaTime, 0f, 100f);
         if(restartDelay>0f){restartDelay-=Time.deltaTime;if(restartDelay<=0f)ResetForKickoff();}
         elapsed+=Time.deltaTime;
@@ -34,25 +34,23 @@ public class MatchRuntime : MonoBehaviour
     public void Shoot(){Kick(24f,4.2f,true);} public void Pass(){Kick(13f,1.4f,false);}
     public void Tackle()
     {
-        if (Time.time < nextTackleTime || Controlled == null || ball == null) return;
+        if (Time.time < nextTackleTime || Controlled == null || ball == null || away == null) return;
         nextTackleTime = Time.time + .85f;
-        Transform target = null; float nearest = 2.8f;
-        if (away == null) return;
+        Transform target = null;
+        float nearest = 2.6f;
         foreach (Transform opponent in away)
         {
+            if (opponent == null) continue;
             float d = Vector3.Distance(Controlled.position, opponent.position);
             if (d < nearest) { nearest = d; target = opponent; }
         }
-        if (target == null) return;
-        Vector3 direction = target.position - Controlled.position; direction.y = 0f;
+        if (target == null || Vector3.Distance(ball.position, target.position) > 2.5f) return;
+        Vector3 direction = target.position - Controlled.position;
+        direction.y = 0f;
         if (direction.sqrMagnitude < .01f) direction = Controlled.forward;
-        target.position += direction.normalized * .65f;
-        if (Vector3.Distance(ball.position, target.position) < 3.5f)
-        {
-            Vector3 clear = (new Vector3(52.5f, .2f, 0f) - Controlled.position).normalized;
-            ball.velocity = Vector3.zero;
-            ball.AddForce(clear * 7.5f + Vector3.up * 1.2f, ForceMode.VelocityChange);
-        }
+        Vector3 ballDirection = new Vector3(1f, 0f, 0f);
+        ball.AddForce(ballDirection * 7.5f + Vector3.up * .8f, ForceMode.VelocityChange);
+        Controlled.position += direction.normalized * .12f;
     }
     void Kick(float power,float lift,bool shot)
     {
