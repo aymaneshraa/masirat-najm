@@ -21,6 +21,7 @@ public static class BeALegendCharacterSetup
     private static readonly string[] GeneratedActionNames = { "Shoot", "Pass", "Tackle", "Dribble" };
     private const int ExpectedBonesPerSkin = 80;
     private const int ExpectedFingerBonesPerHand = 15;
+    private const float BallContactNormalizedTime = 0.42f;
 
     private static readonly string[] RequiredAnimationNames =
     {
@@ -306,6 +307,19 @@ public static class BeALegendCharacterSetup
             }
 
             clip.EnsureQuaternionContinuity();
+
+            // The ball impulse is delivered at the authored foot-contact moment,
+            // not when the gameplay button is pressed.
+            if (actionName == "Shoot" || actionName == "Pass")
+            {
+                var contactEvent = new AnimationEvent
+                {
+                    functionName = "OnFootballBallContact",
+                    time = duration * BallContactNormalizedTime
+                };
+                AnimationUtility.SetAnimationEvents(clip, new[] { contactEvent });
+            }
+
             EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
             if (bindings.Length != 24)
             {
@@ -374,6 +388,21 @@ public static class BeALegendCharacterSetup
                 Debug.LogError("[Be A Legend] Staged action verification failed for " + actionName +
                     ". The complete staged action set was discarded.", root);
                 return false;
+            }
+
+            if (actionName == "Shoot" || actionName == "Pass")
+            {
+                AnimationEvent[] contactEvents = AnimationUtility.GetAnimationEvents(stagedClip);
+                if (contactEvents == null || contactEvents.Length != 1 ||
+                    contactEvents[0].functionName != "OnFootballBallContact" ||
+                    Mathf.Abs(contactEvents[0].time - stagedClip.length * BallContactNormalizedTime) > 0.02f)
+                {
+                    AssetDatabase.DeleteAsset(stagingActionFolder);
+                    generatedClips.Clear();
+                    Debug.LogError("[Be A Legend] Staged " + actionName +
+                        " is missing its correctly timed football contact AnimationEvent.", root);
+                    return false;
+                }
             }
 
             foreach (EditorCurveBinding binding in stagedBindings)
@@ -907,18 +936,25 @@ public static class BeALegendCharacterSetup
 
         Animator[] animators = prefab.GetComponentsInChildren<Animator>(true);
         bool hasMatchingAnimator = false;
+        bool hasContactRelay = false;
         foreach (Animator candidate in animators)
         {
-            if (candidate != null && candidate.avatar == avatar &&
-                candidate.runtimeAnimatorController == controller)
+            if (candidate == null) continue;
+            if (candidate.avatar == avatar && candidate.runtimeAnimatorController == controller)
             {
                 hasMatchingAnimator = true;
-                break;
+                if (candidate.GetComponent<FootballerAnimationEventRelay>() != null)
+                    hasContactRelay = true;
             }
         }
         if (!hasMatchingAnimator)
         {
             problem = "The staged Player Prefab does not reference the matching Generic Avatar and Animator Controller.";
+            return false;
+        }
+        if (!hasContactRelay)
+        {
+            problem = "The staged Player Prefab is missing FootballerAnimationEventRelay on the Animator GameObject.";
             return false;
         }
 
@@ -938,6 +974,18 @@ public static class BeALegendCharacterSetup
             {
                 problem = "Generated action clip is missing or invalid: " + clipPath;
                 return false;
+            }
+
+            if (actionName == "Shoot" || actionName == "Pass")
+            {
+                AnimationEvent[] contactEvents = AnimationUtility.GetAnimationEvents(clip);
+                if (contactEvents == null || contactEvents.Length != 1 ||
+                    contactEvents[0].functionName != "OnFootballBallContact" ||
+                    Mathf.Abs(contactEvents[0].time - clip.length * BallContactNormalizedTime) > 0.02f)
+                {
+                    problem = "Generated action clip has no valid ball-contact AnimationEvent: " + clipPath;
+                    return false;
+                }
             }
 
             foreach (EditorCurveBinding binding in bindings)
@@ -1417,6 +1465,10 @@ public static class BeALegendCharacterSetup
                 animator = instance.GetComponentInChildren<Animator>(true);
             if (animator == null)
                 animator = instance.AddComponent<Animator>();
+
+            // Unity dispatches AnimationEvents to components on the Animator GameObject.
+            if (animator.GetComponent<FootballerAnimationEventRelay>() == null)
+                animator.gameObject.AddComponent<FootballerAnimationEventRelay>();
 
             // Keep the source on its own Generic hierarchy; never retarget this GLB through Humanoid.
             generatedAvatar = AvatarBuilder.BuildGenericAvatar(instance, string.Empty);
