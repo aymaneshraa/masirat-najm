@@ -38,6 +38,11 @@ public static class BeALegendGlbAudit
         var allSkinBones = new HashSet<Transform>();
         HashSet<Transform> firstSkinBoneSet = null;
         bool allSkinsShareSameSkeleton = true;
+        int invalidWeightIndices = 0;
+        int invalidWeightSums = 0;
+        int leftFingerWeightedVertices = 0;
+        int rightFingerWeightedVertices = 0;
+        var weightedFingerBones = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
 
         if (skins.Length == 0)
         {
@@ -131,6 +136,69 @@ public static class BeALegendGlbAudit
                 report.AppendLine("  ERROR: Skin " + i + " has a missing or external root bone.");
             }
 
+            int skinLeftFingerVertices = 0;
+            int skinRightFingerVertices = 0;
+            var skinWeightedFingerBones = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+            if (skin.sharedMesh != null)
+            {
+                BoneWeight[] vertexWeights = skin.sharedMesh.boneWeights;
+                if (vertexWeights == null || vertexWeights.Length != skin.sharedMesh.vertexCount)
+                {
+                    errors++;
+                    report.AppendLine("  ERROR: Skin " + i + " does not expose one BoneWeight per mesh vertex.");
+                }
+                else
+                {
+                    for (int vertex = 0; vertex < vertexWeights.Length; vertex++)
+                    {
+                        BoneWeight weight = vertexWeights[vertex];
+                        float sum = weight.weight0 + weight.weight1 + weight.weight2 + weight.weight3;
+                        if (sum <= 0.0001f || Mathf.Abs(sum - 1f) > 0.025f)
+                            invalidWeightSums++;
+
+                        bool leftVertex = false;
+                        bool rightVertex = false;
+                        for (int slot = 0; slot < 4; slot++)
+                        {
+                            float influence = GetBoneWeight(weight, slot);
+                            if (influence <= 0.000001f)
+                                continue;
+
+                            int boneIndex = GetBoneIndex(weight, slot);
+                            if (boneIndex < 0 || boneIndex >= bones.Length || bones[boneIndex] == null)
+                            {
+                                invalidWeightIndices++;
+                                continue;
+                            }
+
+                            string boneName = bones[boneIndex].name;
+                            if (boneName.StartsWith("Bip01_L_Finger", System.StringComparison.OrdinalIgnoreCase))
+                            {
+                                skinWeightedFingerBones.Add(boneName);
+                                leftVertex = true;
+                            }
+                            else if (boneName.StartsWith("Bip01_R_Finger", System.StringComparison.OrdinalIgnoreCase))
+                            {
+                                skinWeightedFingerBones.Add(boneName);
+                                rightVertex = true;
+                            }
+                        }
+
+                        if (leftVertex) skinLeftFingerVertices++;
+                        if (rightVertex) skinRightFingerVertices++;
+                    }
+                }
+            }
+
+            leftFingerWeightedVertices += skinLeftFingerVertices;
+            rightFingerWeightedVertices += skinRightFingerVertices;
+            foreach (string weightedBone in skinWeightedFingerBones)
+                weightedFingerBones.Add(weightedBone);
+
+            report.AppendLine("  Finger skin weights: left vertices=" + skinLeftFingerVertices +
+                              ", right vertices=" + skinRightFingerVertices +
+                              ", unique weighted finger bones=" + skinWeightedFingerBones.Count);
+
             if (firstSkinBoneSet == null)
                 firstSkinBoneSet = skinBoneSet;
             else if (!firstSkinBoneSet.SetEquals(skinBoneSet))
@@ -160,6 +228,22 @@ public static class BeALegendGlbAudit
         report.AppendLine("Named hand/finger bones: " + namedFingerBones);
         report.AppendLine("Hands present L/R: " + leftHandFound + "/" + rightHandFound);
         report.AppendLine("Finger bones L/R: " + leftFingerBoneCount + "/" + rightFingerBoneCount);
+        int leftWeightedFingerBoneCount = CountPrefix(weightedFingerBones, "Bip01_L_Finger");
+        int rightWeightedFingerBoneCount = CountPrefix(weightedFingerBones, "Bip01_R_Finger");
+        report.AppendLine("Weighted finger bones L/R: " + leftWeightedFingerBoneCount + "/" + rightWeightedFingerBoneCount);
+        report.AppendLine("Vertices influenced by finger bones L/R: " +
+                          leftFingerWeightedVertices + "/" + rightFingerWeightedVertices);
+        report.AppendLine("Invalid skin-weight bone indices: " + invalidWeightIndices);
+        report.AppendLine("Vertices with invalid weight sums: " + invalidWeightSums);
+
+        if (invalidWeightIndices > 0 || invalidWeightSums > 0 ||
+            leftWeightedFingerBoneCount != ExpectedFingerBonesPerHand ||
+            rightWeightedFingerBoneCount != ExpectedFingerBonesPerHand ||
+            leftFingerWeightedVertices == 0 || rightFingerWeightedVertices == 0)
+        {
+            errors++;
+            report.AppendLine("ERROR: Imported mesh weights must reference valid bones, sum to 1, and use all 15 finger bones on both hands.");
+        }
 
         if (allSkinBones.Count != ExpectedBonesPerSkin ||
             !leftHandFound || !rightHandFound ||
@@ -206,6 +290,7 @@ public static class BeALegendGlbAudit
         int totalTransformBindings = 0;
         int missingBindingPaths = 0;
         int handFingerBindings = 0;
+        int handFingerRotationTracks = 0;
         int handFingerScaleTracks = 0;
         int suspiciousHandFingerScaleTracks = 0;
 
@@ -240,7 +325,11 @@ public static class BeALegendGlbAudit
                 bool isHandFingerBinding = IsHandOrFingerName(binding.path) ||
                     IsHandOrFingerName(binding.propertyName);
                 if (isHandFingerBinding)
+                {
                     handFingerBindings++;
+                    if (binding.propertyName.StartsWith("m_LocalRotation.", System.StringComparison.OrdinalIgnoreCase))
+                        handFingerRotationTracks++;
+                }
 
                 if (isHandFingerBinding &&
                     binding.propertyName.StartsWith("m_LocalScale.", System.StringComparison.OrdinalIgnoreCase))
@@ -288,8 +377,11 @@ public static class BeALegendGlbAudit
         report.AppendLine("Animation clips: " + clipCount);
         report.AppendLine("Transform curve bindings: " + totalTransformBindings);
         report.AppendLine("Hand/finger curve bindings: " + handFingerBindings);
+        report.AppendLine("Hand/finger rotation tracks: " + handFingerRotationTracks);
         report.AppendLine("Hand/finger scale tracks: " + handFingerScaleTracks);
         report.AppendLine("Suspicious hand/finger scale tracks: " + suspiciousHandFingerScaleTracks);
+        if (handFingerScaleTracks == 0)
+            report.AppendLine("SOURCE FINDING: No animated Scale curves were imported for hands/fingers; inspect the Generic rig and skin weights rather than shortening bones.");
         report.AppendLine("Unresolved animation paths: " + missingBindingPaths);
 
         if (clipCount == 0)
@@ -320,6 +412,37 @@ public static class BeALegendGlbAudit
             Debug.LogWarning(report.ToString(), model);
         else
             Debug.Log(report.ToString(), model);
+    }
+
+    private static int GetBoneIndex(BoneWeight weight, int slot)
+    {
+        switch (slot)
+        {
+            case 0: return weight.boneIndex0;
+            case 1: return weight.boneIndex1;
+            case 2: return weight.boneIndex2;
+            default: return weight.boneIndex3;
+        }
+    }
+
+    private static float GetBoneWeight(BoneWeight weight, int slot)
+    {
+        switch (slot)
+        {
+            case 0: return weight.weight0;
+            case 1: return weight.weight1;
+            case 2: return weight.weight2;
+            default: return weight.weight3;
+        }
+    }
+
+    private static int CountPrefix(HashSet<string> names, string prefix)
+    {
+        int count = 0;
+        foreach (string name in names)
+            if (name.StartsWith(prefix, System.StringComparison.OrdinalIgnoreCase))
+                count++;
+        return count;
     }
 
     private static void GetCurveRange(AnimationCurve curve, out float min, out float max)
