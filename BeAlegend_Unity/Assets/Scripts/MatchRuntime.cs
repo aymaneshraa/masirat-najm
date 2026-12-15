@@ -10,6 +10,7 @@ public class MatchRuntime : MonoBehaviour
     public float SprintStaminaNormalized => sprintStamina / 100f;
     public bool IsSprintHeld => !shieldHeld && sprintStamina > 0.5f && (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
     public bool IsShieldHeld => shieldHeld;
+    public bool IsRestarting => restartDelay > 0f || matchEnded;
     public void SetShield(bool value) { shieldHeld = value; if (value) sprintHeld = false; }
     public bool IsControlled(FootballerAgent p) => p != null && home != null && controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
     Transform Controlled => home != null && controlledIndex >= 0 && controlledIndex < home.Length ? home[controlledIndex] : null;
@@ -179,6 +180,7 @@ public void Dribble()
             return;
 
         FootballerAgent actor = p.GetComponent<FootballerAgent>();
+        if (actor != null && actor.IsWaitingForBallContact) return;
         float attackDirection = actor != null && !actor.home ? -1f : 1f;
         Vector3 aim;
         float finalPower = power;
@@ -244,13 +246,76 @@ public void Dribble()
         }
 
         if (aim.sqrMagnitude < .1f) aim = p.forward;
+        Vector3 impulse = aim.normalized * finalPower + Vector3.up * finalLift;
+        bool registerCareerStat = actor == null || actor.number != 1;
+        PlayBallContactAction(actor, shot ? "Shoot" : "Pass",
+            impulse, shot, registerCareerStat, 1.0f);
+    }
+
+    public void PlayBallContactAction(
+        FootballerAgent source,
+        string action,
+        Vector3 impulse,
+        bool shot,
+        bool registerCareerStat,
+        float contactTimeout)
+    {
+        if (ball == null || restartDelay > 0f || matchEnded ||
+            (source != null && source.IsWaitingForBallContact))
+            return;
+
+        FootballerAnimationDriver animation = source != null
+            ? source.GetComponent<FootballerAnimationDriver>()
+            : null;
+        if (animation == null && source != null)
+            animation = source.GetComponentInChildren<FootballerAnimationDriver>(true);
+
+        FootballerAnimationEventRelay relay = source != null
+            ? source.GetComponentInChildren<FootballerAnimationEventRelay>(true)
+            : null;
+
+        if (source != null && animation != null && relay != null &&
+            animation.TryPlayAction(action) &&
+            source.QueuePendingBallContact(impulse, shot, registerCareerStat, contactTimeout))
+        {
+            // Freeze any previous rolling motion during the short kicking wind-up.
+            ball.velocity = Vector3.zero;
+            ball.angularVelocity = Vector3.zero;
+            return;
+        }
+
+        ApplyBallImpulse(impulse, shot, registerCareerStat);
+    }
+
+    public void ResolveAnimationBallContact(
+        FootballerAgent source,
+        Vector3 impulse,
+        bool shot,
+        bool registerCareerStat)
+    {
+        if (source == null || ball == null || restartDelay > 0f || matchEnded)
+            return;
+
+        float maximumDistance = shot ? 3.2f : 3.8f;
+        if (Vector3.Distance(source.transform.position, ball.position) > maximumDistance)
+        {
+            Debug.LogWarning("[Be A Legend] Animation contact was ignored because player " +
+                source.number + " moved too far from the ball before the contact frame.", source);
+            return;
+        }
+
+        ApplyBallImpulse(impulse, shot, registerCareerStat);
+    }
+
+    void ApplyBallImpulse(Vector3 impulse, bool shot, bool registerCareerStat)
+    {
+        if (ball == null || restartDelay > 0f || matchEnded) return;
+
         ball.velocity = Vector3.zero;
         ball.angularVelocity = Vector3.zero;
-        ball.AddForce(aim.normalized * finalPower + Vector3.up * finalLift, ForceMode.VelocityChange);
+        ball.AddForce(impulse, ForceMode.VelocityChange);
 
-        FootballerAnimationDriver actionAnimation = p.GetComponent<FootballerAnimationDriver>();
-        if (actionAnimation != null) actionAnimation.PlayAction(shot ? "Shoot" : "Pass");
-        if (actor == null || actor.number != 1)
+        if (registerCareerStat)
         {
             if (shot) CareerProgression.RegisterShot();
             else CareerProgression.RegisterPass();
