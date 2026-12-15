@@ -1,0 +1,134 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using System.Collections.Generic;
+
+public class BeALegendBootstrap : MonoBehaviour
+{
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot()
+    {
+        if (FindObjectOfType<BeALegendBootstrap>() == null)
+            new GameObject("BE A LEGEND - Runtime").AddComponent<BeALegendBootstrap>();
+    }
+
+    void Awake()
+    {
+        Application.targetFrameRate = 60;
+        Screen.sleepTimeout = SleepTimeout.NeverSleep;
+        BuildGame();
+    }
+
+    void BuildGame()
+    {
+        RenderSettings.ambientLight = new Color(.62f,.66f,.72f);
+        var light = new GameObject("Sun").AddComponent<Light>();
+        light.type = LightType.Directional; light.intensity = 1.15f;
+        light.transform.rotation = Quaternion.Euler(48,-32,0);
+
+        var grass = MakeCube("Pitch", new Vector3(0,-.15f,0), new Vector3(105,.3f,68), new Color(.08f,.34f,.15f));
+        grass.GetComponent<Collider>().material = new PhysicMaterial("Grass") { dynamicFriction=.8f, staticFriction=.9f, bounciness=0 };
+        BuildMarkings();
+        BuildGoal(-1); BuildGoal(1);
+
+        var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        ball.name="Match Ball"; ball.transform.position=new Vector3(0,.35f,0); ball.transform.localScale=Vector3.one*.35f;
+        ball.GetComponent<Renderer>().material=Mat(Color.white);
+        var rb=ball.AddComponent<Rigidbody>(); rb.mass=.43f; rb.drag=.08f; rb.angularDrag=.05f;
+        rb.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
+        ball.AddComponent<BallMarker>();
+
+        var game = gameObject.AddComponent<MatchRuntime>();
+        game.Initialize(ball, MakeTeam(true), MakeTeam(false));
+
+        var cam = new GameObject("Broadcast Camera").AddComponent<BroadcastCamera>();
+        cam.target=ball.transform;
+        BuildUI(game);
+    }
+
+    List<Transform> MakeTeam(bool home)
+    {
+        var list=new List<Transform>();
+        Color c=home?new Color(.08f,.25f,.85f):new Color(.86f,.12f,.12f);
+        for(int i=0;i<11;i++)
+        {
+            int row=i==0?0:(i<=4?1:(i<=7?2:3));
+            int col=i==0?0:(i<=4?i-2:(i<=7?i-5:i-8));
+            float z=(col-(row==1?1:row==2?1:1.5f))*10f;
+            float x=home?-28+row*17:28-row*17;
+            if(i==0) { x=home?-46:46; z=0; }
+            var p=GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            p.name=(home?"Home ":"Away ")+(i+1);
+            p.transform.position=new Vector3(x,1,z);
+            p.transform.localScale=new Vector3(.72f,1.8f,.72f);
+            p.GetComponent<Renderer>().material=Mat(c);
+            p.AddComponent<Rigidbody>().isKinematic=true;
+            var ctl=p.AddComponent<FootballerAgent>(); ctl.home=home; ctl.number=i+1;
+            list.Add(p.transform);
+        }
+        return list;
+    }
+
+    void BuildMarkings()
+    {
+        Line("Touchline North",new Vector3(-52.5f,.02f,-34),new Vector3(52.5f,.02f,-34));
+        Line("Touchline South",new Vector3(-52.5f,.02f,34),new Vector3(52.5f,.02f,34));
+        Line("Goal line A",new Vector3(-52.5f,.02f,-34),new Vector3(-52.5f,.02f,34));
+        Line("Goal line B",new Vector3(52.5f,.02f,-34),new Vector3(52.5f,.02f,34));
+        Line("Halfway",new Vector3(0,.025f,-34),new Vector3(0,.025f,34));
+        Circle(new Vector3(0,.03f,0),9.15f);
+        BoxLine(-52.5f,-34,16.5f,40); BoxLine(52.5f,-34,16.5f,40);
+        BoxLine(-52.5f,-20.16f,5.5f,13.84f); BoxLine(52.5f,-20.16f,5.5f,13.84f);
+        var spot=GameObject.CreatePrimitive(PrimitiveType.Sphere); spot.name="Center Spot";
+        spot.transform.position=new Vector3(0,.04f,0); spot.transform.localScale=Vector3.one*.22f;
+        spot.GetComponent<Renderer>().material=Mat(Color.white); Destroy(spot.GetComponent<Collider>());
+    }
+    void BoxLine(float x,float z,float dx,float dz)
+    {
+        float sign=x<0?1:-1;
+        Line("Penalty box side",new Vector3(x+sign*dx,.03f,z),new Vector3(x+sign*dx,.03f,z+dz));
+        Line("Penalty box end",new Vector3(x,.03f,z+dz),new Vector3(x+sign*dx,.03f,z+dz));
+    }
+    void Circle(Vector3 center,float r)
+    {
+        var go=new GameObject("Center Circle"); var lr=go.AddComponent<LineRenderer>();
+        lr.useWorldSpace=true; lr.loop=true; lr.positionCount=64; lr.startWidth=.12f; lr.endWidth=.12f;
+        lr.material=Mat(Color.white);
+        for(int i=0;i<64;i++){float a=i*Mathf.PI*2/64;lr.SetPosition(i,center+new Vector3(Mathf.Cos(a)*r,0,Mathf.Sin(a)*r));}
+    }
+    void Line(string n,Vector3 a,Vector3 b)
+    {
+        var go=new GameObject(n); var lr=go.AddComponent<LineRenderer>();
+        lr.positionCount=2;lr.SetPosition(0,a);lr.SetPosition(1,b);lr.startWidth=.12f;lr.endWidth=.12f;lr.material=Mat(Color.white);
+    }
+    void BuildGoal(int side)
+    {
+        float x=side*52.5f;
+        MakeCube("Goal Crossbar",new Vector3(x,2.44f,0),new Vector3(.18f,.18f,7.32f),Color.white);
+        MakeCube("Goal Post L",new Vector3(x,1.22f,-3.66f),new Vector3(.18f,2.44f,.18f),Color.white);
+        MakeCube("Goal Post R",new Vector3(x,1.22f,3.66f),new Vector3(.18f,2.44f,.18f),Color.white);
+        var trigger=MakeCube("Goal Trigger "+side,new Vector3(x-side*.9f,1.2f,0),new Vector3(1.8f,2.4f,7.2f),new Color(1,1,1,.05f));
+        var col=trigger.GetComponent<BoxCollider>(); col.isTrigger=true;
+        trigger.AddComponent<GoalTrigger>().homeGoal=side>0;
+    }
+    GameObject MakeCube(string n,Vector3 pos,Vector3 scale,Color color)
+    {
+        var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=n;g.transform.position=pos;g.transform.localScale=scale;g.GetComponent<Renderer>().material=Mat(color);return g;
+    }
+    Material Mat(Color c){var m=new Material(Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("Standard"));m.color=c;return m;}
+    void BuildUI(MatchRuntime game)
+    {
+        var canvasGO=new GameObject("Match HUD",typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
+        var canvas=canvasGO.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;
+        var scaler=canvasGO.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1920,1080);
+        var ev=FindObjectOfType<EventSystem>();if(ev==null)new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));
+        var panel=new GameObject("Score Panel",typeof(Image));panel.transform.SetParent(canvas.transform,false);
+        var rect=panel.GetComponent<RectTransform>();rect.anchorMin=new Vector2(.35f,.9f);rect.anchorMax=new Vector2(.65f,.99f);rect.offsetMin=rect.offsetMax=Vector2.zero;
+        panel.GetComponent<Image>().color=new Color(.02f,.05f,.08f,.82f);
+        var txt=new GameObject("Score",typeof(Text));txt.transform.SetParent(panel.transform,false);
+        var tr=txt.GetComponent<RectTransform>();tr.anchorMin=Vector2.zero;tr.anchorMax=Vector2.one;tr.offsetMin=tr.offsetMax=Vector2.zero;
+        var text=txt.GetComponent<Text>();text.font=Resources.GetBuiltinResource<Font>("Arial.ttf");text.alignment=TextAnchor.MiddleCenter;text.fontSize=34;text.color=Color.white;
+        game.scoreText=text;
+        var controls=new GameObject("Touch Controls").AddComponent<TouchMatchControls>();controls.game=game;controls.transform.SetParent(canvas.transform,false);
+    }
+}
