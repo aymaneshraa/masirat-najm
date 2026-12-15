@@ -13,18 +13,95 @@ public static class BeALegendCharacterSetup
     private const int ExpectedBonesPerSkin = 80;
     private const int ExpectedFingerBonesPerHand = 15;
 
-    private static AnimatorController BuildLocomotionController()
+    private static readonly string[] RequiredAnimationNames =
+    {
+        "idle", "idle_2", "idle_3", "walk", "run",
+        "cheer", "clap", "dancing", "talk", "wave"
+    };
+
+    private static bool ValidateRequiredAnimationClips(
+        GameObject root,
+        out Dictionary<string, AnimationClip> requiredClips)
+    {
+        requiredClips = new Dictionary<string, AnimationClip>(System.StringComparer.OrdinalIgnoreCase);
+        Object[] assets = AssetDatabase.LoadAllAssetsAtPath(ModelPath);
+        var missingClips = new List<string>();
+        var invalidClips = new List<string>();
+
+        foreach (string clipName in RequiredAnimationNames)
+        {
+            AnimationClip clip = FindExactClip(assets, clipName);
+            if (clip == null)
+            {
+                missingClips.Add(clipName);
+                continue;
+            }
+
+            EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
+            int transformBindings = 0;
+            var missingPaths = new HashSet<string>();
+
+            foreach (EditorCurveBinding binding in bindings)
+            {
+                if (binding.type != typeof(Transform))
+                    continue;
+
+                transformBindings++;
+                Transform target = string.IsNullOrEmpty(binding.path)
+                    ? root.transform
+                    : root.transform.Find(binding.path);
+
+                if (target == null)
+                    missingPaths.Add(binding.path);
+            }
+
+            if (transformBindings == 0 || missingPaths.Count > 0)
+            {
+                invalidClips.Add(clipName + " (Transform bindings=" + transformBindings +
+                    ", unresolved paths=" + missingPaths.Count + ")");
+                foreach (string missingPath in missingPaths)
+                    Debug.LogError("[Be A Legend] Clip '" + clipName +
+                        "' references a Transform path absent from the source hierarchy: '" + missingPath + "'.", root);
+                continue;
+            }
+
+            requiredClips.Add(clipName, clip);
+        }
+
+        if (missingClips.Count > 0 || invalidClips.Count > 0)
+        {
+            Debug.LogError("[Be A Legend] Player prefab build stopped. All 10 original GLB clips must exist by their exact names and every Transform curve path must resolve. Missing: " +
+                (missingClips.Count == 0 ? "none" : string.Join(", ", missingClips.ToArray())) +
+                ". Invalid: " + (invalidClips.Count == 0 ? "none" : string.Join(", ", invalidClips.ToArray())) +
+                ". Check glTFast import settings and the GLB Inspector report.", root);
+            return false;
+        }
+
+        Debug.Log("[Be A Legend] Required source animations validated: 10/10 exact clips with resolvable Transform paths.", root);
+        return true;
+    }
+
+    private static AnimationClip FindExactClip(Object[] assets, string clipName)
+    {
+        foreach (Object asset in assets)
+        {
+            AnimationClip clip = asset as AnimationClip;
+            if (clip == null || clip.name.StartsWith("__preview__"))
+                continue;
+
+            if (string.Equals(clip.name.Trim(), clipName, System.StringComparison.OrdinalIgnoreCase))
+                return clip;
+        }
+        return null;
+    }
+
+    private static AnimatorController BuildLocomotionController(
+        Dictionary<string, AnimationClip> requiredClips)
     {
         Object[] assets = AssetDatabase.LoadAllAssetsAtPath(ModelPath);
-        AnimationClip idle = FindClip(assets, "idle", "stand");
-        AnimationClip walk = FindClip(assets, "walk");
-        AnimationClip run = FindClip(assets, "run", "jog");
-
-        if (idle == null || walk == null || run == null)
-        {
-            Debug.LogError("[Be A Legend] Cannot build the controller. Required GLB clips not found: idle, walk, run. Select the GLB and check its import report.");
-            return null;
-        }
+        AnimationClip idle = requiredClips["idle"];
+        AnimationClip walk = requiredClips["walk"];
+        AnimationClip run = requiredClips["run"];
 
         if (AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath) != null)
             AssetDatabase.DeleteAsset(ControllerPath);
@@ -51,16 +128,14 @@ public static class BeALegendCharacterSetup
         locomotion.motion = blend;
         machine.defaultState = locomotion;
 
-        // The three locomotion clips plus two genuine idle variations.
-        AddActionState(machine, locomotion, assets, controller, "IdleVariant2", "idle_2");
-        AddActionState(machine, locomotion, assets, controller, "IdleVariant3", "idle_3");
-
-        // Actual non-locomotion clips found in Sports_Male_01_animations.glb.
-        AddActionState(machine, locomotion, assets, controller, "Cheer", "cheer");
-        AddActionState(machine, locomotion, assets, controller, "Clap", "clap");
-        AddActionState(machine, locomotion, assets, controller, "Dance", "dancing");
-        AddActionState(machine, locomotion, assets, controller, "Talk", "talk");
-        AddActionState(machine, locomotion, assets, controller, "Wave", "wave");
+        // All seven non-locomotion clips are mandatory parts of the original ten-clip set.
+        AddActionState(machine, locomotion, controller, "IdleVariant2", requiredClips["idle_2"]);
+        AddActionState(machine, locomotion, controller, "IdleVariant3", requiredClips["idle_3"]);
+        AddActionState(machine, locomotion, controller, "Cheer", requiredClips["cheer"]);
+        AddActionState(machine, locomotion, controller, "Clap", requiredClips["clap"]);
+        AddActionState(machine, locomotion, controller, "Dance", requiredClips["dancing"]);
+        AddActionState(machine, locomotion, controller, "Talk", requiredClips["talk"]);
+        AddActionState(machine, locomotion, controller, "Wave", requiredClips["wave"]);
 
         // Football actions are only added when a real matching source clip exists.
         AddActionState(machine, locomotion, assets, controller, "Shoot", "shoot", "kick");
@@ -81,7 +156,7 @@ public static class BeALegendCharacterSetup
 
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();
-        Debug.Log("[Be A Legend] Animator Controller built from imported GLB clips: idle, idle_2, idle_3, walk, run, cheer, clap, dancing, talk, wave.");
+        Debug.Log("[Be A Legend] Animator Controller built from all 10 validated original GLB clips: idle, idle_2, idle_3, walk, run, cheer, clap, dancing, talk, wave.");
         return controller;
     }
 
@@ -94,6 +169,16 @@ public static class BeALegendCharacterSetup
         params string[] keywords)
     {
         AnimationClip clip = FindClip(assets, keywords);
+        AddActionState(machine, locomotion, controller, action, clip);
+    }
+
+    private static void AddActionState(
+        AnimatorStateMachine machine,
+        AnimatorState locomotion,
+        AnimatorController controller,
+        string action,
+        AnimationClip clip)
+    {
         if (clip == null)
         {
             Debug.LogWarning("[Be A Legend] No source animation clip for '" + action +
@@ -391,6 +476,13 @@ public static class BeALegendCharacterSetup
             return;
         }
 
+        Dictionary<string, AnimationClip> requiredClips;
+        if (!ValidateRequiredAnimationClips(instance, out requiredClips))
+        {
+            Object.DestroyImmediate(instance);
+            return;
+        }
+
         // glTFast's Mecanim import creates an Animator on the imported scene root.
         Animator animator = instance.GetComponent<Animator>();
         if (animator == null) animator = instance.GetComponentInChildren<Animator>(true);
@@ -433,7 +525,7 @@ public static class BeALegendCharacterSetup
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         animator.updateMode = AnimatorUpdateMode.Normal;
 
-        AnimatorController controller = BuildLocomotionController();
+        AnimatorController controller = BuildLocomotionController(requiredClips);
         if (controller == null)
         {
             Object.DestroyImmediate(instance);
