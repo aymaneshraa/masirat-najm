@@ -262,15 +262,26 @@ public void Dribble()
         bool cleanWin = duelQuality >= 0.66f && nearestBallDistance < 1.35f &&
             Vector3.Dot(facing, tackleDirection) > 0.15f;
         bool poke = duelQuality >= 0.34f && nearestBallDistance < 1.85f;
-        nextTackleTime = Time.time + (cleanWin ? 0.78f : 1.0f);
-
-        FootballerAnimationDriver tackleAnimation = tackler.GetComponent<FootballerAnimationDriver>();
-        if (tackleAnimation != null) tackleAnimation.PlayAction("Tackle");
+        nextTackleTime = Time.time + (cleanWin ? 0.92f : poke ? 1.05f : 1.18f);
 
         float attack = tackler.GetComponent<FootballerAgent>() != null &&
             !tackler.GetComponent<FootballerAgent>().home ? -1f : 1f;
         FootballerAgent tacklerAgent = tackler.GetComponent<FootballerAgent>();
         FootballerAgent targetAgent = target.GetComponent<FootballerAgent>();
+        FootballerAnimationDriver tackleAnimation = tackler.GetComponent<FootballerAnimationDriver>();
+
+        float slideDistance = cleanWin ? 1.72f : poke ? 1.48f : 1.18f;
+        float slideRecovery = cleanWin ? 0.20f : poke ? 0.34f : 0.52f;
+        if (tacklerAgent != null)
+        {
+            // The body slide follows the selected opponent; the ball result below
+            // still depends on the timing and reach quality calculated above.
+            tacklerAgent.TryBeginSlideTackle(tackleDirection, slideDistance, 0.70f, slideRecovery);
+        }
+        else if (tackleAnimation != null)
+        {
+            tackleAnimation.PlayAction("Tackle");
+        }
         if (cleanWin)
         {
             Vector3 release = new Vector3(attack, 0f,
@@ -279,9 +290,8 @@ public void Dribble()
             ball.angularVelocity = Vector3.zero;
             ball.AddForce(release * 6.8f + Vector3.up * 0.45f, ForceMode.VelocityChange);
 
-            // Winning the duel shifts both bodies: the tackler steps through,
-            // while the carrier loses balance and is displaced away from contact.
-            if (tacklerAgent != null) tacklerAgent.ApplyDuelContact(tackleDirection, 0.9f);
+            // The tackler now carries through the challenge with the slide;
+            // the ball carrier absorbs the body contact and loses balance.
             if (targetAgent != null) targetAgent.ApplyDuelContact(-tackleDirection, 0.82f);
             else target.position -= tackleDirection * 0.18f;
             CareerProgression.RegisterSuccessfulTackle();
@@ -294,16 +304,14 @@ public void Dribble()
             looseDirection = (looseDirection.normalized + new Vector3(attack * 0.35f, 0f, 0f)).normalized;
             ball.AddForce(looseDirection * 3.1f + Vector3.up * 0.22f, ForceMode.VelocityChange);
 
-            // A glancing challenge causes a smaller shoulder bump, not a full body launch.
-            if (tacklerAgent != null) tacklerAgent.ApplyDuelContact(tackleDirection, 0.35f);
+            // A glancing challenge still slides through, but only nudges the carrier.
             if (targetAgent != null) targetAgent.ApplyDuelContact(-tackleDirection, 0.28f);
         }
         else
         {
-            // Poorly timed contact checks the tackler's momentum instead of
-            // magically winning possession or moving the opponent.
-            if (tacklerAgent != null) tacklerAgent.ApplyDuelContact(-tackleDirection, 0.22f);
-            else tackler.position -= tackleDirection * 0.08f;
+            // A missed slide leaves the tackler exposed and briefly recovering;
+            // it does not manufacture a turnover or move the carrier.
+            if (tacklerAgent == null) tackler.position -= tackleDirection * 0.08f;
         }
     }
     void Kick(float power,float lift,bool shot)
