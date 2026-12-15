@@ -6,7 +6,7 @@ public class MatchRuntime : MonoBehaviour
 {
     public Rigidbody ball; public Transform[] home, away; public Text scoreText;
     public int homeScore, awayScore; public float matchLengthMinutes = 90f;
-    float elapsed, restartDelay; int controlledIndex = 9; Vector2 mobileMove; bool sprintHeld, matchEnded; float sprintStamina = 100f;
+    float elapsed, restartDelay, nextTackleTime; int controlledIndex = 9; Vector2 mobileMove; bool sprintHeld, matchEnded; float sprintStamina = 100f;
     public float SprintStaminaNormalized => sprintStamina / 100f;
     public bool IsSprintHeld => sprintStamina > 0.5f && (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
     public bool IsControlled(FootballerAgent p) => p != null && home != null && controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
@@ -26,12 +26,34 @@ public class MatchRuntime : MonoBehaviour
         if(restartDelay>0f){restartDelay-=Time.deltaTime;if(restartDelay<=0f)ResetForKickoff();}
         elapsed+=Time.deltaTime;
         if(scoreText){float minutes=elapsed*matchLengthMinutes/5400f;scoreText.text=$"HOME  {homeScore}  -  {awayScore}  AWAY     {Mathf.FloorToInt(minutes):00}:{Mathf.FloorToInt((minutes%1f)*60f):00}";}
-        if(Input.GetKeyDown(KeyCode.Space))Shoot(); if(Input.GetKeyDown(KeyCode.X))Pass(); if(Input.GetKeyDown(KeyCode.Tab))SwitchPlayer();
+        if(Input.GetKeyDown(KeyCode.Space))Shoot(); if(Input.GetKeyDown(KeyCode.X))Pass(); if(Input.GetKeyDown(KeyCode.Tab))SwitchPlayer(); if(Input.GetKeyDown(KeyCode.C))Tackle();
         if(elapsed>=5400f)FinishMatch();
     }
     public Vector2 ReadMoveInput(){Vector2 keyboard=new Vector2(Input.GetAxisRaw("Horizontal"),Input.GetAxisRaw("Vertical"));return mobileMove.sqrMagnitude>.001f?mobileMove:Vector2.ClampMagnitude(keyboard,1f);}
     public void SetMobileMove(Vector2 v){mobileMove=Vector2.ClampMagnitude(v,1f);} public void SetSprint(bool v){sprintHeld=v;}
     public void Shoot(){Kick(24f,4.2f,true);} public void Pass(){Kick(13f,1.4f,false);}
+    public void Tackle()
+    {
+        if (Time.time < nextTackleTime || Controlled == null || ball == null) return;
+        nextTackleTime = Time.time + .85f;
+        Transform target = null; float nearest = 2.8f;
+        if (away == null) return;
+        foreach (Transform opponent in away)
+        {
+            float d = Vector3.Distance(Controlled.position, opponent.position);
+            if (d < nearest) { nearest = d; target = opponent; }
+        }
+        if (target == null) return;
+        Vector3 direction = target.position - Controlled.position; direction.y = 0f;
+        if (direction.sqrMagnitude < .01f) direction = Controlled.forward;
+        target.position += direction.normalized * .65f;
+        if (Vector3.Distance(ball.position, target.position) < 3.5f)
+        {
+            Vector3 clear = (new Vector3(52.5f, .2f, 0f) - Controlled.position).normalized;
+            ball.velocity = Vector3.zero;
+            ball.AddForce(clear * 7.5f + Vector3.up * 1.2f, ForceMode.VelocityChange);
+        }
+    }
     void Kick(float power,float lift,bool shot)
     {
         Transform p=Controlled;if(!p||!ball||restartDelay>0f||Vector3.Distance(p.position,ball.position)>(shot?3.2f:3.8f))return;
