@@ -126,7 +126,7 @@ public class BeALegendBootstrap : MonoBehaviour
         panel.GetComponent<Image>().color=new Color(.02f,.05f,.08f,.82f);
         var txt=new GameObject("Score",typeof(Text));txt.transform.SetParent(panel.transform,false);
         var tr=txt.GetComponent<RectTransform>();tr.anchorMin=Vector2.zero;tr.anchorMax=Vector2.one;tr.offsetMin=tr.offsetMax=Vector2.zero;
-        var text=txt.GetComponent<Text>();text.font=Resources.GetBuiltinResource<Font>("Arial.ttf");text.alignment=TextAnchor.MiddleCenter;text.fontSize=34;text.color=Color.white;
+        var text=txt.GetComponent<Text>();text.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");text.alignment=TextAnchor.MiddleCenter;text.fontSize=34;text.color=Color.white;
         game.scoreText=text;
         var controls=new GameObject("Touch Controls").AddComponent<TouchMatchControls>();controls.game=game;controls.transform.SetParent(canvas.transform,false);
     }
