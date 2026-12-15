@@ -40,12 +40,34 @@ public static class BeALegendCharacterSetup
         AnimatorState locomotion = machine.AddState("Locomotion");
         locomotion.motion = blend;
         machine.defaultState = locomotion;
+        AddActionState(machine, locomotion, assets, controller, "Shoot", "shoot", "kick");
+        AddActionState(machine, locomotion, assets, controller, "Pass", "pass", "short pass");
+        AddActionState(machine, locomotion, assets, controller, "Tackle", "tackle", "slide");
+        AddActionState(machine, locomotion, assets, controller, "Dribble", "dribble", "skill");
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();
         Debug.Log("[Be A Legend] Locomotion controller created: " + idle.name + ", " + walk.name + ", " + run.name);
         return controller;
     }
 
+    private static void AddActionState(AnimatorStateMachine machine, AnimatorState locomotion, Object[] assets, AnimatorController controller, string action, params string[] keywords)
+    {
+        AnimationClip clip = FindClip(assets, keywords);
+        if (clip == null) return;
+        string parameter = action + "Trigger";
+        controller.AddParameter(parameter, AnimatorControllerParameterType.Trigger);
+        AnimatorState state = machine.AddState(action);
+        state.motion = clip;
+        AnimatorStateTransition enter = machine.AddAnyStateTransition(state);
+        enter.hasExitTime = false;
+        enter.duration = .08f;
+        enter.AddCondition(AnimatorConditionMode.If, 0f, parameter);
+        AnimatorStateTransition exit = state.AddTransition(locomotion);
+        exit.hasExitTime = true;
+        exit.exitTime = .92f;
+        exit.duration = .12f;
+        Debug.Log("[Be A Legend] Action animation added: " + action + " -> " + clip.name);
+    }
     private static AnimationClip FindClip(Object[] assets, params string[] keywords)
     {
         foreach (Object asset in assets)
