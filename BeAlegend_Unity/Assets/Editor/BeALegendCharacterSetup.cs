@@ -13,6 +13,7 @@ public static class BeALegendCharacterSetup
     private const string GeneratedActionFolder = OutputFolder + "/GeneratedActions";
     private const string BuildStagingFolder = OutputFolder + "/__BuildStaging";
     private const string BuildBackupFolder = OutputFolder + "/__BuildBackup";
+    private const string BuildManifestPath = BuildBackupFolder + "/transaction-manifest.txt";
     private const string StagingGeneratedActionFolder = BuildStagingFolder + "/GeneratedActions";
     private const string StagingOutputPath = BuildStagingFolder + "/BeALegendPlayer.prefab";
     private const string StagingControllerPath = BuildStagingFolder + "/BeALegend.controller";
@@ -995,6 +996,103 @@ public static class BeALegendCharacterSetup
         return rollbackSucceeded;
     }
 
+    private static string GetAbsoluteBuildManifestPath()
+    {
+        string relativePath = BuildManifestPath.Substring("Assets/".Length)
+            .Replace('/', System.IO.Path.DirectorySeparatorChar);
+        return System.IO.Path.Combine(Application.dataPath, relativePath);
+    }
+
+    private static bool WriteBuildTransactionManifest(
+        List<BuildAssetEntry> entries,
+        out string problem)
+    {
+        problem = null;
+        var lines = new List<string>();
+        foreach (BuildAssetEntry entry in entries)
+        {
+            bool hadOriginal = HasAssetAtPath(entry.FinalPath);
+            lines.Add(entry.FinalPath + "\t" + (hadOriginal ? "1" : "0"));
+        }
+
+        try
+        {
+            string absolutePath = GetAbsoluteBuildManifestPath();
+            System.IO.File.WriteAllLines(absolutePath, lines.ToArray());
+            AssetDatabase.Refresh();
+            if (!System.IO.File.Exists(absolutePath))
+            {
+                problem = "The Player build transaction manifest could not be verified after writing.";
+                return false;
+            }
+        }
+        catch (System.Exception exception)
+        {
+            problem = "Could not write the Player build transaction manifest: " + exception.Message;
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool TryReadBuildTransactionManifest(
+        List<BuildAssetEntry> entries,
+        out Dictionary<string, bool> originalAssets,
+        out string problem)
+    {
+        originalAssets = new Dictionary<string, bool>(System.StringComparer.Ordinal);
+        problem = null;
+        string absolutePath = GetAbsoluteBuildManifestPath();
+
+        if (!System.IO.File.Exists(absolutePath))
+        {
+            problem = "The build transaction manifest is missing.";
+            return false;
+        }
+
+        try
+        {
+            string[] lines = System.IO.File.ReadAllLines(absolutePath);
+            foreach (string line in lines)
+            {
+                if (string.IsNullOrEmpty(line))
+                    continue;
+
+                string[] fields = line.Split('\t');
+                if (fields.Length != 2 || (fields[1] != "0" && fields[1] != "1") ||
+                    originalAssets.ContainsKey(fields[0]))
+                {
+                    problem = "The build transaction manifest contains an invalid or duplicate entry.";
+                    return false;
+                }
+
+                originalAssets.Add(fields[0], fields[1] == "1");
+            }
+        }
+        catch (System.Exception exception)
+        {
+            problem = "Could not read the Player build transaction manifest: " + exception.Message;
+            return false;
+        }
+
+        if (originalAssets.Count != entries.Count)
+        {
+            problem = "The build transaction manifest does not describe every expected Player asset.";
+            return false;
+        }
+
+        foreach (BuildAssetEntry entry in entries)
+        {
+            if (!originalAssets.ContainsKey(entry.FinalPath))
+            {
+                problem = "The build transaction manifest is missing an entry for: " + entry.FinalPath;
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static bool TryRecoverInterruptedBuild()
     {
         if (!AssetDatabase.IsValidFolder(BuildBackupFolder))
@@ -1019,40 +1117,83 @@ public static class BeALegendCharacterSetup
         }
 
         List<BuildAssetEntry> entries = GetBuildAssetEntries();
+        Dictionary<string, bool> originalAssets;
+        string manifestProblem;
+        if (!TryReadBuildTransactionManifest(entries, out originalAssets, out manifestProblem))
+        {
+            bool anyBackupAsset = false;
+            foreach (BuildAssetEntry entry in entries)
+                if (HasAssetAtPath(entry.BackupPath))
+                    anyBackupAsset = true;
+
+            if (!anyBackupAsset)
+            {
+                // A missing manifest is safe to clean only when no final asset was moved.
+                if (AssetDatabase.DeleteAsset(BuildBackupFolder))
+                {
+                    if (AssetDatabase.IsValidFolder(BuildStagingFolder))
+                        AssetDatabase.DeleteAsset(BuildStagingFolder);
+                    AssetDatabase.Refresh();
+                    Debug.LogWarning("[Be A Legend] Removed an empty pre-transaction backup folder; no previous Player asset had been moved.");
+                    return true;
+                }
+            }
+
+            Debug.LogError("[Be A Legend] Interrupted build recovery stopped: " + manifestProblem +
+                ". Backup files were preserved; no ambiguous final asset was deleted.");
+            return false;
+        }
+
         bool restored = true;
         for (int i = entries.Count - 1; i >= 0; i--)
         {
             BuildAssetEntry entry = entries[i];
+            bool hadOriginal = originalAssets[entry.FinalPath];
             bool backupExists = HasAssetAtPath(entry.BackupPath);
             bool stagingExists = HasAssetAtPath(entry.StagedPath);
             bool finalExists = HasAssetAtPath(entry.FinalPath);
 
-            if (backupExists)
+            if (hadOriginal)
             {
-                if (finalExists && !AssetDatabase.DeleteAsset(entry.FinalPath))
+                if (backupExists)
                 {
-                    restored = false;
-                    Debug.LogError("[Be A Legend] Could not clear an interrupted new asset before restoring backup: " + entry.FinalPath);
-                    continue;
-                }
+                    if (finalExists && !AssetDatabase.DeleteAsset(entry.FinalPath))
+                    {
+                        restored = false;
+                        Debug.LogError("[Be A Legend] Could not clear an interrupted replacement before restoring the original: " + entry.FinalPath);
+                        continue;
+                    }
 
-                string moveError = AssetDatabase.MoveAsset(entry.BackupPath, entry.FinalPath);
-                if (!string.IsNullOrEmpty(moveError))
+                    string moveError = AssetDatabase.MoveAsset(entry.BackupPath, entry.FinalPath);
+                    if (!string.IsNullOrEmpty(moveError))
+                    {
+                        restored = false;
+                        Debug.LogError("[Be A Legend] Could not restore interrupted build backup '" +
+                            entry.BackupPath + "': " + moveError);
+                    }
+                }
+                else if (!finalExists)
                 {
                     restored = false;
-                    Debug.LogError("[Be A Legend] Could not restore interrupted build backup '" +
-                        entry.BackupPath + "': " + moveError);
+                    Debug.LogError("[Be A Legend] Original Player asset is missing from both its final and backup paths: " + entry.FinalPath);
                 }
+                // If the original is already at its final path and has no backup,
+                // either it had not yet been moved or a previous recovery restored it.
             }
             else if (!stagingExists && finalExists)
             {
-                // No prior asset was backed up and its staged replacement has already
-                // moved, so this final file belongs to the interrupted new transaction.
+                // This path did not exist before the transaction. If its staged
+                // asset has moved, the final file is an uncommitted new asset.
                 if (!AssetDatabase.DeleteAsset(entry.FinalPath))
                 {
                     restored = false;
                     Debug.LogError("[Be A Legend] Could not remove an interrupted new build asset: " + entry.FinalPath);
                 }
+            }
+            else if (stagingExists && finalExists)
+            {
+                restored = false;
+                Debug.LogError("[Be A Legend] Unexpected final asset appeared during recovery for a path that did not previously exist: " + entry.FinalPath);
             }
         }
 
@@ -1065,11 +1206,11 @@ public static class BeALegendCharacterSetup
                 AssetDatabase.DeleteAsset(BuildStagingFolder);
             if (AssetDatabase.IsValidFolder(BuildBackupFolder))
                 AssetDatabase.DeleteAsset(BuildBackupFolder);
-            Debug.LogWarning("[Be A Legend] Recovered the previous Player build from an interrupted replacement. A fresh build may now start.");
+            Debug.LogWarning("[Be A Legend] Recovered the previous Player build using its transaction manifest. A fresh build may now start.");
             return true;
         }
 
-        Debug.LogError("[Be A Legend] Interrupted Player build recovery is incomplete. Backup files were preserved for manual recovery.");
+        Debug.LogError("[Be A Legend] Interrupted Player build recovery is incomplete. Backup files and the transaction manifest were preserved for safe retry.");
         return false;
     }
 
@@ -1093,6 +1234,14 @@ public static class BeALegendCharacterSetup
 
         var backedUpAssets = new List<KeyValuePair<string, string>>();
         var installedFinalPaths = new List<string>();
+
+        string manifestProblem;
+        if (!WriteBuildTransactionManifest(entries, out manifestProblem))
+        {
+            AssetDatabase.DeleteAsset(BuildBackupFolder);
+            problem = manifestProblem;
+            return false;
+        }
 
         // Move every previous final asset aside before installing any new asset.
         foreach (BuildAssetEntry entry in entries)
