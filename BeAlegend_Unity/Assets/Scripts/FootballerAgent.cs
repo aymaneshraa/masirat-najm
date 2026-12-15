@@ -7,6 +7,7 @@ public class FootballerAgent : MonoBehaviour
     public MatchRuntime match;
     [SerializeField] float speed = 5.2f;
     Vector3 formationPosition;
+    Vector3 planarMoveVelocity;
     float nextAITouchTime;
     FootballerAnimationDriver animationDriver;
     void Awake()
@@ -27,17 +28,30 @@ public class FootballerAgent : MonoBehaviour
         Vector2 axis = match.ReadMoveInput();
         Vector3 move = new Vector3(axis.x, 0, axis.y);
         if (move.sqrMagnitude > 1) move.Normalize();
-        if (move.sqrMagnitude > .0025f)
+        Vector3 emergencySeparation = GetCollisionAvoidance();
+        if (move.sqrMagnitude > .0025f && emergencySeparation.sqrMagnitude > .01f)
+            move = (move + emergencySeparation * .28f).normalized;
+
+        float movementScale = match.IsShieldHeld ? 0.68f : (match.IsSprintHeld ? 1.45f : 1f);
+        Vector3 desiredVelocity = move * speed * movementScale;
+        float turnBrake = 1f;
+        if (planarMoveVelocity.sqrMagnitude > 0.04f && desiredVelocity.sqrMagnitude > 0.04f)
         {
-            Vector3 emergencySeparation = GetCollisionAvoidance();
-            if (emergencySeparation.sqrMagnitude > .01f)
-                move = (move + emergencySeparation * .28f).normalized;
-            float movementScale = match.IsShieldHeld ? 0.68f : (match.IsSprintHeld ? 1.45f : 1f);
-            transform.position += move * speed * movementScale * Time.deltaTime;
-            Face(move);
+            float turnDot = Vector3.Dot(planarMoveVelocity.normalized, desiredVelocity.normalized);
+            // Brake before a sharp reversal so the player plants and turns instead
+            // of instantly sliding sideways at full speed.
+            turnBrake = Mathf.Lerp(0.48f, 1f, Mathf.InverseLerp(-0.65f, 0.75f, turnDot));
         }
+        float acceleration = desiredVelocity.sqrMagnitude > planarMoveVelocity.sqrMagnitude
+            ? 15.5f * turnBrake : 21f;
+        planarMoveVelocity = Vector3.MoveTowards(planarMoveVelocity, desiredVelocity,
+            acceleration * Time.deltaTime);
+        transform.position += planarMoveVelocity * Time.deltaTime;
+        if (planarMoveVelocity.sqrMagnitude > 0.04f) Face(planarMoveVelocity);
+
         if (animationDriver != null)
-            animationDriver.SetLocomotion(speed * move.magnitude * (match.IsSprintHeld ? 1.45f : 1f) / 7.54f, match.IsSprintHeld);
+            animationDriver.SetLocomotion(planarMoveVelocity.magnitude / 7.54f,
+                match.IsSprintHeld && planarMoveVelocity.magnitude > speed * 0.8f);
         ClampPitch();
         UpdateUserBallControl(move);
     }
@@ -212,14 +226,16 @@ public class FootballerAgent : MonoBehaviour
         target.y = .9f;
         Vector3 delta = target - transform.position; delta.y = 0;
         delta += GetCollisionAvoidance() * 2.1f;
-        if (delta.sqrMagnitude > .12f)
-        {
-            float pace = number == 1 ? 4.6f : speed * (Vector3.Distance(transform.position, ballPos) < 12 ? .9f : .68f);
-            transform.position += Vector3.ClampMagnitude(delta, pace * Time.deltaTime);
-            Face(delta);
-            if (animationDriver != null) animationDriver.SetLocomotion(pace / 7.54f, false);
-        }
-        else if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
+        float pace = number == 1 ? 4.6f : speed * (Vector3.Distance(transform.position, ballPos) < 12 ? .9f : .68f);
+        Vector3 desiredAIVelocity = delta.sqrMagnitude > .12f
+            ? Vector3.ClampMagnitude(delta.normalized * pace, pace) : Vector3.zero;
+        float aiAcceleration = desiredAIVelocity.sqrMagnitude > planarMoveVelocity.sqrMagnitude ? 10.5f : 15f;
+        planarMoveVelocity = Vector3.MoveTowards(planarMoveVelocity, desiredAIVelocity,
+            aiAcceleration * Time.deltaTime);
+        transform.position += planarMoveVelocity * Time.deltaTime;
+        if (planarMoveVelocity.sqrMagnitude > 0.04f) Face(planarMoveVelocity);
+        if (animationDriver != null)
+            animationDriver.SetLocomotion(planarMoveVelocity.magnitude / 7.54f, false);
         ClampPitch();
         if (number == 1) TryGoalkeeperSave();
         else
@@ -982,7 +998,13 @@ public class FootballerAgent : MonoBehaviour
     {
         dir.y = 0;
         if (dir.sqrMagnitude > .001f)
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 10 * Time.deltaTime);
+        {
+            Quaternion desiredRotation = Quaternion.LookRotation(dir);
+            float turnRate = Mathf.Lerp(420f, 620f,
+                Mathf.Clamp01(planarMoveVelocity.magnitude / Mathf.Max(speed * 1.45f, 0.1f)));
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, desiredRotation,
+                turnRate * Time.deltaTime);
+        }
     }
     void ClampPitch()
     {
