@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
@@ -18,26 +19,139 @@ public static class BeALegendGlbAudit
         }
 
         var report = new StringBuilder();
-        report.AppendLine("=== BE A LEGEND GLB CHARACTER AUDIT ===");
+        int errors = 0;
+        int warnings = 0;
+
+        report.AppendLine("=== BE A LEGEND GLB RIG + ANIMATION AUDIT ===");
         report.AppendLine("Asset: " + ModelPath);
         report.AppendLine("Root: " + model.name);
 
+        Transform[] hierarchy = model.GetComponentsInChildren<Transform>(true);
+        var hierarchySet = new HashSet<Transform>(hierarchy);
+        report.AppendLine("Hierarchy transforms: " + hierarchy.Length);
+
         SkinnedMeshRenderer[] skins = model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
         report.AppendLine("Skinned meshes: " + skins.Length);
+
+        var allSkinBones = new HashSet<Transform>();
+        HashSet<Transform> firstSkinBoneSet = null;
+        bool allSkinsShareSameSkeleton = true;
+
+        if (skins.Length == 0)
+        {
+            errors++;
+            report.AppendLine("ERROR: No SkinnedMeshRenderer was imported.");
+        }
+
         for (int i = 0; i < skins.Length; i++)
         {
             SkinnedMeshRenderer skin = skins[i];
-            int boneCount = skin.bones == null ? 0 : skin.bones.Length;
+            Transform[] bones = skin.bones ?? new Transform[0];
+            var skinBoneSet = new HashSet<Transform>();
             int missingBones = 0;
-            if (skin.bones != null)
+            int externalBones = 0;
+            int duplicateBones = 0;
+
+            foreach (Transform bone in bones)
             {
-                foreach (Transform bone in skin.bones)
-                    if (bone == null) missingBones++;
+                if (bone == null)
+                {
+                    missingBones++;
+                    continue;
+                }
+
+                if (!hierarchySet.Contains(bone))
+                    externalBones++;
+
+                if (!skinBoneSet.Add(bone))
+                    duplicateBones++;
+
+                allSkinBones.Add(bone);
             }
-            report.AppendLine("Skin " + i + ": " + skin.name +
-                              " | bones=" + boneCount +
-                              " | missing=" + missingBones +
-                              " | mesh=" + (skin.sharedMesh == null ? "NONE" : skin.sharedMesh.name));
+
+            int bindPoseCount = skin.sharedMesh == null || skin.sharedMesh.bindposes == null
+                ? 0
+                : skin.sharedMesh.bindposes.Length;
+            bool bindPoseMismatch = skin.sharedMesh != null && bindPoseCount != bones.Length;
+            bool rootBoneMissing = skin.rootBone == null;
+            bool rootBoneExternal = skin.rootBone != null && !hierarchySet.Contains(skin.rootBone);
+
+            report.AppendLine(
+                "Skin " + i + ": " + skin.name +
+                " | bones=" + bones.Length +
+                " | unique=" + skinBoneSet.Count +
+                " | missing=" + missingBones +
+                " | outside hierarchy=" + externalBones +
+                " | duplicate refs=" + duplicateBones +
+                " | bindposes=" + bindPoseCount +
+                " | mesh=" + (skin.sharedMesh == null ? "NONE" : skin.sharedMesh.name) +
+                " | rootBone=" + (skin.rootBone == null ? "NONE" : GetRelativePath(model.transform, skin.rootBone)));
+
+            if (skin.sharedMesh == null)
+            {
+                errors++;
+                report.AppendLine("  ERROR: Skin " + i + " has no mesh.");
+            }
+            if (bones.Length == 0)
+            {
+                errors++;
+                report.AppendLine("  ERROR: Skin " + i + " has no bone references.");
+            }
+            if (missingBones > 0)
+            {
+                errors++;
+                report.AppendLine("  ERROR: Skin " + i + " contains null bone references.");
+            }
+            if (externalBones > 0)
+            {
+                errors++;
+                report.AppendLine("  ERROR: Skin " + i + " references bones outside the imported model hierarchy.");
+            }
+            if (duplicateBones > 0)
+            {
+                errors++;
+                report.AppendLine("  ERROR: Skin " + i + " contains duplicate Transform references.");
+            }
+            if (bindPoseMismatch)
+            {
+                errors++;
+                report.AppendLine("  ERROR: Skin " + i + " bone count does not match its mesh bind-pose count.");
+            }
+            if (rootBoneMissing || rootBoneExternal)
+            {
+                errors++;
+                report.AppendLine("  ERROR: Skin " + i + " has a missing or external root bone.");
+            }
+
+            if (firstSkinBoneSet == null)
+                firstSkinBoneSet = skinBoneSet;
+            else if (!firstSkinBoneSet.SetEquals(skinBoneSet))
+                allSkinsShareSameSkeleton = false;
+        }
+
+        report.AppendLine("Unique skin bones: " + allSkinBones.Count);
+        int namedFingerBones = 0;
+        foreach (Transform bone in allSkinBones)
+        {
+            if (IsHandOrFingerName(bone.name))
+                namedFingerBones++;
+        }
+        report.AppendLine("Named hand/finger bones: " + namedFingerBones);
+
+        if (skins.Length > 1)
+        {
+            report.AppendLine("Skins share the exact same bone set: " + allSkinsShareSameSkeleton);
+            if (!allSkinsShareSameSkeleton)
+            {
+                warnings++;
+                report.AppendLine("WARNING: Skinned meshes use different bone sets. Confirm that this is intentional before combining or retargeting them.");
+            }
+        }
+
+        if (namedFingerBones == 0)
+        {
+            warnings++;
+            report.AppendLine("WARNING: No hand/finger bones were recognized by name. Inspect the hierarchy for the source rig's finger joints.");
         }
 
         Animator[] animators = model.GetComponentsInChildren<Animator>(true);
@@ -45,22 +159,136 @@ public static class BeALegendGlbAudit
         foreach (Animator animator in animators)
         {
             Avatar avatar = animator.avatar;
-            report.AppendLine("Animator: " + animator.name +
+            report.AppendLine("Animator: " + GetRelativePath(model.transform, animator.transform) +
                               " | avatar=" + (avatar == null ? "NONE" : avatar.name) +
                               " | human=" + (avatar != null && avatar.isHuman) +
                               " | valid=" + (avatar != null && avatar.isValid));
+            if (avatar != null && !avatar.isValid)
+            {
+                warnings++;
+                report.AppendLine("  WARNING: Imported Animator has an invalid Avatar; the prefab builder must create a valid Generic Avatar.");
+            }
         }
 
         int clipCount = 0;
+        int totalTransformBindings = 0;
+        int missingBindingPaths = 0;
+        int handFingerBindings = 0;
+
         foreach (Object asset in imported)
         {
             AnimationClip clip = asset as AnimationClip;
-            if (clip == null || clip.name.StartsWith("__preview__")) continue;
+            if (clip == null || clip.name.StartsWith("__preview__"))
+                continue;
+
             clipCount++;
-            report.AppendLine("Clip: " + clip.name + " | seconds=" + clip.length.ToString("F2"));
+            EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
+            var uniquePaths = new HashSet<string>();
+            var missingPaths = new HashSet<string>();
+
+            foreach (EditorCurveBinding binding in bindings)
+            {
+                if (binding.type != typeof(Transform))
+                    continue;
+
+                totalTransformBindings++;
+                uniquePaths.Add(binding.path);
+
+                Transform resolved = string.IsNullOrEmpty(binding.path)
+                    ? model.transform
+                    : model.transform.Find(binding.path);
+
+                if (resolved == null)
+                    missingPaths.Add(binding.path);
+
+                if (IsHandOrFingerName(binding.path) || IsHandOrFingerName(binding.propertyName))
+                    handFingerBindings++;
+            }
+
+            report.AppendLine("Clip: " + clip.name +
+                              " | seconds=" + clip.length.ToString("F2") +
+                              " | transform bindings=" + bindings.Length +
+                              " | unique paths=" + uniquePaths.Count +
+                              " | unresolved paths=" + missingPaths.Count);
+
+            if (missingPaths.Count > 0)
+            {
+                missingBindingPaths += missingPaths.Count;
+                errors++;
+                foreach (string missingPath in missingPaths)
+                    report.AppendLine("  ERROR: Animation path not found in imported hierarchy: '" + missingPath + "'");
+            }
         }
+
         report.AppendLine("Animation clips: " + clipCount);
+        report.AppendLine("Transform curve bindings: " + totalTransformBindings);
+        report.AppendLine("Hand/finger curve bindings: " + handFingerBindings);
+        report.AppendLine("Unresolved animation paths: " + missingBindingPaths);
+
+        if (clipCount == 0)
+        {
+            errors++;
+            report.AppendLine("ERROR: No usable AnimationClip assets were imported from the GLB.");
+        }
+        if (totalTransformBindings == 0)
+        {
+            warnings++;
+            report.AppendLine("WARNING: No Transform animation curves were found. Confirm the glTFast import report and clip extraction.");
+        }
+        if (handFingerBindings == 0)
+        {
+            warnings++;
+            report.AppendLine("WARNING: No hand/finger animation curves were recognized. This can explain static hands, but does not by itself prove a rig error.");
+        }
+
+        report.AppendLine("--------------------------------------------------");
+        report.AppendLine("RESULT: " + (errors == 0 ? (warnings == 0 ? "PASS" : "PASS WITH WARNINGS") : "FAIL"));
+        report.AppendLine("Errors: " + errors + " | Warnings: " + warnings);
+        report.AppendLine("Interpretation: a PASS confirms bone references and animation paths are internally consistent; it does not replace visual Play Mode testing.");
         report.AppendLine("=== END AUDIT ===");
-        Debug.Log(report.ToString(), model);
+
+        if (errors > 0)
+            Debug.LogError(report.ToString(), model);
+        else if (warnings > 0)
+            Debug.LogWarning(report.ToString(), model);
+        else
+            Debug.Log(report.ToString(), model);
+    }
+
+    private static bool IsHandOrFingerName(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+            return false;
+
+        string name = value.ToLowerInvariant();
+        return name.Contains("hand") ||
+               name.Contains("finger") ||
+               name.Contains("thumb") ||
+               name.Contains("index") ||
+               name.Contains("middle") ||
+               name.Contains("ring") ||
+               name.Contains("pinky") ||
+               name.Contains("little");
+    }
+
+    private static string GetRelativePath(Transform root, Transform target)
+    {
+        if (target == null)
+            return "NONE";
+        if (target == root)
+            return string.Empty;
+
+        var names = new Stack<string>();
+        Transform current = target;
+        while (current != null && current != root)
+        {
+            names.Push(current.name);
+            current = current.parent;
+        }
+
+        if (current != root)
+            return "<outside model>";
+
+        return string.Join("/", names.ToArray());
     }
 }
