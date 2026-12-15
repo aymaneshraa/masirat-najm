@@ -1739,7 +1739,8 @@ public static class BeALegendCharacterSetup
             if (!CommitStagedBuild(out validationProblem))
                 throw new System.InvalidOperationException("Player build transaction failed: " + validationProblem);
 
-            Debug.Log("[Be A Legend] Player build transaction completed: Generic Avatar, Animator Controller, Prefab, and all 4 generated action clips were staged, validated, installed, and cross-checked together. Existing approved assets were retained until the complete replacement passed validation.");
+            Debug.Log("[Be A Legend] Player build transaction completed: Generic Avatar, Animator Controller, Prefab, and all " +
+                GeneratedActionNames.Length + " generated football/goalkeeper action clips were staged, validated, installed, and cross-checked together. Existing approved assets were retained until the complete replacement passed validation.");
         }
         catch (System.Exception exception)
         {
