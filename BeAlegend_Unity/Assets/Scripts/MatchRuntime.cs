@@ -12,6 +12,7 @@ public class MatchRuntime : MonoBehaviour
     public bool IsSprintHeld => !shieldHeld && sprintStamina > 0.5f && (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
     public bool IsShieldHeld => shieldHeld;
     public bool IsRestarting => restartDelay > 0f || matchEnded;
+    public bool IsBallContactPending => pendingBallContactOwner != null;
     public void SetShield(bool value) { shieldHeld = value; if (value) sprintHeld = false; }
     public bool IsControlled(FootballerAgent p) => p != null && home != null && controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
     Transform Controlled => home != null && controlledIndex >= 0 && controlledIndex < home.Length ? home[controlledIndex] : null;
@@ -40,7 +41,8 @@ public class MatchRuntime : MonoBehaviour
 public void Dribble()
     {
         Transform player = Controlled;
-        if (player == null || ball == null || restartDelay > 0f || Time.time < nextDribbleTime) return;
+        if (player == null || ball == null || restartDelay > 0f ||
+            pendingBallContactOwner != null || Time.time < nextDribbleTime) return;
         if (ball.position.y > 1.2f) return;
 
         Vector3 toBall = ball.position - player.position;
@@ -76,7 +78,8 @@ public void Dribble()
     public void Tackle()
     {
         Transform tackler = Controlled;
-        if (Time.time < nextTackleTime || tackler == null || ball == null || away == null || restartDelay > 0f)
+        if (Time.time < nextTackleTime || tackler == null || ball == null ||
+            away == null || restartDelay > 0f || pendingBallContactOwner != null)
             return;
 
         Vector3 playerToBall = ball.position - tackler.position;
