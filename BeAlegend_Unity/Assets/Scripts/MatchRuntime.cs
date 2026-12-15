@@ -160,17 +160,84 @@ public void Dribble()
     }
     void Kick(float power,float lift,bool shot)
     {
-        Transform p=Controlled;if(!p||!ball||restartDelay>0f||Vector3.Distance(p.position,ball.position)>(shot?3.2f:3.8f))return;
+        Transform p = Controlled;
+        if (!p || !ball || restartDelay > 0f ||
+            Vector3.Distance(p.position, ball.position) > (shot ? 3.2f : 3.8f))
+            return;
+
         FootballerAgent actor = p.GetComponent<FootballerAgent>();
         float attackDirection = actor != null && !actor.home ? -1f : 1f;
-        Vector3 targetGoal = new Vector3(attackDirection * 52.5f, 0f, 0f);
-        Vector3 aim = shot ? (targetGoal - p.position).normalized : PassDirection(p);
+        Vector3 aim;
+        float finalPower = power;
+        float finalLift = lift;
+
+        if (shot)
+        {
+            Vector3 goal = new Vector3(attackDirection * 52.5f, 0f, 0f);
+            Vector3 toGoal = goal - p.position;
+            toGoal.y = 0f;
+            float distanceToGoal = toGoal.magnitude;
+            Vector3 goalDirection = toGoal.sqrMagnitude > 0.01f
+                ? toGoal.normalized
+                : new Vector3(attackDirection, 0f, 0f);
+
+            // Nearby defenders reduce the time and balance available for a clean strike.
+            Transform[] opponents = actor != null && !actor.home ? home : away;
+            float nearestPressure = 20f;
+            if (opponents != null)
+            {
+                foreach (Transform opponent in opponents)
+                {
+                    if (opponent == null) continue;
+                    Vector3 offset = opponent.position - p.position;
+                    offset.y = 0f;
+                    nearestPressure = Mathf.Min(nearestPressure, offset.magnitude);
+                }
+            }
+            float pressure = 1f - Mathf.Clamp01((nearestPressure - 0.85f) / 4.15f);
+
+            Vector3 facing = Vector3.ProjectOnPlane(p.forward, Vector3.up).normalized;
+            if (facing.sqrMagnitude < 0.01f) facing = goalDirection;
+            float bodyAlignment = Mathf.Clamp01((Vector3.Dot(facing, goalDirection) + 0.15f) / 1.15f);
+
+            Vector3 ballOffset = ball.position - p.position;
+            ballOffset.y = 0f;
+            float ballSide = ballOffset.sqrMagnitude > 0.01f
+                ? Vector3.Dot(ballOffset.normalized, p.right)
+                : 0f;
+            float ballAlignment = 1f - Mathf.Clamp01(Mathf.Abs(ballSide) - 0.15f) * 0.42f;
+
+            float distanceFactor = Mathf.Clamp01((distanceToGoal - 8f) / 42f);
+            float quality = Mathf.Clamp01(0.48f + bodyAlignment * 0.27f +
+                ballAlignment * 0.15f - pressure * 0.30f);
+
+            // Long-range attempts gain a little power; close-range shots favor placement.
+            finalPower = power * Mathf.Lerp(0.86f, 1.08f, distanceFactor) *
+                Mathf.Lerp(0.78f, 1f, quality);
+            finalLift = lift * Mathf.Lerp(0.72f, 1.08f, distanceFactor) *
+                Mathf.Lerp(0.82f, 1f, quality);
+
+            // Poor body alignment and close pressure widen the shot, deterministically.
+            float sideSign = Mathf.Abs(ballSide) > 0.08f
+                ? Mathf.Sign(ballSide)
+                : (p.position.z >= 0f ? 1f : -1f);
+            float lateralError = (1f - quality) * (1.2f + distanceFactor * 2.0f);
+            Vector3 adjustedGoal = goal + Vector3.forward * sideSign * lateralError;
+            aim = (adjustedGoal - p.position).normalized;
+        }
+        else
+        {
+            aim = PassDirection(p);
+        }
+
         if (aim.sqrMagnitude < .1f) aim = p.forward;
-        ball.velocity=Vector3.zero;ball.AddForce(aim.normalized*power+Vector3.up*lift,ForceMode.VelocityChange);
-        FootballerAgent actorAgent = p.GetComponent<FootballerAgent>();
+        ball.velocity = Vector3.zero;
+        ball.angularVelocity = Vector3.zero;
+        ball.AddForce(aim.normalized * finalPower + Vector3.up * finalLift, ForceMode.VelocityChange);
+
         FootballerAnimationDriver actionAnimation = p.GetComponent<FootballerAnimationDriver>();
         if (actionAnimation != null) actionAnimation.PlayAction(shot ? "Shoot" : "Pass");
-        if (actorAgent == null || actorAgent.number != 1)
+        if (actor == null || actor.number != 1)
         {
             if (shot) CareerProgression.RegisterShot();
             else CareerProgression.RegisterPass();
