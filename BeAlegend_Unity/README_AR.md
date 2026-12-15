@@ -21,13 +21,22 @@
 - Idle variations: `idle_2`, `idle_3`.
 - Actions: `cheer`, `clap`, `dancing`, `talk`, `wave`.
 
-الاستيراد مضبوط عبر glTFast بنمط Mecanim. الشخصية تُجهز كـGeneric Rig لأن ملف المصدر لا يأتي بتعيين Humanoid Avatar جاهزًا. لا يتم استبدال حركات كرة القدم المفقودة بحركات غير مناسبة: لا توجد في هذا الملف حركات shoot/pass/tackle/dribble/save أو stumble/fall/get-up.
+الاستيراد مضبوط عبر glTFast بنمط Mecanim. الشخصية تُجهز كـGeneric Rig لأن ملف المصدر لا يأتي بتعيين Humanoid Avatar جاهزًا. ملف GLB الأصلي لا يحتوي على Motion Capture متخصص للتسديد أو التمرير أو التدخل أو المراوغة أو تصديات الحارس.
+
+**الحركات الإجرائية الأولية التي ينشئها Build Player Prefab:**
+- `Shoot_Generic.anim` و`Pass_Generic.anim`.
+- `Tackle_Generic.anim` و`Dribble_Generic.anim`.
+- تُحفظ داخل `Assets/Resources/Players/GeneratedActions/` وتُربط تلقائيًا بالـAnimator Controller.
+- يتم توليدها من وضعيات الدوران المحلية لعظام الرجلين الست المحددة بالاسم في Generic Rig الأصلي، مع استخدام دوران العظمة الأساسي من الشخصية نفسها.
+- كل Clip يحتوي على 24 منحنى دوران Quaternion فقط (6 مفاصل × 4 قنوات). لا تُنشأ منحنيات Scale أو تحريك للجذر أو اليدين أو الأصابع، ولا يجري أي HumanPose/Humanoid Retarget.
+- هذه وضعيات إجرائية أولية وليست حركات Motion Capture نهائية. حركة `Tackle` هنا مدّ قدم مبسط وليست انزلاقًا أرضيًا، كما أن التلامس الفعلي مع الكرة يظل من نظام الفيزياء. حركات الحارس والتصدي والرأس والسقوط والنهوض ما زالت تحتاج مقاطع مخصصة حقيقية.
 
 ### خطوات Unity Editor
 1. افتح المشروع بإصدار Unity المذكور، وانتظر انتهاء استيراد GLB في Project.
 2. من القائمة `Be A Legend > Character Tools > Audit GLB Character` شغّل فحص الهيكل والحركات. الفحص يراجع مراجع العظام، العظام المفقودة أو المكررة، تطابق عدد العظام مع Bind Poses، وجود Root Bone، أوزان كل رأس ومؤشرات العظام الأربعة، عدد الرؤوس المتأثرة بكل يد، العظام التي لها أوزان فعلية، ومسارات منحنيات الحركات مع Hierarchy. كما يحصي قنوات دوران اليد/الأصابع وقنوات Scale؛ إذا لم توجد Scale يكتب ذلك صراحة في التقرير. الأداة تشخيصية ولا تغيّر أي عظمة أو حركة تلقائيًا. النتيجة تظهر في Console كـ PASS أو PASS WITH WARNINGS أو FAIL.
 3. شغّل `Be A Legend > Character Tools > Build Player Prefab`. قبل الحفظ يفحص أن كل Skinned Mesh يحتوي على 80 مرجع عظمة فريدًا وصحيحًا، وأن الشبكتين تستخدمان مجموعة Transform نفسها، وأن Root Bone وBind Poses سليمة، بالإضافة إلى وجود اليدين و15 عظمة أصابع لكل يد، وصحة وزن كل Vertex ومؤشرات العظام، والتأكد من وجود أوزان فعلية لكل أصابع اليدين. يتوقف البناء عند وجود أوزان غير سليمة. ثم يُنشئ Generic Avatar جديدًا من نفس Hierarchy في كل مرة، ويرفض Humanoid تمامًا. قبل إنشاء الـAvatar والـController، يشترط وجود الحركات العشر الأصلية بأسمائها الدقيقة (`idle`, `idle_2`, `idle_3`, `walk`, `run`, `cheer`, `clap`, `dancing`, `talk`, `wave`) ويتحقق من أن المقاطع غير Legacy، ومدتها صالحة، وكل Transform curve path يشير إلى عظمة موجودة في Hierarchy؛ يتوقف البناء ولا ينشئ Controller ناقصًا إذا فشل أي شرط. عند نجاح الفحص ينشئ Animator Controller وPrefab في `Assets/Resources/Players/`.
-4. اضغط Play. سيستخدم Runtime Bootstrap الـPrefab تلقائيًا للفريقين، ويحتفظ بالـCapsule fallback فقط عند عدم وجود Prefab.
+4. بعد نجاح التحقق، ينشئ Build Player Prefab المقاطع الإجرائية الأربعة في مجلد GeneratedActions، ثم يربطها بحالات Shoot/Pass/Tackle/Dribble داخل الـAnimator Controller ويحفظ الـPrefab. راجع المقاطع في Animation/Animator ثم اضغط Play لمعاينة الحركة على الشخصية.
+5. اضغط Play. سيستخدم Runtime Bootstrap الـPrefab تلقائيًا للفريقين، ويحتفظ بالـCapsule fallback فقط عند عدم وجود Prefab.
 
 ## حدود التحقق
 تم فحص محتوى GLB مباشرة وتأكيد أسماء المقاطع والعظام. لم يتم تشغيل Unity Editor أو تنفيذ Compile أو بناء APK أو اختبار جهاز فعلي من بيئة العمل الحالية؛ لذلك يجب اعتماد نتيجة Audit والـConsole داخل Unity قبل اعتبار الدمج مختبرًا نهائيًا.
