@@ -172,14 +172,6 @@ public static class BeALegendCharacterSetup
             bones.Add(requiredName, found);
         }
 
-        if (!AssetDatabase.IsValidFolder(GeneratedActionFolder))
-            AssetDatabase.CreateFolder(OutputFolder, "GeneratedActions");
-        if (!AssetDatabase.IsValidFolder(GeneratedActionFolder))
-        {
-            Debug.LogError("[Be A Legend] Could not create the GeneratedActions folder.", root);
-            return false;
-        }
-
         var bonePaths = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
         foreach (KeyValuePair<string, Transform> entry in bones)
         {
@@ -788,6 +780,9 @@ public static class BeALegendCharacterSetup
             !EnsureFolder("Assets/Resources", "Players"))
             return false;
 
+        if (!EnsureFolder(OutputFolder, "GeneratedActions"))
+            return false;
+
         if (!EnsureFolder(OutputFolder, "__BuildStaging"))
             return false;
 
@@ -917,6 +912,32 @@ public static class BeALegendCharacterSetup
             if (!hasTrigger)
             {
                 problem = "Animator Controller is missing required trigger: " + requiredTrigger;
+                return false;
+            }
+
+            bool stateUsesClip = false;
+            if (controller.layers == null || controller.layers.Length == 0 ||
+                controller.layers[0].stateMachine == null)
+            {
+                problem = "Animator Controller has no usable Base Layer state machine.";
+                return false;
+            }
+
+            ChildAnimatorState[] states = controller.layers[0].stateMachine.states;
+            foreach (ChildAnimatorState childState in states)
+            {
+                if (childState.state != null && childState.state.name == actionName &&
+                    childState.state.motion == clip)
+                {
+                    stateUsesClip = true;
+                    break;
+                }
+            }
+
+            if (!stateUsesClip)
+            {
+                problem = "Animator Controller state '" + actionName +
+                    "' is not wired to its matching generated clip.";
                 return false;
             }
         }
@@ -1267,5 +1288,4 @@ public static class BeALegendCharacterSetup
             Debug.LogError("[Be A Legend] Player build stopped safely. No unverified Prefab was approved. Details: " + exception.Message);
         }
     }
-}
 }
