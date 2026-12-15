@@ -6,6 +6,8 @@ using UnityEngine;
 public static class BeALegendGlbAudit
 {
     private const string ModelPath = "Assets/Art/Characters/Sports_Male_01_animations.glb";
+    private const int ExpectedBonesPerSkin = 80;
+    private const int ExpectedFingerBonesPerHand = 15;
 
     [MenuItem("Be A Legend/Character Tools/Audit GLB Character")]
     public static void AuditCharacter()
@@ -87,6 +89,12 @@ public static class BeALegendGlbAudit
                 " | mesh=" + (skin.sharedMesh == null ? "NONE" : skin.sharedMesh.name) +
                 " | rootBone=" + (skin.rootBone == null ? "NONE" : GetRelativePath(model.transform, skin.rootBone)));
 
+            if (bones.Length != ExpectedBonesPerSkin)
+            {
+                errors++;
+                report.AppendLine("  ERROR: Expected " + ExpectedBonesPerSkin + " bones in this source Skin.");
+            }
+
             if (skin.sharedMesh == null)
             {
                 errors++;
@@ -131,12 +139,36 @@ public static class BeALegendGlbAudit
 
         report.AppendLine("Unique skin bones: " + allSkinBones.Count);
         int namedFingerBones = 0;
+        int leftFingerBoneCount = 0;
+        int rightFingerBoneCount = 0;
+        bool leftHandFound = false;
+        bool rightHandFound = false;
         foreach (Transform bone in allSkinBones)
         {
             if (IsHandOrFingerName(bone.name))
                 namedFingerBones++;
+
+            if (string.Equals(bone.name, "Bip01_L_Hand", System.StringComparison.OrdinalIgnoreCase))
+                leftHandFound = true;
+            if (string.Equals(bone.name, "Bip01_R_Hand", System.StringComparison.OrdinalIgnoreCase))
+                rightHandFound = true;
+            if (bone.name.StartsWith("Bip01_L_Finger", System.StringComparison.OrdinalIgnoreCase))
+                leftFingerBoneCount++;
+            if (bone.name.StartsWith("Bip01_R_Finger", System.StringComparison.OrdinalIgnoreCase))
+                rightFingerBoneCount++;
         }
         report.AppendLine("Named hand/finger bones: " + namedFingerBones);
+        report.AppendLine("Hands present L/R: " + leftHandFound + "/" + rightHandFound);
+        report.AppendLine("Finger bones L/R: " + leftFingerBoneCount + "/" + rightFingerBoneCount);
+
+        if (allSkinBones.Count != ExpectedBonesPerSkin ||
+            !leftHandFound || !rightHandFound ||
+            leftFingerBoneCount != ExpectedFingerBonesPerHand ||
+            rightFingerBoneCount != ExpectedFingerBonesPerHand)
+        {
+            errors++;
+            report.AppendLine("ERROR: Source hand rig must contain 80 unique bones, both hands, and exactly 15 finger bones per hand.");
+        }
 
         if (skins.Length > 1)
         {
