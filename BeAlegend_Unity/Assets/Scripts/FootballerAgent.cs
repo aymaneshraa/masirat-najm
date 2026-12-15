@@ -2,35 +2,72 @@ using UnityEngine;
 
 public class FootballerAgent : MonoBehaviour
 {
-    public bool home; public int number; public MatchRuntime match;
-    float speed=5.2f;
+    public bool home;
+    public int number;
+    public MatchRuntime match;
+    [SerializeField] float speed = 5.2f;
+    Vector3 formationPosition;
+    void Start() { formationPosition = transform.position; }
+
     void Update()
     {
-        if(!match||!match.ball)return;
-        bool userControlled=home&&number==10;
-        if(userControlled)
+        if (match == null || match.ball == null) return;
+        if (match.IsControlled(this)) { MoveUser(); return; }
+        MoveAI();
+    }
+    void MoveUser()
+    {
+        Vector2 axis = match.ReadMoveInput();
+        Vector3 move = new Vector3(axis.x, 0, axis.y);
+        if (move.sqrMagnitude > 1) move.Normalize();
+        if (move.sqrMagnitude > .0025f)
         {
-            Vector3 input=new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical"));
-            if(input.sqrMagnitude>.01f)
-            {
-                float s=Input.GetKey(KeyCode.LeftShift)?speed*1.45f:speed;
-                transform.position+=input.normalized*s*Time.deltaTime;
-                transform.position=new Vector3(Mathf.Clamp(transform.position.x,-51,51),1,Mathf.Clamp(transform.position.z,-33,33));
-                transform.rotation=Quaternion.LookRotation(input);
-            }
-            return;
+            transform.position += move * speed * (match.IsSprintHeld ? 1.45f : 1f) * Time.deltaTime;
+            Face(move);
         }
-        Vector3 ballPos=match.ball.position; Vector3 target;
-        if(home) target=ballPos+new Vector3(-5,0,Mathf.Sign(transform.position.z-ballPos.z)*4);
-        else target=ballPos+new Vector3(5,0,Mathf.Sign(transform.position.z-ballPos.z)*4);
-        if(number==1)target=new Vector3(home?-47:47,0,Mathf.Clamp(ballPos.z*.45f,-12,12));
-        else target+=new Vector3(home?-10:10,0,(number%3-1)*8);
-        target.y=1;
-        Vector3 delta=target-transform.position;delta.y=0;
-        if(delta.magnitude>.7f)
+        ClampPitch();
+    }
+    void MoveAI()
+    {
+        Vector3 ballPos = match.ball.position;
+        float attack = home ? 1f : -1f;
+        Vector3 target;
+        if (number == 1)
         {
-            transform.position+=delta.normalized*speed*.62f*Time.deltaTime;
-            transform.rotation=Quaternion.Slerp(transform.rotation,Quaternion.LookRotation(delta),8*Time.deltaTime);
+            float ownX = home ? -47.5f : 47.5f;
+            target = new Vector3(ownX, 1, Mathf.Clamp(ballPos.z * .42f, -10, 10));
+            if (Mathf.Abs(ballPos.x - ownX) < 12)
+                target = Vector3.Lerp(target, new Vector3(ownX + attack * 2, 1, ballPos.z), .45f);
         }
+        else if (match.IsNearestTeammate(this) || (!home && Mathf.Abs(ballPos.x) < 25))
+            target = ballPos + new Vector3(-attack * 1.8f, 0, Mathf.Sign(transform.position.z - ballPos.z) * 2.2f);
+        else
+        {
+            target = formationPosition;
+            target.x += Mathf.Clamp((ballPos.x - formationPosition.x) * .22f, -8, 8);
+            target.z += Mathf.Clamp((ballPos.z - formationPosition.z) * .28f, -7, 7);
+            if ((home && ballPos.x > 8) || (!home && ballPos.x < -8)) target.x += attack * 4;
+        }
+        target.y = 1;
+        Vector3 delta = target - transform.position; delta.y = 0;
+        if (delta.sqrMagnitude > .12f)
+        {
+            float pace = number == 1 ? 4.6f : speed * (Vector3.Distance(transform.position, ballPos) < 12 ? .9f : .68f);
+            transform.position += Vector3.ClampMagnitude(delta, pace * Time.deltaTime);
+            Face(delta);
+        }
+        ClampPitch();
+    }
+    void Face(Vector3 dir)
+    {
+        dir.y = 0;
+        if (dir.sqrMagnitude > .001f)
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 10 * Time.deltaTime);
+    }
+    void ClampPitch()
+    {
+        Vector3 p = transform.position;
+        p.x = Mathf.Clamp(p.x, -51, 51); p.y = 1; p.z = Mathf.Clamp(p.z, -33, 33);
+        transform.position = p;
     }
 }

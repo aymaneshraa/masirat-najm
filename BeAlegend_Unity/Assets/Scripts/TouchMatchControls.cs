@@ -1,27 +1,45 @@
 using UnityEngine;
+
 public class TouchMatchControls : MonoBehaviour
 {
     public MatchRuntime game;
+    int joystickFinger = -1;
+    GUIStyle buttonStyle, labelStyle;
+
     void OnGUI()
     {
-        if(!game)return;
-        float s=Mathf.Min(Screen.width,Screen.height);
-        var area=new Rect(22,Screen.height-s*.34f,s*.34f,s*.34f);
-        GUI.color=new Color(1,1,1,.22f);GUI.Box(area,"");
-        GUI.color=Color.white;
-        Vector2 v=Vector2.zero;
-        if(Input.touchCount>0)
+        if (!game) return;
+        float s = Mathf.Min(Screen.width, Screen.height);
+        float d = s * .35f;
+        Rect stick = new Rect(18, Screen.height - d - 18, d, d);
+        Rect shoot = new Rect(Screen.width - s * .205f, Screen.height - s * .24f, s * .17f, s * .17f);
+        Rect pass = new Rect(Screen.width - s * .36f, Screen.height - s * .18f, s * .12f, s * .12f);
+        Rect change = new Rect(Screen.width - s * .19f, Screen.height - s * .42f, s * .12f, s * .12f);
+        Rect run = new Rect(Screen.width - s * .36f, Screen.height - s * .34f, s * .12f, s * .12f);
+        if (buttonStyle == null)
         {
-            var t=Input.GetTouch(0);Vector2 p=new Vector2(t.position.x,Screen.height-t.position.y);
-            if(area.Contains(p)){Vector2 c=area.center;v=Vector2.ClampMagnitude((p-c)/(s*.13f),1);}
+            buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(s * .032f), fontStyle = FontStyle.Bold };
+            labelStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(s * .025f) };
         }
-        if(v.sqrMagnitude>.01f)
+        Vector2 move = Vector2.zero;
+        for (int i = 0; i < Input.touchCount; i++)
         {
-            var player=game.home[9];Vector3 d=new Vector3(v.x,0,-v.y);
-            player.position+=d*5.2f*Time.deltaTime;player.position=new Vector3(Mathf.Clamp(player.position.x,-51,51),1,Mathf.Clamp(player.position.z,-33,33));
-            if(d.sqrMagnitude>.01f)player.rotation=Quaternion.LookRotation(d);
+            Touch t = Input.GetTouch(i);
+            Vector2 pos = new Vector2(t.position.x, Screen.height - t.position.y);
+            if (t.phase == TouchPhase.Began && joystickFinger == -1 && stick.Contains(pos)) joystickFinger = t.fingerId;
+            if (t.fingerId == joystickFinger)
+            {
+                if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) joystickFinger = -1;
+                else move = Vector2.ClampMagnitude((pos - (Vector2)stick.center) / (s * .105f), 1);
+            }
         }
-        var kick=new Rect(Screen.width-s*.22f,Screen.height-s*.23f,s*.18f,s*.18f);
-        if(GUI.Button(kick,"SHOOT"))game.TryKick(game.home[9]);
+        game.SetMobileMove(move);
+        GUI.color = new Color(1, 1, 1, .22f); GUI.Box(stick, "");
+        GUI.color = Color.white;
+        GUI.Label(new Rect(stick.x, stick.yMax - 24, stick.width, 24), "MOVE", labelStyle);
+        if (GUI.Button(shoot, "SHOOT", buttonStyle)) game.Shoot();
+        if (GUI.Button(pass, "PASS", buttonStyle)) game.Pass();
+        if (GUI.Button(change, "SWITCH", buttonStyle)) game.SwitchPlayer();
+        game.SetSprint(GUI.RepeatButton(run, "RUN", buttonStyle));
     }
 }
