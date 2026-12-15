@@ -26,7 +26,7 @@
 ### خطوات Unity Editor
 1. افتح المشروع بإصدار Unity المذكور، وانتظر انتهاء استيراد GLB في Project.
 2. من القائمة `Be A Legend > Character Tools > Audit GLB Character` شغّل فحص الهيكل والحركات. الفحص يراجع مراجع العظام، العظام المفقودة أو المكررة، تطابق عدد العظام مع Bind Poses، وجود Root Bone، تطابق مسارات منحنيات الحركات مع Hierarchy، ووجود قنوات لليد والأصابع. كما يسجل منحنيات تغيير Scale الخاصة باليد والأصابع، ويصدر تحذيرًا عند خروج قيمها عن نطاق الفحص 0.85–1.15؛ الأداة لا تغيّر أي عظمة أو حركة تلقائيًا. النتيجة تظهر في Console كـ PASS أو PASS WITH WARNINGS أو FAIL.
-3. شغّل `Be A Legend > Character Tools > Build Player Prefab`. ينشئ Generic Avatar وAnimator Controller وPrefab في `Assets/Resources/Players/`.
+3. شغّل `Be A Legend > Character Tools > Build Player Prefab`. قبل الحفظ يفحص وجود اليدين وسلاسل الأصابع ومراجع العظام وBind Poses في كل Skinned Mesh، ثم يضمن أن Avatar النهائي من نوع Generic وليس Humanoid، وينشئ Animator Controller وPrefab في `Assets/Resources/Players/`.
 4. اضغط Play. سيستخدم Runtime Bootstrap الـPrefab تلقائيًا للفريقين، ويحتفظ بالـCapsule fallback فقط عند عدم وجود Prefab.
 
 ## حدود التحقق
@@ -35,3 +35,6 @@
 
 ### فحص تشوه اليد والأصابع
 ابدأ بنتيجة Audit قبل تغيير أي Scale للعظام. إذا ظهر FAIL في العظام أو Bind Poses أو مسارات الحركة، أصلح الاستيراد/الهيكل أولًا. إذا ظهر PASS وكانت العظام ومسارات الأصابع موجودة، لكن اليد ما زالت تتمدد بصريًا، فالمشكلة تحتاج معاينة Play Mode ومقارنة وضعية اليد مع الحركة الأصلية؛ لا تُعدّل أطوال الأصابع عشوائيًا ولا تحوّل هذا المصدر إلى Humanoid Retarget ما دام Generic playback يعمل على نفس الهيكل.
+
+
+**مهم بخصوص اليد والأصابع:** هذا المصدر يُشغّل على الـGeneric Rig الأصلي لأن مقاطع GLB مرتبطة مباشرة بمسارات عظامه. لا تستخدم HumanPose/Humanoid Retarget لهذه الحركات في هذا المسار؛ إعادة توزيع نسب الهيكل على Avatar مختلف قد تغيّر شكل الأصابع. أداة البناء ترفض Avatar من نوع Humanoid وتوقف إنشاء الـPrefab إذا فشل تحقق اليدين أو سلاسل الأصابع أو Bind Poses.
