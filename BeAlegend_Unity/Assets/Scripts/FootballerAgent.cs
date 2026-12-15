@@ -805,11 +805,9 @@ public class FootballerAgent : MonoBehaviour
             Vector3 shotDirection = goal - transform.position;
             shotDirection.y = 0f;
             if (shotDirection.sqrMagnitude < 0.01f) shotDirection = new Vector3(attack, 0f, 0f);
-            match.ball.velocity = Vector3.zero;
-            match.ball.angularVelocity = Vector3.zero;
-            match.ball.AddForce(shotDirection.normalized * (distanceToGoal < 14f ? 21f : 19f) +
-                Vector3.up * (distanceToGoal < 14f ? 2.7f : 3.1f), ForceMode.VelocityChange);
-            if (animationDriver != null) animationDriver.PlayAction("Shoot");
+            Vector3 shotImpulse = shotDirection.normalized * (distanceToGoal < 14f ? 21f : 19f) +
+                Vector3.up * (distanceToGoal < 14f ? 2.7f : 3.1f);
+            match.PlayBallContactAction(this, "Shoot", shotImpulse, true, false, 1.0f);
             nextAITouchTime = Time.time + 1.25f;
             return;
         }
@@ -821,11 +819,8 @@ public class FootballerAgent : MonoBehaviour
             passDirection.y = 0f;
             if (passDirection.sqrMagnitude > 0.01f)
             {
-                match.ball.velocity = Vector3.zero;
-                match.ball.angularVelocity = Vector3.zero;
-                match.ball.AddForce(passDirection.normalized * 11.8f + Vector3.up * 1.25f,
-                    ForceMode.VelocityChange);
-                if (animationDriver != null) animationDriver.PlayAction("Pass");
+                Vector3 passImpulse = passDirection.normalized * 11.8f + Vector3.up * 1.25f;
+                match.PlayBallContactAction(this, "Pass", passImpulse, false, false, 1.0f);
                 nextAITouchTime = Time.time + 1.1f;
                 return;
             }
@@ -837,10 +832,8 @@ public class FootballerAgent : MonoBehaviour
         // Under pressure with no safe teammate, move the ball into a central forward area.
         Vector3 fallbackAim = new Vector3(attack, 0f,
             Mathf.Clamp(-transform.position.z * 0.035f, -0.28f, 0.28f)).normalized;
-        match.ball.velocity = Vector3.zero;
-        match.ball.angularVelocity = Vector3.zero;
-        match.ball.AddForce(fallbackAim * 10.5f + Vector3.up * 1.1f, ForceMode.VelocityChange);
-        if (animationDriver != null) animationDriver.PlayAction("Pass");
+        Vector3 fallbackImpulse = fallbackAim * 10.5f + Vector3.up * 1.1f;
+        match.PlayBallContactAction(this, "Pass", fallbackImpulse, false, false, 1.0f);
         nextAITouchTime = Time.time + 1.15f;
     }
     float GetNearestOpponentDistance(Transform[] opponents, Vector3 position)
