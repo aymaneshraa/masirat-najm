@@ -1070,9 +1070,8 @@ public class FootballerAgent : MonoBehaviour
             Mathf.Abs(ballVelocity.z) < 0.55f;
         Vector3 clearance = new Vector3(home ? 1f : -1f,
             predictedCrossingY > 1.75f ? 0.32f : 0.16f, side * 0.42f).normalized;
-        Vector3 lateralTarget = new Vector3(transform.position.x, transform.position.y, predictedCrossingZ);
-        float localSaveSide = transform.InverseTransformPoint(lateralTarget).x;
-        string saveAction = centralSave ? "SaveCenter" : (localSaveSide < 0f ? "SaveLeft" : "SaveRight");
+        float towardViewRight = (predictedCrossingZ - transform.position.z) * (home ? -1f : 1f);
+        string saveAction = centralSave ? "SaveCenter" : (towardViewRight < 0f ? "SaveLeft" : "SaveRight");
 
         match.ball.velocity = Vector3.zero;
         match.ball.angularVelocity = Vector3.zero;
