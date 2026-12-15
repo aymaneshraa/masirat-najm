@@ -13,6 +13,7 @@ public class MatchRuntime : MonoBehaviour
     public bool IsShieldHeld => shieldHeld;
     public bool IsRestarting => restartDelay > 0f || matchEnded;
     public bool IsBallContactPending => pendingBallContactOwner != null;
+    const float MaximumFootContactDistance = 1.35f;
     public void SetShield(bool value) { shieldHeld = value; if (value) sprintHeld = false; }
     public bool IsControlled(FootballerAgent p) => p != null && home != null && controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
     Transform Controlled => home != null && controlledIndex >= 0 && controlledIndex < home.Length ? home[controlledIndex] : null;
@@ -278,7 +279,10 @@ public void Dribble()
             ? source.GetComponentInChildren<FootballerAnimationEventRelay>(true)
             : null;
 
-        if (source != null && animation != null && relay != null &&
+        bool footWithinContactWindow = relay != null && relay.HasContactFoot &&
+            Vector3.Distance(relay.ContactPoint, ball.position) <= MaximumFootContactDistance;
+
+        if (source != null && animation != null && footWithinContactWindow &&
             animation.TryPlayAction(action))
         {
             if (source.QueuePendingBallContact(impulse, shot, registerCareerStat, contactTimeout))
@@ -291,14 +295,21 @@ public void Dribble()
             }
         }
 
+        if (source != null && animation != null && relay != null && !footWithinContactWindow)
+            Debug.LogWarning("[Be A Legend] " + action + " used the immediate gameplay fallback because the right foot is outside the " +
+                MaximumFootContactDistance.ToString("F2") + "m contact window.", source);
+
         ApplyBallImpulse(impulse, shot, registerCareerStat);
     }
 
     public void ResolveAnimationBallContact(
         FootballerAgent source,
+        Vector3 contactPoint,
+        bool hasContactFoot,
         Vector3 impulse,
         bool shot,
-        bool registerCareerStat)
+        bool registerCareerStat,
+        bool timeoutFallback)
     {
         if (source == null || ball == null || restartDelay > 0f || matchEnded ||
             pendingBallContactOwner != source)
@@ -306,12 +317,33 @@ public void Dribble()
 
         // Release the single-owner lock before applying or rejecting the contact.
         pendingBallContactOwner = null;
-        float maximumDistance = shot ? 3.2f : 3.8f;
-        if (Vector3.Distance(source.transform.position, ball.position) > maximumDistance)
+
+        if (timeoutFallback)
         {
-            Debug.LogWarning("[Be A Legend] Animation contact was ignored because player " +
-                source.number + " moved too far from the ball before the contact frame.", source);
-            return;
+            float maximumDistance = shot ? 3.2f : 3.8f;
+            if (Vector3.Distance(source.transform.position, ball.position) > maximumDistance)
+            {
+                Debug.LogWarning("[Be A Legend] Safety fallback was ignored because player " +
+                    source.number + " moved too far from the ball.", source);
+                return;
+            }
+        }
+        else
+        {
+            if (!hasContactFoot)
+            {
+                Debug.LogWarning("[Be A Legend] Animation contact was ignored because the right-foot bone could not be resolved.", source);
+                return;
+            }
+
+            float footDistance = Vector3.Distance(contactPoint, ball.position);
+            if (footDistance > MaximumFootContactDistance)
+            {
+                Debug.LogWarning("[Be A Legend] Animation contact was ignored: right-foot-to-ball distance was " +
+                    footDistance.ToString("F2") + "m at the contact frame (limit " +
+                    MaximumFootContactDistance.ToString("F2") + "m).", source);
+                return;
+            }
         }
 
         ApplyBallImpulse(impulse, shot, registerCareerStat);
