@@ -17,7 +17,7 @@ public class MatchRuntime : MonoBehaviour
     public bool IsSprintHeld => !shieldHeld && sprintStamina > 0.5f && (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
     public bool IsShieldHeld => shieldHeld;
     public bool IsRestarting => restartDelay > 0f || matchEnded;
-    public bool IsBallContactPending => pendingBallContactOwner != null;
+    public bool IsBallContactPending => pendingBallContactOwner != null || goalkeeperBallHolder != null;
     const float MaximumFootContactDistance = 1.35f;
     public void SetShield(bool value) { shieldHeld = value; if (value) sprintHeld = false; }
     public bool IsControlled(FootballerAgent p) => p != null && home != null && controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
@@ -165,7 +165,8 @@ public void Dribble()
     {
         Transform player = Controlled;
         if (player == null || ball == null || restartDelay > 0f ||
-            pendingBallContactOwner != null || Time.time < nextDribbleTime) return;
+            pendingBallContactOwner != null || goalkeeperBallHolder != null ||
+            Time.time < nextDribbleTime) return;
         if (ball.position.y > 1.2f) return;
 
         Vector3 toBall = ball.position - player.position;
@@ -202,7 +203,8 @@ public void Dribble()
     {
         Transform tackler = Controlled;
         if (Time.time < nextTackleTime || tackler == null || ball == null ||
-            away == null || restartDelay > 0f || pendingBallContactOwner != null)
+            away == null || restartDelay > 0f || pendingBallContactOwner != null ||
+            goalkeeperBallHolder != null)
             return;
 
         Vector3 playerToBall = ball.position - tackler.position;
@@ -302,7 +304,7 @@ public void Dribble()
     void Kick(float power,float lift,bool shot)
     {
         Transform p = Controlled;
-        if (!p || !ball || restartDelay > 0f ||
+        if (!p || !ball || restartDelay > 0f || goalkeeperBallHolder != null ||
             Vector3.Distance(p.position, ball.position) > (shot ? 3.2f : 3.8f))
             return;
 
@@ -387,7 +389,8 @@ public void Dribble()
         bool registerCareerStat,
         float contactTimeout)
     {
-        if (ball == null || restartDelay > 0f || matchEnded || pendingBallContactOwner != null ||
+        if (ball == null || restartDelay > 0f || matchEnded ||
+            pendingBallContactOwner != null || goalkeeperBallHolder != null ||
             (source != null && source.IsWaitingForBallContact))
             return;
 
