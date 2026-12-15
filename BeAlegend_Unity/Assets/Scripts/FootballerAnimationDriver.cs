@@ -7,6 +7,9 @@ using System.Collections.Generic;
 public sealed class FootballerAnimationDriver : MonoBehaviour
 {
     Animator animator;
+    RuntimeAnimatorController cachedController;
+    static readonly HashSet<string> loggedMissingActions =
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     int speedHash, sprintHash, movingHash;
     bool hasSpeed, hasSprint, hasMoving;
     bool initialized;
@@ -38,7 +41,10 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
         initialized = false;
         actionTriggers.Clear();
         hasSpeed = hasSprint = hasMoving = false;
-        if (animator == null || animator.runtimeAnimatorController == null) return;
+        lastActionHash = 0;
+        lastActionTime = -10f;
+        cachedController = animator != null ? animator.runtimeAnimatorController : null;
+        if (animator == null || cachedController == null) return;
 
         foreach (AnimatorControllerParameter parameter in animator.parameters)
         {
@@ -82,8 +88,24 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
     {
         if (!IsAnimatorReady() || string.IsNullOrEmpty(action)) return;
 
+        string actionKey = action.Trim();
+        if (actionKey.Length == 0) return;
+
         int triggerHash;
-        if (!actionTriggers.TryGetValue(action, out triggerHash)) return;
+        if (!actionTriggers.TryGetValue(actionKey, out triggerHash))
+        {
+            // Gameplay events can request football-specific clips that are not in
+            // the current source GLB. Report each missing action once per session
+            // instead of silently hiding the missing asset or spamming every frame.
+            if (loggedMissingActions.Add(actionKey))
+            {
+                Debug.LogWarning(
+                    "[Be A Legend] No Animator trigger/clip is available for action '" +
+                    actionKey + "'. Gameplay logic remains active; no unrelated animation will be substituted.",
+                    this);
+            }
+            return;
+        }
 
         // Avoid restarting the same action every frame and clear competing requests.
         if (lastActionHash == triggerHash && Time.time - lastActionTime < 0.16f)
@@ -129,7 +151,13 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
 
     bool IsAnimatorReady()
     {
-        return initialized && animator != null && animator.isActiveAndEnabled &&
-            animator.runtimeAnimatorController != null;
+        if (animator == null || !animator.isActiveAndEnabled) return false;
+
+        // A prefab or runtime setup may assign/replace its controller after Awake.
+        // Rebuild the parameter cache only when the controller reference changes.
+        if (animator.runtimeAnimatorController != cachedController)
+            CacheAnimatorParameters();
+
+        return initialized && animator.runtimeAnimatorController != null;
     }
 }
