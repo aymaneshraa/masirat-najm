@@ -1024,6 +1024,40 @@ public static class BeALegendCharacterSetup
             return false;
         }
 
+        foreach (string actionName in GeneratedActionNames)
+        {
+            bool hasActionState = false;
+            AnimationClip expectedClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(
+                actionFolder + "/" + actionName + "_Generic.anim");
+            foreach (ChildAnimatorState childState in controllerStates)
+            {
+                if (childState.state != null && childState.state.name == actionName &&
+                    childState.state.motion == expectedClip && expectedClip != null)
+                {
+                    hasActionState = true;
+                    break;
+                }
+            }
+
+            bool hasActionTrigger = false;
+            foreach (AnimatorControllerParameter parameter in controller.parameters)
+            {
+                if (parameter.name == actionName + "Trigger" &&
+                    parameter.type == AnimatorControllerParameterType.Trigger)
+                {
+                    hasActionTrigger = true;
+                    break;
+                }
+            }
+
+            if (!hasActionState || !hasActionTrigger)
+            {
+                problem = "Animator Controller is missing the generated state, matching clip, or trigger for action: " +
+                    actionName;
+                return false;
+            }
+        }
+
         if (prefab == null)
         {
             problem = "Player Prefab is missing: " + prefabPath;
