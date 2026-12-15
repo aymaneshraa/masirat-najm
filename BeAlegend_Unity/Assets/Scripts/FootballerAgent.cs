@@ -139,9 +139,18 @@ public class FootballerAgent : MonoBehaviour
             if (Mathf.Abs(ballPos.x - ownX) < 10f)
                 target.x += attack * .35f;
         }
+        else if (IsOpponentInPossession(ballPos))
+        {
+            // Only the closest defender presses; teammates protect the central lane
+            // and goal-side space instead of chasing the same ball carrier.
+            if (match.IsNearestTeammate(this))
+                target = GetPressingTarget(ballPos, attack);
+            else
+                target = GetDefensiveCoverTarget(ballPos, attack);
+        }
         else if (match.IsNearestTeammate(this))
         {
-            // The closest outfield player closes down the ball carrier directly.
+            // Loose balls are contested by the closest outfield player.
             target = ballPos + new Vector3(-attack * 1.05f, 0f, Mathf.Sign(transform.position.z - ballPos.z) * 0.8f);
         }
         else
@@ -198,6 +207,111 @@ public class FootballerAgent : MonoBehaviour
         if (number == 1) TryGoalkeeperSave();
         else TryAIPlayBall();
     }
+    bool IsOpponentInPossession(Vector3 ballPos)
+    {
+        Transform[] opponents = home ? match.away : match.home;
+        if (opponents == null) return false;
+        float nearestOpponent = float.MaxValue;
+        foreach (Transform opponent in opponents)
+        {
+            if (opponent == null) continue;
+            Vector3 offset = opponent.position - ballPos;
+            offset.y = 0f;
+            nearestOpponent = Mathf.Min(nearestOpponent, offset.magnitude);
+        }
+
+        Transform[] teammates = home ? match.home : match.away;
+        float nearestTeammate = GetNearestTeamBallDistance(teammates, ballPos);
+        // Require a nearby opponent to be clearly closer than our team; this avoids
+        // treating a free or bouncing ball as settled opposition possession.
+        return nearestOpponent < 2.0f && nearestOpponent + 0.65f < nearestTeammate &&
+            match.ball.position.y < 2.1f;
+    }
+
+    Vector3 GetPressingTarget(Vector3 ballPos, float attack)
+    {
+        Transform[] opponents = home ? match.away : match.home;
+        Transform carrier = null;
+        float nearest = float.MaxValue;
+        if (opponents != null)
+        {
+            foreach (Transform opponent in opponents)
+            {
+                if (opponent == null) continue;
+                Vector3 offset = opponent.position - ballPos;
+                offset.y = 0f;
+                float distance = offset.magnitude;
+                if (distance < nearest)
+                {
+                    nearest = distance;
+                    carrier = opponent;
+                }
+            }
+        }
+
+        if (carrier == null) return ballPos;
+        Vector3 toCarrier = carrier.position - transform.position;
+        toCarrier.y = 0f;
+        Vector3 goalSide = new Vector3(-attack, 0f, 0f);
+        Vector3 target = carrier.position + goalSide * 1.35f;
+        target.z += Mathf.Clamp(transform.position.z - carrier.position.z, -0.65f, 0.65f);
+        return target;
+    }
+
+    Vector3 GetDefensiveCoverTarget(Vector3 ballPos, float attack)
+    {
+        Transform[] opponents = home ? match.away : match.home;
+        Transform[] teammates = home ? match.home : match.away;
+        Transform markedOpponent = null;
+        float bestScore = float.MaxValue;
+
+        if (opponents != null)
+        {
+            foreach (Transform opponent in opponents)
+            {
+                if (opponent == null) continue;
+                FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
+                if (opponentAgent != null && opponentAgent.number == 1) continue;
+
+                // Prioritize opponents who are advanced and near our defensive lane.
+                float opponentProgress = (opponent.position.x * -attack);
+                float laneDistance = Mathf.Abs(opponent.position.z - formationPosition.z);
+                float distanceToBall = Vector3.Distance(opponent.position, ballPos);
+                float score = Vector3.Distance(transform.position, opponent.position) +
+                    laneDistance * 0.38f - Mathf.Clamp(opponentProgress, -10f, 35f) * 0.12f +
+                    Mathf.Clamp(distanceToBall - 4f, 0f, 18f) * 0.12f;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    markedOpponent = opponent;
+                }
+            }
+        }
+
+        Vector3 target = formationPosition;
+        if (markedOpponent != null)
+        {
+            // Stay between the marked attacker and our goal, leaving a small buffer
+            // rather than standing directly on top of the opponent.
+            target = markedOpponent.position + new Vector3(-attack * 2.4f, 0f,
+                Mathf.Clamp(transform.position.z - markedOpponent.position.z, -1.1f, 1.1f));
+        }
+        else
+        {
+            target = Vector3.Lerp(formationPosition, ballPos, 0.22f);
+            target.x -= attack * 2.0f;
+        }
+
+        // Keep cover players goal-side of the ball and spread them across the pitch.
+        float goalSideLimit = ballPos.x - attack * 1.8f;
+        if ((target.x - goalSideLimit) * attack > 0f)
+            target.x = goalSideLimit;
+        target.x = Mathf.Clamp(target.x, -48f, 48f);
+        target.z = Mathf.Clamp(target.z, -28f, 28f);
+        target.y = 0.9f;
+        return target;
+    }
+
     Vector3 GetOffBallSupportPosition(Vector3 ballPos, float attack)
     {
         Transform[] teammates = home ? match.home : match.away;
