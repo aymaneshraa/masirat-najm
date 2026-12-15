@@ -199,8 +199,13 @@ public class FootballerAgent : MonoBehaviour
             Vector3.Distance(transform.position, ballPosition) > 3.0f)
             return;
 
-        bool centralSave = Mathf.Abs(ballPosition.z) < 0.45f;
-        float side = centralSave ? (Random.value < 0.5f ? -1f : 1f) : -Mathf.Sign(ballPosition.z);
+        // Estimate where the shot will cross the goalkeeper line, including lateral curve.
+        float timeToGoal = Mathf.Clamp(Mathf.Abs((ownX - ballPosition.x) / ballVelocity.x), 0f, 0.65f);
+        float predictedCrossingZ = ballPosition.z + ballVelocity.z * timeToGoal;
+        bool centralSave = Mathf.Abs(predictedCrossingZ) < 0.45f;
+        float side = centralSave
+            ? (Random.value < 0.5f ? -1f : 1f)
+            : Mathf.Sign(predictedCrossingZ);
         Vector3 clearance = new Vector3(home ? 1f : -1f, 0.24f, side * 0.42f).normalized;
         match.ball.velocity = Vector3.zero;
         match.ball.angularVelocity = Vector3.zero;
