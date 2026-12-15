@@ -1399,12 +1399,14 @@ public static class BeALegendCharacterSetup
                 throw new System.InvalidOperationException("The staged Animator Controller could not be created.");
 
             animator.runtimeAnimatorController = controller;
-            GameObject stagedPrefab = PrefabUtility.SaveAsPrefabAsset(instance, StagingOutputPath);
+            bool prefabSavedSuccessfully;
+            GameObject stagedPrefab = PrefabUtility.SaveAsPrefabAsset(
+                instance, StagingOutputPath, out prefabSavedSuccessfully);
             Object.DestroyImmediate(instance);
             instance = null;
 
-            if (stagedPrefab == null)
-                throw new System.InvalidOperationException("Unity did not create the staged Player Prefab.");
+            if (!prefabSavedSuccessfully || stagedPrefab == null)
+                throw new System.InvalidOperationException("Unity did not confirm creation of the staged Player Prefab.");
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
