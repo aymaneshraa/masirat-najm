@@ -8,6 +8,7 @@ public class MatchRuntime : MonoBehaviour
     public int homeScore, awayScore; public float matchLengthMinutes = 90f;
     FootballerAgent pendingBallContactOwner;
     FootballerAgent goalkeeperBallHolder;
+    bool goalkeeperBallHoldActive;
     float goalkeeperBallHoldUntil;
     bool ballWasKinematicBeforeGoalkeeperHold;
     bool ballDetectCollisionsBeforeGoalkeeperHold;
@@ -17,7 +18,7 @@ public class MatchRuntime : MonoBehaviour
     public bool IsSprintHeld => !shieldHeld && sprintStamina > 0.5f && (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
     public bool IsShieldHeld => shieldHeld;
     public bool IsRestarting => restartDelay > 0f || matchEnded;
-    public bool IsBallContactPending => pendingBallContactOwner != null || goalkeeperBallHolder != null;
+    public bool IsBallContactPending => pendingBallContactOwner != null || goalkeeperBallHoldActive;
     const float MaximumFootContactDistance = 1.35f;
     public void SetShield(bool value) { shieldHeld = value; if (value) sprintHeld = false; }
     public bool IsControlled(FootballerAgent p) => p != null && home != null && controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
@@ -44,10 +45,11 @@ public class MatchRuntime : MonoBehaviour
 
     void LateUpdate()
     {
-        if (goalkeeperBallHolder == null || ball == null)
+        if (!goalkeeperBallHoldActive || ball == null)
             return;
 
-        if (IsRestarting || !goalkeeperBallHolder.isActiveAndEnabled)
+        if (IsRestarting || goalkeeperBallHolder == null ||
+            !goalkeeperBallHolder.isActiveAndEnabled)
         {
             CancelGoalkeeperBallHold(false);
             return;
@@ -60,13 +62,13 @@ public class MatchRuntime : MonoBehaviour
 
     public bool IsGoalkeeperBallHeldBy(FootballerAgent keeper)
     {
-        return keeper != null && goalkeeperBallHolder == keeper;
+        return goalkeeperBallHoldActive && keeper != null && goalkeeperBallHolder == keeper;
     }
 
     public bool TryBeginGoalkeeperBallHold(FootballerAgent keeper, float holdDuration)
     {
-        if (keeper == null || ball == null || IsRestarting ||
-            pendingBallContactOwner != null || goalkeeperBallHolder != null ||
+        if (keeper == null || keeper.number != 1 || ball == null || IsRestarting ||
+            pendingBallContactOwner != null || goalkeeperBallHoldActive ||
             holdDuration <= 0f)
             return false;
 
@@ -86,6 +88,7 @@ public class MatchRuntime : MonoBehaviour
         ball.isKinematic = true;
 
         goalkeeperBallHolder = keeper;
+        goalkeeperBallHoldActive = true;
         goalkeeperBallHoldUntil = Time.time + Mathf.Clamp(holdDuration, 0.35f, 1.6f);
         UpdateGoalkeeperBallHoldPose();
         return true;
@@ -119,7 +122,7 @@ public class MatchRuntime : MonoBehaviour
     void ReleaseGoalkeeperBallHold()
     {
         FootballerAgent keeper = goalkeeperBallHolder;
-        if (keeper == null || ball == null)
+        if (!goalkeeperBallHoldActive || keeper == null || ball == null)
         {
             CancelGoalkeeperBallHold(false);
             return;
@@ -132,6 +135,7 @@ public class MatchRuntime : MonoBehaviour
                 : -Mathf.Sign(keeper.transform.position.z) * 0.55f).normalized;
 
         goalkeeperBallHolder = null;
+        goalkeeperBallHoldActive = false;
         goalkeeperBallHoldUntil = 0f;
         RestoreGoalkeeperHeldBall();
         ball.AddForce(releaseDirection * 7.8f, ForceMode.VelocityChange);
@@ -139,14 +143,15 @@ public class MatchRuntime : MonoBehaviour
 
     void CancelGoalkeeperBallHold(bool releaseBall)
     {
-        if (goalkeeperBallHolder == null)
+        if (!goalkeeperBallHoldActive)
             return;
 
         FootballerAgent keeper = goalkeeperBallHolder;
-        if (ball != null)
+        if (ball != null && keeper != null)
             UpdateGoalkeeperBallHoldPose();
 
         goalkeeperBallHolder = null;
+        goalkeeperBallHoldActive = false;
         goalkeeperBallHoldUntil = 0f;
         RestoreGoalkeeperHeldBall();
 
