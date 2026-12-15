@@ -56,7 +56,11 @@ public class MatchRuntime : MonoBehaviour
     void Kick(float power,float lift,bool shot)
     {
         Transform p=Controlled;if(!p||!ball||restartDelay>0f||Vector3.Distance(p.position,ball.position)>(shot?3.2f:3.8f))return;
-        Vector3 aim=shot?(new Vector3(52.5f,0f,0f)-p.position).normalized:PassDirection(p);if(aim.sqrMagnitude<.1f)aim=p.forward;
+        FootballerAgent actor = p.GetComponent<FootballerAgent>();
+        float attackDirection = actor != null && !actor.home ? -1f : 1f;
+        Vector3 targetGoal = new Vector3(attackDirection * 52.5f, 0f, 0f);
+        Vector3 aim = shot ? (targetGoal - p.position).normalized : PassDirection(p);
+        if (aim.sqrMagnitude < .1f) aim = p.forward;
         ball.velocity=Vector3.zero;ball.AddForce(aim.normalized*power+Vector3.up*lift,ForceMode.VelocityChange);
     }
     Vector3 PassDirection(Transform p)
@@ -67,7 +71,10 @@ public class MatchRuntime : MonoBehaviour
         Transform best = null;
         float bestScore = float.MaxValue;
 
-        foreach (Transform mate in home)
+        Transform[] teammates = passer != null && !passer.home ? away : home;
+        Transform[] opponents = passer != null && !passer.home ? home : away;
+        if (teammates == null) return new Vector3(attack, 0f, 0f);
+        foreach (Transform mate in teammates)
         {
             if (mate == null || mate == p) continue;
             FootballerAgent agent = mate.GetComponent<FootballerAgent>();
@@ -80,9 +87,9 @@ public class MatchRuntime : MonoBehaviour
             float forwardPenalty = forwardProgress < -1f ? 14f + Mathf.Abs(forwardProgress) : Mathf.Max(0f, 2f - forwardProgress) * 2f;
 
             float pressure = 0f;
-            if (away != null)
+            if (opponents != null)
             {
-                foreach (Transform opponent in away)
+                foreach (Transform opponent in opponents)
                 {
                     if (opponent == null) continue;
                     float opponentDistance = Vector3.Distance(opponent.position, mate.position);
