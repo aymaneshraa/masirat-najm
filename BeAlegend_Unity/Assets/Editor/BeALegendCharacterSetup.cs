@@ -783,12 +783,8 @@ public static class BeALegendCharacterSetup
         if (!EnsureFolder(OutputFolder, "GeneratedActions"))
             return false;
 
-        if (!EnsureFolder(OutputFolder, "__BuildStaging"))
-            return false;
-
-        if (!EnsureFolder(BuildStagingFolder, "GeneratedActions"))
-            return false;
-
+        // Do not create staging before interrupted-build recovery. Recovery uses
+        // staged-file existence to distinguish old final assets from new installs.
         return true;
     }
 
