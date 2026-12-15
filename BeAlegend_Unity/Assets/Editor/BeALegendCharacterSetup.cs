@@ -21,12 +21,15 @@ public static class BeALegendCharacterSetup
             Debug.LogWarning("[Be A Legend] Automatic locomotion controller skipped. Required idle, walk and run/jog clips were not all found. Use Audit GLB Character to inspect clip names.");
             return null;
         }
+
         if (AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath) != null)
             AssetDatabase.DeleteAsset(ControllerPath);
+
         AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
         controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
         controller.AddParameter("Sprint", AnimatorControllerParameterType.Bool);
         controller.AddParameter("Moving", AnimatorControllerParameterType.Bool);
+
         AnimatorStateMachine machine = controller.layers[0].stateMachine;
         BlendTree blend = new BlendTree();
         blend.name = "Locomotion";
@@ -37,9 +40,11 @@ public static class BeALegendCharacterSetup
         blend.AddChild(idle, 0f);
         blend.AddChild(walk, .45f);
         blend.AddChild(run, 1f);
+
         AnimatorState locomotion = machine.AddState("Locomotion");
         locomotion.motion = blend;
         machine.defaultState = locomotion;
+
         AddActionState(machine, locomotion, assets, controller, "Shoot", "shoot", "kick");
         AddActionState(machine, locomotion, assets, controller, "Pass", "pass", "short pass");
         AddActionState(machine, locomotion, assets, controller, "Tackle", "tackle", "slide");
@@ -50,42 +55,70 @@ public static class BeALegendCharacterSetup
         AddActionState(machine, locomotion, assets, controller, "SaveCenter", "save center", "central save", "block");
         AddActionState(machine, locomotion, assets, controller, "Catch", "catch", "claim", "hold ball");
         AddActionState(machine, locomotion, assets, controller, "Header", "header", "heading", "head");
+
+        // These three triggers are required by FootballerAgent's duel recovery logic.
+        AddActionState(machine, locomotion, assets, controller, "Stumble",
+            "stumble", "stagger", "trip");
+        AddActionState(machine, locomotion, assets, controller, "Fall",
+            "fall", "knockdown", "knock down");
+        AddActionState(machine, locomotion, assets, controller, "GetUp",
+            "get up", "getup", "stand up", "recover");
+
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();
         Debug.Log("[Be A Legend] Locomotion controller created: " + idle.name + ", " + walk.name + ", " + run.name);
         return controller;
     }
 
-    private static void AddActionState(AnimatorStateMachine machine, AnimatorState locomotion, Object[] assets, AnimatorController controller, string action, params string[] keywords)
+    private static void AddActionState(AnimatorStateMachine machine, AnimatorState locomotion,
+        Object[] assets, AnimatorController controller, string action, params string[] keywords)
     {
         AnimationClip clip = FindClip(assets, keywords);
-        if (clip == null) return;
+        if (clip == null)
+        {
+            if (action == "Stumble" || action == "Fall" || action == "GetUp")
+                Debug.LogWarning("[Be A Legend] Required recovery clip not matched for " + action +
+                    ". Run Audit GLB Character and map the exact imported clip name.");
+            return;
+        }
+
         string parameter = action + "Trigger";
         controller.AddParameter(parameter, AnimatorControllerParameterType.Trigger);
+
         AnimatorState state = machine.AddState(action);
         state.motion = clip;
+
         AnimatorStateTransition enter = machine.AddAnyStateTransition(state);
         enter.hasExitTime = false;
         enter.duration = .08f;
         enter.AddCondition(AnimatorConditionMode.If, 0f, parameter);
+
         AnimatorStateTransition exit = state.AddTransition(locomotion);
         exit.hasExitTime = true;
         exit.exitTime = .92f;
         exit.duration = .12f;
+
         Debug.Log("[Be A Legend] Action animation added: " + action + " -> " + clip.name);
     }
+
     private static AnimationClip FindClip(Object[] assets, params string[] keywords)
     {
         foreach (Object asset in assets)
         {
             AnimationClip clip = asset as AnimationClip;
             if (clip == null || clip.name.StartsWith("__preview__")) continue;
+
             string clipName = clip.name.ToLowerInvariant();
             foreach (string keyword in keywords)
-                if (clipName.Contains(keyword)) return clip;
+            {
+                if (!string.IsNullOrEmpty(keyword) &&
+                    clipName.Contains(keyword.ToLowerInvariant()))
+                    return clip;
+            }
         }
         return null;
     }
+
     [MenuItem("Be A Legend/Character Tools/Build Player Prefab")]
     public static void BuildPlayerPrefab()
     {
@@ -129,8 +162,7 @@ public static class BeALegendCharacterSetup
             return;
         }
 
-        // Player movement is driven by FootballerAgent; prevent animation root motion
-        // from fighting the gameplay controller or freezing off-screen players.
+        // Gameplay movement owns the transform; animation must not move the player root.
         animator.applyRootMotion = false;
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         animator.updateMode = AnimatorUpdateMode.Normal;
@@ -138,10 +170,12 @@ public static class BeALegendCharacterSetup
         Directory.CreateDirectory(OutputFolder);
         AnimatorController controller = BuildLocomotionController();
         if (controller != null) animator.runtimeAnimatorController = controller;
+
         PrefabUtility.SaveAsPrefabAsset(instance, OutputPath);
         Object.DestroyImmediate(instance);
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("[Be A Legend] Player prefab created at " + OutputPath + ". Runtime bootstrap will use it automatically; otherwise it safely falls back to capsules.");
+        Debug.Log("[Be A Legend] Player prefab created at " + OutputPath +
+            ". Runtime bootstrap will use it automatically; otherwise it safely falls back to capsules.");
     }
 }
