@@ -174,6 +174,8 @@ public static class BeALegendGlbAudit
         int totalTransformBindings = 0;
         int missingBindingPaths = 0;
         int handFingerBindings = 0;
+        int handFingerScaleTracks = 0;
+        int suspiciousHandFingerScaleTracks = 0;
 
         foreach (Object asset in imported)
         {
@@ -203,8 +205,37 @@ public static class BeALegendGlbAudit
                 if (resolved == null)
                     missingPaths.Add(binding.path);
 
-                if (IsHandOrFingerName(binding.path) || IsHandOrFingerName(binding.propertyName))
+                bool isHandFingerBinding = IsHandOrFingerName(binding.path) ||
+                    IsHandOrFingerName(binding.propertyName);
+                if (isHandFingerBinding)
                     handFingerBindings++;
+
+                if (isHandFingerBinding &&
+                    binding.propertyName.StartsWith("m_LocalScale.", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    AnimationCurve scaleCurve = AnimationUtility.GetEditorCurve(clip, binding);
+                    if (scaleCurve != null && scaleCurve.length > 0)
+                    {
+                        handFingerScaleTracks++;
+                        float minScale;
+                        float maxScale;
+                        GetCurveRange(scaleCurve, out minScale, out maxScale);
+
+                        report.AppendLine("  Hand/finger scale: " + binding.path +
+                                          " | " + binding.propertyName +
+                                          " | range=" + minScale.ToString("F3") +
+                                          " .. " + maxScale.ToString("F3"));
+
+                        // Large scale changes on finger/hand bones are a common source
+                        // of visible stretching. Report only; never rewrite source clips.
+                        if (minScale < 0.85f || maxScale > 1.15f || minScale < 0f)
+                        {
+                            suspiciousHandFingerScaleTracks++;
+                            warnings++;
+                            report.AppendLine("  WARNING: Hand/finger scale curve leaves the safe inspection band (0.85..1.15). Review this clip on the original Generic rig before retargeting.");
+                        }
+                    }
+                }
             }
 
             report.AppendLine("Clip: " + clip.name +
@@ -225,6 +256,8 @@ public static class BeALegendGlbAudit
         report.AppendLine("Animation clips: " + clipCount);
         report.AppendLine("Transform curve bindings: " + totalTransformBindings);
         report.AppendLine("Hand/finger curve bindings: " + handFingerBindings);
+        report.AppendLine("Hand/finger scale tracks: " + handFingerScaleTracks);
+        report.AppendLine("Suspicious hand/finger scale tracks: " + suspiciousHandFingerScaleTracks);
         report.AppendLine("Unresolved animation paths: " + missingBindingPaths);
 
         if (clipCount == 0)
@@ -255,6 +288,34 @@ public static class BeALegendGlbAudit
             Debug.LogWarning(report.ToString(), model);
         else
             Debug.Log(report.ToString(), model);
+    }
+
+    private static void GetCurveRange(AnimationCurve curve, out float min, out float max)
+    {
+        min = float.PositiveInfinity;
+        max = float.NegativeInfinity;
+        Keyframe[] keys = curve.keys;
+
+        for (int i = 0; i < keys.Length; i++)
+        {
+            float value = curve.Evaluate(keys[i].time);
+            min = Mathf.Min(min, value);
+            max = Mathf.Max(max, value);
+
+            if (i + 1 < keys.Length)
+            {
+                float midpoint = (keys[i].time + keys[i + 1].time) * 0.5f;
+                float middleValue = curve.Evaluate(midpoint);
+                min = Mathf.Min(min, middleValue);
+                max = Mathf.Max(max, middleValue);
+            }
+        }
+
+        if (keys.Length == 0)
+        {
+            min = 1f;
+            max = 1f;
+        }
     }
 
     private static bool IsHandOrFingerName(string value)
