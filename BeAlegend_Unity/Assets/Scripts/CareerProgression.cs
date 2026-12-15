@@ -4,7 +4,7 @@ using System;
 [Serializable]
 public class CareerSaveData
 {
-    public int level = 1, experience, appearances, wins, draws, losses, goals, coins;
+    public int level = 1, experience, appearances, wins, draws, losses, goals, coins, shots, passes, successfulTackles;
 }
 
 public static class CareerProgression
@@ -23,6 +23,18 @@ public static class CareerProgression
     public static void RegisterGoal()
     {
         Load(); data.goals++; data.experience += 35; data.coins += 10; RecalculateLevel(); Save();
+    }
+    public static void RegisterShot()
+    {
+        Load(); data.shots++; Save();
+    }
+    public static void RegisterPass()
+    {
+        Load(); data.passes++; Save();
+    }
+    public static void RegisterSuccessfulTackle()
+    {
+        Load(); data.successfulTackles++; data.experience += 5; RecalculateLevel(); Save();
     }
     public static void RegisterMatch(int homeGoals, int awayGoals)
     {
