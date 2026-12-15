@@ -123,6 +123,12 @@ public static class BeALegendCharacterSetup
             return;
         }
 
+        // Player movement is driven by FootballerAgent; prevent animation root motion
+        // from fighting the gameplay controller or freezing off-screen players.
+        animator.applyRootMotion = false;
+        animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        animator.updateMode = AnimatorUpdateMode.Normal;
+
         Directory.CreateDirectory(OutputFolder);
         AnimatorController controller = BuildLocomotionController();
         if (controller != null) animator.runtimeAnimatorController = controller;
