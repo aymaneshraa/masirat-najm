@@ -478,6 +478,90 @@ public class FootballerAgent : MonoBehaviour
         return true;
     }
 
+    public bool TryBeginSlideTackle(
+        Vector3 direction,
+        float distance,
+        float duration,
+        float recoveryDuration)
+    {
+        if (match == null || match.IsRestarting || slideTackleActive ||
+            IsBalanceRecovering() || pendingBallContact ||
+            direction.sqrMagnitude < 0.001f)
+            return false;
+
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.001f)
+            return false;
+        direction.Normalize();
+
+        // Start only when the actual tackle action is available. MatchRuntime
+        // retains its compatibility path when a prefab has no valid trigger.
+        if (animationDriver == null || !animationDriver.TryPlayAction("Tackle"))
+            return false;
+
+        slideTackleStartPosition = transform.position;
+        slideTackleDirection = direction;
+        slideTackleStartTime = Time.time;
+        slideTackleDuration = Mathf.Clamp(duration, 0.35f, 1.0f);
+        slideTackleDistance = Mathf.Clamp(distance, 0.35f, 2.0f);
+        slideTackleRecoveryDuration = Mathf.Clamp(recoveryDuration, 0.05f, 0.9f);
+        slideTackleRecoveryUntil = 0f;
+        planarMoveVelocity = Vector3.zero;
+        slideTackleActive = true;
+        Face(slideTackleDirection);
+        animationDriver.SetLocomotion(0f, false);
+        return true;
+    }
+
+    void UpdateSlideTackle()
+    {
+        if (!slideTackleActive)
+            return;
+
+        float elapsed = Time.time - slideTackleStartTime;
+        float normalizedTime = Mathf.Clamp01(elapsed / Mathf.Max(slideTackleDuration, 0.01f));
+        // Smooth acceleration and deceleration keep the slide grounded and avoid
+        // a sudden teleport at either end of the movement.
+        float easedTime = normalizedTime * normalizedTime * (3f - 2f * normalizedTime);
+        transform.position = slideTackleStartPosition +
+            slideTackleDirection * (slideTackleDistance * easedTime);
+        Face(slideTackleDirection);
+        ClampPitch();
+
+        if (normalizedTime < 1f)
+            return;
+
+        slideTackleActive = false;
+        planarMoveVelocity = Vector3.zero;
+        slideTackleRecoveryUntil = Time.time + slideTackleRecoveryDuration;
+        if (animationDriver != null)
+            animationDriver.SetLocomotion(0f, false);
+    }
+
+    public void ApplyDuelContact(Vector3 direction, float severity)
+    {
+        if (match == null || match.IsRestarting)
+            return;
+
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.001f)
+            direction = transform.forward;
+        direction.Normalize();
+
+        float strength = Mathf.Clamp01(severity);
+        // Small physical displacement plus decaying movement velocity gives
+        // the duel visible weight without launching players or breaking pitch bounds.
+        transform.position += direction * (0.16f + 0.24f * strength);
+        planarMoveVelocity = direction * (0.65f + 1.1f * strength);
+        balanceRecoveryUntil = Time.time + Mathf.Lerp(0.18f, 0.62f, strength);
+        recoveryAnimationPending = true;
+        getUpUntil = 0f;
+
+        if (animationDriver != null)
+            animationDriver.TryPlayAction(strength >= 0.58f ? "Fall" : "Stumble");
+        ClampPitch();
+    }
+
     void TryAIDefensiveChallenge()
     {
         if (match.IsBallContactPending || Time.time < nextAITouchTime ||
