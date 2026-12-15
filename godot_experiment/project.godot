@@ -1,0 +1,11 @@
+; Godot 4.x standalone migration test for Masirat Najm
+config_version=5
+
+[application]
+config/name="Masirat Najm - Godot Experiment"
+run/main_scene="res://main.tscn"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.035, 0.055, 0.08, 1)
