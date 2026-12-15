@@ -44,6 +44,8 @@ public static class BeALegendCharacterSetup
         AddActionState(machine, locomotion, assets, controller, "Pass", "pass", "short pass");
         AddActionState(machine, locomotion, assets, controller, "Tackle", "tackle", "slide");
         AddActionState(machine, locomotion, assets, controller, "Dribble", "dribble", "skill");
+        AddActionState(machine, locomotion, assets, controller, "Save", "save", "dive", "goalkeeper");
+        AddActionState(machine, locomotion, assets, controller, "Catch", "catch", "claim", "hold ball");
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();
         Debug.Log("[Be A Legend] Locomotion controller created: " + idle.name + ", " + walk.name + ", " + run.name);
