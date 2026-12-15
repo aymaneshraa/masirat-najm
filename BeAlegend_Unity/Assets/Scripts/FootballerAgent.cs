@@ -199,12 +199,14 @@ public class FootballerAgent : MonoBehaviour
             Vector3.Distance(transform.position, ballPosition) > 3.0f)
             return;
 
-        float side = Mathf.Abs(ballPosition.z) < 0.45f ? (Random.value < 0.5f ? -1f : 1f) : -Mathf.Sign(ballPosition.z);
+        bool centralSave = Mathf.Abs(ballPosition.z) < 0.45f;
+        float side = centralSave ? (Random.value < 0.5f ? -1f : 1f) : -Mathf.Sign(ballPosition.z);
         Vector3 clearance = new Vector3(home ? 1f : -1f, 0.24f, side * 0.42f).normalized;
         match.ball.velocity = Vector3.zero;
         match.ball.angularVelocity = Vector3.zero;
         match.ball.AddForce(clearance * 9.5f, ForceMode.VelocityChange);
-        if (animationDriver != null) animationDriver.PlayAction("Save");
+        if (animationDriver != null)
+            animationDriver.PlayAction(centralSave ? "SaveCenter" : (side < 0f ? "SaveLeft" : "SaveRight"));
         nextAITouchTime = Time.time + 1.0f;
     }
     Transform FindAdvancedTeammate(float attack)
