@@ -5,7 +5,7 @@ using System.Collections.Generic;
 public class MatchRuntime : MonoBehaviour
 {
     public Rigidbody ball; public Transform[] home,away; public Text scoreText;
-    public int homeScore,awayScore; float elapsed; bool kickoff=true;
+    public int homeScore,awayScore; float elapsed;
     public void Initialize(GameObject ballObject,List<Transform> h,List<Transform> a)
     {
         ball=ballObject.GetComponent<Rigidbody>();home=h.ToArray();away=a.ToArray();
@@ -30,16 +30,3 @@ public class MatchRuntime : MonoBehaviour
         ball.velocity=Vector3.zero;ball.angularVelocity=Vector3.zero;ball.position=Vector3.zero;
     }
 }
-public class GoalTrigger : MonoBehaviour
-{
-    public bool homeGoal;
-    void OnTriggerEnter(Collider other)
-    {
-        if(other.GetComponent<BallMarker>()!=null)
-        {
-            var match=FindObjectOfType<MatchRuntime>();
-            if(match)match.Goal(!homeGoal);
-        }
-    }
-}
-public class BallMarker : MonoBehaviour {}
