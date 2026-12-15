@@ -164,6 +164,25 @@ public class FootballerAgent : MonoBehaviour
         else if (playerProgress < ballProgress - 4f)
             target.x += attack * 1.8f;
 
+        // When our team has the closest player to the ball, create forward passing options.
+        // Use the formation lane to stagger runs instead of sending everyone straight ahead.
+        Transform[] opponents = home ? match.away : match.home;
+        float ownNearestDistance = GetNearestTeamBallDistance(teammates, ballPos);
+        float opponentNearestDistance = GetNearestTeamBallDistance(opponents, ballPos);
+        bool teamHasBall = ownNearestDistance <= opponentNearestDistance + 0.75f;
+        if (teamHasBall && number != 1)
+        {
+            float runAmount = Mathf.Clamp((ballProgress - playerProgress) * 0.16f + 2.2f, 1.4f, 4.2f);
+            target.x += attack * runAmount;
+
+            // Wide players keep their channel; central players make a narrower diagonal run.
+            float laneSign = Mathf.Sign(formationPosition.z == 0f
+                ? (number % 2 == 0 ? 1f : -1f)
+                : formationPosition.z);
+            float laneWidth = Mathf.Abs(formationPosition.z) > 7f ? 1.35f : 0.55f;
+            target.z += laneSign * laneWidth;
+        }
+
         // Keep a small separation from teammates so support runs do not collapse into a crowd.
         Transform[] teammates = home ? match.home : match.away;
         if (teammates != null)
@@ -190,6 +209,19 @@ public class FootballerAgent : MonoBehaviour
         target.x = Mathf.Clamp(target.x, -48f, 48f);
         target.z = Mathf.Clamp(target.z, -29f, 29f);
         return target;
+    }
+
+    float GetNearestTeamBallDistance(Transform[] team, Vector3 ballPos)
+    {
+        if (team == null || team.Length == 0) return float.MaxValue;
+        float nearest = float.MaxValue;
+        foreach (Transform player in team)
+        {
+            if (player == null) continue;
+            float distance = Vector3.Distance(player.position, ballPos);
+            if (distance < nearest) nearest = distance;
+        }
+        return nearest;
     }
 
     void TryAIPlayBall()
