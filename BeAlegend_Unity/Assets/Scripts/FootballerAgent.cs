@@ -8,6 +8,12 @@ public class FootballerAgent : MonoBehaviour
     [SerializeField] float speed = 5.2f;
     Vector3 formationPosition;
     float nextAITouchTime;
+    FootballerAnimationDriver animationDriver;
+    void Awake()
+    {
+        animationDriver = GetComponent<FootballerAnimationDriver>();
+        if (animationDriver == null) animationDriver = gameObject.AddComponent<FootballerAnimationDriver>();
+    }
     void Start() { formationPosition = transform.position; }
 
     void Update()
@@ -29,6 +35,8 @@ public class FootballerAgent : MonoBehaviour
             transform.position += move * speed * (match.IsSprintHeld ? 1.45f : 1f) * Time.deltaTime;
             Face(move);
         }
+        if (animationDriver != null)
+            animationDriver.SetLocomotion(move.magnitude * (match.IsSprintHeld ? 1.45f : 1f) / 7.54f, match.IsSprintHeld);
         ClampPitch();
         UpdateUserBallControl(move);
     }
@@ -92,7 +100,9 @@ public class FootballerAgent : MonoBehaviour
             float pace = number == 1 ? 4.6f : speed * (Vector3.Distance(transform.position, ballPos) < 12 ? .9f : .68f);
             transform.position += Vector3.ClampMagnitude(delta, pace * Time.deltaTime);
             Face(delta);
+            if (animationDriver != null) animationDriver.SetLocomotion(pace / 7.54f, false);
         }
+        else if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
         ClampPitch();
         if (number == 1) TryGoalkeeperSave();
         else TryAIPlayBall();
