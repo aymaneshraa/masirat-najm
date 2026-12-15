@@ -7,6 +7,11 @@ public class MatchRuntime : MonoBehaviour
     public Rigidbody ball; public Transform[] home, away; public Text scoreText, careerText;
     public int homeScore, awayScore; public float matchLengthMinutes = 90f;
     FootballerAgent pendingBallContactOwner;
+    FootballerAgent goalkeeperBallHolder;
+    float goalkeeperBallHoldUntil;
+    bool ballWasKinematicBeforeGoalkeeperHold;
+    bool ballDetectCollisionsBeforeGoalkeeperHold;
+    bool ballUseGravityBeforeGoalkeeperHold;
     float elapsed, restartDelay, nextTackleTime, nextDribbleTime; int controlledIndex = 9; Vector2 mobileMove; bool sprintHeld, shieldHeld, matchEnded; float sprintStamina = 100f;
     public float SprintStaminaNormalized => sprintStamina / 100f;
     public bool IsSprintHeld => !shieldHeld && sprintStamina > 0.5f && (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
@@ -36,6 +41,123 @@ public class MatchRuntime : MonoBehaviour
         if(Input.GetKeyDown(KeyCode.Space))Shoot(); if(Input.GetKeyDown(KeyCode.X))Pass(); if(Input.GetKeyDown(KeyCode.Tab))SwitchPlayer(); if(Input.GetKeyDown(KeyCode.C))Tackle(); if(Input.GetKeyDown(KeyCode.V))Dribble();
         if(elapsed>=5400f)FinishMatch();
     }
+
+    void LateUpdate()
+    {
+        if (goalkeeperBallHolder == null || ball == null)
+            return;
+
+        if (matchEnded || goalkeeperBallHolder == null || !goalkeeperBallHolder.isActiveAndEnabled)
+        {
+            CancelGoalkeeperBallHold(false);
+            return;
+        }
+
+        UpdateGoalkeeperBallHoldPose();
+        if (Time.time >= goalkeeperBallHoldUntil)
+            ReleaseGoalkeeperBallHold();
+    }
+
+    public bool IsGoalkeeperBallHeldBy(FootballerAgent keeper)
+    {
+        return keeper != null && goalkeeperBallHolder == keeper;
+    }
+
+    public bool TryBeginGoalkeeperBallHold(FootballerAgent keeper, float holdDuration)
+    {
+        if (keeper == null || ball == null || IsRestarting ||
+            pendingBallContactOwner != null || goalkeeperBallHolder != null ||
+            holdDuration <= 0f)
+            return false;
+
+        Vector3 flatOffset = ball.position - keeper.transform.position;
+        flatOffset.y = 0f;
+        if (flatOffset.magnitude > 1.9f || ball.position.y > 2.45f)
+            return false;
+
+        ballWasKinematicBeforeGoalkeeperHold = ball.isKinematic;
+        ballDetectCollisionsBeforeGoalkeeperHold = ball.detectCollisions;
+        ballUseGravityBeforeGoalkeeperHold = ball.useGravity;
+
+        ball.velocity = Vector3.zero;
+        ball.angularVelocity = Vector3.zero;
+        ball.useGravity = false;
+        ball.detectCollisions = false;
+        ball.isKinematic = true;
+
+        goalkeeperBallHolder = keeper;
+        goalkeeperBallHoldUntil = Time.time + Mathf.Clamp(holdDuration, 0.35f, 1.6f);
+        UpdateGoalkeeperBallHoldPose();
+        return true;
+    }
+
+    void UpdateGoalkeeperBallHoldPose()
+    {
+        if (goalkeeperBallHolder == null || ball == null)
+            return;
+
+        // The ball is held in front of the keeper's chest. Team direction is
+        // used rather than the player's local axes so both goals behave alike.
+        float towardPitch = goalkeeperBallHolder.home ? 1f : -1f;
+        Vector3 holdPosition = goalkeeperBallHolder.transform.position +
+            new Vector3(towardPitch * 0.34f, 0.56f, 0.04f);
+        ball.position = holdPosition;
+    }
+
+    void RestoreGoalkeeperHeldBall()
+    {
+        if (ball == null)
+            return;
+
+        ball.isKinematic = ballWasKinematicBeforeGoalkeeperHold;
+        ball.detectCollisions = ballDetectCollisionsBeforeGoalkeeperHold;
+        ball.useGravity = ballUseGravityBeforeGoalkeeperHold;
+        ball.velocity = Vector3.zero;
+        ball.angularVelocity = Vector3.zero;
+    }
+
+    void ReleaseGoalkeeperBallHold()
+    {
+        FootballerAgent keeper = goalkeeperBallHolder;
+        if (keeper == null || ball == null)
+        {
+            CancelGoalkeeperBallHold(false);
+            return;
+        }
+
+        UpdateGoalkeeperBallHoldPose();
+        Vector3 releaseDirection = new Vector3(keeper.home ? 1f : -1f, 0.30f,
+            Mathf.Abs(keeper.transform.position.z) < 2f
+                ? (keeper.home ? 0.68f : -0.68f)
+                : -Mathf.Sign(keeper.transform.position.z) * 0.55f).normalized;
+
+        goalkeeperBallHolder = null;
+        goalkeeperBallHoldUntil = 0f;
+        RestoreGoalkeeperHeldBall();
+        ball.AddForce(releaseDirection * 7.8f, ForceMode.VelocityChange);
+    }
+
+    void CancelGoalkeeperBallHold(bool releaseBall)
+    {
+        if (goalkeeperBallHolder == null)
+            return;
+
+        FootballerAgent keeper = goalkeeperBallHolder;
+        if (ball != null)
+            UpdateGoalkeeperBallHoldPose();
+
+        goalkeeperBallHolder = null;
+        goalkeeperBallHoldUntil = 0f;
+        RestoreGoalkeeperHeldBall();
+
+        if (releaseBall && ball != null)
+        {
+            Vector3 releaseDirection = new Vector3(keeper != null && keeper.home ? 1f : -1f,
+                0.24f, 0f).normalized;
+            ball.AddForce(releaseDirection * 5.5f, ForceMode.VelocityChange);
+        }
+    }
+
     public Vector2 ReadMoveInput(){Vector2 keyboard=new Vector2(Input.GetAxisRaw("Horizontal"),Input.GetAxisRaw("Vertical"));return mobileMove.sqrMagnitude>.001f?mobileMove:Vector2.ClampMagnitude(keyboard,1f);}
     public void SetMobileMove(Vector2 v){mobileMove=Vector2.ClampMagnitude(v,1f);} public void SetSprint(bool v){sprintHeld=v;}
     public void Shoot(){Kick(24f,4.2f,true);} public void Pass(){Kick(13f,1.4f,false);}
@@ -518,6 +640,7 @@ public void Dribble()
     }
     void ResetForKickoff()
     {
+        CancelGoalkeeperBallHold(false);
         if (pendingBallContactOwner != null)
         {
             FootballerAgent owner = pendingBallContactOwner;
@@ -530,7 +653,9 @@ public void Dribble()
     }
     void FinishMatch()
     {
-        if(matchEnded)return;matchEnded=true;CareerProgression.RegisterMatch(homeScore,awayScore);
+        if(matchEnded)return;
+        CancelGoalkeeperBallHold(false);
+        matchEnded=true;CareerProgression.RegisterMatch(homeScore,awayScore);
         if(scoreText)scoreText.text=$"FULL TIME   {homeScore} - {awayScore}";
         if(ball){ball.velocity=Vector3.zero;ball.angularVelocity=Vector3.zero;}
     }
