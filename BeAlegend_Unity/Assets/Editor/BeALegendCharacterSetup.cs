@@ -199,8 +199,10 @@ public static class BeALegendCharacterSetup
         }
 
         // Curves are built from the source bones' current Generic local rotations.
-        // Football actions key only the six legs; keeper actions add arms and torso.
-        // No finger, scale, root-position or root-motion curves are written.
+        // Tackle and goalkeeper actions key 14 Generic bones for full-body poses;
+        // other outfield actions key only the six leg bones.
+        // No finger, scale or root-position curves are written; slide displacement
+        // is performed by FootballerAgent at runtime, not by an animation curve.
         float[] normalizedTimes = { 0f, 0.18f, 0.42f, 0.72f, 1f };
         var definitions = new Dictionary<string, BoneRotationSpec[]>(System.StringComparer.OrdinalIgnoreCase)
         {
@@ -232,12 +234,22 @@ public static class BeALegendCharacterSetup
                 "Tackle",
                 new[]
                 {
-                    new BoneRotationSpec("Bip01_R_Thigh", 0f, -12f, -48f, -16f, 0f),
-                    new BoneRotationSpec("Bip01_R_Calf", 0f, 18f, 3f, 8f, 0f),
-                    new BoneRotationSpec("Bip01_R_Foot", 0f, 0f, 5f, 0f, 0f),
-                    new BoneRotationSpec("Bip01_L_Thigh", 0f, 9f, 12f, 4f, 0f),
-                    new BoneRotationSpec("Bip01_L_Calf", 0f, -7f, -9f, -3f, 0f),
-                    new BoneRotationSpec("Bip01_L_Foot", 0f, 2f, 3f, 0f, 0f)
+                    // Low forward slide: one leg reaches for the ball while the
+                    // other folds underneath; pelvis and spine lower the body.
+                    new BoneRotationSpec("Bip01_R_Thigh", new Vector3[] { Vector3.zero, new Vector3(18f, 0f, -12f), new Vector3(30f, 0f, -22f), new Vector3(16f, 0f, -12f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_Calf", new Vector3[] { Vector3.zero, new Vector3(8f, 0f, 2f), new Vector3(14f, 0f, 4f), new Vector3(6f, 0f, 2f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_Foot", new Vector3[] { Vector3.zero, new Vector3(-4f, 0f, 0f), new Vector3(-8f, 0f, 0f), new Vector3(-3f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_Thigh", new Vector3[] { Vector3.zero, new Vector3(22f, 0f, 12f), new Vector3(34f, 0f, 18f), new Vector3(18f, 0f, 10f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_Calf", new Vector3[] { Vector3.zero, new Vector3(34f, 0f, 0f), new Vector3(58f, 0f, 0f), new Vector3(28f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_Foot", new Vector3[] { Vector3.zero, new Vector3(-5f, 0f, 0f), new Vector3(-9f, 0f, 0f), new Vector3(-4f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Pelvis", new Vector3[] { Vector3.zero, new Vector3(18f, 0f, -8f), new Vector3(28f, 0f, -14f), new Vector3(14f, 0f, -8f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine", new Vector3[] { Vector3.zero, new Vector3(22f, 0f, -8f), new Vector3(34f, 0f, -14f), new Vector3(18f, 0f, -8f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine1", new Vector3[] { Vector3.zero, new Vector3(20f, 0f, -6f), new Vector3(30f, 0f, -12f), new Vector3(16f, 0f, -6f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine2", new Vector3[] { Vector3.zero, new Vector3(14f, 0f, -4f), new Vector3(22f, 0f, -8f), new Vector3(12f, 0f, -4f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_UpperArm", new Vector3[] { Vector3.zero, new Vector3(12f, 18f, -58f), new Vector3(22f, 24f, -74f), new Vector3(10f, 18f, -50f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -42f), new Vector3(0f, 0f, -58f), new Vector3(0f, 0f, -34f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_UpperArm", new Vector3[] { Vector3.zero, new Vector3(-10f, -18f, 54f), new Vector3(-20f, -24f, 70f), new Vector3(-8f, -16f, 46f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -38f), new Vector3(0f, 0f, -54f), new Vector3(0f, 0f, -30f), Vector3.zero })
                 }
             },
             {
@@ -475,7 +487,7 @@ public static class BeALegendCharacterSetup
             BoneRotationSpec[] specs = definitions[actionName];
             float duration = actionName == "Shoot" ? 0.82f :
                 actionName == "Pass" ? 0.62f :
-                actionName == "Tackle" ? 0.74f :
+                actionName == "Tackle" ? 0.78f :
                 actionName == "Dribble" ? 0.52f :
                 actionName == "Catch" ? 0.78f :
                 actionName == "Stumble" ? 0.42f :
