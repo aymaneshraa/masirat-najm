@@ -327,19 +327,30 @@ public class FootballerAgent : MonoBehaviour
             Mathf.Clamp01((1.8f - ballDistance) / 1.4f) * 0.3f +
             Mathf.Clamp01((2.1f - nearestBody) / 1.4f) * 0.15f;
         Vector3 release = (new Vector3(home ? 1f : -1f, 0f, direction.z * 0.18f)).normalized;
+        FootballerAgent carrierAgent = carrier.GetComponent<FootballerAgent>();
+        Vector3 carrierBallSide = ballOffsetFromCarrier.sqrMagnitude > 0.01f
+            ? ballOffsetFromCarrier.normalized : -direction;
         if (challengeQuality >= 0.68f && ballDistance < 1.05f)
         {
+            // A clean shoulder challenge wins space and redirects the ball into
+            // the tackler's reachable path instead of launching it straight away.
+            Vector3 contestDirection = (release * 0.72f + carrierBallSide * 0.28f).normalized;
             match.ball.velocity = Vector3.zero;
             match.ball.angularVelocity = Vector3.zero;
-            match.ball.AddForce(release * 5.2f + Vector3.up * 0.28f, ForceMode.VelocityChange);
+            match.ball.AddForce(contestDirection * 4.6f + Vector3.up * 0.22f,
+                ForceMode.VelocityChange);
+            ApplyDuelContact(direction, 0.72f);
+            if (carrierAgent != null) carrierAgent.ApplyDuelContact(-direction, 0.62f);
         }
         else
         {
-            Vector3 pokeDirection = (match.ball.position - carrier.position);
-            pokeDirection.y = 0f;
-            if (pokeDirection.sqrMagnitude < 0.01f) pokeDirection = direction;
-            match.ball.AddForce(pokeDirection.normalized * 2.4f + Vector3.up * 0.12f,
+            // Glancing contact nudges the ball across the carrier's body; both
+            // players retain momentum so the duel can continue naturally.
+            Vector3 pokeDirection = (carrierBallSide * 0.72f + release * 0.28f).normalized;
+            match.ball.AddForce(pokeDirection * 2.0f + Vector3.up * 0.10f,
                 ForceMode.VelocityChange);
+            ApplyDuelContact(direction, 0.28f);
+            if (carrierAgent != null) carrierAgent.ApplyDuelContact(-direction, 0.24f);
         }
         if (animationDriver != null) animationDriver.PlayAction("Tackle");
         nextAITouchTime = Time.time + 0.95f;
