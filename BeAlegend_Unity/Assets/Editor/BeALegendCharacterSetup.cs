@@ -152,6 +152,23 @@ public static class BeALegendCharacterSetup
 
         if (!AssetDatabase.IsValidFolder(GeneratedActionFolder))
             AssetDatabase.CreateFolder(OutputFolder, "GeneratedActions");
+        if (!AssetDatabase.IsValidFolder(GeneratedActionFolder))
+        {
+            Debug.LogError("[Be A Legend] Could not create the GeneratedActions folder.", root);
+            return false;
+        }
+
+        var bonePaths = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+        foreach (KeyValuePair<string, Transform> entry in bones)
+        {
+            string path = AnimationUtility.CalculateTransformPath(entry.Value, root.transform);
+            if (string.IsNullOrEmpty(path))
+            {
+                Debug.LogError("[Be A Legend] Required Generic bone has no valid root-relative path: " + entry.Key, root);
+                return false;
+            }
+            bonePaths.Add(entry.Key, path);
+        }
 
         // Curves are built from each source bone's current Generic local rotation.
         // Only leg joints are keyed; no hand, finger, scale, root-position or root-motion curves are written.
@@ -224,14 +241,7 @@ public static class BeALegendCharacterSetup
             foreach (BoneRotationSpec spec in definition.Value)
             {
                 Transform bone = bones[spec.BoneName];
-                string bonePath = AnimationUtility.CalculateTransformPath(bone, root.transform);
-                if (string.IsNullOrEmpty(bonePath))
-                {
-                    Object.DestroyImmediate(clip);
-                    Debug.LogError("[Be A Legend] Generated action has an invalid root-relative path for " + spec.BoneName + ".", root);
-                    return false;
-                }
-
+                string bonePath = bonePaths[spec.BoneName];
                 Quaternion baseRotation = bone.localRotation;
                 var qx = new AnimationCurve();
                 var qy = new AnimationCurve();
@@ -260,8 +270,18 @@ public static class BeALegendCharacterSetup
 
             clip.EnsureQuaternionContinuity();
 
+            // Every generated clip must contain exactly 6 bones x 4 quaternion channels.
+            EditorCurveBinding[] generatedBindings = AnimationUtility.GetCurveBindings(clip);
+            if (generatedBindings.Length != 24)
+            {
+                Object.DestroyImmediate(clip);
+                Debug.LogError("[Be A Legend] Generated " + definition.Key +
+                    " has " + generatedBindings.Length + " curves; exactly 24 leg-rotation curves are expected.", root);
+                return false;
+            }
+
             // Refuse to save a clip that writes outside the validated skeleton or touches scale.
-            foreach (EditorCurveBinding binding in AnimationUtility.GetCurveBindings(clip))
+            foreach (EditorCurveBinding binding in generatedBindings)
             {
                 if (binding.type != typeof(Transform) ||
                     !binding.propertyName.StartsWith("m_LocalRotation.", System.StringComparison.Ordinal))
@@ -296,6 +316,14 @@ public static class BeALegendCharacterSetup
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
+
+        // Refresh may reimport newly created assets; reacquire stable AssetDatabase references.
+        var generatedKeys = new List<string>(generatedClips.Keys);
+        foreach (string generatedKey in generatedKeys)
+        {
+            string assetPath = GeneratedActionFolder + "/" + generatedKey + "_Generic.anim";
+            generatedClips[generatedKey] = AssetDatabase.LoadAssetAtPath<AnimationClip>(assetPath);
+        }
 
         foreach (KeyValuePair<string, AnimationClip> generated in generatedClips)
         {
