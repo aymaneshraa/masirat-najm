@@ -1,0 +1,57 @@
+using UnityEngine;
+
+public class TouchMatchControls : MonoBehaviour
+{
+    public MatchRuntime game;
+    int joystickFinger = -1;
+    GUIStyle buttonStyle, labelStyle;
+
+    void OnGUI()
+    {
+        if (!game) return;
+        float s = Mathf.Min(Screen.width, Screen.height);
+        float d = s * .35f;
+        Rect stick = new Rect(18, Screen.height - d - 18, d, d);
+        Rect shoot = new Rect(Screen.width - s * .205f, Screen.height - s * .24f, s * .17f, s * .17f);
+        Rect pass = new Rect(Screen.width - s * .36f, Screen.height - s * .18f, s * .12f, s * .12f);
+        Rect change = new Rect(Screen.width - s * .19f, Screen.height - s * .42f, s * .12f, s * .12f);
+        Rect run = new Rect(Screen.width - s * .36f, Screen.height - s * .34f, s * .12f, s * .12f);
+        Rect tackle = new Rect(Screen.width - s * .36f, Screen.height - s * .49f, s * .12f, s * .12f);
+        Rect dribble = new Rect(Screen.width - s * .19f, Screen.height - s * .60f, s * .12f, s * .12f);
+        Rect shield = new Rect(Screen.width - s * .19f, Screen.height - s * .25f, s * .12f, s * .12f);
+        if (buttonStyle == null)
+        {
+            buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(s * .032f), fontStyle = FontStyle.Bold };
+            labelStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(s * .025f) };
+        }
+        Vector2 move = Vector2.zero;
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            Touch t = Input.GetTouch(i);
+            Vector2 pos = new Vector2(t.position.x, Screen.height - t.position.y);
+            if (t.phase == TouchPhase.Began && joystickFinger == -1 && stick.Contains(pos)) joystickFinger = t.fingerId;
+            if (t.fingerId == joystickFinger)
+            {
+                if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) joystickFinger = -1;
+                else move = Vector2.ClampMagnitude((pos - (Vector2)stick.center) / (s * .105f), 1);
+            }
+        }
+        game.SetMobileMove(move);
+        GUI.color = new Color(1, 1, 1, .22f); GUI.Box(stick, "");
+        GUI.color = Color.white;
+        GUI.Label(new Rect(stick.x, stick.yMax - 24, stick.width, 24), "MOVE", labelStyle);
+        Rect staminaBack = new Rect(Screen.width - s * .34f, Screen.height - s * .075f, s * .30f, s * .025f);
+        GUI.color = new Color(0, 0, 0, .65f); GUI.Box(staminaBack, "");
+        GUI.color = new Color(.2f, .85f, .35f, .95f);
+        GUI.DrawTexture(new Rect(staminaBack.x + 2, staminaBack.y + 2, (staminaBack.width - 4) * game.SprintStaminaNormalized, staminaBack.height - 4), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+        GUI.Label(new Rect(staminaBack.x, staminaBack.y - 25, staminaBack.width, 22), "STAMINA", labelStyle);
+        if (GUI.Button(shoot, "SHOOT", buttonStyle)) game.Shoot();
+        if (GUI.Button(pass, "PASS", buttonStyle)) game.Pass();
+        if (GUI.Button(change, "SWITCH", buttonStyle)) game.SwitchPlayer();
+        if (GUI.Button(tackle, "TACKLE", buttonStyle)) game.Tackle();
+        if (GUI.Button(dribble, "SKILL", buttonStyle)) game.Dribble();
+        game.SetShield(GUI.RepeatButton(shield, "SHIELD", buttonStyle));
+        game.SetSprint(GUI.RepeatButton(run, "RUN", buttonStyle));
+    }
+}
