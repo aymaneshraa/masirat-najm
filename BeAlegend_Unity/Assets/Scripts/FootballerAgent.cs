@@ -10,6 +10,7 @@ public class FootballerAgent : MonoBehaviour
     Vector3 planarMoveVelocity;
     float nextAITouchTime;
     float balanceRecoveryUntil;
+    float getUpUntil;
     bool recoveryAnimationPending;
     bool pendingBallContact;
     bool pendingBallWasShot;
@@ -153,12 +154,16 @@ public class FootballerAgent : MonoBehaviour
     {
         if (!recoveryAnimationPending || Time.time < balanceRecoveryUntil) return;
         recoveryAnimationPending = false;
-        if (animationDriver != null) animationDriver.PlayAction("GetUp");
+
+        if (animationDriver != null && animationDriver.TryPlayAction("GetUp"))
+            getUpUntil = Time.time + 0.90f;
+        else
+            getUpUntil = Time.time;
     }
 
     bool IsBalanceRecovering()
     {
-        return Time.time < balanceRecoveryUntil;
+        return Time.time < balanceRecoveryUntil || Time.time < getUpUntil;
     }
 
     void ApplyRecoveryMovementLock()
@@ -1272,15 +1277,17 @@ public class FootballerAgent : MonoBehaviour
         float impulse = Mathf.Clamp(strength, 0f, 1f);
         if (!IsBalanceRecovering() && impulse >= 0.78f)
         {
-            if (animationDriver != null) animationDriver.PlayAction("Fall");
-            balanceRecoveryUntil = Time.time + 0.62f;
-            recoveryAnimationPending = true;
+            bool fallStarted = animationDriver != null && animationDriver.TryPlayAction("Fall");
+            balanceRecoveryUntil = Time.time + (fallStarted ? 0.74f : 0.42f);
+            recoveryAnimationPending = fallStarted;
+            getUpUntil = 0f;
         }
         else if (!IsBalanceRecovering() && impulse >= 0.42f)
         {
-            if (animationDriver != null) animationDriver.PlayAction("Stumble");
-            balanceRecoveryUntil = Time.time + 0.28f;
-            recoveryAnimationPending = true;
+            bool stumbleStarted = animationDriver != null && animationDriver.TryPlayAction("Stumble");
+            balanceRecoveryUntil = Time.time + (stumbleStarted ? 0.42f : 0.24f);
+            recoveryAnimationPending = stumbleStarted;
+            getUpUntil = 0f;
         }
         transform.position += pushDirection * (0.10f + impulse * 0.16f);
         float opposingVelocity = Vector3.Dot(planarMoveVelocity, pushDirection);
