@@ -18,7 +18,7 @@ public static class BeALegendCharacterSetup
     private const string StagingOutputPath = BuildStagingFolder + "/BeALegendPlayer.prefab";
     private const string StagingControllerPath = BuildStagingFolder + "/BeALegend.controller";
     private const string StagingAvatarPath = BuildStagingFolder + "/BeALegendAvatar.asset";
-    private static readonly string[] GeneratedActionNames = { "Shoot", "Pass", "Tackle", "Dribble", "Catch", "SaveCenter", "SaveLeft", "SaveRight" };
+    private static readonly string[] GeneratedActionNames = { "Shoot", "Pass", "Tackle", "Dribble", "Catch", "SaveCenter", "SaveLeft", "SaveRight", "SaveLowCenter", "SaveLowLeft", "SaveLowRight" };
     private const int GoalkeeperActionBoneCount = 14;
     private const int ExpectedBonesPerSkin = 80;
     private const int ExpectedFingerBonesPerHand = 15;
@@ -331,6 +331,66 @@ public static class BeALegendCharacterSetup
                     new BoneRotationSpec("Bip01_L_UpperArm", new Vector3[] { Vector3.zero, new Vector3(-4f, -18f, 62f), new Vector3(-8f, -24f, 82f), new Vector3(-4f, -18f, 54f), Vector3.zero }),
                     new BoneRotationSpec("Bip01_L_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -68f), new Vector3(0f, 0f, -82f), new Vector3(0f, 0f, -55f), Vector3.zero })
                 }
+            },
+            {
+                "SaveLowCenter",
+                new[]
+                {
+                    new BoneRotationSpec("Bip01_R_Thigh", 0f, -18f, -34f, -18f, 0f),
+                    new BoneRotationSpec("Bip01_R_Calf", 0f, 26f, 48f, 22f, 0f),
+                    new BoneRotationSpec("Bip01_R_Foot", 0f, -4f, -8f, -3f, 0f),
+                    new BoneRotationSpec("Bip01_L_Thigh", 0f, -18f, -34f, -18f, 0f),
+                    new BoneRotationSpec("Bip01_L_Calf", 0f, 26f, 48f, 22f, 0f),
+                    new BoneRotationSpec("Bip01_L_Foot", 0f, -4f, -8f, -3f, 0f),
+                    new BoneRotationSpec("Bip01_Pelvis", new Vector3[] { Vector3.zero, new Vector3(14f, 0f, 0f), new Vector3(24f, 0f, 0f), new Vector3(13f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine", new Vector3[] { Vector3.zero, new Vector3(12f, 0f, 0f), new Vector3(20f, 0f, 0f), new Vector3(10f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine1", new Vector3[] { Vector3.zero, new Vector3(10f, 0f, 0f), new Vector3(16f, 0f, 0f), new Vector3(8f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine2", new Vector3[] { Vector3.zero, new Vector3(7f, 0f, 0f), new Vector3(12f, 0f, 0f), new Vector3(6f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_UpperArm", new Vector3[] { Vector3.zero, new Vector3(10f, 8f, -58f), new Vector3(22f, 12f, -72f), new Vector3(10f, 8f, -50f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -78f), new Vector3(0f, 0f, -96f), new Vector3(0f, 0f, -68f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_UpperArm", new Vector3[] { Vector3.zero, new Vector3(-10f, -8f, 58f), new Vector3(-22f, -12f, 72f), new Vector3(-10f, -8f, 50f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -78f), new Vector3(0f, 0f, -96f), new Vector3(0f, 0f, -68f), Vector3.zero })
+                }
+            },
+            {
+                "SaveLowLeft",
+                new[]
+                {
+                    new BoneRotationSpec("Bip01_R_Thigh", 0f, -20f, -38f, -20f, 0f),
+                    new BoneRotationSpec("Bip01_R_Calf", 0f, 28f, 50f, 22f, 0f),
+                    new BoneRotationSpec("Bip01_R_Foot", 0f, -4f, -8f, -3f, 0f),
+                    new BoneRotationSpec("Bip01_L_Thigh", 0f, -8f, -16f, -8f, 0f),
+                    new BoneRotationSpec("Bip01_L_Calf", 0f, 12f, 24f, 10f, 0f),
+                    new BoneRotationSpec("Bip01_L_Foot", 0f, -2f, -4f, -1f, 0f),
+                    new BoneRotationSpec("Bip01_Pelvis", new Vector3[] { Vector3.zero, new Vector3(7f, 0f, -12f), new Vector3(14f, 0f, -24f), new Vector3(8f, 0f, -12f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine", new Vector3[] { Vector3.zero, new Vector3(8f, 0f, -16f), new Vector3(16f, 0f, -30f), new Vector3(8f, 0f, -15f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine1", new Vector3[] { Vector3.zero, new Vector3(7f, 0f, -18f), new Vector3(14f, 0f, -32f), new Vector3(7f, 0f, -16f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine2", new Vector3[] { Vector3.zero, new Vector3(5f, 0f, -12f), new Vector3(10f, 0f, -24f), new Vector3(5f, 0f, -12f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_UpperArm", new Vector3[] { Vector3.zero, new Vector3(18f, 12f, -54f), new Vector3(32f, 16f, -68f), new Vector3(16f, 12f, -48f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -82f), new Vector3(0f, 0f, -98f), new Vector3(0f, 0f, -70f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_UpperArm", new Vector3[] { Vector3.zero, new Vector3(-2f, -20f, 38f), new Vector3(-6f, -28f, 52f), new Vector3(-2f, -18f, 34f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -62f), new Vector3(0f, 0f, -78f), new Vector3(0f, 0f, -52f), Vector3.zero })
+                }
+            },
+            {
+                "SaveLowRight",
+                new[]
+                {
+                    new BoneRotationSpec("Bip01_R_Thigh", 0f, -8f, -16f, -8f, 0f),
+                    new BoneRotationSpec("Bip01_R_Calf", 0f, 12f, 24f, 10f, 0f),
+                    new BoneRotationSpec("Bip01_R_Foot", 0f, -2f, -4f, -1f, 0f),
+                    new BoneRotationSpec("Bip01_L_Thigh", 0f, -20f, -38f, -20f, 0f),
+                    new BoneRotationSpec("Bip01_L_Calf", 0f, 28f, 50f, 22f, 0f),
+                    new BoneRotationSpec("Bip01_L_Foot", 0f, -4f, -8f, -3f, 0f),
+                    new BoneRotationSpec("Bip01_Pelvis", new Vector3[] { Vector3.zero, new Vector3(7f, 0f, 12f), new Vector3(14f, 0f, 24f), new Vector3(8f, 0f, 12f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine", new Vector3[] { Vector3.zero, new Vector3(8f, 0f, 16f), new Vector3(16f, 0f, 30f), new Vector3(8f, 0f, 15f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine1", new Vector3[] { Vector3.zero, new Vector3(7f, 0f, 18f), new Vector3(14f, 0f, 32f), new Vector3(7f, 0f, 16f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine2", new Vector3[] { Vector3.zero, new Vector3(5f, 0f, 12f), new Vector3(10f, 0f, 24f), new Vector3(5f, 0f, 12f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_UpperArm", new Vector3[] { Vector3.zero, new Vector3(2f, 20f, -38f), new Vector3(6f, 28f, -52f), new Vector3(2f, 18f, -34f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -62f), new Vector3(0f, 0f, -78f), new Vector3(0f, 0f, -52f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_UpperArm", new Vector3[] { Vector3.zero, new Vector3(-18f, -12f, 54f), new Vector3(-32f, -16f, 68f), new Vector3(-16f, -12f, 48f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -82f), new Vector3(0f, 0f, -98f), new Vector3(0f, 0f, -70f), Vector3.zero })
+                }
             }
         };
 
@@ -357,7 +417,8 @@ public static class BeALegendCharacterSetup
                 actionName == "Pass" ? 0.62f :
                 actionName == "Tackle" ? 0.74f :
                 actionName == "Dribble" ? 0.52f :
-                actionName == "Catch" ? 0.78f : 0.86f;
+                actionName == "Catch" ? 0.78f :
+                actionName.StartsWith("SaveLow", System.StringComparison.Ordinal) ? 0.96f : 0.86f;
 
             AnimationClip clip = new AnimationClip();
             clip.name = actionName + "_Generic";
@@ -522,7 +583,7 @@ public static class BeALegendCharacterSetup
             generatedClips.Add(actionName, stagedClip);
         }
 
-        Debug.Log("[Be A Legend] Staged all 8 Generic football and goalkeeper action clips. They are not approved or installed until the complete Player build transaction succeeds.", root);
+        Debug.Log("[Be A Legend] Staged all 11 Generic football and goalkeeper action clips. They are not approved or installed until the complete Player build transaction succeeds.", root);
         return true;
     }
 
@@ -582,6 +643,9 @@ public static class BeALegendCharacterSetup
         AddActionState(machine, locomotion, controller, "SaveCenter", generatedFootballClips["SaveCenter"]);
         AddActionState(machine, locomotion, controller, "SaveLeft", generatedFootballClips["SaveLeft"]);
         AddActionState(machine, locomotion, controller, "SaveRight", generatedFootballClips["SaveRight"]);
+        AddActionState(machine, locomotion, controller, "SaveLowCenter", generatedFootballClips["SaveLowCenter"]);
+        AddActionState(machine, locomotion, controller, "SaveLowLeft", generatedFootballClips["SaveLowLeft"]);
+        AddActionState(machine, locomotion, controller, "SaveLowRight", generatedFootballClips["SaveLowRight"]);
         AddActionState(machine, locomotion, assets, controller, "Header", "header", "heading", "head");
 
         // Keep these absent unless genuine recovery clips are added to the source GLB.
@@ -1116,7 +1180,7 @@ public static class BeALegendCharacterSetup
                 : new EditorCurveBinding[0];
 
             int expectedCurveCount = actionName == "Catch" ||
-                actionName == "SaveCenter" || actionName == "SaveLeft" || actionName == "SaveRight"
+                actionName.StartsWith("Save", System.StringComparison.Ordinal)
                 ? GoalkeeperActionBoneCount * 4 : 24;
             if (clip == null || clip.legacy || clip.length <= 0f ||
                 settings == null || settings.loopTime || bindings.Length != expectedCurveCount)
