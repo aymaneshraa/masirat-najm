@@ -1252,7 +1252,7 @@ public static class BeALegendCharacterSetup
                 ? AnimationUtility.GetCurveBindings(clip)
                 : new EditorCurveBinding[0];
 
-            int expectedCurveCount = actionName == "Catch" ||
+            int expectedCurveCount = actionName == "Tackle" || actionName == "Catch" ||
                 actionName.StartsWith("Save", System.StringComparison.Ordinal) ||
                 actionName == "Stumble" || actionName == "Fall" || actionName == "GetUp"
                 ? GoalkeeperActionBoneCount * 4 : 24;
