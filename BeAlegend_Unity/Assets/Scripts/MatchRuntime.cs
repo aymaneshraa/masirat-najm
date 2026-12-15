@@ -60,9 +60,41 @@ public class MatchRuntime : MonoBehaviour
     }
     Vector3 PassDirection(Transform p)
     {
-        Transform best=null;float bestScore=float.MaxValue;
-        foreach(Transform mate in home){if(mate==p)continue;Vector3 d=mate.position-p.position;float score=d.magnitude+(Vector3.Dot(p.forward,d.normalized)<0f?18f:0f);if(score<bestScore){bestScore=score;best=mate;}}
-        return best?(best.position-p.position).normalized:p.forward;
+        if (p == null || home == null) return Vector3.forward;
+        FootballerAgent passer = p.GetComponent<FootballerAgent>();
+        float attack = passer != null && !passer.home ? -1f : 1f;
+        Transform best = null;
+        float bestScore = float.MaxValue;
+
+        foreach (Transform mate in home)
+        {
+            if (mate == null || mate == p) continue;
+            FootballerAgent agent = mate.GetComponent<FootballerAgent>();
+            if (agent != null && agent.number == 1) continue;
+
+            Vector3 delta = mate.position - p.position;
+            float distance = delta.magnitude;
+            if (distance < 2.5f || distance > 24f) continue;
+            float forwardProgress = delta.x * attack;
+            float forwardPenalty = forwardProgress < -1f ? 14f + Mathf.Abs(forwardProgress) : Mathf.Max(0f, 2f - forwardProgress) * 2f;
+
+            float pressure = 0f;
+            if (away != null)
+            {
+                foreach (Transform opponent in away)
+                {
+                    if (opponent == null) continue;
+                    float opponentDistance = Vector3.Distance(opponent.position, mate.position);
+                    if (opponentDistance < 5f) pressure += (5f - opponentDistance) * 1.8f;
+                }
+            }
+
+            float score = distance + forwardPenalty + pressure;
+            if (score < bestScore) { bestScore = score; best = mate; }
+        }
+
+        if (best != null) return (best.position - p.position).normalized;
+        return new Vector3(attack, 0f, 0f);
     }
     public void SwitchPlayer()
     {
