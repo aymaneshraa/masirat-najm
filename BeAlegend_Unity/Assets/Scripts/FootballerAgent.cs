@@ -49,6 +49,12 @@ public class FootballerAgent : MonoBehaviour
             return;
         }
 
+        if (goalkeeperDiveActive && match.IsRestarting)
+        {
+            goalkeeperDiveActive = false;
+            planarMoveVelocity = Vector3.zero;
+        }
+
         if (goalkeeperDiveActive)
         {
             UpdateGoalkeeperDive();
@@ -1133,9 +1139,10 @@ public class FootballerAgent : MonoBehaviour
         match.ball.angularVelocity = Vector3.zero;
         match.ball.AddForce(clearance * 9.5f, ForceMode.VelocityChange);
 
-        BeginGoalkeeperDive(predictedCrossingZ, timeToGoal);
-        if (animationDriver != null)
-            animationDriver.PlayAction(saveAction);
+        bool saveAnimationStarted = animationDriver != null &&
+            animationDriver.TryPlayAction(saveAction);
+        if (saveAnimationStarted)
+            BeginGoalkeeperDive(predictedCrossingZ, timeToGoal);
         nextAITouchTime = Time.time + 1.0f;
     }
     Transform FindAdvancedTeammate(float attack)
