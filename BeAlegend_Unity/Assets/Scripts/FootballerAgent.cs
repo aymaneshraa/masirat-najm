@@ -100,7 +100,7 @@ public class FootballerAgent : MonoBehaviour
         if (team == null) return null;
         foreach (Transform mate in team)
         {
-            if (mate == transform || mate.GetComponent<FootballerAgent>().number == 1) continue;
+            if (mate == null || mate == transform) continue;\n            FootballerAgent mateAgent = mate.GetComponent<FootballerAgent>();\n            if (mateAgent == null || mateAgent.number == 1) continue;
             float progress = (mate.position.x - transform.position.x) * attack;
             if (progress < 1.5f) continue;
             float score = Vector3.Distance(transform.position, mate.position) - progress * .22f;
