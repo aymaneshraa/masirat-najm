@@ -42,10 +42,19 @@ public class MatchRuntime : MonoBehaviour
     {
         if(matchEnded)return;
 
-        if (pendingSlideTackleOwner != null &&
-            (IsRestarting || !pendingSlideTackleOwner.isActiveAndEnabled ||
-             Time.time >= pendingSlideTackleExpiresAt))
-            CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+        if (pendingSlideTackleOwner != null)
+        {
+            if (IsRestarting || !pendingSlideTackleOwner.isActiveAndEnabled)
+            {
+                CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+            }
+            else if (Time.time >= pendingSlideTackleExpiresAt)
+            {
+                Debug.LogWarning("[Be A Legend] Tackle contact AnimationEvent did not arrive before its timeout. " +
+                    "The tackle outcome was cancelled instead of awarding an unconfirmed ball win.", pendingSlideTackleOwner);
+                CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+            }
+        }
 
         bool sprintRequested = (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) && ReadMoveInput().sqrMagnitude > .04f;
         sprintStamina = Mathf.Clamp(sprintStamina + (sprintRequested ? -24f : 13f) * Time.deltaTime, 0f, 100f);
