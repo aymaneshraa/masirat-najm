@@ -52,6 +52,7 @@ public class MatchRuntime : MonoBehaviour
         Vector3 ballDirection = new Vector3(Controlled.GetComponent<FootballerAgent>().home ? 1f : -1f, 0f, 0f);
         ball.AddForce(ballDirection * 7.5f + Vector3.up * .8f, ForceMode.VelocityChange);
         Controlled.position += direction.normalized * .12f;
+        CareerProgression.RegisterSuccessfulTackle();
     }
     void Kick(float power,float lift,bool shot)
     {
@@ -62,6 +63,12 @@ public class MatchRuntime : MonoBehaviour
         Vector3 aim = shot ? (targetGoal - p.position).normalized : PassDirection(p);
         if (aim.sqrMagnitude < .1f) aim = p.forward;
         ball.velocity=Vector3.zero;ball.AddForce(aim.normalized*power+Vector3.up*lift,ForceMode.VelocityChange);
+        FootballerAgent actorAgent = p.GetComponent<FootballerAgent>();
+        if (actorAgent == null || actorAgent.number != 1)
+        {
+            if (shot) CareerProgression.RegisterShot();
+            else CareerProgression.RegisterPass();
+        }
     }
     Vector3 PassDirection(Transform p)
     {
