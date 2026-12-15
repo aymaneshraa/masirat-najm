@@ -27,6 +27,32 @@ public class FootballerAgent : MonoBehaviour
             Face(move);
         }
         ClampPitch();
+        UpdateUserBallControl(move);
+    }
+    void UpdateUserBallControl(Vector3 move)
+    {
+        if (move.sqrMagnitude < .0025f || match == null || match.ball == null) return;
+        Rigidbody ballBody = match.ball;
+        Vector3 ballPosition = ballBody.position;
+        if (ballPosition.y > 1.15f) return;
+
+        Vector3 playerToBall = ballPosition - transform.position;
+        playerToBall.y = 0f;
+        if (playerToBall.sqrMagnitude > 3.24f) return;
+
+        Vector3 direction = move.normalized;
+        Vector3 desiredPoint = transform.position + direction * 1.05f;
+        Vector3 correction = desiredPoint - ballPosition;
+        correction.y = 0f;
+
+        Vector3 targetVelocity = direction * (match.IsSprintHeld ? 6.4f : 4.6f) + correction * 2.6f;
+        targetVelocity = Vector3.ClampMagnitude(targetVelocity, 8f);
+        Vector3 currentVelocity = ballBody.velocity;
+        Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
+        if (horizontalVelocity.magnitude > 11f) return;
+
+        Vector3 controlledVelocity = Vector3.Lerp(horizontalVelocity, targetVelocity, Mathf.Clamp01(Time.deltaTime * 7.5f));
+        ballBody.velocity = new Vector3(controlledVelocity.x, currentVelocity.y, controlledVelocity.z);
     }
     void MoveAI()
     {
