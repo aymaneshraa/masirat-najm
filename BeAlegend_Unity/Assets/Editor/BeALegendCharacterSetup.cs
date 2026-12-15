@@ -49,6 +49,7 @@ public static class BeALegendCharacterSetup
         AddActionState(machine, locomotion, assets, controller, "SaveRight", "save right", "dive right", "right dive");
         AddActionState(machine, locomotion, assets, controller, "SaveCenter", "save center", "central save", "block");
         AddActionState(machine, locomotion, assets, controller, "Catch", "catch", "claim", "hold ball");
+        AddActionState(machine, locomotion, assets, controller, "Header", "header", "heading", "head");
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();
         Debug.Log("[Be A Legend] Locomotion controller created: " + idle.name + ", " + walk.name + ", " + run.name);
