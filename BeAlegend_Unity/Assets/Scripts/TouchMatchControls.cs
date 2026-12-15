@@ -15,7 +15,7 @@ public class TouchMatchControls : MonoBehaviour
         Rect shoot = new Rect(Screen.width - s * .205f, Screen.height - s * .24f, s * .17f, s * .17f);
         Rect pass = new Rect(Screen.width - s * .36f, Screen.height - s * .18f, s * .12f, s * .12f);
         Rect change = new Rect(Screen.width - s * .19f, Screen.height - s * .42f, s * .12f, s * .12f);
-        Rect run = new Rect(Screen.width - s * .36f, Screen.height - s * .34f, s * .12f, s * .12f);
+        Rect run = new Rect(Screen.width - s * .36f, Screen.height - s * .34f, s * .12f, s * .12f);\n        Rect tackle = new Rect(Screen.width - s * .36f, Screen.height - s * .49f, s * .12f, s * .12f);
         if (buttonStyle == null)
         {
             buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(s * .032f), fontStyle = FontStyle.Bold };
@@ -45,7 +45,7 @@ public class TouchMatchControls : MonoBehaviour
         GUI.Label(new Rect(staminaBack.x, staminaBack.y - 25, staminaBack.width, 22), "STAMINA", labelStyle);
         if (GUI.Button(shoot, "SHOOT", buttonStyle)) game.Shoot();
         if (GUI.Button(pass, "PASS", buttonStyle)) game.Pass();
-        if (GUI.Button(change, "SWITCH", buttonStyle)) game.SwitchPlayer();
+        if (GUI.Button(change, "SWITCH", buttonStyle)) game.SwitchPlayer();\n        if (GUI.Button(tackle, "TACKLE", buttonStyle)) game.Tackle();
         game.SetSprint(GUI.RepeatButton(run, "RUN", buttonStyle));
     }
 }
