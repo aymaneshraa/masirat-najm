@@ -179,7 +179,7 @@ public class FootballerAgent : MonoBehaviour
         goalkeeperDiveActive = false;
     }
 
-    public void OnFootballTackleContact()
+    public void ReceiveAnimationTackleContact()
     {
         if (match != null)
             match.ResolveSlideTackleContact(this);
