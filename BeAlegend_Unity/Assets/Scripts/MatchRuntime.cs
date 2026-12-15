@@ -4,92 +4,69 @@ using System.Collections.Generic;
 
 public class MatchRuntime : MonoBehaviour
 {
-    public Rigidbody ball;
-    public Transform[] home, away;
-    public Text scoreText;
-    public int homeScore, awayScore;
-    public float matchLengthMinutes = 90f;
-    float elapsed;
-    int controlledIndex = 9;
-    Vector2 mobileMove;
-    bool sprintHeld;
-
+    public Rigidbody ball; public Transform[] home, away; public Text scoreText;
+    public int homeScore, awayScore; public float matchLengthMinutes = 90f;
+    float elapsed, restartDelay; int controlledIndex = 9; Vector2 mobileMove; bool sprintHeld, matchEnded;
     public bool IsSprintHeld => sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-    public bool IsControlled(FootballerAgent p) => p != null && home != null &&
-        controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
+    public bool IsControlled(FootballerAgent p) => p != null && home != null && controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
     Transform Controlled => home != null && controlledIndex >= 0 && controlledIndex < home.Length ? home[controlledIndex] : null;
-
     public void Initialize(GameObject ballObject, List<Transform> h, List<Transform> a)
     {
-        ball = ballObject.GetComponent<Rigidbody>(); home = h.ToArray(); away = a.ToArray();
-        foreach (Transform p in home) p.GetComponent<FootballerAgent>().match = this;
-        foreach (Transform p in away) p.GetComponent<FootballerAgent>().match = this;
+        ball=ballObject.GetComponent<Rigidbody>(); home=h.ToArray(); away=a.ToArray();
+        foreach(Transform p in home)p.GetComponent<FootballerAgent>().match=this;
+        foreach(Transform p in away)p.GetComponent<FootballerAgent>().match=this;
+        CareerProgression.Load();
     }
     void Update()
     {
-        elapsed += Time.deltaTime;
-        if (scoreText)
-        {
-            float t = elapsed * matchLengthMinutes / 90f;
-            scoreText.text = $"HOME  {homeScore}  -  {awayScore}  AWAY     {Mathf.FloorToInt(t):00}:{Mathf.FloorToInt((t % 1) * 60):00}";
-        }
-        if (Input.GetKeyDown(KeyCode.Space)) Shoot();
-        if (Input.GetKeyDown(KeyCode.X)) Pass();
-        if (Input.GetKeyDown(KeyCode.Tab)) SwitchPlayer();
+        if(matchEnded)return;
+        if(restartDelay>0f){restartDelay-=Time.deltaTime;if(restartDelay<=0f)ResetForKickoff();}
+        elapsed+=Time.deltaTime;
+        if(scoreText){float minutes=elapsed*matchLengthMinutes/5400f;scoreText.text=$"HOME  {homeScore}  -  {awayScore}  AWAY     {Mathf.FloorToInt(minutes):00}:{Mathf.FloorToInt((minutes%1f)*60f):00}";}
+        if(Input.GetKeyDown(KeyCode.Space))Shoot(); if(Input.GetKeyDown(KeyCode.X))Pass(); if(Input.GetKeyDown(KeyCode.Tab))SwitchPlayer();
+        if(elapsed>=5400f)FinishMatch();
     }
-    public Vector2 ReadMoveInput()
+    public Vector2 ReadMoveInput(){Vector2 keyboard=new Vector2(Input.GetAxisRaw("Horizontal"),Input.GetAxisRaw("Vertical"));return mobileMove.sqrMagnitude>.001f?mobileMove:Vector2.ClampMagnitude(keyboard,1f);}
+    public void SetMobileMove(Vector2 v){mobileMove=Vector2.ClampMagnitude(v,1f);} public void SetSprint(bool v){sprintHeld=v;}
+    public void Shoot(){Kick(24f,4.2f,true);} public void Pass(){Kick(13f,1.4f,false);}
+    void Kick(float power,float lift,bool shot)
     {
-        Vector2 keyboard = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
-        return mobileMove.sqrMagnitude > .001f ? mobileMove : Vector2.ClampMagnitude(keyboard, 1);
-    }
-    public void SetMobileMove(Vector2 v) { mobileMove = Vector2.ClampMagnitude(v, 1); }
-    public void SetSprint(bool value) { sprintHeld = value; }
-    public void Shoot() { Kick(24, 4.2f, true); }
-    public void Pass() { Kick(13, 1.4f, false); }
-    void Kick(float power, float lift, bool shot)
-    {
-        Transform p = Controlled;
-        if (!p || !ball || Vector3.Distance(p.position, ball.position) > (shot ? 3.2f : 3.8f)) return;
-        Vector3 aim = shot ? (new Vector3(52.5f, 0, 0) - p.position).normalized : PassDirection(p);
-        if (aim.sqrMagnitude < .1f) aim = p.forward;
-        ball.velocity = Vector3.zero;
-        ball.AddForce(aim.normalized * power + Vector3.up * lift, ForceMode.VelocityChange);
+        Transform p=Controlled;if(!p||!ball||restartDelay>0f||Vector3.Distance(p.position,ball.position)>(shot?3.2f:3.8f))return;
+        Vector3 aim=shot?(new Vector3(52.5f,0f,0f)-p.position).normalized:PassDirection(p);if(aim.sqrMagnitude<.1f)aim=p.forward;
+        ball.velocity=Vector3.zero;ball.AddForce(aim.normalized*power+Vector3.up*lift,ForceMode.VelocityChange);
     }
     Vector3 PassDirection(Transform p)
     {
-        Transform best = null; float scoreBest = float.MaxValue;
-        foreach (Transform mate in home)
-        {
-            if (mate == p) continue;
-            Vector3 d = mate.position - p.position;
-            float score = d.magnitude + (Vector3.Dot(p.forward, d.normalized) < 0 ? 18 : 0);
-            if (score < scoreBest) { scoreBest = score; best = mate; }
-        }
-        return best ? (best.position - p.position).normalized : p.forward;
+        Transform best=null;float bestScore=float.MaxValue;
+        foreach(Transform mate in home){if(mate==p)continue;Vector3 d=mate.position-p.position;float score=d.magnitude+(Vector3.Dot(p.forward,d.normalized)<0f?18f:0f);if(score<bestScore){bestScore=score;best=mate;}}
+        return best?(best.position-p.position).normalized:p.forward;
     }
     public void SwitchPlayer()
     {
-        if (home == null || home.Length == 0 || ball == null) return;
-        int best = 0; float nearest = float.MaxValue;
-        for (int i = 0; i < home.Length; i++)
-        {
-            float d = Vector3.Distance(home[i].position, ball.position);
-            if (d < nearest) { nearest = d; best = i; }
-        }
-        controlledIndex = best;
+        if(home==null||home.Length==0||ball==null)return;int best=0;float nearest=float.MaxValue;
+        for(int i=0;i<home.Length;i++){float d=Vector3.Distance(home[i].position,ball.position);if(d<nearest){nearest=d;best=i;}}controlledIndex=best;
     }
     public bool IsNearestTeammate(FootballerAgent p)
     {
-        Transform[] team = p.home ? home : away;
-        float mine = Vector3.Distance(p.transform.position, ball.position);
-        foreach (Transform other in team)
-            if (other != p.transform && Vector3.Distance(other.position, ball.position) < mine) return false;
-        return true;
+        Transform[] team=p.home?home:away;float mine=Vector3.Distance(p.transform.position,ball.position);
+        foreach(Transform other in team)if(other!=p.transform&&Vector3.Distance(other.position,ball.position)<mine)return false;return true;
     }
     public void Goal(bool homeScored)
     {
-        if (homeScored) homeScore++; else awayScore++;
-        if (!ball) return;
-        ball.velocity = Vector3.zero; ball.angularVelocity = Vector3.zero; ball.position = Vector3.zero;
+        if(matchEnded||restartDelay>0f)return;if(homeScored)homeScore++;else awayScore++;CareerProgression.RegisterGoal();
+        if(ball){ball.velocity=Vector3.zero;ball.angularVelocity=Vector3.zero;ball.position=new Vector3(0f,.35f,0f);}restartDelay=2.5f;
+        if(scoreText)scoreText.text=$"GOAL!   {homeScore} - {awayScore}";
+    }
+    void ResetForKickoff()
+    {
+        if(ball){ball.velocity=Vector3.zero;ball.angularVelocity=Vector3.zero;ball.position=new Vector3(0f,.35f,0f);}
+        if(home!=null&&home.Length>9)home[9].position=new Vector3(-2f,1f,0f);
+        if(away!=null&&away.Length>9)away[9].position=new Vector3(2f,1f,0f);
+    }
+    void FinishMatch()
+    {
+        if(matchEnded)return;matchEnded=true;CareerProgression.RegisterMatch(homeScore,awayScore);
+        if(scoreText)scoreText.text=$"FULL TIME   {homeScore} - {awayScore}";
+        if(ball){ball.velocity=Vector3.zero;ball.angularVelocity=Vector3.zero;}
     }
 }

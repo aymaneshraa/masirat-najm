@@ -26,8 +26,7 @@ public class BeALegendBootstrap : MonoBehaviour
         light.type = LightType.Directional; light.intensity = 1.15f;
         light.transform.rotation = Quaternion.Euler(48,-32,0);
 
-        var grass = MakeCube("Pitch", new Vector3(0,-.15f,0), new Vector3(105,.3f,68), new Color(.08f,.34f,.15f));
-        grass.GetComponent<Collider>().material = new PhysicMaterial("Grass") { dynamicFriction=.8f, staticFriction=.9f, bounciness=0 };
+        MakeCube("Pitch", new Vector3(0,-.15f,0), new Vector3(105,.3f,68), new Color(.08f,.34f,.15f));
         BuildMarkings();
         BuildGoal(-1); BuildGoal(1);
 
@@ -40,7 +39,6 @@ public class BeALegendBootstrap : MonoBehaviour
 
         var game = gameObject.AddComponent<MatchRuntime>();
         game.Initialize(ball, MakeTeam(true), MakeTeam(false));
-
         var cam = new GameObject("Broadcast Camera").AddComponent<BroadcastCamera>();
         cam.target=ball.transform;
         BuildUI(game);
@@ -54,7 +52,7 @@ public class BeALegendBootstrap : MonoBehaviour
         {
             int row=i==0?0:(i<=4?1:(i<=7?2:3));
             int col=i==0?0:(i<=4?i-2:(i<=7?i-5:i-8));
-            float z=(col-(row==1?1:row==2?1:1.5f))*10f;
+            float z=(col-1.5f)*10f;
             float x=home?-28+row*17:28-row*17;
             if(i==0) { x=home?-46:46; z=0; }
             var p=GameObject.CreatePrimitive(PrimitiveType.Capsule);
@@ -77,11 +75,8 @@ public class BeALegendBootstrap : MonoBehaviour
         Line("Goal line B",new Vector3(52.5f,.02f,-34),new Vector3(52.5f,.02f,34));
         Line("Halfway",new Vector3(0,.025f,-34),new Vector3(0,.025f,34));
         Circle(new Vector3(0,.03f,0),9.15f);
-        BoxLine(-52.5f,-34,16.5f,40); BoxLine(52.5f,-34,16.5f,40);
-        BoxLine(-52.5f,-20.16f,5.5f,13.84f); BoxLine(52.5f,-20.16f,5.5f,13.84f);
-        var spot=GameObject.CreatePrimitive(PrimitiveType.Sphere); spot.name="Center Spot";
-        spot.transform.position=new Vector3(0,.04f,0); spot.transform.localScale=Vector3.one*.22f;
-        spot.GetComponent<Renderer>().material=Mat(Color.white); Destroy(spot.GetComponent<Collider>());
+        BoxLine(-52.5f,-20.16f,16.5f,40); BoxLine(52.5f,-20.16f,16.5f,40);
+        BoxLine(-52.5f,-9.16f,5.5f,18.32f); BoxLine(52.5f,-9.16f,5.5f,18.32f);
     }
     void BoxLine(float x,float z,float dx,float dz)
     {
@@ -108,8 +103,8 @@ public class BeALegendBootstrap : MonoBehaviour
         MakeCube("Goal Post L",new Vector3(x,1.22f,-3.66f),new Vector3(.18f,2.44f,.18f),Color.white);
         MakeCube("Goal Post R",new Vector3(x,1.22f,3.66f),new Vector3(.18f,2.44f,.18f),Color.white);
         var trigger=MakeCube("Goal Trigger "+side,new Vector3(x-side*.9f,1.2f,0),new Vector3(1.8f,2.4f,7.2f),new Color(1,1,1,.05f));
-        var col=trigger.GetComponent<BoxCollider>(); col.isTrigger=true;
-        trigger.AddComponent<GoalTrigger>().homeGoal=side>0;
+        trigger.GetComponent<BoxCollider>().isTrigger=true;
+        trigger.AddComponent<GoalTrigger>().homeGoal=side<0;
     }
     GameObject MakeCube(string n,Vector3 pos,Vector3 scale,Color color)
     {
@@ -121,7 +116,7 @@ public class BeALegendBootstrap : MonoBehaviour
         var canvasGO=new GameObject("Match HUD",typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
         var canvas=canvasGO.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;
         var scaler=canvasGO.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1920,1080);
-        var ev=FindObjectOfType<EventSystem>();if(ev==null)new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));
+        if(FindObjectOfType<EventSystem>()==null)new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));
         var panel=new GameObject("Score Panel",typeof(Image));panel.transform.SetParent(canvas.transform,false);
         var rect=panel.GetComponent<RectTransform>();rect.anchorMin=new Vector2(.35f,.9f);rect.anchorMax=new Vector2(.65f,.99f);rect.offsetMin=rect.offsetMax=Vector2.zero;
         panel.GetComponent<Image>().color=new Color(.02f,.05f,.08f,.82f);
