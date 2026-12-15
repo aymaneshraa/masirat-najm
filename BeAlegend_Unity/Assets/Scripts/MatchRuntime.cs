@@ -170,7 +170,7 @@ public void Dribble()
     {
         Transform player = Controlled;
         if (player == null || ball == null || restartDelay > 0f ||
-            pendingBallContactOwner != null || goalkeeperBallHolder != null ||
+            pendingBallContactOwner != null || goalkeeperBallHoldActive ||
             Time.time < nextDribbleTime) return;
         if (ball.position.y > 1.2f) return;
 
@@ -209,7 +209,7 @@ public void Dribble()
         Transform tackler = Controlled;
         if (Time.time < nextTackleTime || tackler == null || ball == null ||
             away == null || restartDelay > 0f || pendingBallContactOwner != null ||
-            goalkeeperBallHolder != null)
+            goalkeeperBallHoldActive)
             return;
 
         Vector3 playerToBall = ball.position - tackler.position;
@@ -309,7 +309,7 @@ public void Dribble()
     void Kick(float power,float lift,bool shot)
     {
         Transform p = Controlled;
-        if (!p || !ball || restartDelay > 0f || goalkeeperBallHolder != null ||
+        if (!p || !ball || restartDelay > 0f || goalkeeperBallHoldActive ||
             Vector3.Distance(p.position, ball.position) > (shot ? 3.2f : 3.8f))
             return;
 
@@ -395,7 +395,7 @@ public void Dribble()
         float contactTimeout)
     {
         if (ball == null || restartDelay > 0f || matchEnded ||
-            pendingBallContactOwner != null || goalkeeperBallHolder != null ||
+            pendingBallContactOwner != null || goalkeeperBallHoldActive ||
             (source != null && source.IsWaitingForBallContact))
             return;
 
