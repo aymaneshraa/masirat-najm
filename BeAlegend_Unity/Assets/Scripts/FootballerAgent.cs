@@ -113,7 +113,7 @@ public class FootballerAgent : MonoBehaviour
     }
 
     // Called by FootballerAnimationEventRelay on the Animator's GameObject.
-    public void OnFootballBallContact(Vector3 contactPoint, bool hasContactFoot)
+    public void ReceiveAnimationBallContact(Vector3 contactPoint, bool hasContactFoot)
     {
         DeliverPendingBallContact(false, contactPoint, hasContactFoot);
     }
