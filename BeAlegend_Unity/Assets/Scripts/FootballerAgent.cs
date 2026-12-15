@@ -11,7 +11,13 @@ public class FootballerAgent : MonoBehaviour
     float nextAITouchTime;
     float balanceRecoveryUntil;
     bool recoveryAnimationPending;
+    bool pendingBallContact;
+    bool pendingBallWasShot;
+    Vector3 pendingBallImpulse;
+    float pendingBallContactExpiresAt;
     FootballerAnimationDriver animationDriver;
+
+    public bool IsWaitingForBallContact => pendingBallContact;
     void Awake()
     {
         animationDriver = GetComponent<FootballerAnimationDriver>();
@@ -22,9 +28,65 @@ public class FootballerAgent : MonoBehaviour
     void Update()
     {
         if (match == null || match.ball == null) return;
+
+        if (pendingBallContact &&
+            (Time.time >= pendingBallContactExpiresAt || match.IsRestarting))
+            ClearPendingBallContact();
+
         UpdateBalanceRecovery();
+        if (pendingBallContact)
+        {
+            // Keep the kicking foot and ball relationship stable until the
+            // authored AnimationEvent reaches the contact frame.
+            if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
+            return;
+        }
+
         if (match.IsControlled(this)) { MoveUser(); return; }
         MoveAI();
+    }
+
+    public bool QueuePendingBallContact(Vector3 impulse, bool shot, float timeout)
+    {
+        if (match == null || match.IsRestarting || pendingBallContact ||
+            timeout <= 0f || impulse.sqrMagnitude < 0.0001f)
+            return false;
+
+        pendingBallImpulse = impulse;
+        pendingBallWasShot = shot;
+        pendingBallContactExpiresAt = Time.time + Mathf.Clamp(timeout, 0.1f, 2f);
+        pendingBallContact = true;
+        return true;
+    }
+
+    // Called by FootballerAnimationEventRelay on the Animator's GameObject.
+    public void OnFootballBallContact()
+    {
+        if (!pendingBallContact) return;
+
+        if (Time.time >= pendingBallContactExpiresAt || match == null || match.IsRestarting)
+        {
+            ClearPendingBallContact();
+            return;
+        }
+
+        Vector3 impulse = pendingBallImpulse;
+        bool wasShot = pendingBallWasShot;
+        ClearPendingBallContact();
+        match.ResolveAnimationBallContact(this, impulse, wasShot);
+    }
+
+    void ClearPendingBallContact()
+    {
+        pendingBallContact = false;
+        pendingBallWasShot = false;
+        pendingBallImpulse = Vector3.zero;
+        pendingBallContactExpiresAt = 0f;
+    }
+
+    void OnDisable()
+    {
+        ClearPendingBallContact();
     }
 
     void UpdateBalanceRecovery()
