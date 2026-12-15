@@ -131,12 +131,25 @@ public class FootballerAgent : MonoBehaviour
                 float travelTime = Mathf.Clamp(Mathf.Abs((ownX - ballPos.x) / ballVelocity.x), 0f, 1.1f);
                 predictedZ += ballVelocity.z * travelTime;
             }
+
+            // Step off the line for a through ball inside the defensive third,
+            // but retreat to the goal line when a shot is already travelling in.
+            float distanceFromGoal = Mathf.Abs(ballPos.x - ownX);
+            float advance = 0f;
+            bool ballInOwnHalf = home ? ballPos.x < -27f : ballPos.x > 27f;
+            if (!shotTowardGoal && ballInOwnHalf && ballPos.y < 2.2f && distanceFromGoal < 22f)
+            {
+                float ballDepth = Mathf.Clamp(22f - distanceFromGoal, 0f, 9f);
+                advance = ballDepth * 0.62f;
+                // Never run beyond the ball; retain a small safety buffer.
+                advance = Mathf.Min(advance, Mathf.Max(0f, distanceFromGoal - 3.5f));
+            }
+
             // When a shot is travelling toward goal, move across the goal mouth
-            // toward its projected crossing point instead of following the ball's
-            // current lateral position. Keep the keeper inside the posts.
+            // toward its projected crossing point. Otherwise sweep forward modestly.
             float keeperZ = Mathf.Clamp(predictedZ, -3.2f, 3.2f);
-            target = new Vector3(ownX, .9f, keeperZ);
-            if (Mathf.Abs(ballPos.x - ownX) < 10f)
+            target = new Vector3(ownX + attack * advance, .9f, keeperZ);
+            if (Mathf.Abs(ballPos.x - ownX) < 10f && shotTowardGoal)
                 target.x += attack * .35f;
         }
         else if (IsOpponentInPossession(ballPos))
@@ -810,6 +823,42 @@ public class FootballerAgent : MonoBehaviour
         Vector3 ballPosition = match.ball.position;
         Vector3 ballVelocity = match.ball.velocity;
         float ownX = home ? -49.2f : 49.2f;
+
+        // Secure a slow rebound or loose ball near the keeper before an attacker
+        // can take a second touch. Avoid claiming while an opponent is already
+        // right beside the ball.
+        Vector3 looseBallOffset = ballPosition - transform.position;
+        looseBallOffset.y = 0f;
+        bool inKeeperZone = home ? ballPosition.x < -38f : ballPosition.x > 38f;
+        if (inKeeperZone && ballPosition.y < 1.25f && ballVelocity.magnitude < 3.8f &&
+            looseBallOffset.magnitude < 2.0f)
+        {
+            Transform[] opponents = home ? match.away : match.home;
+            float nearestAttacker = float.MaxValue;
+            if (opponents != null)
+            {
+                foreach (Transform opponent in opponents)
+                {
+                    if (opponent == null) continue;
+                    Vector3 offset = opponent.position - ballPosition;
+                    offset.y = 0f;
+                    nearestAttacker = Mathf.Min(nearestAttacker, offset.magnitude);
+                }
+            }
+
+            if (nearestAttacker > 1.15f)
+            {
+                match.ball.velocity = Vector3.zero;
+                match.ball.angularVelocity = Vector3.zero;
+                Vector3 safeRelease = new Vector3(home ? 1f : -1f, 0.22f,
+                    Mathf.Abs(ballPosition.z) < 2f ? 0.72f : -Mathf.Sign(ballPosition.z) * 0.65f).normalized;
+                match.ball.AddForce(safeRelease * 7.2f, ForceMode.VelocityChange);
+                if (animationDriver != null) animationDriver.PlayAction("Catch");
+                nextAITouchTime = Time.time + 1.15f;
+                return;
+            }
+        }
+
         bool movingTowardGoal = home ? ballVelocity.x < -0.35f : ballVelocity.x > 0.35f;
         bool beforeGoalTrigger = home ? ballPosition.x > -51.45f : ballPosition.x < 51.45f;
         if (!movingTowardGoal || !beforeGoalTrigger || ballPosition.y > 5.2f)
