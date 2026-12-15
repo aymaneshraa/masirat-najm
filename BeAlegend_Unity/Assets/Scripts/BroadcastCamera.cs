@@ -4,8 +4,8 @@ using UnityEngine;
 public class BroadcastCamera : MonoBehaviour
 {
     public Transform target;
-    public float height = 32f;
-    public float sidelineOffset = -45f;
+    public float height = 20f;
+    public float sidelineOffset = -48f;
     public float followSmooth = .55f;
     Camera cam;
     Vector3 velocity;
