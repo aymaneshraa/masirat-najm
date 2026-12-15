@@ -9,6 +9,7 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
     int speedHash, sprintHash, movingHash;
     bool hasSpeed, hasSprint, hasMoving;
     bool initialized;
+    System.Collections.Generic.HashSet<int> actionTriggers = new System.Collections.Generic.HashSet<int>();
 
     void Awake()
     {
@@ -18,6 +19,8 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
 
         foreach (AnimatorControllerParameter parameter in animator.parameters)
         {
+            if (parameter.type == AnimatorControllerParameterType.Trigger && parameter.name.EndsWith("Trigger"))
+                actionTriggers.Add(Animator.StringToHash(parameter.name));
             if (parameter.type == AnimatorControllerParameterType.Float &&
                 (parameter.name == "Speed" || parameter.name == "MoveSpeed" || parameter.name == "Velocity"))
             {
@@ -38,6 +41,13 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
             }
         }
         initialized = true;
+    }
+
+    public void PlayAction(string action)
+    {
+        if (!initialized || animator == null || string.IsNullOrEmpty(action)) return;
+        int hash = Animator.StringToHash(action + "Trigger");
+        if (actionTriggers.Contains(hash)) animator.SetTrigger(hash);
     }
 
     public void SetLocomotion(float normalizedSpeed, bool sprinting)
