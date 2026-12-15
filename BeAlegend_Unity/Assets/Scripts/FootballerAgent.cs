@@ -92,6 +92,17 @@ public class FootballerAgent : MonoBehaviour
         match.ball.AddForce(aim.normalized * power + Vector3.up * lift, ForceMode.VelocityChange);
         nextAITouchTime = Time.time + 1.15f;
     }
+    void TryGoalkeeperSave()
+    {
+        Vector3 ballPosition = match.ball.position;
+        float ownX = home ? -49.2f : 49.2f;
+        if (Mathf.Abs(ballPosition.x - ownX) > 3.2f || Mathf.Abs(ballPosition.z) > 4.6f || ballPosition.y > 3.1f)
+            return;
+        Vector3 clearDirection = new Vector3(home ? 1f : -1f, 0.18f, Mathf.Clamp(ballPosition.z * -0.12f, -0.45f, 0.45f)).normalized;
+        match.ball.velocity = Vector3.zero;
+        match.ball.AddForce(clearDirection * 10.5f, ForceMode.VelocityChange);
+        nextAITouchTime = Time.time + 0.8f;
+    }
     Transform FindAdvancedTeammate(float attack)
     {
         Transform best = null;
@@ -100,7 +111,9 @@ public class FootballerAgent : MonoBehaviour
         if (team == null) return null;
         foreach (Transform mate in team)
         {
-            if (mate == null || mate == transform) continue;\n            FootballerAgent mateAgent = mate.GetComponent<FootballerAgent>();\n            if (mateAgent == null || mateAgent.number == 1) continue;
+            if (mate == null || mate == transform) continue;
+            FootballerAgent mateAgent = mate.GetComponent<FootballerAgent>();
+            if (mateAgent == null || mateAgent.number == 1) continue;
             float progress = (mate.position.x - transform.position.x) * attack;
             if (progress < 1.5f) continue;
             float score = Vector3.Distance(transform.position, mate.position) - progress * .22f;
