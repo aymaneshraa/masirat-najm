@@ -47,6 +47,7 @@ public class FootballerAgent : MonoBehaviour
         planarMoveVelocity = Vector3.MoveTowards(planarMoveVelocity, desiredVelocity,
             acceleration * Time.deltaTime);
         transform.position += planarMoveVelocity * Time.deltaTime;
+        ResolvePlayerBodyContacts();
         if (planarMoveVelocity.sqrMagnitude > 0.04f) Face(planarMoveVelocity);
 
         if (animationDriver != null)
@@ -966,6 +967,57 @@ public class FootballerAgent : MonoBehaviour
         }
         return best;
     }
+    void ResolvePlayerBodyContacts()
+    {
+        if (match == null) return;
+
+        // Players are moved directly by Transform in this prototype, so resolve
+        // body overlap explicitly instead of relying on physics colliders.
+        ResolveContactsInTeam(match.home);
+        ResolveContactsInTeam(match.away);
+    }
+
+    void ResolveContactsInTeam(Transform[] players)
+    {
+        if (players == null) return;
+
+        const float bodySpacing = 0.94f;
+        const float maxCorrectionPerFrame = 0.22f;
+
+        foreach (Transform other in players)
+        {
+            if (other == null || other == transform) continue;
+
+            Vector3 offset = transform.position - other.position;
+            offset.y = 0f;
+            float distance = offset.magnitude;
+            if (distance >= bodySpacing) continue;
+
+            Vector3 awayDirection;
+            if (distance > 0.001f)
+            {
+                awayDirection = offset / distance;
+            }
+            else
+            {
+                // Stable fallback prevents NaN and frame-to-frame random jitter
+                // when two players occupy exactly the same position.
+                float side = ((number + (home ? 0 : 11)) % 2 == 0) ? 1f : -1f;
+                awayDirection = new Vector3(side, 0f, 0.25f * side).normalized;
+            }
+
+            float overlap = bodySpacing - distance;
+            float correction = Mathf.Min(overlap * 0.55f, maxCorrectionPerFrame);
+            transform.position += awayDirection * correction;
+
+            // Remove most of the velocity pushing directly into the opponent,
+            // while preserving tangential motion so players can brush past.
+            float inwardSpeed = Vector3.Dot(planarMoveVelocity, awayDirection);
+            if (inwardSpeed < 0f)
+                planarMoveVelocity -= awayDirection * inwardSpeed * 0.68f;
+        }
+    }
+
     Vector3 GetCollisionAvoidance()
     {
         if (match == null) return Vector3.zero;
