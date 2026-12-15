@@ -62,6 +62,6 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
     {
         FootballerAgent agent = GetComponentInParent<FootballerAgent>();
         if (agent != null)
-            agent.OnFootballTackleContact();
+            agent.ReceiveAnimationTackleContact();
     }
 }
