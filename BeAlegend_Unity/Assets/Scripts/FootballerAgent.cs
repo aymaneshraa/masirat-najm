@@ -13,6 +13,7 @@ public class FootballerAgent : MonoBehaviour
     bool recoveryAnimationPending;
     bool pendingBallContact;
     bool pendingBallWasShot;
+    bool pendingBallShouldRegisterCareerStat;
     Vector3 pendingBallImpulse;
     float pendingBallContactExpiresAt;
     FootballerAnimationDriver animationDriver;
@@ -46,7 +47,7 @@ public class FootballerAgent : MonoBehaviour
         MoveAI();
     }
 
-    public bool QueuePendingBallContact(Vector3 impulse, bool shot, float timeout)
+    public bool QueuePendingBallContact(Vector3 impulse, bool shot, bool registerCareerStat, float timeout)
     {
         if (match == null || match.IsRestarting || pendingBallContact ||
             timeout <= 0f || impulse.sqrMagnitude < 0.0001f)
@@ -54,6 +55,7 @@ public class FootballerAgent : MonoBehaviour
 
         pendingBallImpulse = impulse;
         pendingBallWasShot = shot;
+        pendingBallShouldRegisterCareerStat = registerCareerStat;
         pendingBallContactExpiresAt = Time.time + Mathf.Clamp(timeout, 0.1f, 2f);
         pendingBallContact = true;
         return true;
@@ -72,14 +74,16 @@ public class FootballerAgent : MonoBehaviour
 
         Vector3 impulse = pendingBallImpulse;
         bool wasShot = pendingBallWasShot;
+        bool registerCareerStat = pendingBallShouldRegisterCareerStat;
         ClearPendingBallContact();
-        match.ResolveAnimationBallContact(this, impulse, wasShot);
+        match.ResolveAnimationBallContact(this, impulse, wasShot, registerCareerStat);
     }
 
     void ClearPendingBallContact()
     {
         pendingBallContact = false;
         pendingBallWasShot = false;
+        pendingBallShouldRegisterCareerStat = false;
         pendingBallImpulse = Vector3.zero;
         pendingBallContactExpiresAt = 0f;
     }
