@@ -6,6 +6,7 @@ public class MatchRuntime : MonoBehaviour
 {
     public Rigidbody ball; public Transform[] home, away; public Text scoreText, careerText;
     public int homeScore, awayScore; public float matchLengthMinutes = 90f;
+    FootballerAgent pendingBallContactOwner;
     float elapsed, restartDelay, nextTackleTime, nextDribbleTime; int controlledIndex = 9; Vector2 mobileMove; bool sprintHeld, shieldHeld, matchEnded; float sprintStamina = 100f;
     public float SprintStaminaNormalized => sprintStamina / 100f;
     public bool IsSprintHeld => !shieldHeld && sprintStamina > 0.5f && (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
@@ -260,7 +261,7 @@ public void Dribble()
         bool registerCareerStat,
         float contactTimeout)
     {
-        if (ball == null || restartDelay > 0f || matchEnded ||
+        if (ball == null || restartDelay > 0f || matchEnded || pendingBallContactOwner != null ||
             (source != null && source.IsWaitingForBallContact))
             return;
 
@@ -275,13 +276,16 @@ public void Dribble()
             : null;
 
         if (source != null && animation != null && relay != null &&
-            animation.TryPlayAction(action) &&
-            source.QueuePendingBallContact(impulse, shot, registerCareerStat, contactTimeout))
+            animation.TryPlayAction(action))
         {
-            // Freeze any previous rolling motion during the short kicking wind-up.
-            ball.velocity = Vector3.zero;
-            ball.angularVelocity = Vector3.zero;
-            return;
+            if (source.QueuePendingBallContact(impulse, shot, registerCareerStat, contactTimeout))
+            {
+                pendingBallContactOwner = source;
+                // Freeze any previous rolling motion during the short kicking wind-up.
+                ball.velocity = Vector3.zero;
+                ball.angularVelocity = Vector3.zero;
+                return;
+            }
         }
 
         ApplyBallImpulse(impulse, shot, registerCareerStat);
@@ -293,9 +297,12 @@ public void Dribble()
         bool shot,
         bool registerCareerStat)
     {
-        if (source == null || ball == null || restartDelay > 0f || matchEnded)
+        if (source == null || ball == null || restartDelay > 0f || matchEnded ||
+            pendingBallContactOwner != source)
             return;
 
+        // Release the single-owner lock before applying or rejecting the contact.
+        pendingBallContactOwner = null;
         float maximumDistance = shot ? 3.2f : 3.8f;
         if (Vector3.Distance(source.transform.position, ball.position) > maximumDistance)
         {
@@ -305,6 +312,12 @@ public void Dribble()
         }
 
         ApplyBallImpulse(impulse, shot, registerCareerStat);
+    }
+
+    public void CancelPendingBallContact(FootballerAgent source)
+    {
+        if (source != null && pendingBallContactOwner == source)
+            pendingBallContactOwner = null;
     }
 
     void ApplyBallImpulse(Vector3 impulse, bool shot, bool registerCareerStat)
@@ -470,6 +483,12 @@ public void Dribble()
     }
     void ResetForKickoff()
     {
+        if (pendingBallContactOwner != null)
+        {
+            FootballerAgent owner = pendingBallContactOwner;
+            pendingBallContactOwner = null;
+            owner.CancelPendingBallContactFromMatch();
+        }
         if(ball){ball.velocity=Vector3.zero;ball.angularVelocity=Vector3.zero;ball.position=new Vector3(0f,.35f,0f);}
         if(home!=null&&home.Length>9)home[9].position=new Vector3(-2f,1f,0f);
         if(away!=null&&away.Length>9)away[9].position=new Vector3(2f,1f,0f);
