@@ -7,6 +7,13 @@ public class MatchRuntime : MonoBehaviour
     public Rigidbody ball; public Transform[] home, away; public Text scoreText, careerText;
     public int homeScore, awayScore; public float matchLengthMinutes = 90f;
     FootballerAgent pendingBallContactOwner;
+    FootballerAgent pendingSlideTackleOwner;
+    Transform pendingSlideTackleTarget;
+    Vector3 pendingSlideTackleDirection;
+    bool pendingSlideTackleCleanWin;
+    bool pendingSlideTacklePoke;
+    float pendingSlideTackleAttack;
+    float pendingSlideTackleExpiresAt;
     FootballerAgent goalkeeperBallHolder;
     bool goalkeeperBallHoldActive;
     float goalkeeperBallHoldUntil;
@@ -18,7 +25,8 @@ public class MatchRuntime : MonoBehaviour
     public bool IsSprintHeld => !shieldHeld && sprintStamina > 0.5f && (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
     public bool IsShieldHeld => shieldHeld;
     public bool IsRestarting => restartDelay > 0f || matchEnded;
-    public bool IsBallContactPending => pendingBallContactOwner != null || goalkeeperBallHoldActive;
+    public bool IsBallContactPending => pendingBallContactOwner != null ||
+        pendingSlideTackleOwner != null || goalkeeperBallHoldActive;
     const float MaximumFootContactDistance = 1.35f;
     public void SetShield(bool value) { shieldHeld = value; if (value) sprintHeld = false; }
     public bool IsControlled(FootballerAgent p) => p != null && home != null && controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
@@ -33,6 +41,12 @@ public class MatchRuntime : MonoBehaviour
     void Update()
     {
         if(matchEnded)return;
+
+        if (pendingSlideTackleOwner != null &&
+            (IsRestarting || !pendingSlideTackleOwner.isActiveAndEnabled ||
+             Time.time >= pendingSlideTackleExpiresAt))
+            CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+
         bool sprintRequested = (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) && ReadMoveInput().sqrMagnitude > .04f;
         sprintStamina = Mathf.Clamp(sprintStamina + (sprintRequested ? -24f : 13f) * Time.deltaTime, 0f, 100f);
         if(restartDelay>0f){restartDelay-=Time.deltaTime;if(restartDelay<=0f)ResetForKickoff();}
@@ -68,8 +82,7 @@ public class MatchRuntime : MonoBehaviour
     public bool TryBeginGoalkeeperBallHold(FootballerAgent keeper, float holdDuration)
     {
         if (keeper == null || keeper.number != 1 || ball == null || IsRestarting ||
-            pendingBallContactOwner != null || goalkeeperBallHoldActive ||
-            holdDuration <= 0f)
+            IsBallContactPending || holdDuration <= 0f)
             return false;
 
         Vector3 flatOffset = ball.position - keeper.transform.position;
@@ -170,8 +183,7 @@ public void Dribble()
     {
         Transform player = Controlled;
         if (player == null || ball == null || restartDelay > 0f ||
-            pendingBallContactOwner != null || goalkeeperBallHoldActive ||
-            Time.time < nextDribbleTime) return;
+            IsBallContactPending || Time.time < nextDribbleTime) return;
         if (ball.position.y > 1.2f) return;
 
         Vector3 toBall = ball.position - player.position;
@@ -208,8 +220,7 @@ public void Dribble()
     {
         Transform tackler = Controlled;
         if (Time.time < nextTackleTime || tackler == null || ball == null ||
-            away == null || restartDelay > 0f || pendingBallContactOwner != null ||
-            goalkeeperBallHoldActive)
+            away == null || restartDelay > 0f || IsBallContactPending)
             return;
 
         Vector3 playerToBall = ball.position - tackler.position;
@@ -272,16 +283,26 @@ public void Dribble()
 
         float slideDistance = cleanWin ? 1.72f : poke ? 1.48f : 1.18f;
         float slideRecovery = cleanWin ? 0.20f : poke ? 0.34f : 0.52f;
-        if (tacklerAgent != null)
-        {
-            // The body slide follows the selected opponent; the ball result below
-            // still depends on the timing and reach quality calculated above.
+        bool slideStarted = tacklerAgent != null &&
             tacklerAgent.TryBeginSlideTackle(tackleDirection, slideDistance, 0.70f, slideRecovery);
-        }
-        else if (tackleAnimation != null)
+        FootballerAnimationEventRelay tackleRelay = tackler != null
+            ? tackler.GetComponentInChildren<FootballerAnimationEventRelay>(true)
+            : null;
+
+        if (slideStarted && tackleRelay != null &&
+            QueueSlideTackleContact(tacklerAgent, target, tackleDirection,
+                cleanWin, poke, attack, 1.05f))
         {
-            tackleAnimation.PlayAction("Tackle");
+            // The tackle outcome is resolved by the authored foot-contact event,
+            // not by the initial button press. The global lock prevents competing touches.
+            return;
         }
+
+        if (!slideStarted && tackleAnimation != null)
+            tackleAnimation.PlayAction("Tackle");
+
+        // Compatibility fallback for a prefab/controller without the new relay event.
+        // The freshly built prefab should take the event-driven branch above.
         if (cleanWin)
         {
             Vector3 release = new Vector3(attack, 0f,
@@ -317,7 +338,7 @@ public void Dribble()
     void Kick(float power,float lift,bool shot)
     {
         Transform p = Controlled;
-        if (!p || !ball || restartDelay > 0f || goalkeeperBallHoldActive ||
+        if (!p || !ball || restartDelay > 0f || IsBallContactPending ||
             Vector3.Distance(p.position, ball.position) > (shot ? 3.2f : 3.8f))
             return;
 
@@ -403,8 +424,7 @@ public void Dribble()
         float contactTimeout)
     {
         if (ball == null || restartDelay > 0f || matchEnded ||
-            pendingBallContactOwner != null || goalkeeperBallHoldActive ||
-            (source != null && source.IsWaitingForBallContact))
+            IsBallContactPending || (source != null && source.IsWaitingForBallContact))
             return;
 
         FootballerAnimationDriver animation = source != null
@@ -491,6 +511,102 @@ public void Dribble()
     {
         if (source != null && pendingBallContactOwner == source)
             pendingBallContactOwner = null;
+    }
+
+    public bool QueueSlideTackleContact(
+        FootballerAgent source,
+        Transform target,
+        Vector3 direction,
+        bool cleanWin,
+        bool poke,
+        float attack,
+        float timeout)
+    {
+        if (source == null || target == null || ball == null || IsRestarting ||
+            IsBallContactPending || timeout <= 0f || direction.sqrMagnitude < 0.001f)
+            return false;
+
+        pendingSlideTackleOwner = source;
+        pendingSlideTackleTarget = target;
+        pendingSlideTackleDirection = direction.normalized;
+        pendingSlideTackleCleanWin = cleanWin;
+        pendingSlideTacklePoke = poke;
+        pendingSlideTackleAttack = attack;
+        pendingSlideTackleExpiresAt = Time.time + Mathf.Clamp(timeout, 0.35f, 1.6f);
+        return true;
+    }
+
+    public void ResolveSlideTackleContact(FootballerAgent source)
+    {
+        if (source == null || source != pendingSlideTackleOwner)
+            return;
+
+        Transform target = pendingSlideTackleTarget;
+        Vector3 direction = pendingSlideTackleDirection;
+        bool cleanWin = pendingSlideTackleCleanWin;
+        bool poke = pendingSlideTacklePoke;
+        float attack = pendingSlideTackleAttack;
+        ClearPendingSlideTackleContactState();
+
+        if (IsRestarting || ball == null || target == null)
+            return;
+
+        Vector3 ballToTarget = target.position - ball.position;
+        ballToTarget.y = 0f;
+        Vector3 ballToTackler = source.transform.position - ball.position;
+        ballToTackler.y = 0f;
+        float targetDistance = ballToTarget.magnitude;
+        float tacklerDistance = ballToTackler.magnitude;
+
+        // The player has slid toward the challenge since the button press.
+        // Re-check the live geometry so an old target cannot be hit from afar.
+        if (targetDistance > (cleanWin ? 1.85f : 2.15f) || tacklerDistance > 3.1f)
+        {
+            Debug.Log("[Be A Legend] Slide tackle contact was cancelled because the ball or carrier left the contact window.", source);
+            return;
+        }
+
+        if (cleanWin)
+        {
+            Vector3 release = new Vector3(attack, 0f,
+                Mathf.Clamp(direction.z * 0.28f, -0.35f, 0.35f)).normalized;
+            ball.velocity = Vector3.zero;
+            ball.angularVelocity = Vector3.zero;
+            ball.AddForce(release * 6.8f + Vector3.up * 0.45f, ForceMode.VelocityChange);
+
+            FootballerAgent targetAgent = target.GetComponent<FootballerAgent>();
+            if (targetAgent != null) targetAgent.ApplyDuelContact(-direction, 0.82f);
+            else target.position -= direction * 0.18f;
+            CareerProgression.RegisterSuccessfulTackle();
+        }
+        else if (poke)
+        {
+            Vector3 looseDirection = ball.position - target.position;
+            looseDirection.y = 0f;
+            if (looseDirection.sqrMagnitude < 0.01f) looseDirection = direction;
+            looseDirection = (looseDirection.normalized + new Vector3(attack * 0.35f, 0f, 0f)).normalized;
+            ball.AddForce(looseDirection * 3.1f + Vector3.up * 0.22f, ForceMode.VelocityChange);
+
+            FootballerAgent targetAgent = target.GetComponent<FootballerAgent>();
+            if (targetAgent != null) targetAgent.ApplyDuelContact(-direction, 0.28f);
+        }
+    }
+
+    public void CancelPendingSlideTackleContact(FootballerAgent source)
+    {
+        if (source != null && pendingSlideTackleOwner == source)
+            ClearPendingSlideTackleContactState();
+    }
+
+    void ClearPendingSlideTackleContactState()
+    {
+        pendingSlideTackleOwner = null;
+        pendingSlideTackleTarget = null;
+        pendingSlideTackleDirection = Vector3.zero;
+        pendingSlideTackleCleanWin = false;
+        pendingSlideTacklePoke = false;
+        pendingSlideTackleAttack = 0f;
+        pendingSlideTackleExpiresAt = 0f;
     }
 
     void ApplyBallImpulse(Vector3 impulse, bool shot, bool registerCareerStat)
@@ -622,6 +738,7 @@ public void Dribble()
     public void Goal(bool homeScored)
     {
         if (matchEnded || restartDelay > 0f) return;
+        CancelPendingSlideTackleContact(pendingSlideTackleOwner);
 
         if (homeScored) homeScore++;
         else awayScore++;
@@ -656,6 +773,7 @@ public void Dribble()
     }
     void ResetForKickoff()
     {
+        CancelPendingSlideTackleContact(pendingSlideTackleOwner);
         CancelGoalkeeperBallHold(false);
         if (pendingBallContactOwner != null)
         {
@@ -670,6 +788,7 @@ public void Dribble()
     void FinishMatch()
     {
         if(matchEnded)return;
+        CancelPendingSlideTackleContact(pendingSlideTackleOwner);
         CancelGoalkeeperBallHold(false);
         matchEnded=true;CareerProgression.RegisterMatch(homeScore,awayScore);
         if(scoreText)scoreText.text=$"FULL TIME   {homeScore} - {awayScore}";
