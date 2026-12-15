@@ -20,7 +20,7 @@ public class MatchRuntime : MonoBehaviour
     bool ballWasKinematicBeforeGoalkeeperHold;
     bool ballDetectCollisionsBeforeGoalkeeperHold;
     bool ballUseGravityBeforeGoalkeeperHold;
-    float elapsed, restartDelay, nextTackleTime, nextDribbleTime; int controlledIndex = 9; Vector2 mobileMove; bool sprintHeld, shieldHeld, matchEnded; float sprintStamina = 100f;
+    float elapsed, restartDelay, nextTackleTime, nextDribbleTime; int controlledIndex = -1; Vector2 mobileMove; bool sprintHeld, shieldHeld, matchEnded; float sprintStamina = 100f;
     public float SprintStaminaNormalized => sprintStamina / 100f;
     public bool IsSprintHeld => !shieldHeld && sprintStamina > 0.5f && (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
     public bool IsShieldHeld => shieldHeld;
@@ -36,6 +36,7 @@ public class MatchRuntime : MonoBehaviour
         ball=ballObject.GetComponent<Rigidbody>(); home=h.ToArray(); away=a.ToArray();
         foreach(Transform p in home)p.GetComponent<FootballerAgent>().match=this;
         foreach(Transform p in away)p.GetComponent<FootballerAgent>().match=this;
+        SelectNearestHomeOutfieldPlayer();
         CareerProgression.Load();
     }
     void Update()
@@ -724,9 +725,14 @@ public void Dribble()
         // No safe teammate found: retain a simple forward outlet rather than aim at a marked player.
         return new Vector3(attack, 0f, 0f);
     }
-    public void SwitchPlayer()
+    void SelectNearestHomeOutfieldPlayer()
     {
-        if (home == null || home.Length == 0 || ball == null) return;
+        if (home == null || home.Length == 0 || ball == null)
+        {
+            controlledIndex = -1;
+            return;
+        }
+
         int best = -1;
         float nearest = float.MaxValue;
         for (int i = 0; i < home.Length; i++)
@@ -735,15 +741,34 @@ public void Dribble()
             if (candidate == null) continue;
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
             if (agent != null && agent.number == 1) continue;
+
             float distance = Vector3.Distance(candidate.position, ball.position);
-            if (distance < nearest) { nearest = distance; best = i; }
+            if (distance < nearest)
+            {
+                nearest = distance;
+                best = i;
+            }
         }
+
         if (best < 0)
         {
             for (int i = 0; i < home.Length; i++)
                 if (home[i] != null) { best = i; break; }
         }
-        if (best >= 0) controlledIndex = best;
+
+        if (best >= 0)
+        {
+            controlledIndex = best;
+            FootballerAgent selected = home[best].GetComponent<FootballerAgent>();
+            Debug.Log("[Be A Legend] Manual control assigned to Home #" +
+                (selected != null ? selected.number.ToString() : (best + 1).ToString()) +
+                " — nearest outfield player to the ball.", home[best]);
+        }
+    }
+
+    public void SwitchPlayer()
+    {
+        SelectNearestHomeOutfieldPlayer();
     }
     public bool IsNearestTeammate(FootballerAgent p)
     {
@@ -807,6 +832,7 @@ public void Dribble()
         if(ball){ball.velocity=Vector3.zero;ball.angularVelocity=Vector3.zero;ball.position=new Vector3(0f,.35f,0f);}
         if(home!=null&&home.Length>9)home[9].position=new Vector3(-2f,1f,0f);
         if(away!=null&&away.Length>9)away[9].position=new Vector3(2f,1f,0f);
+        SelectNearestHomeOutfieldPlayer();
     }
     void FinishMatch()
     {
