@@ -146,6 +146,7 @@ public class FootballerAgent : MonoBehaviour
     }
     Vector3 GetOffBallSupportPosition(Vector3 ballPos, float attack)
     {
+        Transform[] teammates = home ? match.home : match.away;
         Vector3 target = formationPosition;
 
         // Shift the team as a unit toward play, while preserving each player's lane.
@@ -184,7 +185,6 @@ public class FootballerAgent : MonoBehaviour
         }
 
         // Keep a small separation from teammates so support runs do not collapse into a crowd.
-        Transform[] teammates = home ? match.home : match.away;
         if (teammates != null)
         {
             Vector3 separation = Vector3.zero;
@@ -270,9 +270,27 @@ public class FootballerAgent : MonoBehaviour
             Vector3.Distance(transform.position, ballPosition) > 3.6f)
             return;
 
-        // Estimate where the shot will cross the goalkeeper line, including lateral curve.
-        float timeToGoal = Mathf.Clamp(Mathf.Abs((ownX - ballPosition.x) / ballVelocity.x), 0f, 0.65f);
+        // Estimate the ball's crossing point at the goalkeeper line, including lateral travel and gravity.
+        float timeToGoal = Mathf.Clamp(Mathf.Abs((ownX - ballPosition.x) / ballVelocity.x), 0f, 0.9f);
         float predictedCrossingZ = ballPosition.z + ballVelocity.z * timeToGoal;
+        float predictedCrossingY = ballPosition.y + ballVelocity.y * timeToGoal - 4.9f * timeToGoal * timeToGoal;
+
+        // Claim reachable aerial crosses before attempting a diving/low save.
+        bool aerialCross = ballPosition.y > 1.15f && predictedCrossingY > 0.85f &&
+            predictedCrossingY < 4.25f && Mathf.Abs(predictedCrossingZ) < 3.45f;
+        if (aerialCross && Vector3.Distance(transform.position, ballPosition) < 2.65f &&
+            ballVelocity.magnitude < 17f)
+        {
+            match.ball.velocity = Vector3.zero;
+            match.ball.angularVelocity = Vector3.zero;
+            Vector3 clearanceDirection = new Vector3(home ? 1f : -1f, 0.28f,
+                Mathf.Clamp(predictedCrossingZ * 0.12f, -0.35f, 0.35f)).normalized;
+            match.ball.AddForce(clearanceDirection * 10.5f, ForceMode.VelocityChange);
+            if (animationDriver != null) animationDriver.PlayAction("Catch");
+            nextAITouchTime = Time.time + 1.2f;
+            return;
+        }
+
         bool centralSave = Mathf.Abs(predictedCrossingZ) < 0.45f;
         float side = centralSave
             ? (Random.value < 0.5f ? -1f : 1f)
