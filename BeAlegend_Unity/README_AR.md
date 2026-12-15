@@ -25,9 +25,13 @@
 
 ### خطوات Unity Editor
 1. افتح المشروع بإصدار Unity المذكور، وانتظر انتهاء استيراد GLB في Project.
-2. من القائمة `Be A Legend > Character Tools > Audit GLB Character` افحص عدد الـSkinned Meshes والـBones والـAnimators والـAnimation Clips.
+2. من القائمة `Be A Legend > Character Tools > Audit GLB Character` شغّل فحص الهيكل والحركات. الفحص يراجع مراجع العظام، العظام المفقودة أو المكررة، تطابق عدد العظام مع Bind Poses، وجود Root Bone، تطابق مسارات منحنيات الحركات مع Hierarchy، ووجود قنوات لليد والأصابع. النتيجة تظهر في Console كـ PASS أو PASS WITH WARNINGS أو FAIL.
 3. شغّل `Be A Legend > Character Tools > Build Player Prefab`. ينشئ Generic Avatar وAnimator Controller وPrefab في `Assets/Resources/Players/`.
 4. اضغط Play. سيستخدم Runtime Bootstrap الـPrefab تلقائيًا للفريقين، ويحتفظ بالـCapsule fallback فقط عند عدم وجود Prefab.
 
 ## حدود التحقق
 تم فحص محتوى GLB مباشرة وتأكيد أسماء المقاطع والعظام. لم يتم تشغيل Unity Editor أو تنفيذ Compile أو بناء APK أو اختبار جهاز فعلي من بيئة العمل الحالية؛ لذلك يجب اعتماد نتيجة Audit والـConsole داخل Unity قبل اعتبار الدمج مختبرًا نهائيًا.
+
+
+### فحص تشوه اليد والأصابع
+ابدأ بنتيجة Audit قبل تغيير أي Scale للعظام. إذا ظهر FAIL في العظام أو Bind Poses أو مسارات الحركة، أصلح الاستيراد/الهيكل أولًا. إذا ظهر PASS وكانت العظام ومسارات الأصابع موجودة، لكن اليد ما زالت تتمدد بصريًا، فالمشكلة تحتاج معاينة Play Mode ومقارنة وضعية اليد مع الحركة الأصلية؛ لا تُعدّل أطوال الأصابع عشوائيًا ولا تحوّل هذا المصدر إلى Humanoid Retarget ما دام Generic playback يعمل على نفس الهيكل.
