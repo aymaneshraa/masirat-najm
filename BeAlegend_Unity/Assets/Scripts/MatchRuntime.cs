@@ -28,6 +28,7 @@ public class MatchRuntime : MonoBehaviour
     public bool IsBallContactPending => pendingBallContactOwner != null ||
         pendingSlideTackleOwner != null || goalkeeperBallHoldActive;
     const float MaximumFootContactDistance = 1.35f;
+    LineRenderer controlledPlayerRing;
     public void SetShield(bool value) { shieldHeld = value; if (value) sprintHeld = false; }
     public bool IsControlled(FootballerAgent p) => p != null && home != null && controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
     Transform Controlled => home != null && controlledIndex >= 0 && controlledIndex < home.Length ? home[controlledIndex] : null;
@@ -37,6 +38,7 @@ public class MatchRuntime : MonoBehaviour
         foreach(Transform p in home)p.GetComponent<FootballerAgent>().match=this;
         foreach(Transform p in away)p.GetComponent<FootballerAgent>().match=this;
         SelectNearestHomeOutfieldPlayer();
+        CreateControlledPlayerIndicator();
         CareerProgression.Load();
     }
     void Update()
@@ -69,6 +71,9 @@ public class MatchRuntime : MonoBehaviour
 
     void LateUpdate()
     {
+        ResolvePlayerBodyContacts();
+        UpdateControlledPlayerIndicator();
+
         if (!goalkeeperBallHoldActive || ball == null)
             return;
 
@@ -82,6 +87,111 @@ public class MatchRuntime : MonoBehaviour
         UpdateGoalkeeperBallHoldPose();
         if (Time.time >= goalkeeperBallHoldUntil)
             ReleaseGoalkeeperBallHold();
+    }
+
+    void ResolvePlayerBodyContacts()
+    {
+        if (home == null || away == null) return;
+
+        int total = home.Length + away.Length;
+        const float desiredSpacing = 0.88f;
+        const float maximumCorrectionPerPlayer = 0.045f;
+
+        // Resolve each pair exactly once after all players have moved this frame.
+        // Symmetric, capped corrections avoid the old per-agent push/pull jitter.
+        for (int i = 0; i < total; i++)
+        {
+            Transform a = i < home.Length ? home[i] : away[i - home.Length];
+            if (a == null) continue;
+
+            for (int j = i + 1; j < total; j++)
+            {
+                Transform b = j < home.Length ? home[j] : away[j - home.Length];
+                if (b == null) continue;
+
+                Vector3 offset = a.position - b.position;
+                offset.y = 0f;
+                float distance = offset.magnitude;
+                if (distance >= desiredSpacing) continue;
+
+                Vector3 direction;
+                if (distance > 0.001f)
+                {
+                    direction = offset / distance;
+                }
+                else
+                {
+                    int stableSide = ((i * 31 + j * 17) % 2 == 0) ? 1 : -1;
+                    direction = new Vector3(stableSide, 0f, 0.25f * stableSide).normalized;
+                }
+
+                float overlap = desiredSpacing - distance;
+                float correction = Mathf.Min(overlap * 0.28f, maximumCorrectionPerPlayer);
+                Vector3 displacement = direction * correction;
+
+                Vector3 nextA = a.position + displacement;
+                Vector3 nextB = b.position - displacement;
+                nextA.x = Mathf.Clamp(nextA.x, -51f, 51f);
+                nextA.z = Mathf.Clamp(nextA.z, -33f, 33f);
+                nextB.x = Mathf.Clamp(nextB.x, -51f, 51f);
+                nextB.z = Mathf.Clamp(nextB.z, -33f, 33f);
+                a.position = nextA;
+                b.position = nextB;
+            }
+        }
+    }
+
+    void CreateControlledPlayerIndicator()
+    {
+        if (controlledPlayerRing != null) return;
+
+        GameObject marker = new GameObject("Controlled Player Indicator");
+        controlledPlayerRing = marker.AddComponent<LineRenderer>();
+        controlledPlayerRing.useWorldSpace = true;
+        controlledPlayerRing.loop = true;
+        controlledPlayerRing.positionCount = 48;
+        controlledPlayerRing.widthMultiplier = 0.085f;
+        controlledPlayerRing.numCapVertices = 2;
+        controlledPlayerRing.numCornerVertices = 2;
+        controlledPlayerRing.startColor = new Color(1f, 0.88f, 0.05f, 1f);
+        controlledPlayerRing.endColor = controlledPlayerRing.startColor;
+        controlledPlayerRing.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        controlledPlayerRing.receiveShadows = false;
+
+        Shader markerShader = Shader.Find("Universal Render Pipeline/Unlit") ??
+            Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Color") ??
+            Shader.Find("Standard");
+        if (markerShader != null)
+        {
+            Material markerMaterial = new Material(markerShader);
+            markerMaterial.color = new Color(1f, 0.88f, 0.05f, 1f);
+            controlledPlayerRing.material = markerMaterial;
+        }
+        controlledPlayerRing.enabled = false;
+    }
+
+    void UpdateControlledPlayerIndicator()
+    {
+        if (controlledPlayerRing == null)
+            CreateControlledPlayerIndicator();
+
+        Transform player = Controlled;
+        if (player == null)
+        {
+            controlledPlayerRing.enabled = false;
+            return;
+        }
+
+        controlledPlayerRing.enabled = true;
+        const float radius = 0.82f;
+        Vector3 center = player.position;
+        center.y = 0.045f;
+        for (int i = 0; i < controlledPlayerRing.positionCount; i++)
+        {
+            float angle = i * Mathf.PI * 2f / controlledPlayerRing.positionCount;
+            controlledPlayerRing.SetPosition(i, center +
+                new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius));
+        }
     }
 
     public bool IsGoalkeeperBallHeldBy(FootballerAgent keeper)
@@ -725,7 +835,7 @@ public void Dribble()
         // No safe teammate found: retain a simple forward outlet rather than aim at a marked player.
         return new Vector3(attack, 0f, 0f);
     }
-    void SelectNearestHomeOutfieldPlayer()
+    void SelectNearestHomeOutfieldPlayer(bool excludeCurrent = false)
     {
         if (home == null || home.Length == 0 || ball == null)
         {
@@ -737,6 +847,7 @@ public void Dribble()
         float nearest = float.MaxValue;
         for (int i = 0; i < home.Length; i++)
         {
+            if (excludeCurrent && i == controlledIndex) continue;
             Transform candidate = home[i];
             if (candidate == null) continue;
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
@@ -768,7 +879,7 @@ public void Dribble()
 
     public void SwitchPlayer()
     {
-        SelectNearestHomeOutfieldPlayer();
+        SelectNearestHomeOutfieldPlayer(true);
     }
     public bool IsNearestTeammate(FootballerAgent p)
     {
