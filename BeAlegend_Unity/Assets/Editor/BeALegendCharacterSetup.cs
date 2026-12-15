@@ -1,5 +1,6 @@
 using System.IO;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEngine;
 
 public static class BeALegendCharacterSetup
@@ -7,7 +8,54 @@ public static class BeALegendCharacterSetup
     private const string ModelPath = "Assets/Art/Characters/Sports_Male_01_animations.glb";
     private const string OutputFolder = "Assets/Resources/Players";
     private const string OutputPath = OutputFolder + "/BeALegendPlayer.prefab";
+    private const string ControllerPath = OutputFolder + "/BeALegend.controller";
 
+    private static AnimatorController BuildLocomotionController()
+    {
+        Object[] assets = AssetDatabase.LoadAllAssetsAtPath(ModelPath);
+        AnimationClip idle = FindClip(assets, "idle", "stand");
+        AnimationClip walk = FindClip(assets, "walk");
+        AnimationClip run = FindClip(assets, "run", "jog");
+        if (idle == null || walk == null || run == null)
+        {
+            Debug.LogWarning("[Be A Legend] Automatic locomotion controller skipped. Required idle, walk and run/jog clips were not all found. Use Audit GLB Character to inspect clip names.");
+            return null;
+        }
+        AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+        controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
+        controller.AddParameter("Sprint", AnimatorControllerParameterType.Bool);
+        controller.AddParameter("Moving", AnimatorControllerParameterType.Bool);
+        AnimatorStateMachine machine = controller.layers[0].stateMachine;
+        BlendTree blend = new BlendTree();
+        blend.name = "Locomotion";
+        blend.blendType = BlendTreeType.Simple1D;
+        blend.blendParameter = "Speed";
+        blend.useAutomaticThresholds = false;
+        AssetDatabase.AddObjectToAsset(blend, controller);
+        blend.AddChild(idle, 0f);
+        blend.AddChild(walk, .45f);
+        blend.AddChild(run, 1f);
+        AnimatorState locomotion = machine.AddState("Locomotion");
+        locomotion.motion = blend;
+        machine.defaultState = locomotion;
+        EditorUtility.SetDirty(controller);
+        AssetDatabase.SaveAssets();
+        Debug.Log("[Be A Legend] Locomotion controller created: " + idle.name + ", " + walk.name + ", " + run.name);
+        return controller;
+    }
+
+    private static AnimationClip FindClip(Object[] assets, params string[] keywords)
+    {
+        foreach (Object asset in assets)
+        {
+            AnimationClip clip = asset as AnimationClip;
+            if (clip == null || clip.name.StartsWith("__preview__")) continue;
+            string clipName = clip.name.ToLowerInvariant();
+            foreach (string keyword in keywords)
+                if (clipName.Contains(keyword)) return clip;
+        }
+        return null;
+    }
     [MenuItem("Be A Legend/Character Tools/Build Player Prefab")]
     public static void BuildPlayerPrefab()
     {
@@ -52,6 +100,8 @@ public static class BeALegendCharacterSetup
         }
 
         Directory.CreateDirectory(OutputFolder);
+        AnimatorController controller = BuildLocomotionController();
+        if (controller != null) animator.runtimeAnimatorController = controller;
         PrefabUtility.SaveAsPrefabAsset(instance, OutputPath);
         Object.DestroyImmediate(instance);
         AssetDatabase.SaveAssets();
