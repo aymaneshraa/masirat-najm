@@ -23,6 +23,8 @@ jobs:
           test -f porject1.zip
           mkdir -p "$RUNNER_TEMP/be-a-legend-source"
           unzip -q porject1.zip -d "$RUNNER_TEMP/be-a-legend-source"
+          mkdir -p "$RUNNER_TEMP/be-a-legend-source/_external"
+          cp Sports_Male_01_animations.glb masirat_najm_v149_1_duplicate_method_compile_fix.zip masirat_najm_v149_humanpose_retarget_preview_overlay.zip "$RUNNER_TEMP/be-a-legend-source/_external/"
           {
             echo "# Be a Legend source inventory"
             echo
