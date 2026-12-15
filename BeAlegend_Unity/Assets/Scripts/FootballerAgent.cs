@@ -266,7 +266,7 @@ public class FootballerAgent : MonoBehaviour
         bool beforeGoalTrigger = home ? ballPosition.x > -51.45f : ballPosition.x < 51.45f;
         if (!movingTowardGoal || !beforeGoalTrigger ||
             Mathf.Abs(ballPosition.x - ownX) > 3.4f ||
-            Mathf.Abs(ballPosition.z) > 4.5f || ballPosition.y > 3.4f ||
+            Mathf.Abs(ballPosition.z) > 4.5f || ballPosition.y > 5.2f ||
             Vector3.Distance(transform.position, ballPosition) > 3.6f)
             return;
 
