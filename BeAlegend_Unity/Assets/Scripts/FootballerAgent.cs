@@ -172,7 +172,17 @@ public class FootballerAgent : MonoBehaviour
     void OnDisable()
     {
         ClearPendingBallContact();
+        if (match != null)
+            match.CancelPendingSlideTackleContact(this);
+        slideTackleActive = false;
+        slideTackleRecoveryUntil = 0f;
         goalkeeperDiveActive = false;
+    }
+
+    public void OnFootballTackleContact()
+    {
+        if (match != null)
+            match.ResolveSlideTackleContact(this);
     }
 
     void UpdateBalanceRecovery()
