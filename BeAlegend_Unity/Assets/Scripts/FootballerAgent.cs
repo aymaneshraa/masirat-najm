@@ -1019,6 +1019,23 @@ public class FootballerAgent : MonoBehaviour
         }
     }
 
+    public void ApplyDuelContact(Vector3 pushDirection, float strength)
+    {
+        pushDirection.y = 0f;
+        if (pushDirection.sqrMagnitude < 0.001f || strength <= 0f) return;
+        pushDirection.Normalize();
+
+        // A short body impulse creates a shoulder-to-shoulder response without
+        // introducing rigidbody dependencies into the transform-driven players.
+        float impulse = Mathf.Clamp(strength, 0f, 1f);
+        transform.position += pushDirection * (0.10f + impulse * 0.16f);
+        float opposingVelocity = Vector3.Dot(planarMoveVelocity, pushDirection);
+        if (opposingVelocity < 0f)
+            planarMoveVelocity -= pushDirection * opposingVelocity * 0.82f;
+        planarMoveVelocity += pushDirection * (0.35f + impulse * 0.75f);
+        planarMoveVelocity = Vector3.ClampMagnitude(planarMoveVelocity, speed * 1.45f);
+    }
+
     Vector3 GetCollisionAvoidance()
     {
         if (match == null) return Vector3.zero;
