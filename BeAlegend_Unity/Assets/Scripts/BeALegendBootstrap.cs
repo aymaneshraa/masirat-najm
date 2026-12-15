@@ -59,13 +59,36 @@ public class BeALegendBootstrap : MonoBehaviour
             float z=(col-1.5f)*10f;
             float x=home?-28+row*17:28-row*17;
             if(i==0) { x=home?-46:46; z=0; }
-            var p=GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            p.name=(home?"Home ":"Away ")+(i+1);
-            p.transform.position=new Vector3(x,.9f,z);
-            p.transform.localScale=new Vector3(.72f,.9f,.72f);
-            p.GetComponent<Renderer>().material=Mat(c);
-            p.AddComponent<Rigidbody>().isKinematic=true;
-            var ctl=p.AddComponent<FootballerAgent>(); ctl.home=home; ctl.number=i+1;
+            GameObject playerPrefab = Resources.Load<GameObject>("Players/BeALegendPlayer");
+            GameObject p;
+            if (playerPrefab != null)
+            {
+                p = Instantiate(playerPrefab);
+                p.name = (home ? "Home " : "Away ") + (i + 1);
+                p.transform.position = new Vector3(x, .9f, z);
+                p.transform.rotation = Quaternion.identity;
+                p.transform.localScale = Vector3.one;
+                foreach (Renderer visual in p.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (visual is SkinnedMeshRenderer) continue;
+                    if (visual.sharedMaterial == null) visual.sharedMaterial = Mat(c);
+                }
+            }
+            else
+            {
+                p = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                p.name = (home ? "Home " : "Away ") + (i + 1);
+                p.transform.position = new Vector3(x, .9f, z);
+                p.transform.localScale = new Vector3(.72f, .9f, .72f);
+                p.GetComponent<Renderer>().material = Mat(c);
+            }
+            Rigidbody body = p.GetComponent<Rigidbody>();
+            if (body == null) body = p.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            FootballerAgent ctl = p.GetComponent<FootballerAgent>();
+            if (ctl == null) ctl = p.AddComponent<FootballerAgent>();
+            ctl.home = home;
+            ctl.number = i + 1;
             list.Add(p.transform);
         }
         return list;
