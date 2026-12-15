@@ -185,6 +185,7 @@ public static class BeALegendGlbAudit
             EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
             var uniquePaths = new HashSet<string>();
             var missingPaths = new HashSet<string>();
+            int transformBindingsThisClip = 0;
 
             foreach (EditorCurveBinding binding in bindings)
             {
@@ -192,6 +193,7 @@ public static class BeALegendGlbAudit
                     continue;
 
                 totalTransformBindings++;
+                transformBindingsThisClip++;
                 uniquePaths.Add(binding.path);
 
                 Transform resolved = string.IsNullOrEmpty(binding.path)
@@ -207,7 +209,7 @@ public static class BeALegendGlbAudit
 
             report.AppendLine("Clip: " + clip.name +
                               " | seconds=" + clip.length.ToString("F2") +
-                              " | transform bindings=" + bindings.Length +
+                              " | transform bindings=" + transformBindingsThisClip +
                               " | unique paths=" + uniquePaths.Count +
                               " | unresolved paths=" + missingPaths.Count);
 
