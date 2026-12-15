@@ -16,6 +16,11 @@ public class FootballerAgent : MonoBehaviour
     bool pendingBallShouldRegisterCareerStat;
     Vector3 pendingBallImpulse;
     float pendingBallContactExpiresAt;
+    bool goalkeeperDiveActive;
+    Vector3 goalkeeperDiveStartPosition;
+    Vector3 goalkeeperDiveTargetPosition;
+    float goalkeeperDiveStartTime;
+    float goalkeeperDiveDuration;
     FootballerAnimationDriver animationDriver;
 
     public bool IsWaitingForBallContact => pendingBallContact;
@@ -41,6 +46,12 @@ public class FootballerAgent : MonoBehaviour
             // Keep the kicking foot and ball relationship stable until the
             // authored AnimationEvent reaches the contact frame.
             if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
+            return;
+        }
+
+        if (goalkeeperDiveActive)
+        {
+            UpdateGoalkeeperDive();
             return;
         }
 
@@ -122,6 +133,7 @@ public class FootballerAgent : MonoBehaviour
     void OnDisable()
     {
         ClearPendingBallContact();
+        goalkeeperDiveActive = false;
     }
 
     void UpdateBalanceRecovery()
@@ -973,6 +985,50 @@ public class FootballerAgent : MonoBehaviour
         return true;
     }
 
+    void BeginGoalkeeperDive(float predictedCrossingZ, float timeToGoal)
+    {
+        if (number != 1)
+            return;
+
+        float lateralOffset = Mathf.Clamp(
+            (predictedCrossingZ - transform.position.z) * 0.82f, -1.3f, 1.3f);
+        float attackDirection = home ? 1f : -1f;
+
+        goalkeeperDiveStartPosition = transform.position;
+        goalkeeperDiveTargetPosition = goalkeeperDiveStartPosition +
+            new Vector3(-attackDirection * 0.12f, 0f, lateralOffset);
+        goalkeeperDiveTargetPosition.z = Mathf.Clamp(goalkeeperDiveTargetPosition.z, -3.25f, 3.25f);
+        goalkeeperDiveStartTime = Time.time;
+        goalkeeperDiveDuration = Mathf.Clamp(0.24f + timeToGoal * 0.18f, 0.28f, 0.42f);
+        goalkeeperDiveActive = true;
+        planarMoveVelocity = Vector3.zero;
+    }
+
+    void UpdateGoalkeeperDive()
+    {
+        if (!goalkeeperDiveActive)
+            return;
+
+        float progress = Mathf.Clamp01(
+            (Time.time - goalkeeperDiveStartTime) / Mathf.Max(0.01f, goalkeeperDiveDuration));
+        float easedProgress = 1f - Mathf.Pow(1f - progress, 3f);
+
+        // This is a short gameplay root translation, not an animation root-motion
+        // curve. The Generic skeleton stays untouched while the authored save pose
+        // drives the torso, arms, and legs.
+        transform.position = Vector3.Lerp(
+            goalkeeperDiveStartPosition, goalkeeperDiveTargetPosition, easedProgress);
+
+        if (animationDriver != null)
+            animationDriver.SetLocomotion(0f, false);
+
+        if (progress >= 1f)
+        {
+            goalkeeperDiveActive = false;
+            planarMoveVelocity = Vector3.zero;
+        }
+    }
+
     void TryGoalkeeperSave()
     {
         if (match.IsBallContactPending || Time.time < nextAITouchTime) return;
@@ -1076,6 +1132,8 @@ public class FootballerAgent : MonoBehaviour
         match.ball.velocity = Vector3.zero;
         match.ball.angularVelocity = Vector3.zero;
         match.ball.AddForce(clearance * 9.5f, ForceMode.VelocityChange);
+
+        BeginGoalkeeperDive(predictedCrossingZ, timeToGoal);
         if (animationDriver != null)
             animationDriver.PlayAction(saveAction);
         nextAITouchTime = Time.time + 1.0f;
