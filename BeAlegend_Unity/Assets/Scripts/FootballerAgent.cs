@@ -32,7 +32,8 @@ public class FootballerAgent : MonoBehaviour
             Vector3 emergencySeparation = GetCollisionAvoidance();
             if (emergencySeparation.sqrMagnitude > .01f)
                 move = (move + emergencySeparation * .28f).normalized;
-            transform.position += move * speed * (match.IsSprintHeld ? 1.45f : 1f) * Time.deltaTime;
+            float movementScale = match.IsShieldHeld ? 0.68f : (match.IsSprintHeld ? 1.45f : 1f);
+            transform.position += move * speed * movementScale * Time.deltaTime;
             Face(move);
         }
         if (animationDriver != null)
@@ -42,7 +43,9 @@ public class FootballerAgent : MonoBehaviour
     }
     void UpdateUserBallControl(Vector3 move)
     {
-        if (move.sqrMagnitude < .0025f || match == null || match.ball == null) return;
+        if (match == null || match.ball == null) return;
+        if (match.IsShieldHeld) { ApplyBallShield(); return; }
+        if (move.sqrMagnitude < .0025f) return;
         Rigidbody ballBody = match.ball;
         Vector3 ballPosition = ballBody.position;
         if (ballPosition.y > 1.15f) return;
@@ -65,6 +68,53 @@ public class FootballerAgent : MonoBehaviour
         Vector3 controlledVelocity = Vector3.Lerp(horizontalVelocity, targetVelocity, Mathf.Clamp01(Time.deltaTime * 7.5f));
         ballBody.velocity = new Vector3(controlledVelocity.x, currentVelocity.y, controlledVelocity.z);
     }
+
+    void ApplyBallShield()
+    {
+        Rigidbody ballBody = match.ball;
+        Vector3 ballPosition = ballBody.position;
+        Vector3 playerToBall = ballPosition - transform.position;
+        playerToBall.y = 0f;
+        if (ballPosition.y > 1.25f || playerToBall.sqrMagnitude > 2.9f * 2.9f) return;
+
+        Transform[] opponents = home ? match.away : match.home;
+        Transform nearestOpponent = null;
+        float nearestDistance = 3.6f;
+        if (opponents != null)
+        {
+            foreach (Transform opponent in opponents)
+            {
+                if (opponent == null) continue;
+                Vector3 offset = opponent.position - transform.position;
+                offset.y = 0f;
+                float distance = offset.magnitude;
+                if (distance < nearestDistance)
+                {
+                    nearestDistance = distance;
+                    nearestOpponent = opponent;
+                }
+            }
+        }
+        if (nearestOpponent == null) return;
+
+        Vector3 opponentDirection = nearestOpponent.position - transform.position;
+        opponentDirection.y = 0f;
+        if (opponentDirection.sqrMagnitude < 0.01f) return;
+        opponentDirection.Normalize();
+
+        // Face the defender and keep the ball on the far side of the player's body.
+        Face(-opponentDirection);
+        Vector3 protectedBallPoint = transform.position - opponentDirection * 0.88f;
+        Vector3 correction = protectedBallPoint - ballPosition;
+        correction.y = 0f;
+        Vector3 current = ballBody.velocity;
+        Vector3 horizontal = new Vector3(current.x, 0f, current.z);
+        Vector3 protectedVelocity = correction * 3.1f - opponentDirection * 0.35f;
+        protectedVelocity = Vector3.ClampMagnitude(protectedVelocity, 3.2f);
+        Vector3 blended = Vector3.Lerp(horizontal, protectedVelocity, Mathf.Clamp01(Time.deltaTime * 5.5f));
+        ballBody.velocity = new Vector3(blended.x, current.y, blended.z);
+    }
+
     void MoveAI()
     {
         Vector3 ballPos = match.ball.position;
