@@ -63,12 +63,22 @@ public class FootballerAgent : MonoBehaviour
     }
 
     // Called by FootballerAnimationEventRelay on the Animator's GameObject.
-    public void OnFootballBallContact()
+    public void OnFootballBallContact(Vector3 contactPoint, bool hasContactFoot)
     {
-        DeliverPendingBallContact(false);
+        DeliverPendingBallContact(false, contactPoint, hasContactFoot);
     }
 
     void DeliverPendingBallContact(bool timeoutFallback)
+    {
+        if (!pendingBallContact) return;
+
+        FootballerAnimationEventRelay relay = GetComponentInChildren<FootballerAnimationEventRelay>(true);
+        Vector3 contactPoint = relay != null ? relay.ContactPoint : transform.position;
+        bool hasContactFoot = relay != null && relay.HasContactFoot;
+        DeliverPendingBallContact(timeoutFallback, contactPoint, hasContactFoot);
+    }
+
+    void DeliverPendingBallContact(bool timeoutFallback, Vector3 contactPoint, bool hasContactFoot)
     {
         if (!pendingBallContact) return;
 
@@ -86,7 +96,8 @@ public class FootballerAgent : MonoBehaviour
         Vector3 impulse = pendingBallImpulse;
         bool wasShot = pendingBallWasShot;
         bool registerCareerStat = pendingBallShouldRegisterCareerStat;
-        match.ResolveAnimationBallContact(this, impulse, wasShot, registerCareerStat);
+        match.ResolveAnimationBallContact(
+            this, contactPoint, hasContactFoot, impulse, wasShot, registerCareerStat, timeoutFallback);
         ClearPendingBallContact(false);
     }
 
