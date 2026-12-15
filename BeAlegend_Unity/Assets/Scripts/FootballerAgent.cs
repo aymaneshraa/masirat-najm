@@ -404,8 +404,9 @@ public class FootballerAgent : MonoBehaviour
 
     void TryAIDefensiveChallenge()
     {
-        if (Time.time < nextAITouchTime || !IsOpponentInPossession(match.ball.position) ||
-            !match.IsNearestTeammate(this) || match.ball.position.y > 1.35f) return;
+        if (match.IsBallContactPending || Time.time < nextAITouchTime ||
+            !IsOpponentInPossession(match.ball.position) || !match.IsNearestTeammate(this) ||
+            match.ball.position.y > 1.35f) return;
 
         Transform[] opponents = home ? match.away : match.home;
         if (opponents == null) return;
@@ -772,7 +773,7 @@ public class FootballerAgent : MonoBehaviour
 
     void TryAIPlayBall()
     {
-        if (number == 1 || Time.time < nextAITouchTime) return;
+        if (number == 1 || match.IsBallContactPending || Time.time < nextAITouchTime) return;
         Vector3 toBall = match.ball.position - transform.position;
         Vector3 flatToBall = toBall;
         flatToBall.y = 0f;
@@ -959,7 +960,7 @@ public class FootballerAgent : MonoBehaviour
 
     void TryGoalkeeperSave()
     {
-        if (Time.time < nextAITouchTime) return;
+        if (match.IsBallContactPending || Time.time < nextAITouchTime) return;
 
         Vector3 ballPosition = match.ball.position;
         Vector3 ballVelocity = match.ball.velocity;
