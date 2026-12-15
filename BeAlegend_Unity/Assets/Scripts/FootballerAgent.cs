@@ -70,10 +70,7 @@ public class FootballerAgent : MonoBehaviour
             target = ballPos + new Vector3(-attack * 1.8f, 0, Mathf.Sign(transform.position.z - ballPos.z) * 2.2f);
         else
         {
-            target = formationPosition;
-            target.x += Mathf.Clamp((ballPos.x - formationPosition.x) * .22f, -8, 8);
-            target.z += Mathf.Clamp((ballPos.z - formationPosition.z) * .28f, -7, 7);
-            if ((home && ballPos.x > 8) || (!home && ballPos.x < -8)) target.x += attack * 4;
+            target = GetOffBallSupportPosition(ballPos, attack);
         }
         target.y = .9f;
         Vector3 delta = target - transform.position; delta.y = 0;
@@ -87,6 +84,54 @@ public class FootballerAgent : MonoBehaviour
         if (number == 1) TryGoalkeeperSave();
         else TryAIPlayBall();
     }
+    Vector3 GetOffBallSupportPosition(Vector3 ballPos, float attack)
+    {
+        Vector3 target = formationPosition;
+
+        // Shift the team as a unit toward play, while preserving each player's lane.
+        float ballProgress = ballPos.x * attack;
+        float playerProgress = formationPosition.x * attack;
+        float forwardShift = Mathf.Clamp((ballProgress - playerProgress) * 0.18f, -3.5f, 6.5f);
+        target.x += attack * forwardShift;
+
+        // Offer a nearby passing lane without pulling every player into the same spot.
+        float lateralShift = Mathf.Clamp((ballPos.z - formationPosition.z) * 0.20f, -4.5f, 4.5f);
+        target.z += lateralShift;
+
+        // Players already ahead of the ball spread wider; deeper players support forward.
+        if (playerProgress > ballProgress + 5f)
+            target.z += Mathf.Sign(formationPosition.z == 0f ? (number % 2 == 0 ? 1f : -1f) : formationPosition.z) * 1.8f;
+        else if (playerProgress < ballProgress - 4f)
+            target.x += attack * 1.8f;
+
+        // Keep a small separation from teammates so support runs do not collapse into a crowd.
+        Transform[] teammates = home ? match.home : match.away;
+        if (teammates != null)
+        {
+            Vector3 separation = Vector3.zero;
+            int nearbyCount = 0;
+            foreach (Transform teammate in teammates)
+            {
+                if (teammate == null || teammate == transform) continue;
+                Vector3 awayFromMate = transform.position - teammate.position;
+                awayFromMate.y = 0f;
+                float distance = awayFromMate.magnitude;
+                if (distance > 0.1f && distance < 3.2f)
+                {
+                    separation += awayFromMate.normalized * (3.2f - distance);
+                    nearbyCount++;
+                }
+            }
+            if (nearbyCount > 0)
+                target += Vector3.ClampMagnitude(separation / nearbyCount, 1.6f);
+        }
+
+        target.y = 0.9f;
+        target.x = Mathf.Clamp(target.x, -48f, 48f);
+        target.z = Mathf.Clamp(target.z, -29f, 29f);
+        return target;
+    }
+
     void TryAIPlayBall()
     {
         if (number == 1 || Time.time < nextAITouchTime) return;
