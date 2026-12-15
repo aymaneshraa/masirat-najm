@@ -90,10 +90,44 @@ public class FootballerAgent : MonoBehaviour
                 target.x += attack * .35f;
         }
         else if (match.IsNearestTeammate(this))
-            target = ballPos + new Vector3(-attack * 1.8f, 0, Mathf.Sign(transform.position.z - ballPos.z) * 2.2f);
+        {
+            // The closest outfield player closes down the ball carrier directly.
+            target = ballPos + new Vector3(-attack * 1.05f, 0f, Mathf.Sign(transform.position.z - ballPos.z) * 0.8f);
+        }
         else
         {
             target = GetOffBallSupportPosition(ballPos, attack);
+
+            // One supporting defender shades toward the ball to screen a nearby passing lane.
+            // Other players retain their formation/support positions to avoid a full-team swarm.
+            if (!home)
+            {
+                Transform[] teammates = match.away;
+                Transform nearestDefender = null;
+                float nearestDistance = float.MaxValue;
+                if (teammates != null)
+                {
+                    foreach (Transform teammate in teammates)
+                    {
+                        if (teammate == null || teammate == transform) continue;
+                        FootballerAgent teammateAgent = teammate.GetComponent<FootballerAgent>();
+                        if (teammateAgent == null || teammateAgent.number == 1 || match.IsNearestTeammate(teammateAgent)) continue;
+                        float distance = Vector3.Distance(teammate.position, ballPos);
+                        if (distance < nearestDistance)
+                        {
+                            nearestDistance = distance;
+                            nearestDefender = teammate;
+                        }
+                    }
+                }
+
+                if (nearestDefender == transform && nearestDistance < 15f)
+                {
+                    Vector3 screenPoint = Vector3.Lerp(formationPosition, ballPos, 0.32f);
+                    screenPoint.x -= attack * 1.4f;
+                    target = Vector3.Lerp(target, screenPoint, 0.58f);
+                }
+            }
         }
         target.y = .9f;
         Vector3 delta = target - transform.position; delta.y = 0;
