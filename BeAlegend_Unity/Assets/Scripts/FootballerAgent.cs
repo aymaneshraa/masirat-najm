@@ -86,17 +86,26 @@ public class FootballerAgent : MonoBehaviour
         Vector3 impulse = pendingBallImpulse;
         bool wasShot = pendingBallWasShot;
         bool registerCareerStat = pendingBallShouldRegisterCareerStat;
-        ClearPendingBallContact();
         match.ResolveAnimationBallContact(this, impulse, wasShot, registerCareerStat);
+        ClearPendingBallContact(false);
     }
 
-    void ClearPendingBallContact()
+    public void CancelPendingBallContactFromMatch()
     {
+        ClearPendingBallContact(false);
+    }
+
+    void ClearPendingBallContact(bool notifyMatch = true)
+    {
+        bool hadPendingContact = pendingBallContact;
         pendingBallContact = false;
         pendingBallWasShot = false;
         pendingBallShouldRegisterCareerStat = false;
         pendingBallImpulse = Vector3.zero;
         pendingBallContactExpiresAt = 0f;
+
+        if (notifyMatch && hadPendingContact && match != null)
+            match.CancelPendingBallContact(this);
     }
 
     void OnDisable()
