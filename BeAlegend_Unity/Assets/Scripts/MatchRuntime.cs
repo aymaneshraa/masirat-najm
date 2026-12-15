@@ -48,7 +48,7 @@ public class MatchRuntime : MonoBehaviour
         Vector3 direction = target.position - Controlled.position;
         direction.y = 0f;
         if (direction.sqrMagnitude < .01f) direction = Controlled.forward;
-        Vector3 ballDirection = new Vector3(1f, 0f, 0f);
+        Vector3 ballDirection = new Vector3(Controlled.GetComponent<FootballerAgent>().home ? 1f : -1f, 0f, 0f);
         ball.AddForce(ballDirection * 7.5f + Vector3.up * .8f, ForceMode.VelocityChange);
         Controlled.position += direction.normalized * .12f;
     }
