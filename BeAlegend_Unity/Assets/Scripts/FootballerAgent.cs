@@ -17,6 +17,14 @@ public class FootballerAgent : MonoBehaviour
     bool pendingBallShouldRegisterCareerStat;
     Vector3 pendingBallImpulse;
     float pendingBallContactExpiresAt;
+    bool slideTackleActive;
+    Vector3 slideTackleStartPosition;
+    Vector3 slideTackleDirection;
+    float slideTackleStartTime;
+    float slideTackleDuration;
+    float slideTackleDistance;
+    float slideTackleRecoveryDuration;
+    float slideTackleRecoveryUntil;
     bool goalkeeperDiveActive;
     Vector3 goalkeeperDiveStartPosition;
     Vector3 goalkeeperDiveTargetPosition;
@@ -42,6 +50,23 @@ public class FootballerAgent : MonoBehaviour
             DeliverPendingBallContact(true);
 
         UpdateBalanceRecovery();
+        if (slideTackleActive)
+        {
+            if (match.IsRestarting)
+            {
+                slideTackleActive = false;
+                slideTackleRecoveryUntil = 0f;
+                planarMoveVelocity = Vector3.zero;
+                if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
+                ClampPitch();
+            }
+            else
+            {
+                UpdateSlideTackle();
+                return;
+            }
+        }
+
         if (pendingBallContact)
         {
             // Keep the kicking foot and ball relationship stable until the
@@ -163,7 +188,9 @@ public class FootballerAgent : MonoBehaviour
 
     bool IsBalanceRecovering()
     {
-        return Time.time < balanceRecoveryUntil || Time.time < getUpUntil;
+        return Time.time < balanceRecoveryUntil ||
+            Time.time < getUpUntil ||
+            Time.time < slideTackleRecoveryUntil;
     }
 
     void ApplyRecoveryMovementLock()
@@ -1263,6 +1290,67 @@ public class FootballerAgent : MonoBehaviour
             float inwardSpeed = Vector3.Dot(planarMoveVelocity, awayDirection);
             if (inwardSpeed < 0f)
                 planarMoveVelocity -= awayDirection * inwardSpeed * 0.68f;
+        }
+    }
+
+    public bool TryBeginSlideTackle(
+        Vector3 direction,
+        float distance,
+        float duration,
+        float recoveryDuration)
+    {
+        if (match == null || match.IsRestarting || slideTackleActive ||
+            IsBalanceRecovering() || animationDriver == null)
+            return false;
+
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.001f || distance <= 0f || duration <= 0f)
+            return false;
+
+        direction.Normalize();
+        if (!animationDriver.TryPlayAction("Tackle"))
+            return false;
+
+        slideTackleDirection = direction;
+        slideTackleStartPosition = transform.position;
+        slideTackleStartTime = Time.time;
+        slideTackleDuration = Mathf.Clamp(duration, 0.35f, 1.1f);
+        slideTackleDistance = Mathf.Clamp(distance, 0.5f, 2.1f);
+        slideTackleRecoveryDuration = Mathf.Clamp(recoveryDuration, 0.1f, 0.8f);
+        slideTackleRecoveryUntil = 0f;
+        planarMoveVelocity = Vector3.zero;
+        transform.rotation = Quaternion.LookRotation(slideTackleDirection, Vector3.up);
+        slideTackleActive = true;
+        animationDriver.SetLocomotion(0f, false);
+        return true;
+    }
+
+    void UpdateSlideTackle()
+    {
+        float normalizedTime = Mathf.Clamp01(
+            (Time.time - slideTackleStartTime) / Mathf.Max(slideTackleDuration, 0.01f));
+        float easedTravel = normalizedTime * normalizedTime *
+            (3f - 2f * normalizedTime);
+
+        Vector3 nextPosition = slideTackleStartPosition +
+            slideTackleDirection * (slideTackleDistance * easedTravel);
+        nextPosition.y = slideTackleStartPosition.y;
+        transform.position = nextPosition;
+
+        planarMoveVelocity = slideTackleDirection *
+            (slideTackleDistance / slideTackleDuration) *
+            (6f * normalizedTime * (1f - normalizedTime));
+
+        ResolvePlayerBodyContacts();
+        ClampPitch();
+        if (animationDriver != null)
+            animationDriver.SetLocomotion(0f, false);
+
+        if (normalizedTime >= 1f)
+        {
+            slideTackleActive = false;
+            planarMoveVelocity = Vector3.zero;
+            slideTackleRecoveryUntil = Time.time + slideTackleRecoveryDuration;
         }
     }
 
