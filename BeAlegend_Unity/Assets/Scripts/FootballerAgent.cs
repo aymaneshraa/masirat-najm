@@ -9,6 +9,8 @@ public class FootballerAgent : MonoBehaviour
     Vector3 formationPosition;
     Vector3 planarMoveVelocity;
     float nextAITouchTime;
+    float balanceRecoveryUntil;
+    bool recoveryAnimationPending;
     FootballerAnimationDriver animationDriver;
     void Awake()
     {
@@ -20,11 +22,37 @@ public class FootballerAgent : MonoBehaviour
     void Update()
     {
         if (match == null || match.ball == null) return;
+        UpdateBalanceRecovery();
         if (match.IsControlled(this)) { MoveUser(); return; }
         MoveAI();
     }
+
+    void UpdateBalanceRecovery()
+    {
+        if (!recoveryAnimationPending || Time.time < balanceRecoveryUntil) return;
+        recoveryAnimationPending = false;
+        if (animationDriver != null) animationDriver.PlayAction("GetUp");
+    }
+
+    bool IsBalanceRecovering()
+    {
+        return Time.time < balanceRecoveryUntil;
+    }
+
+    void ApplyRecoveryMovementLock()
+    {
+        planarMoveVelocity = Vector3.MoveTowards(planarMoveVelocity, Vector3.zero,
+            18f * Time.deltaTime);
+        if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
+        ClampPitch();
+    }
     void MoveUser()
     {
+        if (IsBalanceRecovering())
+        {
+            ApplyRecoveryMovementLock();
+            return;
+        }
         Vector2 axis = match.ReadMoveInput();
         Vector3 move = new Vector3(axis.x, 0, axis.y);
         if (move.sqrMagnitude > 1) move.Normalize();
@@ -132,6 +160,11 @@ public class FootballerAgent : MonoBehaviour
 
     void MoveAI()
     {
+        if (IsBalanceRecovering())
+        {
+            ApplyRecoveryMovementLock();
+            return;
+        }
         Vector3 ballPos = match.ball.position;
         float attack = home ? 1f : -1f;
         Vector3 target;
@@ -1039,6 +1072,18 @@ public class FootballerAgent : MonoBehaviour
         // A short body impulse creates a shoulder-to-shoulder response without
         // introducing rigidbody dependencies into the transform-driven players.
         float impulse = Mathf.Clamp(strength, 0f, 1f);
+        if (!IsBalanceRecovering() && impulse >= 0.78f)
+        {
+            if (animationDriver != null) animationDriver.PlayAction("Fall");
+            balanceRecoveryUntil = Time.time + 0.62f;
+            recoveryAnimationPending = true;
+        }
+        else if (!IsBalanceRecovering() && impulse >= 0.42f)
+        {
+            if (animationDriver != null) animationDriver.PlayAction("Stumble");
+            balanceRecoveryUntil = Time.time + 0.28f;
+            recoveryAnimationPending = true;
+        }
         transform.position += pushDirection * (0.10f + impulse * 0.16f);
         float opposingVelocity = Vector3.Dot(planarMoveVelocity, pushDirection);
         if (opposingVelocity < 0f)
