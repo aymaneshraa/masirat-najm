@@ -1025,6 +1025,16 @@ public class FootballerAgent : MonoBehaviour
         transform.position = Vector3.Lerp(
             goalkeeperDiveStartPosition, goalkeeperDiveTargetPosition, easedProgress);
 
+        // Preserve the same dive trajectory while resolving overlaps with nearby players.
+        Vector3 positionBeforeContact = transform.position;
+        ResolvePlayerBodyContacts();
+        ClampPitch();
+        Vector3 contactCorrection = transform.position - positionBeforeContact;
+        goalkeeperDiveStartPosition += contactCorrection;
+        goalkeeperDiveTargetPosition += contactCorrection;
+        goalkeeperDiveTargetPosition.z = Mathf.Clamp(
+            goalkeeperDiveTargetPosition.z, -3.25f, 3.25f);
+
         if (animationDriver != null)
             animationDriver.SetLocomotion(0f, false);
 
