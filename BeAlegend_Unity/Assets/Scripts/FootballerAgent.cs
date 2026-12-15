@@ -238,6 +238,14 @@ public class FootballerAgent : MonoBehaviour
             target.z += laneSign * laneWidth;
         }
 
+        // In the attacking third, forwards time diagonal runs beyond the defensive line.
+        // Each runner gets a distinct lane so the box is attacked with staggered options.
+        if (teamHasBall && number != 1 && ballProgress > 24f && playerProgress > 15f)
+        {
+            Vector3 penaltyRun = GetPenaltyAreaRunTarget(ballPos, attack, opponents);
+            target = Vector3.Lerp(target, penaltyRun, 0.68f);
+        }
+
         // Keep a small separation from teammates so support runs do not collapse into a crowd.
         if (teammates != null)
         {
@@ -263,6 +271,56 @@ public class FootballerAgent : MonoBehaviour
         target.x = Mathf.Clamp(target.x, -48f, 48f);
         target.z = Mathf.Clamp(target.z, -29f, 29f);
         return target;
+    }
+
+    Vector3 GetPenaltyAreaRunTarget(Vector3 ballPos, float attack, Transform[] opponents)
+    {
+        float goalX = attack * 52.5f;
+        float distanceToGoal = Mathf.Abs(goalX - ballPos.x);
+        float desiredForward = Mathf.Clamp(distanceToGoal * 0.28f, 3.5f, 8.5f);
+        float runX = ballPos.x + attack * desiredForward;
+
+        // Avoid entering the six-yard area too early; leave room for a cut-back or pass.
+        float safeGoalLimit = goalX - attack * 7.5f;
+        if ((runX - safeGoalLimit) * attack > 0f)
+            runX = safeGoalLimit;
+
+        float laneSign = Mathf.Sign(formationPosition.z == 0f
+            ? (number % 2 == 0 ? 1f : -1f)
+            : formationPosition.z);
+        float laneOffset = Mathf.Abs(formationPosition.z) > 8f
+            ? Mathf.Clamp(formationPosition.z * 0.72f, -15f, 15f)
+            : laneSign * (number % 3 == 0 ? 3.2f : 1.4f);
+        float runZ = Mathf.Lerp(transform.position.z, laneOffset, 0.42f);
+
+        // If a defender occupies the running lane, bend the run toward the clearer side.
+        if (opponents != null)
+        {
+            float bestClearance = -1f;
+            float bestZ = runZ;
+            for (int side = -1; side <= 1; side++)
+            {
+                float candidateZ = Mathf.Clamp(runZ + side * 3.8f, -27f, 27f);
+                Vector3 candidate = new Vector3(runX, 0.9f, candidateZ);
+                float nearestDefender = 30f;
+                foreach (Transform defender in opponents)
+                {
+                    if (defender == null) continue;
+                    Vector3 offset = defender.position - candidate;
+                    offset.y = 0f;
+                    nearestDefender = Mathf.Min(nearestDefender, offset.magnitude);
+                }
+                float clearance = nearestDefender - Mathf.Abs(candidateZ - laneOffset) * 0.22f;
+                if (clearance > bestClearance)
+                {
+                    bestClearance = clearance;
+                    bestZ = candidateZ;
+                }
+            }
+            runZ = bestZ;
+        }
+
+        return new Vector3(Mathf.Clamp(runX, -48f, 48f), 0.9f, Mathf.Clamp(runZ, -27f, 27f));
     }
 
     float GetNearestTeamBallDistance(Transform[] team, Vector3 ballPos)
