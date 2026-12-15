@@ -62,11 +62,20 @@ public class FootballerAgent : MonoBehaviour
         if (number == 1)
         {
             float ownX = home ? -47.5f : 47.5f;
-            target = new Vector3(ownX, .9f, Mathf.Clamp(ballPos.z * .42f, -10, 10));
-            if (Mathf.Abs(ballPos.x - ownX) < 12)
-                target = Vector3.Lerp(target, new Vector3(ownX + attack * 2, .9f, ballPos.z), .45f);
+            float predictedZ = ballPos.z;
+            Vector3 ballVelocity = match.ball.velocity;
+            bool shotTowardGoal = home ? ballVelocity.x < -0.25f : ballVelocity.x > 0.25f;
+            if (shotTowardGoal)
+            {
+                float travelTime = Mathf.Clamp(Mathf.Abs((ownX - ballPos.x) / ballVelocity.x), 0f, 1.1f);
+                predictedZ += ballVelocity.z * travelTime;
+            }
+            float keeperZ = Mathf.Clamp(predictedZ * .72f, -3.6f, 3.6f);
+            target = new Vector3(ownX, .9f, keeperZ);
+            if (Mathf.Abs(ballPos.x - ownX) < 10f)
+                target.x += attack * 1.2f;
         }
-        else if (match.IsNearestTeammate(this) || (!home && Mathf.Abs(ballPos.x) < 25))
+        else if (match.IsNearestTeammate(this))
             target = ballPos + new Vector3(-attack * 1.8f, 0, Mathf.Sign(transform.position.z - ballPos.z) * 2.2f);
         else
         {
