@@ -188,6 +188,10 @@ public class FootballerAgent : MonoBehaviour
                 }
             }
         }
+        Vector3 interceptionTarget;
+        if (number != 1 && TryGetPassInterceptionTarget(out interceptionTarget))
+            target = Vector3.Lerp(target, interceptionTarget, 0.72f);
+
         Vector3 aerialReceptionTarget;
         if (number != 1 && TryGetAerialReceptionTarget(out aerialReceptionTarget))
             target = Vector3.Lerp(target, aerialReceptionTarget, 0.82f);
@@ -205,7 +209,109 @@ public class FootballerAgent : MonoBehaviour
         else if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
         ClampPitch();
         if (number == 1) TryGoalkeeperSave();
-        else TryAIPlayBall();
+        else
+        {
+            TryAIDefensiveChallenge();
+            TryAIPlayBall();
+        }
+    }
+
+    bool TryGetPassInterceptionTarget(out Vector3 target)
+    {
+        target = Vector3.zero;
+        Vector3 velocity = match.ball.velocity;
+        velocity.y = 0f;
+        float speedNow = velocity.magnitude;
+        if (speedNow < 4.2f || match.ball.position.y > 2.8f) return false;
+
+        Vector3 predicted = match.ball.position + velocity * 0.42f;
+        predicted.y = 0.9f;
+        predicted.x = Mathf.Clamp(predicted.x, -51f, 51f);
+        predicted.z = Mathf.Clamp(predicted.z, -32f, 32f);
+
+        Transform[] teammates = home ? match.home : match.away;
+        if (teammates == null) return false;
+        float myScore = Vector3.Distance(transform.position, predicted) / Mathf.Max(speed, 1f);
+        foreach (Transform teammate in teammates)
+        {
+            if (teammate == null || teammate == transform) continue;
+            FootballerAgent agent = teammate.GetComponent<FootballerAgent>();
+            if (agent == null || agent.number == 1) continue;
+            float otherScore = Vector3.Distance(teammate.position, predicted) /
+                Mathf.Max(agent.speed, 1f);
+            if (otherScore + 0.08f < myScore) return false;
+        }
+
+        Vector3 ballToPredicted = predicted - match.ball.position;
+        Vector3 toOurGoal = new Vector3(home ? -1f : 1f, 0f, 0f);
+        // Intercept only passes travelling into our half or across our defensive lane.
+        bool threatensUs = Vector3.Dot(ballToPredicted.normalized, toOurGoal) > -0.2f ||
+            Mathf.Abs(predicted.x - transform.position.x) < 5.5f;
+        if (!threatensUs || Vector3.Distance(transform.position, predicted) > 8.5f) return false;
+        target = predicted;
+        return true;
+    }
+
+    void TryAIDefensiveChallenge()
+    {
+        if (Time.time < nextAITouchTime || !IsOpponentInPossession(match.ball.position) ||
+            !match.IsNearestTeammate(this) || match.ball.position.y > 1.35f) return;
+
+        Transform[] opponents = home ? match.away : match.home;
+        if (opponents == null) return;
+        Transform carrier = null;
+        float nearestBody = 2.25f;
+        foreach (Transform opponent in opponents)
+        {
+            if (opponent == null) continue;
+            Vector3 bodyOffset = opponent.position - transform.position;
+            bodyOffset.y = 0f;
+            float bodyDistance = bodyOffset.magnitude;
+            Vector3 ballOffset = match.ball.position - opponent.position;
+            ballOffset.y = 0f;
+            if (bodyDistance < nearestBody && ballOffset.magnitude < 1.65f)
+            {
+                nearestBody = bodyDistance;
+                carrier = opponent;
+            }
+        }
+        if (carrier == null) return;
+
+        Vector3 toCarrier = carrier.position - transform.position;
+        toCarrier.y = 0f;
+        if (toCarrier.sqrMagnitude < 0.01f) return;
+        Vector3 direction = toCarrier.normalized;
+        Vector3 facing = transform.forward;
+        facing.y = 0f;
+        if (facing.sqrMagnitude < 0.01f) facing = direction;
+        facing.Normalize();
+        float facingQuality = Mathf.Clamp01((Vector3.Dot(facing, direction) + 0.15f) / 1.15f);
+        Vector3 ballOffsetFromCarrier = match.ball.position - carrier.position;
+        ballOffsetFromCarrier.y = 0f;
+        float ballDistance = ballOffsetFromCarrier.magnitude;
+        // A measured poke is preferred over a reckless lunge from behind.
+        if (facingQuality < 0.38f || ballDistance > 1.55f || nearestBody > 1.95f) return;
+
+        float challengeQuality = facingQuality * 0.55f +
+            Mathf.Clamp01((1.8f - ballDistance) / 1.4f) * 0.3f +
+            Mathf.Clamp01((2.1f - nearestBody) / 1.4f) * 0.15f;
+        Vector3 release = (new Vector3(home ? 1f : -1f, 0f, direction.z * 0.18f)).normalized;
+        if (challengeQuality >= 0.68f && ballDistance < 1.05f)
+        {
+            match.ball.velocity = Vector3.zero;
+            match.ball.angularVelocity = Vector3.zero;
+            match.ball.AddForce(release * 5.2f + Vector3.up * 0.28f, ForceMode.VelocityChange);
+        }
+        else
+        {
+            Vector3 pokeDirection = (match.ball.position - carrier.position);
+            pokeDirection.y = 0f;
+            if (pokeDirection.sqrMagnitude < 0.01f) pokeDirection = direction;
+            match.ball.AddForce(pokeDirection.normalized * 2.4f + Vector3.up * 0.12f,
+                ForceMode.VelocityChange);
+        }
+        if (animationDriver != null) animationDriver.PlayAction("Tackle");
+        nextAITouchTime = Time.time + 0.95f;
     }
     bool IsOpponentInPossession(Vector3 ballPos)
     {
