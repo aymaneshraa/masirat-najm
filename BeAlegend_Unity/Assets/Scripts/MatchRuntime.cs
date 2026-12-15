@@ -446,10 +446,15 @@ public void Dribble()
             ? source.GetComponentInChildren<FootballerAnimationEventRelay>(true)
             : null;
 
-        bool footWithinContactWindow = relay != null && relay.HasContactFoot &&
-            Vector3.Distance(relay.ContactPoint, ball.position) <= MaximumFootContactDistance;
+        bool hasContactFoot = relay != null && relay.HasContactFoot;
+        float maximumActionStartDistance = shot ? 3.2f : 3.8f;
+        bool sourceInActionRange = source != null &&
+            Vector3.Distance(source.transform.position, ball.position) <= maximumActionStartDistance;
 
-        if (source != null && animation != null && footWithinContactWindow &&
+        // The foot is expected to move during the kick. Check that the bone exists
+        // before starting the action, then validate its actual position at the
+        // authored AnimationEvent contact frame below.
+        if (sourceInActionRange && animation != null && hasContactFoot &&
             animation.TryPlayAction(action))
         {
             if (source.QueuePendingBallContact(impulse, shot, registerCareerStat, contactTimeout))
@@ -461,10 +466,6 @@ public void Dribble()
                 return;
             }
         }
-
-        if (source != null && animation != null && relay != null && !footWithinContactWindow)
-            Debug.LogWarning("[Be A Legend] " + action + " used the immediate gameplay fallback because the right foot is outside the " +
-                MaximumFootContactDistance.ToString("F2") + "m contact window.", source);
 
         ApplyBallImpulse(impulse, shot, registerCareerStat);
     }
@@ -506,10 +507,23 @@ public void Dribble()
             float footDistance = Vector3.Distance(contactPoint, ball.position);
             if (footDistance > MaximumFootContactDistance)
             {
-                Debug.LogWarning("[Be A Legend] Animation contact was ignored: right-foot-to-ball distance was " +
-                    footDistance.ToString("F2") + "m at the contact frame (limit " +
+                float safeFallbackDistance = shot ? 3.2f : 3.8f;
+                float playerDistance = Vector3.Distance(source.transform.position, ball.position);
+                if (playerDistance > safeFallbackDistance)
+                {
+                    Debug.LogWarning("[Be A Legend] Animation contact was rejected: right-foot distance was " +
+                        footDistance.ToString("F2") + "m and player-to-ball distance was " +
+                        playerDistance.ToString("F2") + "m.", source);
+                    return;
+                }
+
+                // Preserve gameplay if the visual kick reaches its contact frame
+                // but the foot misses the strict contact window. This is a timed,
+                // range-checked fallback, not an immediate button-press impulse.
+                Debug.LogWarning("[Be A Legend] " + (shot ? "Shoot" : "Pass") +
+                    " used the safe timed fallback: right-foot distance at the contact frame was " +
+                    footDistance.ToString("F2") + "m (limit " +
                     MaximumFootContactDistance.ToString("F2") + "m).", source);
-                return;
             }
         }
 
