@@ -37,19 +37,33 @@ public void Dribble()
     {
         Transform player = Controlled;
         if (player == null || ball == null || restartDelay > 0f || Time.time < nextDribbleTime) return;
-        if (Vector3.Distance(player.position, ball.position) > 2.35f || ball.position.y > 1.25f) return;
+        if (ball.position.y > 1.2f) return;
+
+        Vector3 toBall = ball.position - player.position;
+        toBall.y = 0f;
+        if (toBall.sqrMagnitude > 2.15f * 2.15f) return;
 
         FootballerAgent agent = player.GetComponent<FootballerAgent>();
         float attack = agent != null && !agent.home ? -1f : 1f;
         Vector2 input = ReadMoveInput();
         Vector3 direction = input.sqrMagnitude > .04f
             ? new Vector3(input.x, 0f, input.y).normalized
-            : new Vector3(attack, 0f, 0f);
+            : (player.forward.sqrMagnitude > .01f ? Vector3.ProjectOnPlane(player.forward, Vector3.up).normalized : new Vector3(attack, 0f, 0f));
 
-        Vector3 push = direction * 5.8f + Vector3.up * .28f;
-        ball.velocity = new Vector3(ball.velocity.x * .25f, ball.velocity.y, ball.velocity.z * .25f);
-        ball.AddForce(push, ForceMode.VelocityChange);
-        nextDribbleTime = Time.time + 1.05f;
+        // A controlled touch keeps the ball close; sprinting adds distance without a fixed cannon-like kick.
+        float touchSpeed = IsSprintHeld ? 4.4f : 2.9f;
+        Vector3 desiredPoint = player.position + direction * (IsSprintHeld ? 1.45f : 1.05f);
+        Vector3 correction = desiredPoint - ball.position;
+        correction.y = 0f;
+        Vector3 targetVelocity = direction * touchSpeed + correction * 1.35f;
+        targetVelocity = Vector3.ClampMagnitude(targetVelocity, IsSprintHeld ? 5.8f : 4.2f);
+
+        Vector3 currentVelocity = ball.velocity;
+        Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
+        Vector3 controlledVelocity = Vector3.Lerp(horizontalVelocity, targetVelocity, .62f);
+        ball.velocity = new Vector3(controlledVelocity.x, currentVelocity.y, controlledVelocity.z);
+
+        nextDribbleTime = Time.time + (IsSprintHeld ? .48f : .62f);
         CareerProgression.RegisterDribble();
         FootballerAnimationDriver dribbleAnimation = player.GetComponent<FootballerAnimationDriver>();
         if (dribbleAnimation != null) dribbleAnimation.PlayAction("Dribble");
