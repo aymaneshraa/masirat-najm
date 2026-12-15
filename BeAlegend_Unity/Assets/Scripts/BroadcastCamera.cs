@@ -25,6 +25,9 @@ public class BroadcastCamera : MonoBehaviour
     {
         if (!target) return;
         Vector3 focus = target.position;
+        // Follow aerial balls, but never let an out-of-play ball falling below
+        // the pitch drag the broadcast camera toward the ground indefinitely.
+        focus.y = Mathf.Clamp(focus.y, 0.35f, 5.0f);
         focus.x = Mathf.Clamp(focus.x * .42f, -23f, 23f);
         focus.z = Mathf.Clamp(focus.z * .22f, -8f, 8f);
         Vector3 desired = focus + new Vector3(0f, height, sidelineOffset);
