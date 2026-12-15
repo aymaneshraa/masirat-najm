@@ -25,7 +25,7 @@
 
 ### خطوات Unity Editor
 1. افتح المشروع بإصدار Unity المذكور، وانتظر انتهاء استيراد GLB في Project.
-2. من القائمة `Be A Legend > Character Tools > Audit GLB Character` شغّل فحص الهيكل والحركات. الفحص يراجع مراجع العظام، العظام المفقودة أو المكررة، تطابق عدد العظام مع Bind Poses، وجود Root Bone، تطابق مسارات منحنيات الحركات مع Hierarchy، ووجود قنوات لليد والأصابع. النتيجة تظهر في Console كـ PASS أو PASS WITH WARNINGS أو FAIL.
+2. من القائمة `Be A Legend > Character Tools > Audit GLB Character` شغّل فحص الهيكل والحركات. الفحص يراجع مراجع العظام، العظام المفقودة أو المكررة، تطابق عدد العظام مع Bind Poses، وجود Root Bone، تطابق مسارات منحنيات الحركات مع Hierarchy، ووجود قنوات لليد والأصابع. كما يسجل منحنيات تغيير Scale الخاصة باليد والأصابع، ويصدر تحذيرًا عند خروج قيمها عن نطاق الفحص 0.85–1.15؛ الأداة لا تغيّر أي عظمة أو حركة تلقائيًا. النتيجة تظهر في Console كـ PASS أو PASS WITH WARNINGS أو FAIL.
 3. شغّل `Be A Legend > Character Tools > Build Player Prefab`. ينشئ Generic Avatar وAnimator Controller وPrefab في `Assets/Resources/Players/`.
 4. اضغط Play. سيستخدم Runtime Bootstrap الـPrefab تلقائيًا للفريقين، ويحتفظ بالـCapsule fallback فقط عند عدم وجود Prefab.
 
