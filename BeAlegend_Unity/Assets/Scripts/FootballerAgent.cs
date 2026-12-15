@@ -81,10 +81,13 @@ public class FootballerAgent : MonoBehaviour
                 float travelTime = Mathf.Clamp(Mathf.Abs((ownX - ballPos.x) / ballVelocity.x), 0f, 1.1f);
                 predictedZ += ballVelocity.z * travelTime;
             }
-            float keeperZ = Mathf.Clamp(predictedZ * .72f, -3.6f, 3.6f);
+            // When a shot is travelling toward goal, move across the goal mouth
+            // toward its projected crossing point instead of following the ball's
+            // current lateral position. Keep the keeper inside the posts.
+            float keeperZ = Mathf.Clamp(predictedZ, -3.2f, 3.2f);
             target = new Vector3(ownX, .9f, keeperZ);
             if (Mathf.Abs(ballPos.x - ownX) < 10f)
-                target.x += attack * 1.2f;
+                target.x += attack * .35f;
         }
         else if (match.IsNearestTeammate(this))
             target = ballPos + new Vector3(-attack * 1.8f, 0, Mathf.Sign(transform.position.z - ballPos.z) * 2.2f);
@@ -194,9 +197,11 @@ public class FootballerAgent : MonoBehaviour
         Vector3 ballVelocity = match.ball.velocity;
         float ownX = home ? -49.2f : 49.2f;
         bool movingTowardGoal = home ? ballVelocity.x < -0.35f : ballVelocity.x > 0.35f;
-        if (!movingTowardGoal || Mathf.Abs(ballPosition.x - ownX) > 2.8f ||
-            Mathf.Abs(ballPosition.z) > 4.2f || ballPosition.y > 3.0f ||
-            Vector3.Distance(transform.position, ballPosition) > 3.0f)
+        bool beforeGoalTrigger = home ? ballPosition.x > -51.45f : ballPosition.x < 51.45f;
+        if (!movingTowardGoal || !beforeGoalTrigger ||
+            Mathf.Abs(ballPosition.x - ownX) > 3.4f ||
+            Mathf.Abs(ballPosition.z) > 4.5f || ballPosition.y > 3.4f ||
+            Vector3.Distance(transform.position, ballPosition) > 3.6f)
             return;
 
         // Estimate where the shot will cross the goalkeeper line, including lateral curve.
