@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.Animations;
@@ -131,7 +130,7 @@ public static class BeALegendCharacterSetup
         }
 
         var hierarchy = new HashSet<Transform>(root.GetComponentsInChildren<Transform>(true));
-        var boneNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var boneNames = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
         int totalBoneReferences = 0;
         int invalidReferences = 0;
         int bindPoseMismatches = 0;
@@ -203,7 +202,7 @@ public static class BeALegendCharacterSetup
     {
         int count = 0;
         foreach (string boneName in boneNames)
-            if (boneName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            if (boneName.StartsWith(prefix, System.StringComparison.OrdinalIgnoreCase))
                 count++;
         return count;
     }
