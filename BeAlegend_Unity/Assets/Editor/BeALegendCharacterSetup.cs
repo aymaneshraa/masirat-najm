@@ -1,4 +1,3 @@
-using System.IO;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
@@ -153,7 +152,10 @@ public static class BeALegendCharacterSetup
             return;
         }
 
-        Directory.CreateDirectory(OutputFolder);
+        if (!AssetDatabase.IsValidFolder("Assets/Resources"))
+            AssetDatabase.CreateFolder("Assets", "Resources");
+        if (!AssetDatabase.IsValidFolder(OutputFolder))
+            AssetDatabase.CreateFolder("Assets/Resources", "Players");
         GameObject instance = PrefabUtility.InstantiatePrefab(source) as GameObject;
         if (instance == null) instance = Object.Instantiate(source);
         instance.name = "BeALegendPlayer";
