@@ -370,9 +370,38 @@ public void Dribble()
     }
     public void Goal(bool homeScored)
     {
-        if(matchEnded||restartDelay>0f)return;if(homeScored)homeScore++;else awayScore++;CareerProgression.RegisterGoal();
-        if(ball){ball.velocity=Vector3.zero;ball.angularVelocity=Vector3.zero;ball.position=new Vector3(0f,.35f,0f);}restartDelay=2.5f;
-        if(scoreText)scoreText.text=$"GOAL!   {homeScore} - {awayScore}";
+        if (matchEnded || restartDelay > 0f) return;
+
+        if (homeScored) homeScore++;
+        else awayScore++;
+        CareerProgression.RegisterGoal();
+
+        // Trigger only real celebration clips present in the imported GLB.
+        Transform[] celebratingTeam = homeScored ? home : away;
+        if (celebratingTeam != null)
+        {
+            for (int i = 0; i < celebratingTeam.Length; i++)
+            {
+                Transform player = celebratingTeam[i];
+                if (player == null) continue;
+
+                FootballerAnimationDriver animation = player.GetComponent<FootballerAnimationDriver>();
+                if (animation == null)
+                    animation = player.GetComponentInChildren<FootballerAnimationDriver>(true);
+
+                if (animation != null)
+                    animation.PlayAction(i % 4 == 0 ? "Clap" : "Cheer");
+            }
+        }
+
+        if (ball)
+        {
+            ball.velocity = Vector3.zero;
+            ball.angularVelocity = Vector3.zero;
+            ball.position = new Vector3(0f, .35f, 0f);
+        }
+        restartDelay = 2.5f;
+        if (scoreText) scoreText.text = $"GOAL!   {homeScore} - {awayScore}";
     }
     void ResetForKickoff()
     {
