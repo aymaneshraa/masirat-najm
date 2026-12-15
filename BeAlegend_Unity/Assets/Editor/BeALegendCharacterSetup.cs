@@ -135,6 +135,11 @@ public static class BeALegendCharacterSetup
         int invalidReferences = 0;
         int bindPoseMismatches = 0;
         int unexpectedSkinBoneCounts = 0;
+        int invalidWeightIndices = 0;
+        int invalidWeightSums = 0;
+        int leftFingerWeightedVertices = 0;
+        int rightFingerWeightedVertices = 0;
+        var weightedFingerBones = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
 
         foreach (SkinnedMeshRenderer skin in skins)
         {
@@ -169,33 +174,125 @@ public static class BeALegendCharacterSetup
                 bindPoseMismatches++;
                 Debug.LogError("[Be A Legend] Bind-pose count does not match bone count on skin '" + skin.name + "'.");
             }
+
+            // Validate the imported vertex-to-bone map, not just the existence of
+            // finger transforms. This catches bad joint indices and broken weights
+            // before a prefab can make stretched hands visible in gameplay.
+            BoneWeight[] vertexWeights = skin.sharedMesh.boneWeights;
+            if (vertexWeights == null || vertexWeights.Length != skin.sharedMesh.vertexCount)
+            {
+                Debug.LogError("[Be A Legend] Skin '" + skin.name +
+                               "' has no readable per-vertex bone weights. Prefab creation stopped.");
+                return false;
+            }
+
+            for (int vertex = 0; vertex < vertexWeights.Length; vertex++)
+            {
+                BoneWeight weight = vertexWeights[vertex];
+                float sum = weight.weight0 + weight.weight1 + weight.weight2 + weight.weight3;
+                if (sum <= 0.0001f || Mathf.Abs(sum - 1f) > 0.025f)
+                    invalidWeightSums++;
+
+                bool leftFingerVertex = false;
+                bool rightFingerVertex = false;
+
+                for (int slot = 0; slot < 4; slot++)
+                {
+                    float influence = GetBoneWeight(weight, slot);
+                    if (influence <= 0.000001f)
+                        continue;
+
+                    int boneIndex = GetBoneIndex(weight, slot);
+                    if (boneIndex < 0 || boneIndex >= skin.bones.Length)
+                    {
+                        invalidWeightIndices++;
+                        continue;
+                    }
+
+                    Transform weightedBone = skin.bones[boneIndex];
+                    if (weightedBone == null)
+                    {
+                        invalidWeightIndices++;
+                        continue;
+                    }
+
+                    string weightedName = weightedBone.name;
+                    if (weightedName.StartsWith("Bip01_L_Finger", System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        weightedFingerBones.Add(weightedName);
+                        leftFingerVertex = true;
+                    }
+                    else if (weightedName.StartsWith("Bip01_R_Finger", System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        weightedFingerBones.Add(weightedName);
+                        rightFingerVertex = true;
+                    }
+                }
+
+                if (leftFingerVertex) leftFingerWeightedVertices++;
+                if (rightFingerVertex) rightFingerWeightedVertices++;
+            }
         }
 
+        int leftHandFingerCount = CountBonePrefix(boneNames, "Bip01_L_Finger");
+        int rightHandFingerCount = CountBonePrefix(boneNames, "Bip01_R_Finger");
+        int leftWeightedFingerCount = CountBonePrefix(weightedFingerBones, "Bip01_L_Finger");
+        int rightWeightedFingerCount = CountBonePrefix(weightedFingerBones, "Bip01_R_Finger");
         bool leftHand = boneNames.Contains("Bip01_L_Hand");
         bool rightHand = boneNames.Contains("Bip01_R_Hand");
-        int leftFingerCount = CountBonePrefix(boneNames, "Bip01_L_Finger");
-        int rightFingerCount = CountBonePrefix(boneNames, "Bip01_R_Finger");
-        bool leftFingers = leftFingerCount == ExpectedFingerBonesPerHand;
-        bool rightFingers = rightFingerCount == ExpectedFingerBonesPerHand;
+        bool leftFingers = leftHandFingerCount == ExpectedFingerBonesPerHand;
+        bool rightFingers = rightHandFingerCount == ExpectedFingerBonesPerHand;
+        bool leftFingerWeights = leftWeightedFingerCount == ExpectedFingerBonesPerHand &&
+                                 leftFingerWeightedVertices > 0;
+        bool rightFingerWeights = rightWeightedFingerCount == ExpectedFingerBonesPerHand &&
+                                  rightFingerWeightedVertices > 0;
 
-        Debug.Log("[Be A Legend] Source GLB rig check: skins=" + skins.Length +
+        Debug.Log("[Be A Legend] Source GLB rig/skin check: skins=" + skins.Length +
                   ", unique bones=" + boneNames.Count +
                   ", bone references=" + totalBoneReferences +
                   ", hands L/R=" + leftHand + "/" + rightHand +
-                  ", finger bones L/R=" + leftFingerCount + "/" + rightFingerCount +
+                  ", finger bones L/R=" + leftHandFingerCount + "/" + rightHandFingerCount +
+                  ", weighted finger bones L/R=" + leftWeightedFingerCount + "/" + rightWeightedFingerCount +
+                  ", weighted finger vertices L/R=" + leftFingerWeightedVertices + "/" + rightFingerWeightedVertices +
                   ", invalid references=" + invalidReferences +
+                  ", invalid weight indices=" + invalidWeightIndices +
+                  ", invalid weight sums=" + invalidWeightSums +
                   ", unexpected skin bone counts=" + unexpectedSkinBoneCounts +
                   ", bind-pose mismatches=" + bindPoseMismatches + ".");
 
         if (invalidReferences > 0 || bindPoseMismatches > 0 ||
+            invalidWeightIndices > 0 || invalidWeightSums > 0 ||
             unexpectedSkinBoneCounts > 0 || boneNames.Count != ExpectedBonesPerSkin ||
-            !leftHand || !rightHand || !leftFingers || !rightFingers)
+            !leftHand || !rightHand || !leftFingers || !rightFingers ||
+            !leftFingerWeights || !rightFingerWeights)
         {
-            Debug.LogError("[Be A Legend] Source GLB rig validation failed. Prefab creation stopped to avoid a broken hand/finger rig.");
+            Debug.LogError("[Be A Legend] Source GLB rig/skin validation failed. Prefab creation stopped to avoid broken hand/finger deformation.");
             return false;
         }
 
         return true;
+    }
+
+    private static int GetBoneIndex(BoneWeight weight, int slot)
+    {
+        switch (slot)
+        {
+            case 0: return weight.boneIndex0;
+            case 1: return weight.boneIndex1;
+            case 2: return weight.boneIndex2;
+            default: return weight.boneIndex3;
+        }
+    }
+
+    private static float GetBoneWeight(BoneWeight weight, int slot)
+    {
+        switch (slot)
+        {
+            case 0: return weight.weight0;
+            case 1: return weight.weight1;
+            case 2: return weight.weight2;
+            default: return weight.weight3;
+        }
     }
 
     private static int CountBonePrefix(HashSet<string> boneNames, string prefix)
