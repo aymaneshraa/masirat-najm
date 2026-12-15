@@ -10,6 +10,7 @@ public static class BeALegendCharacterSetup
     private const string OutputPath = OutputFolder + "/BeALegendPlayer.prefab";
     private const string ControllerPath = OutputFolder + "/BeALegend.controller";
     private const string AvatarPath = OutputFolder + "/BeALegendAvatar.asset";
+    private const string GeneratedActionFolder = OutputFolder + "/GeneratedActions";
     private const int ExpectedBonesPerSkin = 80;
     private const int ExpectedFingerBonesPerHand = 15;
 
@@ -102,8 +103,219 @@ public static class BeALegendCharacterSetup
         return null;
     }
 
+    private sealed class BoneRotationSpec
+    {
+        public readonly string BoneName;
+        public readonly float[] Angles;
+
+        public BoneRotationSpec(string boneName, params float[] angles)
+        {
+            BoneName = boneName;
+            Angles = angles;
+        }
+    }
+
+    private static bool BuildGeneratedFootballActionClips(
+        GameObject root,
+        out Dictionary<string, AnimationClip> generatedClips)
+    {
+        generatedClips = new Dictionary<string, AnimationClip>(System.StringComparer.OrdinalIgnoreCase);
+
+        // These are exact joint names read from the source GLB, not Humanoid bone guesses.
+        string[] requiredBoneNames =
+        {
+            "Bip01_R_Thigh", "Bip01_R_Calf", "Bip01_R_Foot",
+            "Bip01_L_Thigh", "Bip01_L_Calf", "Bip01_L_Foot"
+        };
+
+        var bones = new Dictionary<string, Transform>(System.StringComparer.OrdinalIgnoreCase);
+        Transform[] hierarchy = root.GetComponentsInChildren<Transform>(true);
+        foreach (string requiredName in requiredBoneNames)
+        {
+            Transform found = null;
+            foreach (Transform candidate in hierarchy)
+            {
+                if (string.Equals(candidate.name, requiredName, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    found = candidate;
+                    break;
+                }
+            }
+
+            if (found == null)
+            {
+                Debug.LogError("[Be A Legend] Football action generation stopped. Required source Generic bone is missing: " + requiredName, root);
+                return false;
+            }
+            bones.Add(requiredName, found);
+        }
+
+        if (!AssetDatabase.IsValidFolder(GeneratedActionFolder))
+            AssetDatabase.CreateFolder(OutputFolder, "GeneratedActions");
+
+        // Curves are built from each source bone's current Generic local rotation.
+        // Only leg joints are keyed; no hand, finger, scale, root-position or root-motion curves are written.
+        float[] normalizedTimes = { 0f, 0.18f, 0.42f, 0.72f, 1f };
+        var definitions = new Dictionary<string, BoneRotationSpec[]>(System.StringComparer.OrdinalIgnoreCase)
+        {
+            {
+                "Shoot",
+                new[]
+                {
+                    new BoneRotationSpec("Bip01_R_Thigh", 0f, -12f, -52f, -25f, 0f),
+                    new BoneRotationSpec("Bip01_R_Calf", 0f, 38f, 4f, 24f, 0f),
+                    new BoneRotationSpec("Bip01_R_Foot", 0f, -6f, 18f, 6f, 0f),
+                    new BoneRotationSpec("Bip01_L_Thigh", 0f, 7f, 12f, 3f, 0f),
+                    new BoneRotationSpec("Bip01_L_Calf", 0f, -8f, -10f, -4f, 0f),
+                    new BoneRotationSpec("Bip01_L_Foot", 0f, 3f, 4f, 0f, 0f)
+                }
+            },
+            {
+                "Pass",
+                new[]
+                {
+                    new BoneRotationSpec("Bip01_R_Thigh", 0f, -8f, -30f, -16f, 0f),
+                    new BoneRotationSpec("Bip01_R_Calf", 0f, 25f, 5f, 15f, 0f),
+                    new BoneRotationSpec("Bip01_R_Foot", 0f, -3f, 10f, 3f, 0f),
+                    new BoneRotationSpec("Bip01_L_Thigh", 0f, 4f, 6f, 2f, 0f),
+                    new BoneRotationSpec("Bip01_L_Calf", 0f, -4f, -5f, -2f, 0f),
+                    new BoneRotationSpec("Bip01_L_Foot", 0f, 1f, 2f, 0f, 0f)
+                }
+            },
+            {
+                "Tackle",
+                new[]
+                {
+                    new BoneRotationSpec("Bip01_R_Thigh", 0f, -12f, -48f, -16f, 0f),
+                    new BoneRotationSpec("Bip01_R_Calf", 0f, 18f, 3f, 8f, 0f),
+                    new BoneRotationSpec("Bip01_R_Foot", 0f, 0f, 5f, 0f, 0f),
+                    new BoneRotationSpec("Bip01_L_Thigh", 0f, 9f, 12f, 4f, 0f),
+                    new BoneRotationSpec("Bip01_L_Calf", 0f, -7f, -9f, -3f, 0f),
+                    new BoneRotationSpec("Bip01_L_Foot", 0f, 2f, 3f, 0f, 0f)
+                }
+            },
+            {
+                "Dribble",
+                new[]
+                {
+                    new BoneRotationSpec("Bip01_R_Thigh", 0f, -14f, 5f, -8f, 0f),
+                    new BoneRotationSpec("Bip01_R_Calf", 0f, 18f, 4f, 14f, 0f),
+                    new BoneRotationSpec("Bip01_R_Foot", 0f, -2f, 6f, 2f, 0f),
+                    new BoneRotationSpec("Bip01_L_Thigh", 0f, 8f, -5f, 6f, 0f),
+                    new BoneRotationSpec("Bip01_L_Calf", 0f, -7f, 3f, -5f, 0f),
+                    new BoneRotationSpec("Bip01_L_Foot", 0f, 2f, -3f, 1f, 0f)
+                }
+            }
+        };
+
+        var createdPaths = new List<string>();
+        foreach (KeyValuePair<string, BoneRotationSpec[]> definition in definitions)
+        {
+            float duration = definition.Key == "Shoot" ? 0.82f :
+                (definition.Key == "Pass" ? 0.62f :
+                (definition.Key == "Tackle" ? 0.74f : 0.52f));
+
+            AnimationClip clip = new AnimationClip();
+            clip.name = definition.Key + "_Generic";
+            clip.frameRate = 30f;
+            clip.legacy = false;
+            clip.wrapMode = WrapMode.Once;
+
+            foreach (BoneRotationSpec spec in definition.Value)
+            {
+                Transform bone = bones[spec.BoneName];
+                string bonePath = AnimationUtility.CalculateTransformPath(bone, root.transform);
+                if (string.IsNullOrEmpty(bonePath))
+                {
+                    Object.DestroyImmediate(clip);
+                    Debug.LogError("[Be A Legend] Generated action has an invalid root-relative path for " + spec.BoneName + ".", root);
+                    return false;
+                }
+
+                Quaternion baseRotation = bone.localRotation;
+                var qx = new AnimationCurve();
+                var qy = new AnimationCurve();
+                var qz = new AnimationCurve();
+                var qw = new AnimationCurve();
+
+                for (int key = 0; key < normalizedTimes.Length; key++)
+                {
+                    float time = normalizedTimes[key] * duration;
+                    Quaternion rotation = baseRotation * Quaternion.AngleAxis(spec.Angles[key], Vector3.forward);
+                    qx.AddKey(new Keyframe(time, rotation.x));
+                    qy.AddKey(new Keyframe(time, rotation.y));
+                    qz.AddKey(new Keyframe(time, rotation.z));
+                    qw.AddKey(new Keyframe(time, rotation.w));
+                }
+
+                AnimationUtility.SetEditorCurve(clip,
+                    EditorCurveBinding.FloatCurve(bonePath, typeof(Transform), "m_LocalRotation.x"), qx);
+                AnimationUtility.SetEditorCurve(clip,
+                    EditorCurveBinding.FloatCurve(bonePath, typeof(Transform), "m_LocalRotation.y"), qy);
+                AnimationUtility.SetEditorCurve(clip,
+                    EditorCurveBinding.FloatCurve(bonePath, typeof(Transform), "m_LocalRotation.z"), qz);
+                AnimationUtility.SetEditorCurve(clip,
+                    EditorCurveBinding.FloatCurve(bonePath, typeof(Transform), "m_LocalRotation.w"), qw);
+            }
+
+            clip.EnsureQuaternionContinuity();
+
+            // Refuse to save a clip that writes outside the validated skeleton or touches scale.
+            foreach (EditorCurveBinding binding in AnimationUtility.GetCurveBindings(clip))
+            {
+                if (binding.type != typeof(Transform) ||
+                    !binding.propertyName.StartsWith("m_LocalRotation.", System.StringComparison.Ordinal))
+                {
+                    Object.DestroyImmediate(clip);
+                    Debug.LogError("[Be A Legend] Generated " + definition.Key +
+                        " contains an unexpected non-rotation curve. The clip was rejected.", root);
+                    return false;
+                }
+
+                Transform target = string.IsNullOrEmpty(binding.path)
+                    ? root.transform
+                    : root.transform.Find(binding.path);
+                if (target == null)
+                {
+                    Object.DestroyImmediate(clip);
+                    Debug.LogError("[Be A Legend] Generated " + definition.Key +
+                        " contains an unresolved Generic bone path: " + binding.path, root);
+                    return false;
+                }
+            }
+
+            string assetPath = GeneratedActionFolder + "/" + definition.Key + "_Generic.anim";
+            AnimationClip previous = AssetDatabase.LoadAssetAtPath<AnimationClip>(assetPath);
+            if (previous != null)
+                AssetDatabase.DeleteAsset(assetPath);
+
+            AssetDatabase.CreateAsset(clip, assetPath);
+            createdPaths.Add(assetPath);
+            generatedClips.Add(definition.Key, AssetDatabase.LoadAssetAtPath<AnimationClip>(assetPath));
+        }
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+
+        foreach (KeyValuePair<string, AnimationClip> generated in generatedClips)
+        {
+            if (generated.Value == null || generated.Value.legacy || generated.Value.length <= 0f)
+            {
+                foreach (string createdPath in createdPaths)
+                    AssetDatabase.DeleteAsset(createdPath);
+                generatedClips.Clear();
+                Debug.LogError("[Be A Legend] Generated football action asset validation failed. No generated actions were retained.", root);
+                return false;
+            }
+        }
+
+        Debug.Log("[Be A Legend] Generated 4 Generic football pose clips (Shoot, Pass, Tackle, Dribble). They use only source leg-joint rotations; visual quality still requires Play Mode review.", root);
+        return true;
+    }
+
     private static AnimatorController BuildLocomotionController(
-        Dictionary<string, AnimationClip> requiredClips)
+        Dictionary<string, AnimationClip> requiredClips,
+        Dictionary<string, AnimationClip> generatedFootballClips)
     {
         Object[] assets = AssetDatabase.LoadAllAssetsAtPath(ModelPath);
         AnimationClip idle = requiredClips["idle"];
@@ -144,11 +356,11 @@ public static class BeALegendCharacterSetup
         AddActionState(machine, locomotion, controller, "Talk", requiredClips["talk"]);
         AddActionState(machine, locomotion, controller, "Wave", requiredClips["wave"]);
 
-        // Football actions are only added when a real matching source clip exists.
-        AddActionState(machine, locomotion, assets, controller, "Shoot", "shoot", "kick");
-        AddActionState(machine, locomotion, assets, controller, "Pass", "pass", "short pass");
-        AddActionState(machine, locomotion, assets, controller, "Tackle", "tackle", "slide");
-        AddActionState(machine, locomotion, assets, controller, "Dribble", "dribble", "skill");
+        // These four clips are generated against the exact source Generic leg transforms.
+        AddActionState(machine, locomotion, controller, "Shoot", generatedFootballClips["Shoot"]);
+        AddActionState(machine, locomotion, controller, "Pass", generatedFootballClips["Pass"]);
+        AddActionState(machine, locomotion, controller, "Tackle", generatedFootballClips["Tackle"]);
+        AddActionState(machine, locomotion, controller, "Dribble", generatedFootballClips["Dribble"]);
         AddActionState(machine, locomotion, assets, controller, "Save", "save", "dive", "goalkeeper");
         AddActionState(machine, locomotion, assets, controller, "SaveLeft", "save left", "dive left", "left dive");
         AddActionState(machine, locomotion, assets, controller, "SaveRight", "save right", "dive right", "right dive");
@@ -532,11 +744,19 @@ public static class BeALegendCharacterSetup
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         animator.updateMode = AnimatorUpdateMode.Normal;
 
-        AnimatorController controller = BuildLocomotionController(requiredClips);
+        Dictionary<string, AnimationClip> generatedFootballClips;
+        if (!BuildGeneratedFootballActionClips(instance, out generatedFootballClips))
+        {
+            Object.DestroyImmediate(instance);
+            Debug.LogError("[Be A Legend] Player prefab was not saved because Generic football action generation failed.");
+            return;
+        }
+
+        AnimatorController controller = BuildLocomotionController(requiredClips, generatedFootballClips);
         if (controller == null)
         {
             Object.DestroyImmediate(instance);
-            Debug.LogError("[Be A Legend] Player prefab was not saved because its required locomotion controller could not be built.");
+            Debug.LogError("[Be A Legend] Player prefab was not saved because its Animator Controller could not be rebuilt with generated football actions.");
             return;
         }
 
