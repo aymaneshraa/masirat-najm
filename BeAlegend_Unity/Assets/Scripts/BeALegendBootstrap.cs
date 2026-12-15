@@ -128,6 +128,9 @@ public class BeALegendBootstrap : MonoBehaviour
         var tr=txt.GetComponent<RectTransform>();tr.anchorMin=Vector2.zero;tr.anchorMax=Vector2.one;tr.offsetMin=tr.offsetMax=Vector2.zero;
         var text=txt.GetComponent<Text>();text.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");text.alignment=TextAnchor.MiddleCenter;text.fontSize=34;text.color=Color.white;
         game.scoreText=text;
+        var careerGO=new GameObject("Career Stats",typeof(Text));careerGO.transform.SetParent(canvas.transform,false);
+        var careerRect=careerGO.GetComponent<RectTransform>();careerRect.anchorMin=new Vector2(.015f,.91f);careerRect.anchorMax=new Vector2(.34f,.985f);careerRect.offsetMin=careerRect.offsetMax=Vector2.zero;
+        var careerLabel=careerGO.GetComponent<Text>();careerLabel.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");careerLabel.alignment=TextAnchor.MiddleLeft;careerLabel.fontSize=20;careerLabel.color=Color.white;careerLabel.horizontalOverflow=HorizontalWrapMode.Wrap;game.careerText=careerLabel;
         var controls=new GameObject("Touch Controls").AddComponent<TouchMatchControls>();controls.game=game;controls.transform.SetParent(canvas.transform,false);
     }
 }
