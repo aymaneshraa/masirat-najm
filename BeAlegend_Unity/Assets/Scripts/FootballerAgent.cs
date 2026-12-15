@@ -36,7 +36,7 @@ public class FootballerAgent : MonoBehaviour
             Face(move);
         }
         if (animationDriver != null)
-            animationDriver.SetLocomotion(move.magnitude * (match.IsSprintHeld ? 1.45f : 1f) / 7.54f, match.IsSprintHeld);
+            animationDriver.SetLocomotion(speed * move.magnitude * (match.IsSprintHeld ? 1.45f : 1f) / 7.54f, match.IsSprintHeld);
         ClampPitch();
         UpdateUserBallControl(move);
     }
