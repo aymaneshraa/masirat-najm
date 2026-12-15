@@ -134,6 +134,8 @@ public void Dribble()
 
         float attack = tackler.GetComponent<FootballerAgent>() != null &&
             !tackler.GetComponent<FootballerAgent>().home ? -1f : 1f;
+        FootballerAgent tacklerAgent = tackler.GetComponent<FootballerAgent>();
+        FootballerAgent targetAgent = target.GetComponent<FootballerAgent>();
         if (cleanWin)
         {
             Vector3 release = new Vector3(attack, 0f,
@@ -141,7 +143,12 @@ public void Dribble()
             ball.velocity = Vector3.zero;
             ball.angularVelocity = Vector3.zero;
             ball.AddForce(release * 6.8f + Vector3.up * 0.45f, ForceMode.VelocityChange);
-            tackler.position += tackleDirection * 0.16f;
+
+            // Winning the duel shifts both bodies: the tackler steps through,
+            // while the carrier loses balance and is displaced away from contact.
+            if (tacklerAgent != null) tacklerAgent.ApplyDuelContact(tackleDirection, 0.9f);
+            if (targetAgent != null) targetAgent.ApplyDuelContact(-tackleDirection, 0.82f);
+            else target.position -= tackleDirection * 0.18f;
             CareerProgression.RegisterSuccessfulTackle();
         }
         else if (poke)
@@ -151,11 +158,17 @@ public void Dribble()
             if (looseDirection.sqrMagnitude < 0.01f) looseDirection = tackleDirection;
             looseDirection = (looseDirection.normalized + new Vector3(attack * 0.35f, 0f, 0f)).normalized;
             ball.AddForce(looseDirection * 3.1f + Vector3.up * 0.22f, ForceMode.VelocityChange);
+
+            // A glancing challenge causes a smaller shoulder bump, not a full body launch.
+            if (tacklerAgent != null) tacklerAgent.ApplyDuelContact(tackleDirection, 0.35f);
+            if (targetAgent != null) targetAgent.ApplyDuelContact(-tackleDirection, 0.28f);
         }
         else
         {
-            // Poorly timed contact does not magically win possession.
-            tackler.position -= tackleDirection * 0.08f;
+            // Poorly timed contact checks the tackler's momentum instead of
+            // magically winning possession or moving the opponent.
+            if (tacklerAgent != null) tacklerAgent.ApplyDuelContact(-tackleDirection, 0.22f);
+            else tackler.position -= tackleDirection * 0.08f;
         }
     }
     void Kick(float power,float lift,bool shot)
