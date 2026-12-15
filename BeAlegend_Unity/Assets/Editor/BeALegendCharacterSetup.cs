@@ -158,7 +158,6 @@ public static class BeALegendCharacterSetup
 
             totalBoneReferences += skin.bones.Length;
             var skinBoneSet = new HashSet<Transform>();
-            var skinBoneNames = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
 
             foreach (Transform bone in skin.bones)
             {
@@ -171,7 +170,6 @@ public static class BeALegendCharacterSetup
                 if (!skinBoneSet.Add(bone))
                     duplicateReferences++;
 
-                skinBoneNames.Add(bone.name);
                 boneNames.Add(bone.name);
                 allSkinBones.Add(bone);
             }
