@@ -302,6 +302,10 @@ public class FootballerAgent : MonoBehaviour
 
         if (toBall.magnitude > 1.65f || !match.IsNearestTeammate(this)) return;
         float attack = home ? 1f : -1f;
+
+        // Under nearby pressure, carry the ball into the clearest forward lane
+        // instead of repeatedly kicking straight into the nearest defender.
+        if (TryAIDribble(attack)) return;
         float distanceToGoal = Mathf.Abs((attack * 52.5f) - transform.position.x);
         Vector3 aim;
         float power;
@@ -328,6 +332,80 @@ public class FootballerAgent : MonoBehaviour
         match.ball.AddForce(aim.normalized * power + Vector3.up * lift, ForceMode.VelocityChange);
         nextAITouchTime = Time.time + 1.15f;
     }
+    bool TryAIDribble(float attack)
+    {
+        if (match == null || match.ball == null || match.ball.position.y > 1.15f)
+            return false;
+
+        Transform[] opponents = home ? match.away : match.home;
+        if (opponents == null) return false;
+
+        float nearestPressure = float.MaxValue;
+        foreach (Transform defender in opponents)
+        {
+            if (defender == null) continue;
+            Vector3 offset = defender.position - transform.position;
+            offset.y = 0f;
+            float distance = offset.magnitude;
+            if (distance < nearestPressure) nearestPressure = distance;
+        }
+        if (nearestPressure > 5.2f) return false;
+
+        Vector3[] lanes =
+        {
+            new Vector3(attack, 0f, 0f),
+            new Vector3(attack, 0f, 0.72f).normalized,
+            new Vector3(attack, 0f, -0.72f).normalized,
+            new Vector3(attack * 0.55f, 0f, 1f).normalized,
+            new Vector3(attack * 0.55f, 0f, -1f).normalized
+        };
+
+        Vector3 bestDirection = lanes[0];
+        float bestScore = float.NegativeInfinity;
+        foreach (Vector3 lane in lanes)
+        {
+            float clearance = 7f;
+            float forwardProgress = lane.x * attack;
+            foreach (Transform defender in opponents)
+            {
+                if (defender == null) continue;
+                Vector3 relative = defender.position - transform.position;
+                relative.y = 0f;
+                float along = Vector3.Dot(relative, lane);
+                if (along < -0.5f || along > 6.5f) continue;
+                float sideDistance = (relative - lane * along).magnitude;
+                float influence = Mathf.Clamp01((6.5f - along) / 6.5f);
+                clearance = Mathf.Min(clearance, sideDistance + (1f - influence) * 1.4f);
+            }
+
+            // Favor space and forward movement; strongly penalize a lane aimed at a defender.
+            float score = Mathf.Min(clearance, 5f) * 1.15f + forwardProgress * 1.35f;
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestDirection = lane;
+            }
+        }
+
+        float goalDistance = Mathf.Abs(52.5f - transform.position.x);
+        float touchSpeed = goalDistance < 18f ? 3.0f : 4.1f;
+        Vector3 desiredBallPoint = transform.position + bestDirection * 1.2f;
+        Vector3 correction = desiredBallPoint - match.ball.position;
+        correction.y = 0f;
+        Vector3 targetVelocity = bestDirection * touchSpeed + correction * 1.8f;
+        targetVelocity = Vector3.ClampMagnitude(targetVelocity, 5.2f);
+
+        Vector3 current = match.ball.velocity;
+        Vector3 horizontal = new Vector3(current.x, 0f, current.z);
+        Vector3 blended = Vector3.Lerp(horizontal, targetVelocity, 0.72f);
+        match.ball.velocity = new Vector3(blended.x, current.y, blended.z);
+
+        Face(bestDirection);
+        if (animationDriver != null) animationDriver.PlayAction("Dribble");
+        nextAITouchTime = Time.time + 0.72f;
+        return true;
+    }
+
     void TryGoalkeeperSave()
     {
         if (Time.time < nextAITouchTime) return;
