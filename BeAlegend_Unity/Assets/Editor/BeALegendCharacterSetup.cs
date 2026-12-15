@@ -11,6 +11,8 @@ public static class BeALegendCharacterSetup
     private const string OutputPath = OutputFolder + "/BeALegendPlayer.prefab";
     private const string ControllerPath = OutputFolder + "/BeALegend.controller";
     private const string AvatarPath = OutputFolder + "/BeALegendAvatar.asset";
+    private const int ExpectedBonesPerSkin = 80;
+    private const int ExpectedFingerBonesPerHand = 15;
 
     private static AnimatorController BuildLocomotionController()
     {
@@ -133,6 +135,7 @@ public static class BeALegendCharacterSetup
         int totalBoneReferences = 0;
         int invalidReferences = 0;
         int bindPoseMismatches = 0;
+        int unexpectedSkinBoneCounts = 0;
 
         foreach (SkinnedMeshRenderer skin in skins)
         {
@@ -143,6 +146,14 @@ public static class BeALegendCharacterSetup
             }
 
             totalBoneReferences += skin.bones.Length;
+            if (skin.bones.Length != ExpectedBonesPerSkin)
+            {
+                unexpectedSkinBoneCounts++;
+                Debug.LogError("[Be A Legend] Skin '" + skin.name + "' has " +
+                               skin.bones.Length + " bones; this source GLB must have " +
+                               ExpectedBonesPerSkin + ".");
+            }
+
             foreach (Transform bone in skin.bones)
             {
                 if (bone == null || !hierarchy.Contains(bone))
@@ -163,18 +174,22 @@ public static class BeALegendCharacterSetup
 
         bool leftHand = boneNames.Contains("Bip01_L_Hand");
         bool rightHand = boneNames.Contains("Bip01_R_Hand");
-        bool leftFingers = HasBonePrefix(boneNames, "Bip01_L_Finger");
-        bool rightFingers = HasBonePrefix(boneNames, "Bip01_R_Finger");
+        int leftFingerCount = CountBonePrefix(boneNames, "Bip01_L_Finger");
+        int rightFingerCount = CountBonePrefix(boneNames, "Bip01_R_Finger");
+        bool leftFingers = leftFingerCount == ExpectedFingerBonesPerHand;
+        bool rightFingers = rightFingerCount == ExpectedFingerBonesPerHand;
 
         Debug.Log("[Be A Legend] Source GLB rig check: skins=" + skins.Length +
                   ", unique bones=" + boneNames.Count +
                   ", bone references=" + totalBoneReferences +
                   ", hands L/R=" + leftHand + "/" + rightHand +
-                  ", finger chains L/R=" + leftFingers + "/" + rightFingers +
+                  ", finger bones L/R=" + leftFingerCount + "/" + rightFingerCount +
                   ", invalid references=" + invalidReferences +
+                  ", unexpected skin bone counts=" + unexpectedSkinBoneCounts +
                   ", bind-pose mismatches=" + bindPoseMismatches + ".");
 
         if (invalidReferences > 0 || bindPoseMismatches > 0 ||
+            unexpectedSkinBoneCounts > 0 || boneNames.Count != ExpectedBonesPerSkin ||
             !leftHand || !rightHand || !leftFingers || !rightFingers)
         {
             Debug.LogError("[Be A Legend] Source GLB rig validation failed. Prefab creation stopped to avoid a broken hand/finger rig.");
@@ -184,12 +199,13 @@ public static class BeALegendCharacterSetup
         return true;
     }
 
-    private static bool HasBonePrefix(HashSet<string> boneNames, string prefix)
+    private static int CountBonePrefix(HashSet<string> boneNames, string prefix)
     {
+        int count = 0;
         foreach (string boneName in boneNames)
             if (boneName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                return true;
-        return false;
+                count++;
+        return count;
     }
 
     private static AnimationClip FindClip(Object[] assets, params string[] keywords)
@@ -250,31 +266,27 @@ public static class BeALegendCharacterSetup
         // remaps proportions and finger chains and can make the fingers look stretched.
         // The source clips already target this hierarchy, so HumanPose retargeting is
         // intentionally not used for this character.
-        bool needsGenericAvatar = animator.avatar == null ||
-                                 !animator.avatar.isValid ||
-                                 animator.avatar.isHuman;
-
-        if (needsGenericAvatar)
+        // Always create the Generic Avatar from this exact instantiated hierarchy.
+        // Do not reuse a previously imported avatar that might have been configured
+        // for Humanoid retargeting or generated from a different hierarchy.
+        Avatar genericAvatar = AvatarBuilder.BuildGenericAvatar(instance, string.Empty);
+        if (genericAvatar == null || !genericAvatar.isValid || genericAvatar.isHuman)
         {
-            Avatar genericAvatar = AvatarBuilder.BuildGenericAvatar(instance, string.Empty);
-            if (genericAvatar == null || !genericAvatar.isValid || genericAvatar.isHuman)
-            {
-                if (genericAvatar != null)
-                    Object.DestroyImmediate(genericAvatar);
+            if (genericAvatar != null)
+                Object.DestroyImmediate(genericAvatar);
 
-                Object.DestroyImmediate(instance);
-                Debug.LogError("[Be A Legend] Generic Avatar creation failed. The imported GLB hierarchy is not usable as a Generic rig.");
-                return;
-            }
-
-            genericAvatar.name = "BeALegendAvatar";
-
-            if (AssetDatabase.LoadAssetAtPath<Avatar>(AvatarPath) != null)
-                AssetDatabase.DeleteAsset(AvatarPath);
-
-            AssetDatabase.CreateAsset(genericAvatar, AvatarPath);
-            animator.avatar = genericAvatar;
+            Object.DestroyImmediate(instance);
+            Debug.LogError("[Be A Legend] Generic Avatar creation failed. The imported GLB hierarchy is not usable as a Generic rig.");
+            return;
         }
+
+        genericAvatar.name = "BeALegendAvatar";
+
+        if (AssetDatabase.LoadAssetAtPath<Avatar>(AvatarPath) != null)
+            AssetDatabase.DeleteAsset(AvatarPath);
+
+        AssetDatabase.CreateAsset(genericAvatar, AvatarPath);
+        animator.avatar = genericAvatar;
 
         if (animator.avatar == null || !animator.avatar.isValid || animator.avatar.isHuman)
         {
