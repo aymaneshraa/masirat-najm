@@ -58,7 +58,8 @@ public class FootballerAgent : MonoBehaviour
             Face(delta);
         }
         ClampPitch();
-        TryAIPlayBall();
+        if (number == 1) TryGoalkeeperSave();
+        else TryAIPlayBall();
     }
     void TryAIPlayBall()
     {
@@ -94,14 +95,22 @@ public class FootballerAgent : MonoBehaviour
     }
     void TryGoalkeeperSave()
     {
+        if (Time.time < nextAITouchTime) return;
         Vector3 ballPosition = match.ball.position;
+        Vector3 ballVelocity = match.ball.velocity;
         float ownX = home ? -49.2f : 49.2f;
-        if (Mathf.Abs(ballPosition.x - ownX) > 3.2f || Mathf.Abs(ballPosition.z) > 4.6f || ballPosition.y > 3.1f)
+        bool movingTowardGoal = home ? ballVelocity.x < -0.35f : ballVelocity.x > 0.35f;
+        if (!movingTowardGoal || Mathf.Abs(ballPosition.x - ownX) > 2.8f ||
+            Mathf.Abs(ballPosition.z) > 4.2f || ballPosition.y > 3.0f ||
+            Vector3.Distance(transform.position, ballPosition) > 3.0f)
             return;
-        Vector3 clearDirection = new Vector3(home ? 1f : -1f, 0.18f, Mathf.Clamp(ballPosition.z * -0.12f, -0.45f, 0.45f)).normalized;
+
+        float side = Mathf.Abs(ballPosition.z) < 0.45f ? (Random.value < 0.5f ? -1f : 1f) : -Mathf.Sign(ballPosition.z);
+        Vector3 clearance = new Vector3(home ? 1f : -1f, 0.24f, side * 0.42f).normalized;
         match.ball.velocity = Vector3.zero;
-        match.ball.AddForce(clearDirection * 10.5f, ForceMode.VelocityChange);
-        nextAITouchTime = Time.time + 0.8f;
+        match.ball.angularVelocity = Vector3.zero;
+        match.ball.AddForce(clearance * 9.5f, ForceMode.VelocityChange);
+        nextAITouchTime = Time.time + 1.0f;
     }
     Transform FindAdvancedTeammate(float attack)
     {
