@@ -1495,4 +1495,93 @@ public static class BeALegendCharacterSetup
                 Debug.LogError("[Be A Legend] Player build stopped and automatic recovery is incomplete. Do not delete Assets/Editor/__BeALegendBuildBackup or its transaction-manifest.txt; preserve them for recovery. Details: " + exception.Message);
         }
     }
+
+    [MenuItem("Be A Legend/Character Tools/Audit Built Player")]
+    public static void AuditBuiltPlayer()
+    {
+        if (!EnsureBuildFolders())
+        {
+            Debug.LogError("[Be A Legend] Could not prepare the Player asset folders for audit.");
+            return;
+        }
+
+        if (!TryRecoverInterruptedBuild())
+        {
+            Debug.LogError("[Be A Legend] Built Player audit stopped because interrupted-build recovery is incomplete. Preserve the backup and manifest files.");
+            return;
+        }
+
+        AssetDatabase.Refresh();
+
+        string problem;
+        if (!ValidateBuildAssets(OutputFolder, out problem))
+        {
+            Debug.LogError("[Be A Legend] Built Player audit: FAIL. " + problem);
+            return;
+        }
+
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(OutputPath);
+        if (prefab == null)
+        {
+            Debug.LogError("[Be A Legend] Built Player audit: FAIL. Prefab could not be loaded from " + OutputPath);
+            return;
+        }
+
+        GameObject instance = null;
+        try
+        {
+            instance = PrefabUtility.InstantiatePrefab(prefab) as GameObject;
+            if (instance == null)
+                instance = Object.Instantiate(prefab);
+
+            if (!ValidateSourceRig(instance))
+            {
+                Debug.LogError("[Be A Legend] Built Player audit: FAIL. The saved Prefab failed the original Generic skeleton and skin-weight checks.");
+                return;
+            }
+
+            Dictionary<string, AnimationClip> requiredClips;
+            if (!ValidateRequiredAnimationClips(instance, out requiredClips))
+            {
+                Debug.LogError("[Be A Legend] Built Player audit: FAIL. One or more original GLB clips no longer resolve against the saved Prefab hierarchy.");
+                return;
+            }
+
+            var summaries = new List<string>();
+            foreach (string actionName in GeneratedActionNames)
+            {
+                string clipPath = GeneratedActionFolder + "/" + actionName + "_Generic.anim";
+                AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
+                if (clip == null)
+                    throw new System.InvalidOperationException("Generated action clip is missing: " + clipPath);
+
+                EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
+                int totalKeys = 0;
+                foreach (EditorCurveBinding binding in bindings)
+                {
+                    AnimationCurve curve = AnimationUtility.GetEditorCurve(clip, binding);
+                    if (curve != null)
+                        totalKeys += curve.length;
+                }
+
+                summaries.Add(actionName + "=" + clip.length.ToString("F2") +
+                    "s/" + bindings.Length + " rotation curves/" + totalKeys + " keys");
+            }
+
+            Debug.Log("[Be A Legend] BUILT PLAYER AUDIT: PASS. Original clips=" +
+                requiredClips.Count + "/10; generated actions=4/4; Generic Avatar; " +
+                string.Join("; ", summaries.ToArray()) +
+                ". Structural checks passed. Visual animation quality still requires Play Mode review.");
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogError("[Be A Legend] Built Player audit: FAIL. " + exception.Message);
+        }
+        finally
+        {
+            if (instance != null)
+                Object.DestroyImmediate(instance);
+        }
+    }
+
 }
