@@ -145,7 +145,7 @@ public class FootballerAgent : MonoBehaviour
     {
         if (number == 1 || Time.time < nextAITouchTime) return;
         Vector3 toBall = match.ball.position - transform.position;
-        if (toBall.magnitude > 1.65f) return;
+        if (toBall.magnitude > 1.65f || !match.IsNearestTeammate(this)) return;
         float attack = home ? 1f : -1f;
         float distanceToGoal = Mathf.Abs((attack * 52.5f) - transform.position.x);
         Vector3 aim;
@@ -205,7 +205,19 @@ public class FootballerAgent : MonoBehaviour
             if (mateAgent == null || mateAgent.number == 1) continue;
             float progress = (mate.position.x - transform.position.x) * attack;
             if (progress < 1.5f) continue;
-            float score = Vector3.Distance(transform.position, mate.position) - progress * .22f;
+            float distance = Vector3.Distance(transform.position, mate.position);
+            float pressure = 0f;
+            Transform[] opponents = home ? match.away : match.home;
+            if (opponents != null)
+            {
+                foreach (Transform opponent in opponents)
+                {
+                    if (opponent == null) continue;
+                    float defenderDistance = Vector3.Distance(opponent.position, mate.position);
+                    if (defenderDistance < 4.5f) pressure += (4.5f - defenderDistance) * 1.6f;
+                }
+            }
+            float score = distance - progress * .22f + pressure;
             if (score < bestScore) { bestScore = score; best = mate; }
         }
         return best;
