@@ -86,10 +86,17 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
 
     public void PlayAction(string action)
     {
-        if (!IsAnimatorReady() || string.IsNullOrEmpty(action)) return;
+        TryPlayAction(action);
+    }
+
+    // Returns true only when a valid Animator trigger was accepted.
+    // Callers can then safely wait for an AnimationEvent before applying physics.
+    public bool TryPlayAction(string action)
+    {
+        if (!IsAnimatorReady() || string.IsNullOrEmpty(action)) return false;
 
         string actionKey = action.Trim();
-        if (actionKey.Length == 0) return;
+        if (actionKey.Length == 0) return false;
 
         int triggerHash;
         if (!actionTriggers.TryGetValue(actionKey, out triggerHash))
@@ -104,12 +111,12 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
                     actionKey + "'. Gameplay logic remains active; no unrelated animation will be substituted.",
                     this);
             }
-            return;
+            return false;
         }
 
         // Avoid restarting the same action every frame and clear competing requests.
         if (lastActionHash == triggerHash && Time.time - lastActionTime < 0.16f)
-            return;
+            return false;
 
         foreach (int otherTrigger in actionTriggers.Values)
             if (otherTrigger != triggerHash) animator.ResetTrigger(otherTrigger);
@@ -118,6 +125,7 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
         animator.SetTrigger(triggerHash);
         lastActionHash = triggerHash;
         lastActionTime = Time.time;
+        return true;
     }
 
     public void SetLocomotion(float normalizedSpeed, bool sprinting)
