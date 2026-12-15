@@ -418,35 +418,97 @@ public class FootballerAgent : MonoBehaviour
         if (toBall.magnitude > 1.65f || !match.IsNearestTeammate(this)) return;
         float attack = home ? 1f : -1f;
 
-        // Under nearby pressure, carry the ball into the clearest forward lane
-        // instead of repeatedly kicking straight into the nearest defender.
-        if (TryAIDribble(attack)) return;
         float distanceToGoal = Mathf.Abs((attack * 52.5f) - transform.position.x);
-        Vector3 aim;
-        float power;
-        float lift;
-        if (distanceToGoal < 25f)
+        Transform[] opponents = home ? match.away : match.home;
+        float nearestPressure = GetNearestOpponentDistance(opponents, transform.position);
+        Transform receiver = FindAdvancedTeammate(attack);
+        bool inShootingRange = distanceToGoal < 27f;
+        bool clearShotLane = inShootingRange && IsShootingLaneClear(attack, opponents);
+
+        // Prefer a real attempt when the lane is open, especially inside the box.
+        if (clearShotLane && (distanceToGoal < 17f || nearestPressure > 2.2f))
         {
-            aim = new Vector3(attack, 0f, -transform.position.z * .018f).normalized;
-            power = 19f;
-            lift = 3.2f;
+            Vector3 goal = new Vector3(attack * 52.5f, 0f,
+                Mathf.Clamp(-transform.position.z * 0.34f, -3.1f, 3.1f));
+            Vector3 shotDirection = goal - transform.position;
+            shotDirection.y = 0f;
+            if (shotDirection.sqrMagnitude < 0.01f) shotDirection = new Vector3(attack, 0f, 0f);
+            match.ball.velocity = Vector3.zero;
+            match.ball.angularVelocity = Vector3.zero;
+            match.ball.AddForce(shotDirection.normalized * (distanceToGoal < 14f ? 21f : 19f) +
+                Vector3.up * (distanceToGoal < 14f ? 2.7f : 3.1f), ForceMode.VelocityChange);
+            if (animationDriver != null) animationDriver.PlayAction("Shoot");
+            nextAITouchTime = Time.time + 1.25f;
+            return;
         }
-        else
+
+        // If a teammate has a cleaner forward option, release the ball rather than force a shot.
+        if (receiver != null && (nearestPressure < 3.8f || !inShootingRange || !clearShotLane))
         {
-            Transform receiver = FindAdvancedTeammate(attack);
-            if (receiver != null)
+            Vector3 passDirection = receiver.position - transform.position;
+            passDirection.y = 0f;
+            if (passDirection.sqrMagnitude > 0.01f)
             {
-                aim = (receiver.position - transform.position).normalized;
-                aim.y = 0f;
+                match.ball.velocity = Vector3.zero;
+                match.ball.angularVelocity = Vector3.zero;
+                match.ball.AddForce(passDirection.normalized * 11.8f + Vector3.up * 1.25f,
+                    ForceMode.VelocityChange);
+                if (animationDriver != null) animationDriver.PlayAction("Pass");
+                nextAITouchTime = Time.time + 1.1f;
+                return;
             }
-            else aim = new Vector3(attack, 0f, 0f);
-            power = 10.5f;
-            lift = 1.1f;
         }
+
+        // Keep possession through a purposeful dribble if the forward lane is blocked.
+        if (nearestPressure < 5.2f && TryAIDribble(attack)) return;
+
+        // Under pressure with no safe teammate, move the ball into a central forward area.
+        Vector3 fallbackAim = new Vector3(attack, 0f,
+            Mathf.Clamp(-transform.position.z * 0.035f, -0.28f, 0.28f)).normalized;
         match.ball.velocity = Vector3.zero;
-        match.ball.AddForce(aim.normalized * power + Vector3.up * lift, ForceMode.VelocityChange);
+        match.ball.angularVelocity = Vector3.zero;
+        match.ball.AddForce(fallbackAim * 10.5f + Vector3.up * 1.1f, ForceMode.VelocityChange);
+        if (animationDriver != null) animationDriver.PlayAction("Pass");
         nextAITouchTime = Time.time + 1.15f;
     }
+    float GetNearestOpponentDistance(Transform[] opponents, Vector3 position)
+    {
+        if (opponents == null) return 20f;
+        float nearest = float.MaxValue;
+        foreach (Transform opponent in opponents)
+        {
+            if (opponent == null) continue;
+            Vector3 offset = opponent.position - position;
+            offset.y = 0f;
+            nearest = Mathf.Min(nearest, offset.magnitude);
+        }
+        return nearest;
+    }
+
+    bool IsShootingLaneClear(float attack, Transform[] opponents)
+    {
+        if (opponents == null) return true;
+        Vector3 goal = new Vector3(attack * 52.5f, 0f, 0f);
+        Vector3 origin = transform.position;
+        Vector3 direction = goal - origin;
+        direction.y = 0f;
+        float distance = direction.magnitude;
+        if (distance < 0.01f) return true;
+        direction /= distance;
+
+        foreach (Transform defender in opponents)
+        {
+            if (defender == null) continue;
+            Vector3 offset = defender.position - origin;
+            offset.y = 0f;
+            float alongShot = Vector3.Dot(offset, direction);
+            if (alongShot < 0.8f || alongShot > distance - 1.2f) continue;
+            float lateralDistance = (offset - direction * alongShot).magnitude;
+            if (lateralDistance < 1.85f) return false;
+        }
+        return true;
+    }
+
     bool TryAIDribble(float attack)
     {
         if (match == null || match.ball == null || match.ball.position.y > 1.15f)
