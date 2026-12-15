@@ -234,6 +234,7 @@ public class FootballerAgent : MonoBehaviour
         planarMoveVelocity = Vector3.MoveTowards(planarMoveVelocity, desiredAIVelocity,
             aiAcceleration * Time.deltaTime);
         transform.position += planarMoveVelocity * Time.deltaTime;
+        ResolvePlayerBodyContacts();
         if (planarMoveVelocity.sqrMagnitude > 0.04f) Face(planarMoveVelocity);
         if (animationDriver != null)
             animationDriver.SetLocomotion(planarMoveVelocity.magnitude / 7.54f, false);
