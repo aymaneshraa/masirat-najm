@@ -58,24 +58,53 @@ public void Dribble()
     public void Tackle()
     {
         if (Time.time < nextTackleTime || Controlled == null || ball == null || away == null) return;
-        if (Vector3.Distance(Controlled.position, ball.position) > 3.4f) return;
-        nextTackleTime = Time.time + .85f;
+
+        Vector3 playerToBall = ball.position - Controlled.position;
+        playerToBall.y = 0f;
+        if (playerToBall.sqrMagnitude > 2.8f * 2.8f || ball.position.y > 1.35f) return;
+
+        // Find the opponent actually closest to the ball, not merely the closest body.
         Transform target = null;
-        float nearest = 2.6f;
+        float nearestBallDistance = 1.7f;
         foreach (Transform opponent in away)
         {
             if (opponent == null) continue;
-            float d = Vector3.Distance(Controlled.position, opponent.position);
-            if (d < nearest) { nearest = d; target = opponent; }
+            Vector3 opponentToBall = ball.position - opponent.position;
+            opponentToBall.y = 0f;
+            float ballDistance = opponentToBall.magnitude;
+            if (ballDistance < nearestBallDistance)
+            {
+                Vector3 playerToOpponent = opponent.position - Controlled.position;
+                playerToOpponent.y = 0f;
+                if (playerToOpponent.magnitude <= 2.65f)
+                {
+                    nearestBallDistance = ballDistance;
+                    target = opponent;
+                }
+            }
         }
-        if (target == null || Vector3.Distance(ball.position, target.position) > 2.5f) return;
-        Vector3 direction = target.position - Controlled.position;
-        direction.y = 0f;
-        if (direction.sqrMagnitude < .01f) direction = Controlled.forward;
-        Vector3 ballDirection = new Vector3(Controlled.GetComponent<FootballerAgent>().home ? 1f : -1f, 0f, 0f);
+        if (target == null) return;
+
+        Vector3 tackleDirection = target.position - Controlled.position;
+        tackleDirection.y = 0f;
+        if (tackleDirection.sqrMagnitude < .01f) return;
+        tackleDirection.Normalize();
+
+        // Reject tackles from well behind the player's facing direction.
+        Vector3 facing = Controlled.forward;
+        facing.y = 0f;
+        if (facing.sqrMagnitude < .01f) facing = tackleDirection;
+        facing.Normalize();
+        if (Vector3.Dot(facing, tackleDirection) < -0.15f) return;
+
+        nextTackleTime = Time.time + .85f;
+        FootballerAgent controlledAgent = Controlled.GetComponent<FootballerAgent>();
+        float attack = controlledAgent != null && !controlledAgent.home ? -1f : 1f;
+        Vector3 ballDirection = new Vector3(attack, 0f, Mathf.Clamp(tackleDirection.z * .22f, -.25f, .25f)).normalized;
         ball.AddForce(ballDirection * 7.5f + Vector3.up * .8f, ForceMode.VelocityChange);
-        Controlled.position += direction.normalized * .12f;
+        Controlled.position += tackleDirection * .12f;
         CareerProgression.RegisterSuccessfulTackle();
+
         FootballerAnimationDriver tackleAnimation = Controlled.GetComponent<FootballerAnimationDriver>();
         if (tackleAnimation != null) tackleAnimation.PlayAction("Tackle");
     }
