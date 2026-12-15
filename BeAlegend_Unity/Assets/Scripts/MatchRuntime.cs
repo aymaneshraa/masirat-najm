@@ -47,7 +47,7 @@ public class MatchRuntime : MonoBehaviour
         if (goalkeeperBallHolder == null || ball == null)
             return;
 
-        if (matchEnded || goalkeeperBallHolder == null || !goalkeeperBallHolder.isActiveAndEnabled)
+        if (IsRestarting || !goalkeeperBallHolder.isActiveAndEnabled)
         {
             CancelGoalkeeperBallHold(false);
             return;
