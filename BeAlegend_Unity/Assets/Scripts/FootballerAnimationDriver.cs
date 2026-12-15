@@ -2,8 +2,7 @@ using UnityEngine;
 using System;
 using System.Collections.Generic;
 
-// Safely maps gameplay actions and locomotion values to whichever compatible
-// Animator parameters exist on the imported player prefab.
+// Safely maps imported GLB clips to gameplay actions and locomotion parameters.
 [DisallowMultipleComponent]
 public sealed class FootballerAnimationDriver : MonoBehaviour
 {
@@ -13,8 +12,11 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
     bool initialized;
     readonly Dictionary<string, int> actionTriggers =
         new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
     float lastActionTime = -10f;
     int lastActionHash;
+    float idleVariationTimer;
+    bool nextIdleVariationIsTwo = true;
 
     void Awake()
     {
@@ -27,6 +29,8 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
     {
         lastActionTime = -10f;
         lastActionHash = 0;
+        idleVariationTimer = 0f;
+        nextIdleVariationIsTwo = true;
     }
 
     void CacheAnimatorParameters()
@@ -81,16 +85,13 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
         int triggerHash;
         if (!actionTriggers.TryGetValue(action, out triggerHash)) return;
 
-        // Prevent repeated calls from restarting the same animation every frame,
-        // and clear competing action triggers before requesting the new action.
+        // Avoid restarting the same action every frame and clear competing requests.
         if (lastActionHash == triggerHash && Time.time - lastActionTime < 0.16f)
             return;
 
         foreach (int otherTrigger in actionTriggers.Values)
-        {
-            if (otherTrigger != triggerHash)
-                animator.ResetTrigger(otherTrigger);
-        }
+            if (otherTrigger != triggerHash) animator.ResetTrigger(otherTrigger);
+
         animator.ResetTrigger(triggerHash);
         animator.SetTrigger(triggerHash);
         lastActionHash = triggerHash;
@@ -100,12 +101,30 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
     public void SetLocomotion(float normalizedSpeed, bool sprinting)
     {
         if (!IsAnimatorReady()) return;
+
         float speed = Mathf.Clamp01(normalizedSpeed);
         if (speed < 0.035f) speed = 0f;
 
         if (hasSpeed) animator.SetFloat(speedHash, speed, 0.14f, Time.deltaTime);
         if (hasSprint) animator.SetBool(sprintHash, sprinting && speed > 0.08f);
         if (hasMoving) animator.SetBool(movingHash, speed > 0.05f);
+
+        // Cycle through the two genuine idle variations while the player is still.
+        // Wait after any action so a celebration or gameplay animation is not interrupted.
+        if (speed > 0.06f)
+        {
+            idleVariationTimer = 0f;
+        }
+        else if (Time.time - lastActionTime > 2.25f)
+        {
+            idleVariationTimer += Time.deltaTime;
+            if (idleVariationTimer >= 8f)
+            {
+                PlayAction(nextIdleVariationIsTwo ? "IdleVariant2" : "IdleVariant3");
+                nextIdleVariationIsTwo = !nextIdleVariationIsTwo;
+                idleVariationTimer = 0f;
+            }
+        }
     }
 
     bool IsAnimatorReady()
