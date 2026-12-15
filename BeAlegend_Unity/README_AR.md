@@ -26,7 +26,7 @@
 **الحركات الإجرائية الأولية التي ينشئها Build Player Prefab:**
 - `Shoot_Generic.anim` و`Pass_Generic.anim`.
 - `Tackle_Generic.anim` و`Dribble_Generic.anim`.
-- حركات الحارس الإجرائية: `Catch_Generic.anim` و`SaveCenter_Generic.anim` و`SaveLeft_Generic.anim` و`SaveRight_Generic.anim`، إضافة إلى ``SaveLowCenter_Generic.anim` و`SaveLowLeft_Generic.anim` و`SaveLowRight_Generic.anim`، بالإضافة إلى `Stumble_Generic.anim` و`Fall_Generic.anim` و`GetUp_Generic.anim`.
+- حركات الحارس الإجرائية: `Catch_Generic.anim` و`SaveCenter_Generic.anim` و`SaveLeft_Generic.anim` و`SaveRight_Generic.anim`، إضافة إلى `SaveLowCenter_Generic.anim` و`SaveLowLeft_Generic.anim` و`SaveLowRight_Generic.anim`، بالإضافة إلى `Stumble_Generic.anim` و`Fall_Generic.anim` و`GetUp_Generic.anim`.
 - تُحفظ المقاطع الأربعة عشر داخل `Assets/Resources/Players/GeneratedActions/` وتُربط تلقائيًا بالـAnimator Controller.
 - حركات القدم تعتمد على عظام الرجلين الست؛ حركات الحارس تستخدم 14 عظمة Generic محددة بالاسم من ملف الشخصية: الرجلان، الذراعان والساعدان، الحوض، وثلاث عظام للعمود الفقري.
 - مقاطع القدم تحتوي على 24 منحنى Quaternion، ومقاطع الحارس والتعافي العشرة التي تستخدم الجسم بالكامل (Catch/Save/Fall/GetUp/Stumble) على 56 منحنى Quaternion (14 عظمة × 4 قنوات). لا تُنشأ منحنيات Scale أو Root Position أو تحريك للأصابع داخل ملفات الأنيميشن، ولا يجري أي HumanPose/Humanoid Retarget. اندفاع جذر الحارس الجانبي يُنفذ في وقت التشغيل بواسطة FootballerAgent وليس كمنحنى داخل الـAnimationClip.
