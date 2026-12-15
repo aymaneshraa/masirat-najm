@@ -11,6 +11,13 @@ public static class BeALegendCharacterSetup
     private const string ControllerPath = OutputFolder + "/BeALegend.controller";
     private const string AvatarPath = OutputFolder + "/BeALegendAvatar.asset";
     private const string GeneratedActionFolder = OutputFolder + "/GeneratedActions";
+    private const string BuildStagingFolder = OutputFolder + "/__BuildStaging";
+    private const string BuildBackupFolder = OutputFolder + "/__BuildBackup";
+    private const string StagingGeneratedActionFolder = BuildStagingFolder + "/GeneratedActions";
+    private const string StagingOutputPath = BuildStagingFolder + "/BeALegendPlayer.prefab";
+    private const string StagingControllerPath = BuildStagingFolder + "/BeALegend.controller";
+    private const string StagingAvatarPath = BuildStagingFolder + "/BeALegendAvatar.asset";
+    private static readonly string[] GeneratedActionNames = { "Shoot", "Pass", "Tackle", "Dribble" };
     private const int ExpectedBonesPerSkin = 80;
     private const int ExpectedFingerBonesPerHand = 15;
 
@@ -115,8 +122,23 @@ public static class BeALegendCharacterSetup
         }
     }
 
+    private sealed class BuildAssetEntry
+    {
+        public readonly string StagedPath;
+        public readonly string FinalPath;
+        public readonly string BackupPath;
+
+        public BuildAssetEntry(string stagedPath, string finalPath, string backupPath)
+        {
+            StagedPath = stagedPath;
+            FinalPath = finalPath;
+            BackupPath = backupPath;
+        }
+    }
+
     private static bool BuildGeneratedFootballActionClips(
         GameObject root,
+        string stagingActionFolder,
         out Dictionary<string, AnimationClip> generatedClips)
     {
         generatedClips = new Dictionary<string, AnimationClip>(System.StringComparer.OrdinalIgnoreCase);
@@ -225,60 +247,31 @@ public static class BeALegendCharacterSetup
             }
         };
 
-        const string stagingFolderName = "__BuildStaging";
-        const string backupFolderName = "__BuildBackup";
-        string stagingFolder = GeneratedActionFolder + "/" + stagingFolderName;
-        string backupFolder = GeneratedActionFolder + "/" + backupFolderName;
-        string[] actionNames = { "Shoot", "Pass", "Tackle", "Dribble" };
-
-        // A backup may remain if cleanup failed after a successful previous build.
-        // It is safe to remove only when all four final clips form a valid complete set.
-        if (AssetDatabase.IsValidFolder(backupFolder))
+        if (!AssetDatabase.IsValidFolder(stagingActionFolder))
         {
-            bool installedSetIsValid = true;
-            foreach (string actionName in actionNames)
-            {
-                string finalPath = GeneratedActionFolder + "/" + actionName + "_Generic.anim";
-                AnimationClip finalClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(finalPath);
-                AnimationClipSettings finalSettings = finalClip != null
-                    ? AnimationUtility.GetAnimationClipSettings(finalClip)
-                    : null;
-                if (finalClip == null || finalClip.legacy || finalClip.length <= 0f ||
-                    finalSettings == null || finalSettings.loopTime)
-                {
-                    installedSetIsValid = false;
-                    break;
-                }
-            }
-
-            if (!installedSetIsValid || !AssetDatabase.DeleteAsset(backupFolder))
-            {
-                Debug.LogError("[Be A Legend] A previous generated-action backup folder exists and the final clip set is not safely verified for cleanup. Inspect " +
-                    backupFolder + " before rebuilding; no existing clips were changed.", root);
-                return false;
-            }
-            AssetDatabase.Refresh();
-        }
-
-        // Staging contains only disposable new clips, so a stale staging folder is safe to remove.
-        if (AssetDatabase.IsValidFolder(stagingFolder))
-            AssetDatabase.DeleteAsset(stagingFolder);
-        if (!AssetDatabase.IsValidFolder(stagingFolder))
-            AssetDatabase.CreateFolder(GeneratedActionFolder, stagingFolderName);
-        if (!AssetDatabase.IsValidFolder(stagingFolder))
-        {
-            Debug.LogError("[Be A Legend] Could not create the temporary staging folder.", root);
+            Debug.LogError("[Be A Legend] Staging action folder is missing: " + stagingActionFolder, root);
             return false;
         }
 
-        foreach (KeyValuePair<string, BoneRotationSpec[]> definition in definitions)
+        foreach (string requiredName in GeneratedActionNames)
         {
-            float duration = definition.Key == "Shoot" ? 0.82f :
-                (definition.Key == "Pass" ? 0.62f :
-                (definition.Key == "Tackle" ? 0.74f : 0.52f));
+            if (!definitions.ContainsKey(requiredName))
+            {
+                AssetDatabase.DeleteAsset(stagingActionFolder);
+                Debug.LogError("[Be A Legend] Internal generated-action definition is missing: " + requiredName, root);
+                return false;
+            }
+        }
+
+        foreach (string actionName in GeneratedActionNames)
+        {
+            BoneRotationSpec[] specs = definitions[actionName];
+            float duration = actionName == "Shoot" ? 0.82f :
+                (actionName == "Pass" ? 0.62f :
+                (actionName == "Tackle" ? 0.74f : 0.52f));
 
             AnimationClip clip = new AnimationClip();
-            clip.name = definition.Key + "_Generic";
+            clip.name = actionName + "_Generic";
             clip.frameRate = 30f;
             clip.legacy = false;
             clip.wrapMode = WrapMode.Once;
@@ -289,7 +282,7 @@ public static class BeALegendCharacterSetup
             clipSettings.loopBlend = false;
             AnimationUtility.SetAnimationClipSettings(clip, clipSettings);
 
-            foreach (BoneRotationSpec spec in definition.Value)
+            foreach (BoneRotationSpec spec in specs)
             {
                 Transform bone = bones[spec.BoneName];
                 string bonePath = bonePaths[spec.BoneName];
@@ -320,258 +313,117 @@ public static class BeALegendCharacterSetup
             }
 
             clip.EnsureQuaternionContinuity();
-
-            // Every generated clip must contain exactly 6 bones x 4 quaternion channels.
-            EditorCurveBinding[] generatedBindings = AnimationUtility.GetCurveBindings(clip);
-            if (generatedBindings.Length != 24)
+            EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
+            if (bindings.Length != 24)
             {
                 Object.DestroyImmediate(clip);
-                AssetDatabase.DeleteAsset(stagingFolder);
+                AssetDatabase.DeleteAsset(stagingActionFolder);
                 generatedClips.Clear();
-                Debug.LogError("[Be A Legend] Generated " + definition.Key +
-                    " has " + generatedBindings.Length + " curves; exactly 24 leg-rotation curves are expected. Staged clips were removed; existing approved clips were not changed.", root);
+                Debug.LogError("[Be A Legend] Staged " + actionName + " has " + bindings.Length +
+                    " curves; exactly 24 leg-rotation curves are required.", root);
                 return false;
             }
 
-            // Refuse to save a clip that writes outside the validated skeleton or touches scale.
-            foreach (EditorCurveBinding binding in generatedBindings)
+            foreach (EditorCurveBinding binding in bindings)
             {
-                if (binding.type != typeof(Transform) ||
-                    !binding.propertyName.StartsWith("m_LocalRotation.", System.StringComparison.Ordinal))
-                {
-                    Object.DestroyImmediate(clip);
-                    AssetDatabase.DeleteAsset(stagingFolder);
-                    generatedClips.Clear();
-                    Debug.LogError("[Be A Legend] Generated " + definition.Key +
-                        " contains an unexpected non-rotation curve. The clip was rejected and all staged clips were removed; existing approved clips were not changed.", root);
-                    return false;
-                }
-
                 Transform target = string.IsNullOrEmpty(binding.path)
                     ? root.transform
                     : root.transform.Find(binding.path);
-                if (target == null)
+                if (binding.type != typeof(Transform) ||
+                    !binding.propertyName.StartsWith("m_LocalRotation.", System.StringComparison.Ordinal) ||
+                    target == null)
                 {
                     Object.DestroyImmediate(clip);
-                    AssetDatabase.DeleteAsset(stagingFolder);
+                    AssetDatabase.DeleteAsset(stagingActionFolder);
                     generatedClips.Clear();
-                    Debug.LogError("[Be A Legend] Generated " + definition.Key +
-                        " contains an unresolved Generic bone path: " + binding.path + ". All staged clips were removed; existing approved clips were not changed.", root);
+                    Debug.LogError("[Be A Legend] Staged " + actionName +
+                        " contains an invalid rotation binding or unresolved source path: " + binding.path, root);
                     return false;
                 }
             }
 
-            string stagingAssetPath = stagingFolder + "/" + definition.Key + "_Generic.anim";
+            string stagedPath = stagingActionFolder + "/" + actionName + "_Generic.anim";
             try
             {
-                AssetDatabase.CreateAsset(clip, stagingAssetPath);
+                AssetDatabase.CreateAsset(clip, stagedPath);
             }
             catch (System.Exception exception)
             {
-                if (clip != null)
+                if (clip != null && !AssetDatabase.Contains(clip))
                     Object.DestroyImmediate(clip);
-                AssetDatabase.DeleteAsset(stagingFolder);
+                AssetDatabase.DeleteAsset(stagingActionFolder);
                 generatedClips.Clear();
-                Debug.LogError("[Be A Legend] Could not stage generated action '" + definition.Key +
-                    "'. Existing approved clips were not changed. Details: " + exception.Message, root);
+                Debug.LogError("[Be A Legend] Could not stage " + actionName +
+                    ". Details: " + exception.Message, root);
                 return false;
             }
-
-            AnimationClip stagedClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(stagingAssetPath);
-            if (stagedClip == null)
-            {
-                AssetDatabase.DeleteAsset(stagingFolder);
-                generatedClips.Clear();
-                Debug.LogError("[Be A Legend] Staged action asset could not be reloaded: " +
-                    stagingAssetPath + ". Existing approved clips were not changed.", root);
-                return false;
-            }
-            generatedClips.Add(definition.Key, stagedClip);
         }
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        // Validate every staged replacement before moving or touching any approved clip.
-        foreach (string generatedKey in actionNames)
+        foreach (string actionName in GeneratedActionNames)
         {
-            string stagingAssetPath = stagingFolder + "/" + generatedKey + "_Generic.anim";
-            AnimationClip stagedClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(stagingAssetPath);
+            string stagedPath = stagingActionFolder + "/" + actionName + "_Generic.anim";
+            AnimationClip stagedClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(stagedPath);
             AnimationClipSettings stagedSettings = stagedClip != null
                 ? AnimationUtility.GetAnimationClipSettings(stagedClip)
                 : null;
+            EditorCurveBinding[] stagedBindings = stagedClip != null
+                ? AnimationUtility.GetCurveBindings(stagedClip)
+                : new EditorCurveBinding[0];
+
             if (stagedClip == null || stagedClip.legacy || stagedClip.length <= 0f ||
-                stagedSettings == null || stagedSettings.loopTime)
+                stagedSettings == null || stagedSettings.loopTime || stagedBindings.Length != 24)
             {
-                AssetDatabase.DeleteAsset(stagingFolder);
+                AssetDatabase.DeleteAsset(stagingActionFolder);
                 generatedClips.Clear();
-                Debug.LogError("[Be A Legend] Staged football action validation failed for '" +
-                    generatedKey + "'. All staged clips were removed; existing approved clips were not changed.", root);
+                Debug.LogError("[Be A Legend] Staged action verification failed for " + actionName +
+                    ". The complete staged action set was discarded.", root);
                 return false;
             }
-            generatedClips[generatedKey] = stagedClip;
-        }
 
-        if (!AssetDatabase.IsValidFolder(backupFolder))
-            AssetDatabase.CreateFolder(GeneratedActionFolder, backupFolderName);
-        if (!AssetDatabase.IsValidFolder(backupFolder))
-        {
-            AssetDatabase.DeleteAsset(stagingFolder);
-            generatedClips.Clear();
-            Debug.LogError("[Be A Legend] Could not create the rollback folder. Existing approved clips were not changed.", root);
-            return false;
-        }
-
-        var backedUpAssets = new List<KeyValuePair<string, string>>();
-        var installedAssets = new List<string>();
-
-        // Move the previous set aside first. The originals remain recoverable until
-        // all four validated replacements have been installed and reloaded.
-        foreach (string actionName in actionNames)
-        {
-            string finalPath = GeneratedActionFolder + "/" + actionName + "_Generic.anim";
-            string backupPath = backupFolder + "/" + actionName + "_Generic.anim";
-            if (AssetDatabase.LoadMainAssetAtPath(finalPath) == null)
-                continue;
-
-            string moveError = AssetDatabase.MoveAsset(finalPath, backupPath);
-            if (!string.IsNullOrEmpty(moveError))
+            foreach (EditorCurveBinding binding in stagedBindings)
             {
-                bool rolledBack = RollbackGeneratedActionSwap(
-                    installedAssets, backedUpAssets, stagingFolder, backupFolder, root);
-                generatedClips.Clear();
-                Debug.LogError("[Be A Legend] Could not back up the previous action '" +
-                    actionName + "': " + moveError + ". Rollback " +
-                    (rolledBack ? "completed." : "needs manual recovery; the backup folder was preserved."), root);
-                return false;
+                Transform target = string.IsNullOrEmpty(binding.path)
+                    ? root.transform
+                    : root.transform.Find(binding.path);
+                if (binding.type != typeof(Transform) ||
+                    !binding.propertyName.StartsWith("m_LocalRotation.", System.StringComparison.Ordinal) ||
+                    target == null)
+                {
+                    AssetDatabase.DeleteAsset(stagingActionFolder);
+                    generatedClips.Clear();
+                    Debug.LogError("[Be A Legend] Reloaded staged action " + actionName +
+                        " contains an invalid curve binding: " + binding.path, root);
+                    return false;
+                }
             }
-            backedUpAssets.Add(new KeyValuePair<string, string>(finalPath, backupPath));
+
+            generatedClips.Add(actionName, stagedClip);
         }
 
-        // Install the complete staged set only after every old asset has been backed up.
-        foreach (string actionName in actionNames)
-        {
-            string stagingAssetPath = stagingFolder + "/" + actionName + "_Generic.anim";
-            string finalPath = GeneratedActionFolder + "/" + actionName + "_Generic.anim";
-            string moveError = AssetDatabase.MoveAsset(stagingAssetPath, finalPath);
-            if (!string.IsNullOrEmpty(moveError))
-            {
-                bool rolledBack = RollbackGeneratedActionSwap(
-                    installedAssets, backedUpAssets, stagingFolder, backupFolder, root);
-                generatedClips.Clear();
-                Debug.LogError("[Be A Legend] Could not install generated action '" +
-                    actionName + "': " + moveError + ". Rollback " +
-                    (rolledBack ? "completed." : "needs manual recovery; the backup folder was preserved."), root);
-                return false;
-            }
-            installedAssets.Add(finalPath);
-        }
-
-        AssetDatabase.SaveAssets();
-        AssetDatabase.Refresh();
-
-        // Confirm all installed paths resolve and retain the non-looping clip settings.
-        foreach (string actionName in actionNames)
-        {
-            string finalPath = GeneratedActionFolder + "/" + actionName + "_Generic.anim";
-            AnimationClip finalClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(finalPath);
-            AnimationClipSettings finalSettings = finalClip != null
-                ? AnimationUtility.GetAnimationClipSettings(finalClip)
-                : null;
-            if (finalClip == null || finalClip.legacy || finalClip.length <= 0f ||
-                finalSettings == null || finalSettings.loopTime)
-            {
-                bool rolledBack = RollbackGeneratedActionSwap(
-                    installedAssets, backedUpAssets, stagingFolder, backupFolder, root);
-                generatedClips.Clear();
-                Debug.LogError("[Be A Legend] Installed action verification failed for '" +
-                    actionName + "'. Rollback " +
-                    (rolledBack ? "completed." : "needs manual recovery; the backup folder was preserved."), root);
-                return false;
-            }
-            generatedClips[actionName] = finalClip;
-        }
-
-        // The new four-clip set is now verified. Only now discard the previous backup.
-        if (AssetDatabase.IsValidFolder(backupFolder) && !AssetDatabase.DeleteAsset(backupFolder))
-            Debug.LogWarning("[Be A Legend] New action clips are valid, but the temporary backup folder could not be removed: " + backupFolder, root);
-        if (AssetDatabase.IsValidFolder(stagingFolder))
-            AssetDatabase.DeleteAsset(stagingFolder);
-
-        Debug.Log("[Be A Legend] Generated and verified 4 Generic football pose clips (Shoot, Pass, Tackle, Dribble). Replacements were staged and rolled back safely on failure. They use only source leg-joint rotations; visual quality still requires Play Mode review.", root);
+        Debug.Log("[Be A Legend] Staged all 4 Generic football action clips. They are not approved or installed until the complete Player build transaction succeeds.", root);
         return true;
-    }
-
-    private static bool RollbackGeneratedActionSwap(
-        List<string> installedAssets,
-        List<KeyValuePair<string, string>> backedUpAssets,
-        string stagingFolder,
-        string backupFolder,
-        GameObject context)
-    {
-        bool rollbackSucceeded = true;
-
-        for (int i = installedAssets.Count - 1; i >= 0; i--)
-        {
-            string installedPath = installedAssets[i];
-            if (AssetDatabase.LoadMainAssetAtPath(installedPath) != null &&
-                !AssetDatabase.DeleteAsset(installedPath))
-            {
-                rollbackSucceeded = false;
-                Debug.LogError("[Be A Legend] Could not remove failed generated asset during rollback: " + installedPath, context);
-            }
-        }
-
-        for (int i = backedUpAssets.Count - 1; i >= 0; i--)
-        {
-            string originalPath = backedUpAssets[i].Key;
-            string backupPath = backedUpAssets[i].Value;
-            if (AssetDatabase.LoadMainAssetAtPath(backupPath) == null)
-                continue;
-
-            if (AssetDatabase.LoadMainAssetAtPath(originalPath) != null)
-            {
-                rollbackSucceeded = false;
-                Debug.LogError("[Be A Legend] Cannot restore backup because the destination is occupied: " + originalPath, context);
-                continue;
-            }
-
-            string moveError = AssetDatabase.MoveAsset(backupPath, originalPath);
-            if (!string.IsNullOrEmpty(moveError))
-            {
-                rollbackSucceeded = false;
-                Debug.LogError("[Be A Legend] Could not restore generated-action backup '" +
-                    backupPath + "' to '" + originalPath + "': " + moveError, context);
-            }
-        }
-
-        AssetDatabase.SaveAssets();
-        AssetDatabase.Refresh();
-
-        if (rollbackSucceeded)
-        {
-            if (AssetDatabase.IsValidFolder(stagingFolder))
-                AssetDatabase.DeleteAsset(stagingFolder);
-            if (AssetDatabase.IsValidFolder(backupFolder))
-                AssetDatabase.DeleteAsset(backupFolder);
-        }
-
-        return rollbackSucceeded;
     }
 
     private static AnimatorController BuildLocomotionController(
         Dictionary<string, AnimationClip> requiredClips,
-        Dictionary<string, AnimationClip> generatedFootballClips)
+        Dictionary<string, AnimationClip> generatedFootballClips,
+        string controllerAssetPath)
     {
         Object[] assets = AssetDatabase.LoadAllAssetsAtPath(ModelPath);
         AnimationClip idle = requiredClips["idle"];
         AnimationClip walk = requiredClips["walk"];
         AnimationClip run = requiredClips["run"];
 
-        if (AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath) != null)
-            AssetDatabase.DeleteAsset(ControllerPath);
+        if (AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerAssetPath) != null)
+        {
+            Debug.LogError("[Be A Legend] Refusing to overwrite an existing staged Animator Controller: " + controllerAssetPath);
+            return null;
+        }
 
-        AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+        AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(controllerAssetPath);
         controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
         controller.AddParameter("Sprint", AnimatorControllerParameterType.Bool);
         controller.AddParameter("Moving", AnimatorControllerParameterType.Bool);
@@ -917,6 +769,369 @@ public static class BeALegendCharacterSetup
         return null;
     }
 
+    private static bool EnsureFolder(string parentFolder, string childName)
+    {
+        string path = parentFolder + "/" + childName;
+        if (!AssetDatabase.IsValidFolder(path))
+            AssetDatabase.CreateFolder(parentFolder, childName);
+        return AssetDatabase.IsValidFolder(path);
+    }
+
+    private static bool EnsureBuildFolders()
+    {
+        if (!AssetDatabase.IsValidFolder("Assets/Resources"))
+            AssetDatabase.CreateFolder("Assets", "Resources");
+        if (!AssetDatabase.IsValidFolder("Assets/Resources"))
+            return false;
+
+        if (!AssetDatabase.IsValidFolder(OutputFolder) &&
+            !EnsureFolder("Assets/Resources", "Players"))
+            return false;
+
+        if (!EnsureFolder(OutputFolder, "__BuildStaging"))
+            return false;
+
+        if (!EnsureFolder(BuildStagingFolder, "GeneratedActions"))
+            return false;
+
+        return true;
+    }
+
+    private static List<BuildAssetEntry> GetBuildAssetEntries()
+    {
+        var entries = new List<BuildAssetEntry>();
+        entries.Add(new BuildAssetEntry(StagingAvatarPath, AvatarPath,
+            BuildBackupFolder + "/BeALegendAvatar.asset"));
+        entries.Add(new BuildAssetEntry(StagingControllerPath, ControllerPath,
+            BuildBackupFolder + "/BeALegend.controller"));
+        entries.Add(new BuildAssetEntry(StagingOutputPath, OutputPath,
+            BuildBackupFolder + "/BeALegendPlayer.prefab"));
+
+        foreach (string actionName in GeneratedActionNames)
+        {
+            string fileName = actionName + "_Generic.anim";
+            entries.Add(new BuildAssetEntry(
+                StagingGeneratedActionFolder + "/" + fileName,
+                GeneratedActionFolder + "/" + fileName,
+                BuildBackupFolder + "/GeneratedActions/" + fileName));
+        }
+        return entries;
+    }
+
+    private static bool HasAssetAtPath(string path)
+    {
+        return AssetDatabase.LoadMainAssetAtPath(path) != null;
+    }
+
+    private static bool ValidateBuildAssets(string rootFolder, out string problem)
+    {
+        problem = null;
+        string avatarPath = rootFolder + "/BeALegendAvatar.asset";
+        string controllerPath = rootFolder + "/BeALegend.controller";
+        string prefabPath = rootFolder + "/BeALegendPlayer.prefab";
+        string actionFolder = rootFolder + "/GeneratedActions";
+
+        Avatar avatar = AssetDatabase.LoadAssetAtPath<Avatar>(avatarPath);
+        AnimatorController controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+
+        if (avatar == null || !avatar.isValid || avatar.isHuman)
+        {
+            problem = "Generic Avatar is missing, invalid, or Humanoid: " + avatarPath;
+            return false;
+        }
+
+        if (controller == null)
+        {
+            problem = "Animator Controller is missing: " + controllerPath;
+            return false;
+        }
+
+        if (prefab == null)
+        {
+            problem = "Player Prefab is missing: " + prefabPath;
+            return false;
+        }
+
+        Animator[] animators = prefab.GetComponentsInChildren<Animator>(true);
+        bool hasMatchingAnimator = false;
+        foreach (Animator candidate in animators)
+        {
+            if (candidate != null && candidate.avatar == avatar &&
+                candidate.runtimeAnimatorController == controller)
+            {
+                hasMatchingAnimator = true;
+                break;
+            }
+        }
+        if (!hasMatchingAnimator)
+        {
+            problem = "The staged Player Prefab does not reference the matching Generic Avatar and Animator Controller.";
+            return false;
+        }
+
+        foreach (string actionName in GeneratedActionNames)
+        {
+            string clipPath = actionFolder + "/" + actionName + "_Generic.anim";
+            AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
+            AnimationClipSettings settings = clip != null
+                ? AnimationUtility.GetAnimationClipSettings(clip)
+                : null;
+            EditorCurveBinding[] bindings = clip != null
+                ? AnimationUtility.GetCurveBindings(clip)
+                : new EditorCurveBinding[0];
+
+            if (clip == null || clip.legacy || clip.length <= 0f ||
+                settings == null || settings.loopTime || bindings.Length != 24)
+            {
+                problem = "Generated action clip is missing or invalid: " + clipPath;
+                return false;
+            }
+
+            foreach (EditorCurveBinding binding in bindings)
+            {
+                Transform target = string.IsNullOrEmpty(binding.path)
+                    ? prefab.transform
+                    : prefab.transform.Find(binding.path);
+                if (binding.type != typeof(Transform) ||
+                    !binding.propertyName.StartsWith("m_LocalRotation.", System.StringComparison.Ordinal) ||
+                    target == null)
+                {
+                    problem = "Generated action clip has an unresolved or unsupported curve: " +
+                        actionName + " / " + binding.path + " / " + binding.propertyName;
+                    return false;
+                }
+            }
+
+            string requiredTrigger = actionName + "Trigger";
+            bool hasTrigger = false;
+            foreach (AnimatorControllerParameter parameter in controller.parameters)
+            {
+                if (parameter.type == AnimatorControllerParameterType.Trigger &&
+                    parameter.name == requiredTrigger)
+                {
+                    hasTrigger = true;
+                    break;
+                }
+            }
+            if (!hasTrigger)
+            {
+                problem = "Animator Controller is missing required trigger: " + requiredTrigger;
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool RollbackBuildSwap(
+        List<string> installedFinalPaths,
+        List<KeyValuePair<string, string>> backedUpAssets,
+        List<BuildAssetEntry> entries)
+    {
+        bool rollbackSucceeded = true;
+
+        for (int i = installedFinalPaths.Count - 1; i >= 0; i--)
+        {
+            string installedPath = installedFinalPaths[i];
+            if (HasAssetAtPath(installedPath) && !AssetDatabase.DeleteAsset(installedPath))
+            {
+                rollbackSucceeded = false;
+                Debug.LogError("[Be A Legend] Could not remove new build asset during rollback: " + installedPath);
+            }
+        }
+
+        for (int i = backedUpAssets.Count - 1; i >= 0; i--)
+        {
+            string finalPath = backedUpAssets[i].Key;
+            string backupPath = backedUpAssets[i].Value;
+            if (!HasAssetAtPath(backupPath))
+                continue;
+
+            if (HasAssetAtPath(finalPath))
+            {
+                rollbackSucceeded = false;
+                Debug.LogError("[Be A Legend] Cannot restore previous build asset because its final path is occupied: " + finalPath);
+                continue;
+            }
+
+            string moveError = AssetDatabase.MoveAsset(backupPath, finalPath);
+            if (!string.IsNullOrEmpty(moveError))
+            {
+                rollbackSucceeded = false;
+                Debug.LogError("[Be A Legend] Could not restore build backup '" + backupPath +
+                    "' to '" + finalPath + "': " + moveError);
+            }
+        }
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+
+        if (rollbackSucceeded)
+        {
+            if (AssetDatabase.IsValidFolder(BuildStagingFolder))
+                AssetDatabase.DeleteAsset(BuildStagingFolder);
+            if (AssetDatabase.IsValidFolder(BuildBackupFolder))
+                AssetDatabase.DeleteAsset(BuildBackupFolder);
+        }
+
+        return rollbackSucceeded;
+    }
+
+    private static bool TryRecoverInterruptedBuild()
+    {
+        if (!AssetDatabase.IsValidFolder(BuildBackupFolder))
+            return true;
+
+        string validationProblem;
+        if (ValidateBuildAssets(OutputFolder, out validationProblem))
+        {
+            // All final assets are valid, so the previous transaction had completed
+            // and only its backup cleanup was interrupted.
+            if (AssetDatabase.DeleteAsset(BuildBackupFolder))
+            {
+                if (AssetDatabase.IsValidFolder(BuildStagingFolder))
+                    AssetDatabase.DeleteAsset(BuildStagingFolder);
+                AssetDatabase.Refresh();
+                Debug.LogWarning("[Be A Legend] Removed a leftover backup after verifying the complete installed Player build.");
+                return true;
+            }
+
+            Debug.LogError("[Be A Legend] Final Player build is valid, but leftover backup cleanup failed: " + BuildBackupFolder);
+            return false;
+        }
+
+        List<BuildAssetEntry> entries = GetBuildAssetEntries();
+        bool restored = true;
+        for (int i = entries.Count - 1; i >= 0; i--)
+        {
+            BuildAssetEntry entry = entries[i];
+            bool backupExists = HasAssetAtPath(entry.BackupPath);
+            bool stagingExists = HasAssetAtPath(entry.StagedPath);
+            bool finalExists = HasAssetAtPath(entry.FinalPath);
+
+            if (backupExists)
+            {
+                if (finalExists && !AssetDatabase.DeleteAsset(entry.FinalPath))
+                {
+                    restored = false;
+                    Debug.LogError("[Be A Legend] Could not clear an interrupted new asset before restoring backup: " + entry.FinalPath);
+                    continue;
+                }
+
+                string moveError = AssetDatabase.MoveAsset(entry.BackupPath, entry.FinalPath);
+                if (!string.IsNullOrEmpty(moveError))
+                {
+                    restored = false;
+                    Debug.LogError("[Be A Legend] Could not restore interrupted build backup '" +
+                        entry.BackupPath + "': " + moveError);
+                }
+            }
+            else if (!stagingExists && finalExists)
+            {
+                // No prior asset was backed up and its staged replacement has already
+                // moved, so this final file belongs to the interrupted new transaction.
+                if (!AssetDatabase.DeleteAsset(entry.FinalPath))
+                {
+                    restored = false;
+                    Debug.LogError("[Be A Legend] Could not remove an interrupted new build asset: " + entry.FinalPath);
+                }
+            }
+        }
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+
+        if (restored)
+        {
+            if (AssetDatabase.IsValidFolder(BuildStagingFolder))
+                AssetDatabase.DeleteAsset(BuildStagingFolder);
+            if (AssetDatabase.IsValidFolder(BuildBackupFolder))
+                AssetDatabase.DeleteAsset(BuildBackupFolder);
+            Debug.LogWarning("[Be A Legend] Recovered the previous Player build from an interrupted replacement. A fresh build may now start.");
+            return true;
+        }
+
+        Debug.LogError("[Be A Legend] Interrupted Player build recovery is incomplete. Backup files were preserved for manual recovery.");
+        return false;
+    }
+
+    private static bool CommitStagedBuild(out string problem)
+    {
+        problem = null;
+        List<BuildAssetEntry> entries = GetBuildAssetEntries();
+
+        if (AssetDatabase.IsValidFolder(BuildBackupFolder))
+        {
+            problem = "Backup folder already exists; interrupted build recovery must run before committing.";
+            return false;
+        }
+
+        if (!EnsureFolder(OutputFolder, "__BuildBackup") ||
+            !EnsureFolder(BuildBackupFolder, "GeneratedActions"))
+        {
+            problem = "Could not create the Player build backup folders.";
+            return false;
+        }
+
+        var backedUpAssets = new List<KeyValuePair<string, string>>();
+        var installedFinalPaths = new List<string>();
+
+        // Move every previous final asset aside before installing any new asset.
+        foreach (BuildAssetEntry entry in entries)
+        {
+            if (!HasAssetAtPath(entry.FinalPath))
+                continue;
+
+            string moveError = AssetDatabase.MoveAsset(entry.FinalPath, entry.BackupPath);
+            if (!string.IsNullOrEmpty(moveError))
+            {
+                bool rolledBack = RollbackBuildSwap(installedFinalPaths, backedUpAssets, entries);
+                problem = "Could not back up '" + entry.FinalPath + "': " + moveError +
+                    ". Rollback " + (rolledBack ? "completed." : "is incomplete; backup files were preserved.");
+                return false;
+            }
+            backedUpAssets.Add(new KeyValuePair<string, string>(entry.FinalPath, entry.BackupPath));
+        }
+
+        // All final files are now backed up. Install the complete staged set.
+        foreach (BuildAssetEntry entry in entries)
+        {
+            string moveError = AssetDatabase.MoveAsset(entry.StagedPath, entry.FinalPath);
+            if (!string.IsNullOrEmpty(moveError))
+            {
+                bool rolledBack = RollbackBuildSwap(installedFinalPaths, backedUpAssets, entries);
+                problem = "Could not install staged asset '" + entry.StagedPath + "': " + moveError +
+                    ". Rollback " + (rolledBack ? "completed." : "is incomplete; backup files were preserved.");
+                return false;
+            }
+            installedFinalPaths.Add(entry.FinalPath);
+        }
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+
+        if (!ValidateBuildAssets(OutputFolder, out problem))
+        {
+            bool rolledBack = RollbackBuildSwap(installedFinalPaths, backedUpAssets, entries);
+            problem = "Installed Player build verification failed: " + problem +
+                ". Rollback " + (rolledBack ? "completed." : "is incomplete; backup files were preserved.");
+            return false;
+        }
+
+        // The entire prefab/controller/avatar/action set is verified. Only now
+        // discard the prior version.
+        if (!AssetDatabase.DeleteAsset(BuildBackupFolder))
+            Debug.LogWarning("[Be A Legend] Player build succeeded, but its backup folder could not be removed: " + BuildBackupFolder);
+
+        if (AssetDatabase.IsValidFolder(BuildStagingFolder))
+            AssetDatabase.DeleteAsset(BuildStagingFolder);
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        return true;
+    }
+
     [MenuItem("Be A Legend/Character Tools/Build Player Prefab")]
     public static void BuildPlayerPrefab()
     {
@@ -927,91 +1142,130 @@ public static class BeALegendCharacterSetup
             return;
         }
 
-        if (!AssetDatabase.IsValidFolder("Assets/Resources"))
-            AssetDatabase.CreateFolder("Assets", "Resources");
-        if (!AssetDatabase.IsValidFolder(OutputFolder))
-            AssetDatabase.CreateFolder("Assets/Resources", "Players");
-        GameObject instance = PrefabUtility.InstantiatePrefab(source) as GameObject;
-        if (instance == null) instance = Object.Instantiate(source);
-        instance.name = "BeALegendPlayer";
-
-        if (!ValidateSourceRig(instance))
+        if (!EnsureBuildFolders())
         {
-            Object.DestroyImmediate(instance);
+            Debug.LogError("[Be A Legend] Could not prepare the Player build folders.");
             return;
         }
 
-        Dictionary<string, AnimationClip> requiredClips;
-        if (!ValidateRequiredAnimationClips(instance, out requiredClips))
+        if (!TryRecoverInterruptedBuild())
+            return;
+
+        if (AssetDatabase.IsValidFolder(BuildStagingFolder) &&
+            !AssetDatabase.DeleteAsset(BuildStagingFolder))
         {
-            Object.DestroyImmediate(instance);
+            Debug.LogError("[Be A Legend] Could not clear stale staging files. No approved Player assets were changed.");
             return;
         }
 
-        // glTFast's Mecanim import creates an Animator on the imported scene root.
-        Animator animator = instance.GetComponent<Animator>();
-        if (animator == null) animator = instance.GetComponentInChildren<Animator>(true);
-        if (animator == null) animator = instance.AddComponent<Animator>();
-
-        // Keep this exact named-bone source on a Generic Avatar. A Humanoid Avatar
-        // remaps proportions and finger chains and can make the fingers look stretched.
-        // The source clips already target this hierarchy, so HumanPose retargeting is
-        // intentionally not used for this character.
-        // Always create the Generic Avatar from this exact instantiated hierarchy.
-        // Do not reuse a previously imported avatar that might have been configured
-        // for Humanoid retargeting or generated from a different hierarchy.
-        Avatar genericAvatar = AvatarBuilder.BuildGenericAvatar(instance, string.Empty);
-        if (genericAvatar == null || !genericAvatar.isValid || genericAvatar.isHuman)
+        if (!EnsureFolder(OutputFolder, "__BuildStaging") ||
+            !EnsureFolder(BuildStagingFolder, "GeneratedActions"))
         {
-            if (genericAvatar != null)
-                Object.DestroyImmediate(genericAvatar);
-
-            Object.DestroyImmediate(instance);
-            Debug.LogError("[Be A Legend] Generic Avatar creation failed. The imported GLB hierarchy is not usable as a Generic rig.");
+            Debug.LogError("[Be A Legend] Could not create a clean staging area. No approved Player assets were changed.");
             return;
         }
 
-        genericAvatar.name = "BeALegendAvatar";
-
-        if (AssetDatabase.LoadAssetAtPath<Avatar>(AvatarPath) != null)
-            AssetDatabase.DeleteAsset(AvatarPath);
-
-        AssetDatabase.CreateAsset(genericAvatar, AvatarPath);
-        animator.avatar = genericAvatar;
-
-        if (animator.avatar == null || !animator.avatar.isValid || animator.avatar.isHuman)
+        GameObject instance = null;
+        Avatar generatedAvatar = null;
+        try
         {
+            instance = PrefabUtility.InstantiatePrefab(source) as GameObject;
+            if (instance == null)
+                instance = Object.Instantiate(source);
+            instance.name = "BeALegendPlayer";
+
+            if (!ValidateSourceRig(instance))
+            {
+                Object.DestroyImmediate(instance);
+                instance = null;
+                AssetDatabase.DeleteAsset(BuildStagingFolder);
+                return;
+            }
+
+            Dictionary<string, AnimationClip> requiredClips;
+            if (!ValidateRequiredAnimationClips(instance, out requiredClips))
+            {
+                Object.DestroyImmediate(instance);
+                instance = null;
+                AssetDatabase.DeleteAsset(BuildStagingFolder);
+                return;
+            }
+
+            Animator animator = instance.GetComponent<Animator>();
+            if (animator == null)
+                animator = instance.GetComponentInChildren<Animator>(true);
+            if (animator == null)
+                animator = instance.AddComponent<Animator>();
+
+            // Keep the source on its own Generic hierarchy; never retarget this GLB through Humanoid.
+            generatedAvatar = AvatarBuilder.BuildGenericAvatar(instance, string.Empty);
+            if (generatedAvatar == null || !generatedAvatar.isValid || generatedAvatar.isHuman)
+            {
+                if (generatedAvatar != null)
+                    Object.DestroyImmediate(generatedAvatar);
+                generatedAvatar = null;
+                throw new System.InvalidOperationException("Generic Avatar creation failed; the imported hierarchy is not usable.");
+            }
+
+            generatedAvatar.name = "BeALegendAvatar";
+            AssetDatabase.CreateAsset(generatedAvatar, StagingAvatarPath);
+            generatedAvatar = null; // AssetDatabase now owns the staged Avatar asset.
+
+            Avatar stagedAvatar = AssetDatabase.LoadAssetAtPath<Avatar>(StagingAvatarPath);
+            if (stagedAvatar == null || !stagedAvatar.isValid || stagedAvatar.isHuman)
+                throw new System.InvalidOperationException("The staged Generic Avatar could not be reloaded and validated.");
+
+            animator.avatar = stagedAvatar;
+            if (animator.avatar == null || !animator.avatar.isValid || animator.avatar.isHuman)
+                throw new System.InvalidOperationException("The Animator rejected the staged Generic Avatar.");
+
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            animator.updateMode = AnimatorUpdateMode.Normal;
+
+            Dictionary<string, AnimationClip> generatedFootballClips;
+            if (!BuildGeneratedFootballActionClips(instance, StagingGeneratedActionFolder, out generatedFootballClips))
+                throw new System.InvalidOperationException("Generated football action clips failed staging validation.");
+
+            AnimatorController controller = BuildLocomotionController(
+                requiredClips, generatedFootballClips, StagingControllerPath);
+            if (controller == null)
+                throw new System.InvalidOperationException("The staged Animator Controller could not be created.");
+
+            animator.runtimeAnimatorController = controller;
+            GameObject stagedPrefab = PrefabUtility.SaveAsPrefabAsset(instance, StagingOutputPath);
             Object.DestroyImmediate(instance);
-            Debug.LogError("[Be A Legend] A valid Generic Avatar is required; Humanoid Avatar assignment is blocked for this source GLB.");
-            return;
+            instance = null;
+
+            if (stagedPrefab == null)
+                throw new System.InvalidOperationException("Unity did not create the staged Player Prefab.");
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            string validationProblem;
+            if (!ValidateBuildAssets(BuildStagingFolder, out validationProblem))
+                throw new System.InvalidOperationException("Staged Player build verification failed: " + validationProblem);
+
+            if (!CommitStagedBuild(out validationProblem))
+                throw new System.InvalidOperationException("Player build transaction failed: " + validationProblem);
+
+            Debug.Log("[Be A Legend] Player build transaction completed: Generic Avatar, Animator Controller, Prefab, and all 4 generated action clips were staged, validated, installed, and cross-checked together. Existing approved assets were retained until the complete replacement passed validation.");
         }
-
-        animator.applyRootMotion = false;
-        animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-        animator.updateMode = AnimatorUpdateMode.Normal;
-
-        Dictionary<string, AnimationClip> generatedFootballClips;
-        if (!BuildGeneratedFootballActionClips(instance, out generatedFootballClips))
+        catch (System.Exception exception)
         {
-            Object.DestroyImmediate(instance);
-            Debug.LogError("[Be A Legend] Player prefab was not saved because Generic football action generation failed.");
-            return;
+            if (instance != null)
+                Object.DestroyImmediate(instance);
+            if (generatedAvatar != null && !AssetDatabase.Contains(generatedAvatar))
+                Object.DestroyImmediate(generatedAvatar);
+
+            if (AssetDatabase.IsValidFolder(BuildBackupFolder))
+                TryRecoverInterruptedBuild();
+            else if (AssetDatabase.IsValidFolder(BuildStagingFolder))
+                AssetDatabase.DeleteAsset(BuildStagingFolder);
+
+            Debug.LogError("[Be A Legend] Player build stopped safely. No unverified Prefab was approved. Details: " + exception.Message);
         }
-
-        AnimatorController controller = BuildLocomotionController(requiredClips, generatedFootballClips);
-        if (controller == null)
-        {
-            Object.DestroyImmediate(instance);
-            Debug.LogError("[Be A Legend] Player prefab was not saved because its Animator Controller could not be rebuilt with generated football actions.");
-            return;
-        }
-
-        animator.runtimeAnimatorController = controller;
-        PrefabUtility.SaveAsPrefabAsset(instance, OutputPath);
-        Object.DestroyImmediate(instance);
-        AssetDatabase.SaveAssets();
-        AssetDatabase.Refresh();
-
-        Debug.Log("[Be A Legend] Player prefab created with the original Generic rig (no Humanoid retarget), both hand/finger chains validated, and GLB Mecanim animations at " + OutputPath);
     }
+}
 }
