@@ -231,13 +231,33 @@ public static class BeALegendCharacterSetup
         string backupFolder = GeneratedActionFolder + "/" + backupFolderName;
         string[] actionNames = { "Shoot", "Pass", "Tackle", "Dribble" };
 
-        // A leftover backup means a previous interrupted swap may need recovery.
-        // Never delete it automatically because it may contain the last known-good clips.
+        // A backup may remain if cleanup failed after a successful previous build.
+        // It is safe to remove only when all four final clips form a valid complete set.
         if (AssetDatabase.IsValidFolder(backupFolder))
         {
-            Debug.LogError("[Be A Legend] A previous generated-action backup folder exists. Inspect " +
-                backupFolder + " before rebuilding; the existing clips were left untouched.", root);
-            return false;
+            bool installedSetIsValid = true;
+            foreach (string actionName in actionNames)
+            {
+                string finalPath = GeneratedActionFolder + "/" + actionName + "_Generic.anim";
+                AnimationClip finalClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(finalPath);
+                AnimationClipSettings finalSettings = finalClip != null
+                    ? AnimationUtility.GetAnimationClipSettings(finalClip)
+                    : null;
+                if (finalClip == null || finalClip.legacy || finalClip.length <= 0f ||
+                    finalSettings == null || finalSettings.loopTime)
+                {
+                    installedSetIsValid = false;
+                    break;
+                }
+            }
+
+            if (!installedSetIsValid || !AssetDatabase.DeleteAsset(backupFolder))
+            {
+                Debug.LogError("[Be A Legend] A previous generated-action backup folder exists and the final clip set is not safely verified for cleanup. Inspect " +
+                    backupFolder + " before rebuilding; no existing clips were changed.", root);
+                return false;
+            }
+            AssetDatabase.Refresh();
         }
 
         // Staging contains only disposable new clips, so a stale staging folder is safe to remove.
