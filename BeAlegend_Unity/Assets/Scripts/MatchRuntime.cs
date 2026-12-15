@@ -51,6 +51,8 @@ public void Dribble()
         ball.AddForce(push, ForceMode.VelocityChange);
         nextDribbleTime = Time.time + 1.05f;
         CareerProgression.RegisterDribble();
+        FootballerAnimationDriver dribbleAnimation = player.GetComponent<FootballerAnimationDriver>();
+        if (dribbleAnimation != null) dribbleAnimation.PlayAction("Dribble");
     }
 
     public void Tackle()
@@ -74,6 +76,8 @@ public void Dribble()
         ball.AddForce(ballDirection * 7.5f + Vector3.up * .8f, ForceMode.VelocityChange);
         Controlled.position += direction.normalized * .12f;
         CareerProgression.RegisterSuccessfulTackle();
+        FootballerAnimationDriver tackleAnimation = Controlled.GetComponent<FootballerAnimationDriver>();
+        if (tackleAnimation != null) tackleAnimation.PlayAction("Tackle");
     }
     void Kick(float power,float lift,bool shot)
     {
@@ -85,6 +89,8 @@ public void Dribble()
         if (aim.sqrMagnitude < .1f) aim = p.forward;
         ball.velocity=Vector3.zero;ball.AddForce(aim.normalized*power+Vector3.up*lift,ForceMode.VelocityChange);
         FootballerAgent actorAgent = p.GetComponent<FootballerAgent>();
+        FootballerAnimationDriver actionAnimation = p.GetComponent<FootballerAnimationDriver>();
+        if (actionAnimation != null) actionAnimation.PlayAction(shot ? "Shoot" : "Pass");
         if (actorAgent == null || actorAgent.number != 1)
         {
             if (shot) CareerProgression.RegisterShot();
