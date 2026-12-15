@@ -204,6 +204,7 @@ public class FootballerAgent : MonoBehaviour
         match.ball.velocity = Vector3.zero;
         match.ball.angularVelocity = Vector3.zero;
         match.ball.AddForce(clearance * 9.5f, ForceMode.VelocityChange);
+        if (animationDriver != null) animationDriver.PlayAction("Save");
         nextAITouchTime = Time.time + 1.0f;
     }
     Transform FindAdvancedTeammate(float attack)
