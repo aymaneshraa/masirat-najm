@@ -11,8 +11,8 @@ public static class BeALegendCharacterSetup
     private const string ControllerPath = OutputFolder + "/BeALegend.controller";
     private const string AvatarPath = OutputFolder + "/BeALegendAvatar.asset";
     private const string GeneratedActionFolder = OutputFolder + "/GeneratedActions";
-    private const string BuildStagingFolder = OutputFolder + "/__BuildStaging";
-    private const string BuildBackupFolder = OutputFolder + "/__BuildBackup";
+    private const string BuildStagingFolder = "Assets/Editor/__BeALegendBuildStaging";
+    private const string BuildBackupFolder = "Assets/Editor/__BeALegendBuildBackup";
     private const string BuildManifestPath = BuildBackupFolder + "/transaction-manifest.txt";
     private const string StagingGeneratedActionFolder = BuildStagingFolder + "/GeneratedActions";
     private const string StagingOutputPath = BuildStagingFolder + "/BeALegendPlayer.prefab";
@@ -777,6 +777,11 @@ public static class BeALegendCharacterSetup
         if (!AssetDatabase.IsValidFolder("Assets/Resources"))
             return false;
 
+        if (!AssetDatabase.IsValidFolder("Assets/Editor"))
+            AssetDatabase.CreateFolder("Assets", "Editor");
+        if (!AssetDatabase.IsValidFolder("Assets/Editor"))
+            return false;
+
         if (!AssetDatabase.IsValidFolder(OutputFolder) &&
             !EnsureFolder("Assets/Resources", "Players"))
             return false;
@@ -1275,7 +1280,7 @@ public static class BeALegendCharacterSetup
             return false;
         }
 
-        if (!EnsureFolder(OutputFolder, "__BuildBackup") ||
+        if (!EnsureFolder("Assets/Editor", "__BeALegendBuildBackup") ||
             !EnsureFolder(BuildBackupFolder, "GeneratedActions"))
         {
             problem = "Could not create the Player build backup folders.";
@@ -1374,7 +1379,7 @@ public static class BeALegendCharacterSetup
             return;
         }
 
-        if (!EnsureFolder(OutputFolder, "__BuildStaging") ||
+        if (!EnsureFolder("Assets/Editor", "__BeALegendBuildStaging") ||
             !EnsureFolder(BuildStagingFolder, "GeneratedActions"))
         {
             Debug.LogError("[Be A Legend] Could not create a clean staging area. No approved Player assets were changed.");
@@ -1487,7 +1492,7 @@ public static class BeALegendCharacterSetup
             if (previousBuildRecovered)
                 Debug.LogError("[Be A Legend] Player build stopped. The previously approved asset set remains in place. Details: " + exception.Message);
             else
-                Debug.LogError("[Be A Legend] Player build stopped and automatic recovery is incomplete. Do not delete __BuildBackup or transaction-manifest.txt; preserve them for recovery. Details: " + exception.Message);
+                Debug.LogError("[Be A Legend] Player build stopped and automatic recovery is incomplete. Do not delete Assets/Editor/__BeALegendBuildBackup or its transaction-manifest.txt; preserve them for recovery. Details: " + exception.Message);
         }
     }
 }
