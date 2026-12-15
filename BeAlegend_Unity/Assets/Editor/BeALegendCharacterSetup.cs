@@ -1098,6 +1098,9 @@ public static class BeALegendCharacterSetup
         if (!AssetDatabase.IsValidFolder(BuildBackupFolder))
             return true;
 
+        // Reconcile on-disk files and .meta data before interpreting the recovery manifest.
+        AssetDatabase.Refresh();
+
         string validationProblem;
         if (ValidateBuildAssets(OutputFolder, out validationProblem))
         {
