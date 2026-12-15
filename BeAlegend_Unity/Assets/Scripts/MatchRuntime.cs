@@ -6,8 +6,9 @@ public class MatchRuntime : MonoBehaviour
 {
     public Rigidbody ball; public Transform[] home, away; public Text scoreText;
     public int homeScore, awayScore; public float matchLengthMinutes = 90f;
-    float elapsed, restartDelay; int controlledIndex = 9; Vector2 mobileMove; bool sprintHeld, matchEnded;
-    public bool IsSprintHeld => sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+    float elapsed, restartDelay; int controlledIndex = 9; Vector2 mobileMove; bool sprintHeld, matchEnded; float sprintStamina = 100f;
+    public float SprintStaminaNormalized => sprintStamina / 100f;
+    public bool IsSprintHeld => sprintStamina > 0.5f && (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
     public bool IsControlled(FootballerAgent p) => p != null && home != null && controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
     Transform Controlled => home != null && controlledIndex >= 0 && controlledIndex < home.Length ? home[controlledIndex] : null;
     public void Initialize(GameObject ballObject, List<Transform> h, List<Transform> a)
@@ -20,6 +21,8 @@ public class MatchRuntime : MonoBehaviour
     void Update()
     {
         if(matchEnded)return;
+        bool sprintRequested = sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        sprintStamina = Mathf.Clamp(sprintStamina + (sprintRequested ? -24f : 13f) * Time.deltaTime, 0f, 100f);
         if(restartDelay>0f){restartDelay-=Time.deltaTime;if(restartDelay<=0f)ResetForKickoff();}
         elapsed+=Time.deltaTime;
         if(scoreText){float minutes=elapsed*matchLengthMinutes/5400f;scoreText.text=$"HOME  {homeScore}  -  {awayScore}  AWAY     {Mathf.FloorToInt(minutes):00}:{Mathf.FloorToInt((minutes%1f)*60f):00}";}
