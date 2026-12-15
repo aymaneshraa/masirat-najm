@@ -220,10 +220,6 @@ public class FootballerAgent : MonoBehaviour
         Vector2 axis = match.ReadMoveInput();
         Vector3 move = new Vector3(axis.x, 0, axis.y);
         if (move.sqrMagnitude > 1) move.Normalize();
-        Vector3 emergencySeparation = GetCollisionAvoidance();
-        if (move.sqrMagnitude > .0025f && emergencySeparation.sqrMagnitude > .01f)
-            move = (move + emergencySeparation * .28f).normalized;
-
         float movementScale = match.IsShieldHeld ? 0.68f : (match.IsSprintHeld ? 1.45f : 1f);
         Vector3 desiredVelocity = move * speed * movementScale;
         float turnBrake = 1f;
@@ -239,7 +235,6 @@ public class FootballerAgent : MonoBehaviour
         planarMoveVelocity = Vector3.MoveTowards(planarMoveVelocity, desiredVelocity,
             acceleration * Time.deltaTime);
         transform.position += planarMoveVelocity * Time.deltaTime;
-        ResolvePlayerBodyContacts();
         if (planarMoveVelocity.sqrMagnitude > 0.04f) Face(planarMoveVelocity);
 
         if (animationDriver != null)
@@ -423,7 +418,7 @@ public class FootballerAgent : MonoBehaviour
 
         target.y = .9f;
         Vector3 delta = target - transform.position; delta.y = 0;
-        delta += GetCollisionAvoidance() * 2.1f;
+        delta += GetCollisionAvoidance() * 0.65f;
         float pace = number == 1 ? 4.6f : speed * (Vector3.Distance(transform.position, ballPos) < 12 ? .9f : .68f);
         Vector3 desiredAIVelocity = delta.sqrMagnitude > .12f
             ? Vector3.ClampMagnitude(delta.normalized * pace, pace) : Vector3.zero;
@@ -431,7 +426,6 @@ public class FootballerAgent : MonoBehaviour
         planarMoveVelocity = Vector3.MoveTowards(planarMoveVelocity, desiredAIVelocity,
             aiAcceleration * Time.deltaTime);
         transform.position += planarMoveVelocity * Time.deltaTime;
-        ResolvePlayerBodyContacts();
         if (number == 1)
             Face(new Vector3(home ? 1f : -1f, 0f, 0f));
         else if (planarMoveVelocity.sqrMagnitude > 0.04f)
@@ -1086,7 +1080,6 @@ public class FootballerAgent : MonoBehaviour
 
         // Preserve the same dive trajectory while resolving overlaps with nearby players.
         Vector3 positionBeforeContact = transform.position;
-        ResolvePlayerBodyContacts();
         ClampPitch();
         Vector3 contactCorrection = transform.position - positionBeforeContact;
         goalkeeperDiveStartPosition += contactCorrection;
@@ -1256,149 +1249,6 @@ public class FootballerAgent : MonoBehaviour
         }
         return best;
     }
-    void ResolvePlayerBodyContacts()
-    {
-        if (match == null) return;
-
-        // Players are moved directly by Transform in this prototype, so resolve
-        // body overlap explicitly instead of relying on physics colliders.
-        ResolveContactsInTeam(match.home);
-        ResolveContactsInTeam(match.away);
-    }
-
-    void ResolveContactsInTeam(Transform[] players)
-    {
-        if (players == null) return;
-
-        const float bodySpacing = 0.94f;
-        const float maxCorrectionPerFrame = 0.22f;
-
-        foreach (Transform other in players)
-        {
-            if (other == null || other == transform) continue;
-
-            Vector3 offset = transform.position - other.position;
-            offset.y = 0f;
-            float distance = offset.magnitude;
-            if (distance >= bodySpacing) continue;
-
-            Vector3 awayDirection;
-            if (distance > 0.001f)
-            {
-                awayDirection = offset / distance;
-            }
-            else
-            {
-                // Stable fallback prevents NaN and frame-to-frame random jitter
-                // when two players occupy exactly the same position.
-                float side = ((number + (home ? 0 : 11)) % 2 == 0) ? 1f : -1f;
-                awayDirection = new Vector3(side, 0f, 0.25f * side).normalized;
-            }
-
-            float overlap = bodySpacing - distance;
-            float correction = Mathf.Min(overlap * 0.55f, maxCorrectionPerFrame);
-            transform.position += awayDirection * correction;
-
-            // Remove most of the velocity pushing directly into the opponent,
-            // while preserving tangential motion so players can brush past.
-            float inwardSpeed = Vector3.Dot(planarMoveVelocity, awayDirection);
-            if (inwardSpeed < 0f)
-                planarMoveVelocity -= awayDirection * inwardSpeed * 0.68f;
-        }
-    }
-
-    public bool TryBeginSlideTackle(
-        Vector3 direction,
-        float distance,
-        float duration,
-        float recoveryDuration)
-    {
-        if (match == null || match.IsRestarting || slideTackleActive ||
-            IsBalanceRecovering() || animationDriver == null)
-            return false;
-
-        direction.y = 0f;
-        if (direction.sqrMagnitude < 0.001f || distance <= 0f || duration <= 0f)
-            return false;
-
-        direction.Normalize();
-        if (!animationDriver.TryPlayAction("Tackle"))
-            return false;
-
-        slideTackleDirection = direction;
-        slideTackleStartPosition = transform.position;
-        slideTackleStartTime = Time.time;
-        slideTackleDuration = Mathf.Clamp(duration, 0.35f, 1.1f);
-        slideTackleDistance = Mathf.Clamp(distance, 0.5f, 2.1f);
-        slideTackleRecoveryDuration = Mathf.Clamp(recoveryDuration, 0.1f, 0.8f);
-        slideTackleRecoveryUntil = 0f;
-        planarMoveVelocity = Vector3.zero;
-        transform.rotation = Quaternion.LookRotation(slideTackleDirection, Vector3.up);
-        slideTackleActive = true;
-        animationDriver.SetLocomotion(0f, false);
-        return true;
-    }
-
-    void UpdateSlideTackle()
-    {
-        float normalizedTime = Mathf.Clamp01(
-            (Time.time - slideTackleStartTime) / Mathf.Max(slideTackleDuration, 0.01f));
-        float easedTravel = normalizedTime * normalizedTime *
-            (3f - 2f * normalizedTime);
-
-        Vector3 nextPosition = slideTackleStartPosition +
-            slideTackleDirection * (slideTackleDistance * easedTravel);
-        nextPosition.y = slideTackleStartPosition.y;
-        transform.position = nextPosition;
-
-        planarMoveVelocity = slideTackleDirection *
-            (slideTackleDistance / slideTackleDuration) *
-            (6f * normalizedTime * (1f - normalizedTime));
-
-        ResolvePlayerBodyContacts();
-        ClampPitch();
-        if (animationDriver != null)
-            animationDriver.SetLocomotion(0f, false);
-
-        if (normalizedTime >= 1f)
-        {
-            slideTackleActive = false;
-            planarMoveVelocity = Vector3.zero;
-            slideTackleRecoveryUntil = Time.time + slideTackleRecoveryDuration;
-        }
-    }
-
-    public void ApplyDuelContact(Vector3 pushDirection, float strength)
-    {
-        pushDirection.y = 0f;
-        if (pushDirection.sqrMagnitude < 0.001f || strength <= 0f) return;
-        pushDirection.Normalize();
-
-        // A short body impulse creates a shoulder-to-shoulder response without
-        // introducing rigidbody dependencies into the transform-driven players.
-        float impulse = Mathf.Clamp(strength, 0f, 1f);
-        if (!IsBalanceRecovering() && impulse >= 0.78f)
-        {
-            bool fallStarted = animationDriver != null && animationDriver.TryPlayAction("Fall");
-            balanceRecoveryUntil = Time.time + (fallStarted ? 0.74f : 0.42f);
-            recoveryAnimationPending = fallStarted;
-            getUpUntil = 0f;
-        }
-        else if (!IsBalanceRecovering() && impulse >= 0.42f)
-        {
-            bool stumbleStarted = animationDriver != null && animationDriver.TryPlayAction("Stumble");
-            balanceRecoveryUntil = Time.time + (stumbleStarted ? 0.42f : 0.24f);
-            recoveryAnimationPending = stumbleStarted;
-            getUpUntil = 0f;
-        }
-        transform.position += pushDirection * (0.10f + impulse * 0.16f);
-        float opposingVelocity = Vector3.Dot(planarMoveVelocity, pushDirection);
-        if (opposingVelocity < 0f)
-            planarMoveVelocity -= pushDirection * opposingVelocity * 0.82f;
-        planarMoveVelocity += pushDirection * (0.35f + impulse * 0.75f);
-        planarMoveVelocity = Vector3.ClampMagnitude(planarMoveVelocity, speed * 1.45f);
-    }
-
     Vector3 GetCollisionAvoidance()
     {
         if (match == null) return Vector3.zero;
