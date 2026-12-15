@@ -73,56 +73,90 @@ public void Dribble()
 
     public void Tackle()
     {
-        if (Time.time < nextTackleTime || Controlled == null || ball == null || away == null) return;
+        Transform tackler = Controlled;
+        if (Time.time < nextTackleTime || tackler == null || ball == null || away == null || restartDelay > 0f)
+            return;
 
-        Vector3 playerToBall = ball.position - Controlled.position;
+        Vector3 playerToBall = ball.position - tackler.position;
         playerToBall.y = 0f;
-        if (playerToBall.sqrMagnitude > 2.8f * 2.8f || ball.position.y > 1.35f) return;
+        if (playerToBall.sqrMagnitude > 3.0f * 3.0f || ball.position.y > 1.35f)
+            return;
 
-        // Find the opponent actually closest to the ball, not merely the closest body.
+        // Select the opponent nearest to the ball, then verify that the player can reach the duel.
         Transform target = null;
-        float nearestBallDistance = 1.7f;
+        float nearestBallDistance = 2.0f;
+        float targetDistance = float.MaxValue;
         foreach (Transform opponent in away)
         {
             if (opponent == null) continue;
             Vector3 opponentToBall = ball.position - opponent.position;
             opponentToBall.y = 0f;
             float ballDistance = opponentToBall.magnitude;
-            if (ballDistance < nearestBallDistance)
+            Vector3 playerToOpponent = opponent.position - tackler.position;
+            playerToOpponent.y = 0f;
+            float bodyDistance = playerToOpponent.magnitude;
+            if (ballDistance < nearestBallDistance && bodyDistance <= 2.9f &&
+                (ballDistance < nearestBallDistance - 0.05f || bodyDistance < targetDistance))
             {
-                Vector3 playerToOpponent = opponent.position - Controlled.position;
-                playerToOpponent.y = 0f;
-                if (playerToOpponent.magnitude <= 2.65f)
-                {
-                    nearestBallDistance = ballDistance;
-                    target = opponent;
-                }
+                nearestBallDistance = ballDistance;
+                targetDistance = bodyDistance;
+                target = opponent;
             }
         }
         if (target == null) return;
 
-        Vector3 tackleDirection = target.position - Controlled.position;
-        tackleDirection.y = 0f;
-        if (tackleDirection.sqrMagnitude < .01f) return;
-        tackleDirection.Normalize();
+        Vector3 toOpponent = target.position - tackler.position;
+        toOpponent.y = 0f;
+        Vector3 tackleDirection = toOpponent.sqrMagnitude > 0.01f ? toOpponent.normalized : tackler.forward;
+        Vector3 facing = Vector3.ProjectOnPlane(tackler.forward, Vector3.up).normalized;
+        if (facing.sqrMagnitude < 0.01f) facing = tackleDirection;
 
-        // Reject tackles from well behind the player's facing direction.
-        Vector3 facing = Controlled.forward;
-        facing.y = 0f;
-        if (facing.sqrMagnitude < .01f) facing = tackleDirection;
-        facing.Normalize();
-        if (Vector3.Dot(facing, tackleDirection) < -0.15f) return;
+        Vector2 input = ReadMoveInput();
+        Vector3 moveDirection = new Vector3(input.x, 0f, input.y);
+        float approach = moveDirection.sqrMagnitude > 0.04f
+            ? Mathf.Clamp01(Vector3.Dot(moveDirection.normalized, tackleDirection))
+            : 0f;
+        float facingQuality = Mathf.Clamp01((Vector3.Dot(facing, tackleDirection) + 0.25f) / 1.25f);
+        float ballReach = Mathf.Clamp01((1.95f - nearestBallDistance) / 1.45f);
+        float bodyReach = Mathf.Clamp01((2.9f - targetDistance) / 1.65f);
 
-        nextTackleTime = Time.time + .85f;
-        FootballerAgent controlledAgent = Controlled.GetComponent<FootballerAgent>();
-        float attack = controlledAgent != null && !controlledAgent.home ? -1f : 1f;
-        Vector3 ballDirection = new Vector3(attack, 0f, Mathf.Clamp(tackleDirection.z * .22f, -.25f, .25f)).normalized;
-        ball.AddForce(ballDirection * 7.5f + Vector3.up * .8f, ForceMode.VelocityChange);
-        Controlled.position += tackleDirection * .12f;
-        CareerProgression.RegisterSuccessfulTackle();
+        // A front-on, well-timed challenge can win the ball cleanly.
+        // Side/rear challenges are more likely to produce only a loose-ball poke.
+        float duelQuality = facingQuality * 0.42f + approach * 0.22f +
+            ballReach * 0.24f + bodyReach * 0.12f;
+        bool cleanWin = duelQuality >= 0.66f && nearestBallDistance < 1.35f &&
+            Vector3.Dot(facing, tackleDirection) > 0.15f;
+        bool poke = duelQuality >= 0.34f && nearestBallDistance < 1.85f;
+        nextTackleTime = Time.time + (cleanWin ? 0.78f : 1.0f);
 
-        FootballerAnimationDriver tackleAnimation = Controlled.GetComponent<FootballerAnimationDriver>();
+        FootballerAnimationDriver tackleAnimation = tackler.GetComponent<FootballerAnimationDriver>();
         if (tackleAnimation != null) tackleAnimation.PlayAction("Tackle");
+
+        float attack = tackler.GetComponent<FootballerAgent>() != null &&
+            !tackler.GetComponent<FootballerAgent>().home ? -1f : 1f;
+        if (cleanWin)
+        {
+            Vector3 release = new Vector3(attack, 0f,
+                Mathf.Clamp(tackleDirection.z * 0.28f, -0.35f, 0.35f)).normalized;
+            ball.velocity = Vector3.zero;
+            ball.angularVelocity = Vector3.zero;
+            ball.AddForce(release * 6.8f + Vector3.up * 0.45f, ForceMode.VelocityChange);
+            tackler.position += tackleDirection * 0.16f;
+            CareerProgression.RegisterSuccessfulTackle();
+        }
+        else if (poke)
+        {
+            Vector3 looseDirection = (ball.position - target.position);
+            looseDirection.y = 0f;
+            if (looseDirection.sqrMagnitude < 0.01f) looseDirection = tackleDirection;
+            looseDirection = (looseDirection.normalized + new Vector3(attack * 0.35f, 0f, 0f)).normalized;
+            ball.AddForce(looseDirection * 3.1f + Vector3.up * 0.22f, ForceMode.VelocityChange);
+        }
+        else
+        {
+            // Poorly timed contact does not magically win possession.
+            tackler.position -= tackleDirection * 0.08f;
+        }
     }
     void Kick(float power,float lift,bool shot)
     {
