@@ -839,6 +839,61 @@ public static class BeALegendCharacterSetup
             return false;
         }
 
+        string[] requiredParameterNames = { "Speed", "Sprint", "Moving" };
+        AnimatorControllerParameterType[] requiredParameterTypes =
+        {
+            AnimatorControllerParameterType.Float,
+            AnimatorControllerParameterType.Bool,
+            AnimatorControllerParameterType.Bool
+        };
+        for (int parameterIndex = 0; parameterIndex < requiredParameterNames.Length; parameterIndex++)
+        {
+            bool parameterFound = false;
+            foreach (AnimatorControllerParameter parameter in controller.parameters)
+            {
+                if (parameter.name == requiredParameterNames[parameterIndex] &&
+                    parameter.type == requiredParameterTypes[parameterIndex])
+                {
+                    parameterFound = true;
+                    break;
+                }
+            }
+
+            if (!parameterFound)
+            {
+                problem = "Animator Controller is missing a required locomotion parameter or has the wrong type: " +
+                    requiredParameterNames[parameterIndex];
+                return false;
+            }
+        }
+
+        if (controller.layers == null || controller.layers.Length == 0 ||
+            controller.layers[0].stateMachine == null)
+        {
+            problem = "Animator Controller has no usable Base Layer state machine.";
+            return false;
+        }
+
+        ChildAnimatorState[] controllerStates = controller.layers[0].stateMachine.states;
+        AnimatorState defaultState = controller.layers[0].stateMachine.defaultState;
+        bool hasLocomotionState = false;
+        foreach (ChildAnimatorState childState in controllerStates)
+        {
+            if (childState.state != null && childState.state.name == "Locomotion" &&
+                childState.state.motion is BlendTree)
+            {
+                hasLocomotionState = true;
+                break;
+            }
+        }
+
+        if (!hasLocomotionState || defaultState == null ||
+            defaultState.name != "Locomotion" || defaultState.motion == null)
+        {
+            problem = "Animator Controller does not have a valid default Locomotion BlendTree state.";
+            return false;
+        }
+
         if (prefab == null)
         {
             problem = "Player Prefab is missing: " + prefabPath;
@@ -913,15 +968,7 @@ public static class BeALegendCharacterSetup
             }
 
             bool stateUsesClip = false;
-            if (controller.layers == null || controller.layers.Length == 0 ||
-                controller.layers[0].stateMachine == null)
-            {
-                problem = "Animator Controller has no usable Base Layer state machine.";
-                return false;
-            }
-
-            ChildAnimatorState[] states = controller.layers[0].stateMachine.states;
-            foreach (ChildAnimatorState childState in states)
+            foreach (ChildAnimatorState childState in controllerStates)
             {
                 if (childState.state != null && childState.state.name == actionName &&
                     childState.state.motion == clip)
@@ -1430,12 +1477,17 @@ public static class BeALegendCharacterSetup
             if (generatedAvatar != null && !AssetDatabase.Contains(generatedAvatar))
                 Object.DestroyImmediate(generatedAvatar);
 
+            bool previousBuildRecovered = true;
             if (AssetDatabase.IsValidFolder(BuildBackupFolder))
-                TryRecoverInterruptedBuild();
-            else if (AssetDatabase.IsValidFolder(BuildStagingFolder))
-                AssetDatabase.DeleteAsset(BuildStagingFolder);
+                previousBuildRecovered = TryRecoverInterruptedBuild();
+            else if (AssetDatabase.IsValidFolder(BuildStagingFolder) &&
+                !AssetDatabase.DeleteAsset(BuildStagingFolder))
+                previousBuildRecovered = false;
 
-            Debug.LogError("[Be A Legend] Player build stopped safely. No unverified Prefab was approved. Details: " + exception.Message);
+            if (previousBuildRecovered)
+                Debug.LogError("[Be A Legend] Player build stopped. The previously approved asset set remains in place. Details: " + exception.Message);
+            else
+                Debug.LogError("[Be A Legend] Player build stopped and automatic recovery is incomplete. Do not delete __BuildBackup or transaction-manifest.txt; preserve them for recovery. Details: " + exception.Message);
         }
     }
 }
