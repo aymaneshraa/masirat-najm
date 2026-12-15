@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
@@ -117,6 +119,79 @@ public static class BeALegendCharacterSetup
         Debug.Log("[Be A Legend] Animation mapped: " + action + " -> " + clip.name);
     }
 
+    private static bool ValidateSourceRig(GameObject root)
+    {
+        SkinnedMeshRenderer[] skins = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        if (skins.Length == 0)
+        {
+            Debug.LogError("[Be A Legend] Source GLB has no SkinnedMeshRenderer; refusing to build a placeholder player prefab.");
+            return false;
+        }
+
+        var hierarchy = new HashSet<Transform>(root.GetComponentsInChildren<Transform>(true));
+        var boneNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int totalBoneReferences = 0;
+        int invalidReferences = 0;
+        int bindPoseMismatches = 0;
+
+        foreach (SkinnedMeshRenderer skin in skins)
+        {
+            if (skin.sharedMesh == null || skin.bones == null || skin.bones.Length == 0)
+            {
+                Debug.LogError("[Be A Legend] Invalid skin '" + skin.name + "': mesh or bone references are missing.");
+                return false;
+            }
+
+            totalBoneReferences += skin.bones.Length;
+            foreach (Transform bone in skin.bones)
+            {
+                if (bone == null || !hierarchy.Contains(bone))
+                {
+                    invalidReferences++;
+                    continue;
+                }
+                boneNames.Add(bone.name);
+            }
+
+            if (skin.sharedMesh.bindposes == null ||
+                skin.sharedMesh.bindposes.Length != skin.bones.Length)
+            {
+                bindPoseMismatches++;
+                Debug.LogError("[Be A Legend] Bind-pose count does not match bone count on skin '" + skin.name + "'.");
+            }
+        }
+
+        bool leftHand = boneNames.Contains("Bip01_L_Hand");
+        bool rightHand = boneNames.Contains("Bip01_R_Hand");
+        bool leftFingers = HasBonePrefix(boneNames, "Bip01_L_Finger");
+        bool rightFingers = HasBonePrefix(boneNames, "Bip01_R_Finger");
+
+        Debug.Log("[Be A Legend] Source GLB rig check: skins=" + skins.Length +
+                  ", unique bones=" + boneNames.Count +
+                  ", bone references=" + totalBoneReferences +
+                  ", hands L/R=" + leftHand + "/" + rightHand +
+                  ", finger chains L/R=" + leftFingers + "/" + rightFingers +
+                  ", invalid references=" + invalidReferences +
+                  ", bind-pose mismatches=" + bindPoseMismatches + ".");
+
+        if (invalidReferences > 0 || bindPoseMismatches > 0 ||
+            !leftHand || !rightHand || !leftFingers || !rightFingers)
+        {
+            Debug.LogError("[Be A Legend] Source GLB rig validation failed. Prefab creation stopped to avoid a broken hand/finger rig.");
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool HasBonePrefix(HashSet<string> boneNames, string prefix)
+    {
+        foreach (string boneName in boneNames)
+            if (boneName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
+    }
+
     private static AnimationClip FindClip(Object[] assets, params string[] keywords)
     {
         // Prefer an exact clip-name match before checking descriptive aliases.
@@ -160,36 +235,51 @@ public static class BeALegendCharacterSetup
         if (instance == null) instance = Object.Instantiate(source);
         instance.name = "BeALegendPlayer";
 
+        if (!ValidateSourceRig(instance))
+        {
+            Object.DestroyImmediate(instance);
+            return;
+        }
+
         // glTFast's Mecanim import creates an Animator on the imported scene root.
         Animator animator = instance.GetComponent<Animator>();
         if (animator == null) animator = instance.GetComponentInChildren<Animator>(true);
         if (animator == null) animator = instance.AddComponent<Animator>();
 
-        // This source is a named-bone GLB, not a preconfigured Humanoid model.
-        // Build a Generic Avatar from its complete imported hierarchy instead of
-        // rejecting it for not having a Humanoid Avatar.
-        if (animator.avatar == null || !animator.avatar.isValid)
-        {
-            if (AssetDatabase.LoadAssetAtPath<Avatar>(AvatarPath) != null)
-                AssetDatabase.DeleteAsset(AvatarPath);
+        // Keep this exact named-bone source on a Generic Avatar. A Humanoid Avatar
+        // remaps proportions and finger chains and can make the fingers look stretched.
+        // The source clips already target this hierarchy, so HumanPose retargeting is
+        // intentionally not used for this character.
+        bool needsGenericAvatar = animator.avatar == null ||
+                                 !animator.avatar.isValid ||
+                                 animator.avatar.isHuman;
 
+        if (needsGenericAvatar)
+        {
             Avatar genericAvatar = AvatarBuilder.BuildGenericAvatar(instance, string.Empty);
-            if (genericAvatar == null || !genericAvatar.isValid)
+            if (genericAvatar == null || !genericAvatar.isValid || genericAvatar.isHuman)
             {
+                if (genericAvatar != null)
+                    Object.DestroyImmediate(genericAvatar);
+
                 Object.DestroyImmediate(instance);
-                Debug.LogError("[Be A Legend] Generic Avatar creation failed. The imported GLB hierarchy is not usable as an Animator rig.");
+                Debug.LogError("[Be A Legend] Generic Avatar creation failed. The imported GLB hierarchy is not usable as a Generic rig.");
                 return;
             }
 
             genericAvatar.name = "BeALegendAvatar";
+
+            if (AssetDatabase.LoadAssetAtPath<Avatar>(AvatarPath) != null)
+                AssetDatabase.DeleteAsset(AvatarPath);
+
             AssetDatabase.CreateAsset(genericAvatar, AvatarPath);
             animator.avatar = genericAvatar;
         }
 
-        if (animator.avatar == null || !animator.avatar.isValid)
+        if (animator.avatar == null || !animator.avatar.isValid || animator.avatar.isHuman)
         {
             Object.DestroyImmediate(instance);
-            Debug.LogError("[Be A Legend] Animator Avatar is invalid; player prefab was not created.");
+            Debug.LogError("[Be A Legend] A valid Generic Avatar is required; Humanoid Avatar assignment is blocked for this source GLB.");
             return;
         }
 
@@ -211,6 +301,6 @@ public static class BeALegendCharacterSetup
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        Debug.Log("[Be A Legend] Player prefab created with a valid Generic Avatar and GLB Mecanim animations at " + OutputPath);
+        Debug.Log("[Be A Legend] Player prefab created with the original Generic rig (no Humanoid retarget), both hand/finger chains validated, and GLB Mecanim animations at " + OutputPath);
     }
 }
