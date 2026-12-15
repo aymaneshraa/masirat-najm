@@ -142,43 +142,80 @@ public void Dribble()
     }
     Vector3 PassDirection(Transform p)
     {
-        if (p == null || home == null) return Vector3.forward;
+        if (p == null) return Vector3.forward;
         FootballerAgent passer = p.GetComponent<FootballerAgent>();
         float attack = passer != null && !passer.home ? -1f : 1f;
-        Transform best = null;
-        float bestScore = float.MaxValue;
 
         Transform[] teammates = passer != null && !passer.home ? away : home;
         Transform[] opponents = passer != null && !passer.home ? home : away;
         if (teammates == null) return new Vector3(attack, 0f, 0f);
+
+        Transform best = null;
+        float bestScore = float.MaxValue;
+        Vector3 origin = p.position;
+
         foreach (Transform mate in teammates)
         {
             if (mate == null || mate == p) continue;
-            FootballerAgent agent = mate.GetComponent<FootballerAgent>();
-            if (agent != null && agent.number == 1) continue;
+            FootballerAgent mateAgent = mate.GetComponent<FootballerAgent>();
+            if (mateAgent != null && mateAgent.number == 1) continue;
 
-            Vector3 delta = mate.position - p.position;
-            float distance = delta.magnitude;
+            Vector3 receiverPoint = mate.position;
+            Vector3 passVector = receiverPoint - origin;
+            passVector.y = 0f;
+            float distance = passVector.magnitude;
             if (distance < 2.5f || distance > 24f) continue;
-            float forwardProgress = delta.x * attack;
-            float forwardPenalty = forwardProgress < -1f ? 14f + Mathf.Abs(forwardProgress) : Mathf.Max(0f, 2f - forwardProgress) * 2f;
 
-            float pressure = 0f;
+            float forwardProgress = passVector.x * attack;
+            if (forwardProgress < -5f) continue;
+
+            // Penalize a receiver who is already tightly marked.
+            float receiverPressure = 0f;
+            float passingLanePressure = 0f;
             if (opponents != null)
             {
                 foreach (Transform opponent in opponents)
                 {
                     if (opponent == null) continue;
-                    float opponentDistance = Vector3.Distance(opponent.position, mate.position);
-                    if (opponentDistance < 5f) pressure += (5f - opponentDistance) * 1.8f;
+                    Vector3 defenderOffset = opponent.position - receiverPoint;
+                    defenderOffset.y = 0f;
+                    float defenderDistance = defenderOffset.magnitude;
+                    if (defenderDistance < 5f)
+                        receiverPressure += (5f - defenderDistance) * 2.0f;
+
+                    Vector3 fromPasserToDefender = opponent.position - origin;
+                    fromPasserToDefender.y = 0f;
+                    float alongPass = Mathf.Clamp(Vector3.Dot(fromPasserToDefender, passVector.normalized), 0f, distance);
+                    Vector3 closestLanePoint = origin + passVector.normalized * alongPass;
+                    float laneDistance = Vector3.Distance(
+                        new Vector3(opponent.position.x, 0f, opponent.position.z),
+                        new Vector3(closestLanePoint.x, 0f, closestLanePoint.z));
+
+                    // Defenders near the flight corridor make the passing option risky.
+                    if (alongPass > 0.8f && alongPass < distance - 0.8f && laneDistance < 2.4f)
+                        passingLanePressure += (2.4f - laneDistance) * 3.0f;
                 }
             }
 
-            float score = distance + forwardPenalty + pressure;
-            if (score < bestScore) { bestScore = score; best = mate; }
+            // Prefer useful forward options, but do not force a risky long pass.
+            float forwardBonus = Mathf.Clamp(forwardProgress, 0f, 12f) * 0.32f;
+            float distancePenalty = distance * 0.42f;
+            float score = distancePenalty + receiverPressure + passingLanePressure - forwardBonus;
+            if (score < bestScore)
+            {
+                bestScore = score;
+                best = mate;
+            }
         }
 
-        if (best != null) return (best.position - p.position).normalized;
+        if (best != null)
+        {
+            Vector3 direction = best.position - origin;
+            direction.y = 0f;
+            return direction.sqrMagnitude > 0.01f ? direction.normalized : new Vector3(attack, 0f, 0f);
+        }
+
+        // No safe teammate found: retain a simple forward outlet rather than aim at a marked player.
         return new Vector3(attack, 0f, 0f);
     }
     public void SwitchPlayer()
