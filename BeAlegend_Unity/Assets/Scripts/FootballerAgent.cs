@@ -7,6 +7,7 @@ public class FootballerAgent : MonoBehaviour
     public MatchRuntime match;
     [SerializeField] float speed = 5.2f;
     Vector3 formationPosition;
+    float nextAITouchTime;
     void Start() { formationPosition = transform.position; }
 
     void Update()
@@ -57,6 +58,55 @@ public class FootballerAgent : MonoBehaviour
             Face(delta);
         }
         ClampPitch();
+        TryAIPlayBall();
+    }
+    void TryAIPlayBall()
+    {
+        if (number == 1 || Time.time < nextAITouchTime) return;
+        Vector3 toBall = match.ball.position - transform.position;
+        if (toBall.magnitude > 1.65f) return;
+        float attack = home ? 1f : -1f;
+        float distanceToGoal = Mathf.Abs((attack * 52.5f) - transform.position.x);
+        Vector3 aim;
+        float power;
+        float lift;
+        if (distanceToGoal < 25f)
+        {
+            aim = new Vector3(attack, 0f, -transform.position.z * .018f).normalized;
+            power = 19f;
+            lift = 3.2f;
+        }
+        else
+        {
+            Transform receiver = FindAdvancedTeammate(attack);
+            if (receiver != null)
+            {
+                aim = (receiver.position - transform.position).normalized;
+                aim.y = 0f;
+            }
+            else aim = new Vector3(attack, 0f, 0f);
+            power = 10.5f;
+            lift = 1.1f;
+        }
+        match.ball.velocity = Vector3.zero;
+        match.ball.AddForce(aim.normalized * power + Vector3.up * lift, ForceMode.VelocityChange);
+        nextAITouchTime = Time.time + 1.15f;
+    }
+    Transform FindAdvancedTeammate(float attack)
+    {
+        Transform best = null;
+        float bestScore = float.MaxValue;
+        Transform[] team = home ? match.home : match.away;
+        if (team == null) return null;
+        foreach (Transform mate in team)
+        {
+            if (mate == transform || mate.GetComponent<FootballerAgent>().number == 1) continue;
+            float progress = (mate.position.x - transform.position.x) * attack;
+            if (progress < 1.5f) continue;
+            float score = Vector3.Distance(transform.position, mate.position) - progress * .22f;
+            if (score < bestScore) { bestScore = score; best = mate; }
+        }
+        return best;
     }
     void Face(Vector3 dir)
     {
