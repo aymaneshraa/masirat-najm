@@ -16,7 +16,7 @@
 - حفظ مهني محلي عبر PlayerPrefs: مستوى وخبرة ومشاركات وفوز وتعادل وخسارة وأهداف وعملات.
 
 ## استيراد الشخصية وربط الحركات
-ملف GLB يحتوي على هيكل عظمي واحد مشترك بين شبكتي Skinned Mesh، مع 80 مفصلًا في كل Skin، و10 مقاطع حركة:
+فحصت ملف GLB الأصلي: يحتوي على شبكتي Skinned Mesh تستخدمان الهيكل نفسه، مع 80 عظمة فريدة في كل Skin، ومنها 15 عظمة أصابع لكل يد. مقاطع الحركات العشرة تحرك اليد والأصابع بالدوران، ولا تحتوي على قنوات Scale لعظام اليد/الأصابع:
 - Locomotion: `idle`, `walk`, `run`.
 - Idle variations: `idle_2`, `idle_3`.
 - Actions: `cheer`, `clap`, `dancing`, `talk`, `wave`.
@@ -26,7 +26,7 @@
 ### خطوات Unity Editor
 1. افتح المشروع بإصدار Unity المذكور، وانتظر انتهاء استيراد GLB في Project.
 2. من القائمة `Be A Legend > Character Tools > Audit GLB Character` شغّل فحص الهيكل والحركات. الفحص يراجع مراجع العظام، العظام المفقودة أو المكررة، تطابق عدد العظام مع Bind Poses، وجود Root Bone، تطابق مسارات منحنيات الحركات مع Hierarchy، ووجود قنوات لليد والأصابع. كما يسجل منحنيات تغيير Scale الخاصة باليد والأصابع، ويصدر تحذيرًا عند خروج قيمها عن نطاق الفحص 0.85–1.15؛ الأداة لا تغيّر أي عظمة أو حركة تلقائيًا. النتيجة تظهر في Console كـ PASS أو PASS WITH WARNINGS أو FAIL.
-3. شغّل `Be A Legend > Character Tools > Build Player Prefab`. قبل الحفظ يفحص وجود اليدين وسلاسل الأصابع ومراجع العظام وBind Poses في كل Skinned Mesh، ثم يضمن أن Avatar النهائي من نوع Generic وليس Humanoid، وينشئ Animator Controller وPrefab في `Assets/Resources/Players/`.
+3. شغّل `Be A Legend > Character Tools > Build Player Prefab`. قبل الحفظ يفحص 80 عظمة في كل Skinned Mesh، ووجود اليدين و15 عظمة أصابع لكل يد، ومراجع العظام وBind Poses. ثم يُنشئ Generic Avatar جديدًا من نفس Hierarchy في كل مرة، ويرفض Humanoid تمامًا، وينشئ Animator Controller وPrefab في `Assets/Resources/Players/`.
 4. اضغط Play. سيستخدم Runtime Bootstrap الـPrefab تلقائيًا للفريقين، ويحتفظ بالـCapsule fallback فقط عند عدم وجود Prefab.
 
 ## حدود التحقق
