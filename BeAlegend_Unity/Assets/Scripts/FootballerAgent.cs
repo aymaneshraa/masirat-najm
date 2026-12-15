@@ -179,6 +179,10 @@ public class FootballerAgent : MonoBehaviour
                 }
             }
         }
+        Vector3 aerialReceptionTarget;
+        if (number != 1 && TryGetAerialReceptionTarget(out aerialReceptionTarget))
+            target = Vector3.Lerp(target, aerialReceptionTarget, 0.82f);
+
         target.y = .9f;
         Vector3 delta = target - transform.position; delta.y = 0;
         delta += GetCollisionAvoidance() * 2.1f;
@@ -274,6 +278,59 @@ public class FootballerAgent : MonoBehaviour
         return nearest;
     }
 
+    bool TryGetAerialReceptionTarget(out Vector3 receptionTarget)
+    {
+        receptionTarget = Vector3.zero;
+        Vector3 ballPosition = match.ball.position;
+        Vector3 ballVelocity = match.ball.velocity;
+        if (ballPosition.y < 1.8f || ballPosition.y > 8.5f ||
+            ballVelocity.sqrMagnitude < 1.0f)
+            return false;
+
+        // Estimate when the descending cross reaches a controllable heading height.
+        float discriminant = ballVelocity.y * ballVelocity.y +
+            19.6f * (ballPosition.y - 1.75f);
+        if (discriminant < 0f) return false;
+        float flightTime = (ballVelocity.y + Mathf.Sqrt(discriminant)) / 9.8f;
+        if (flightTime < 0.12f || flightTime > 1.85f) return false;
+
+        Vector3 landingPoint = ballPosition + ballVelocity * flightTime;
+        landingPoint.y = 0.9f;
+        if (Mathf.Abs(landingPoint.x) > 49.5f || Mathf.Abs(landingPoint.z) > 32.5f)
+            return false;
+
+        Transform[] teammates = home ? match.home : match.away;
+        if (teammates == null) return false;
+        Transform bestPlayer = null;
+        float bestScore = float.MaxValue;
+        float attack = home ? 1f : -1f;
+
+        foreach (Transform teammate in teammates)
+        {
+            if (teammate == null) continue;
+            FootballerAgent agent = teammate.GetComponent<FootballerAgent>();
+            if (agent == null || agent.number == 1) continue;
+
+            Vector3 offset = landingPoint - teammate.position;
+            offset.y = 0f;
+            float distance = offset.magnitude;
+            if (distance > 18f) continue;
+
+            float forwardPosition = (teammate.position.x - ballPosition.x) * attack;
+            float score = distance - Mathf.Clamp(forwardPosition, -4f, 8f) * 0.12f;
+            if (score < bestScore)
+            {
+                bestScore = score;
+                bestPlayer = teammate;
+            }
+        }
+
+        if (bestPlayer != transform) return false;
+        receptionTarget = landingPoint;
+        receptionTarget.x -= attack * 0.35f;
+        return true;
+    }
+
     void TryAIPlayBall()
     {
         if (number == 1 || Time.time < nextAITouchTime) return;
@@ -284,9 +341,9 @@ public class FootballerAgent : MonoBehaviour
         // Contest a reachable aerial ball when this player is the closest teammate.
         // Players are kinematic in this prototype, so the ball receives the heading impulse
         // while the optional Header animation supplies the visible jump/contact pose.
-        bool aerialBall = match.ball.position.y > 1.25f && match.ball.position.y < 3.35f;
-        bool descendingOrLow = match.ball.velocity.y < 1.2f || match.ball.position.y < 2.05f;
-        if (aerialBall && descendingOrLow && flatToBall.magnitude < 1.55f &&
+        bool aerialBall = match.ball.position.y > 1.25f && match.ball.position.y < 3.65f;
+        bool descendingOrLow = match.ball.velocity.y < 1.5f || match.ball.position.y < 2.05f;
+        if (aerialBall && descendingOrLow && flatToBall.magnitude < 1.85f &&
             toBall.y > -0.25f && match.IsNearestTeammate(this))
         {
             float aerialAttack = home ? 1f : -1f;
