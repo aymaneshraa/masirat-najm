@@ -30,9 +30,10 @@ public class FootballerAgent : MonoBehaviour
     {
         if (match == null || match.ball == null) return;
 
-        if (pendingBallContact &&
-            (Time.time >= pendingBallContactExpiresAt || match.IsRestarting))
+        if (pendingBallContact && match.IsRestarting)
             ClearPendingBallContact();
+        else if (pendingBallContact && Time.time >= pendingBallContactExpiresAt)
+            DeliverPendingBallContact(true);
 
         UpdateBalanceRecovery();
         if (pendingBallContact)
@@ -64,13 +65,23 @@ public class FootballerAgent : MonoBehaviour
     // Called by FootballerAnimationEventRelay on the Animator's GameObject.
     public void OnFootballBallContact()
     {
+        DeliverPendingBallContact(false);
+    }
+
+    void DeliverPendingBallContact(bool timeoutFallback)
+    {
         if (!pendingBallContact) return;
 
-        if (Time.time >= pendingBallContactExpiresAt || match == null || match.IsRestarting)
+        if (match == null || match.IsRestarting ||
+            (!timeoutFallback && Time.time >= pendingBallContactExpiresAt))
         {
             ClearPendingBallContact();
             return;
         }
+
+        if (timeoutFallback)
+            Debug.LogWarning("[Be A Legend] Animation contact event did not arrive in time for player " +
+                number + "; the queued ball action was released by its safety timeout.", this);
 
         Vector3 impulse = pendingBallImpulse;
         bool wasShot = pendingBallWasShot;
