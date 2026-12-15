@@ -228,6 +228,28 @@ public class FootballerAgent : MonoBehaviour
     {
         if (number == 1 || Time.time < nextAITouchTime) return;
         Vector3 toBall = match.ball.position - transform.position;
+        Vector3 flatToBall = toBall;
+        flatToBall.y = 0f;
+
+        // Contest a reachable aerial ball when this player is the closest teammate.
+        // Players are kinematic in this prototype, so the ball receives the heading impulse
+        // while the optional Header animation supplies the visible jump/contact pose.
+        bool aerialBall = match.ball.position.y > 1.25f && match.ball.position.y < 3.35f;
+        bool descendingOrLow = match.ball.velocity.y < 1.2f || match.ball.position.y < 2.05f;
+        if (aerialBall && descendingOrLow && flatToBall.magnitude < 1.55f &&
+            toBall.y > -0.25f && match.IsNearestTeammate(this))
+        {
+            float aerialAttack = home ? 1f : -1f;
+            Vector3 headerDirection = new Vector3(aerialAttack, 0.18f,
+                Mathf.Clamp((match.ball.position.z - transform.position.z) * 0.12f, -0.32f, 0.32f)).normalized;
+            match.ball.velocity = Vector3.zero;
+            match.ball.angularVelocity = Vector3.zero;
+            match.ball.AddForce(headerDirection * 8.2f + Vector3.up * 1.1f, ForceMode.VelocityChange);
+            if (animationDriver != null) animationDriver.PlayAction("Header");
+            nextAITouchTime = Time.time + 1.05f;
+            return;
+        }
+
         if (toBall.magnitude > 1.65f || !match.IsNearestTeammate(this)) return;
         float attack = home ? 1f : -1f;
         float distanceToGoal = Mathf.Abs((attack * 52.5f) - transform.position.x);
