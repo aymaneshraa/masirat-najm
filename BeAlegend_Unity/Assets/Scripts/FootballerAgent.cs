@@ -855,6 +855,10 @@ public class FootballerAgent : MonoBehaviour
 
     void TryAIPlayBall()
     {
+        // Home is the user's team. Unselected teammates may position and support,
+        // but must not autonomously pass or shoot; the user switches to the carrier
+        // and chooses the action. Away-team players retain full match AI behavior.
+        if (home) return;
         if (number == 1 || match.IsBallContactPending || Time.time < nextAITouchTime) return;
         Vector3 toBall = match.ball.position - transform.position;
         Vector3 flatToBall = toBall;
