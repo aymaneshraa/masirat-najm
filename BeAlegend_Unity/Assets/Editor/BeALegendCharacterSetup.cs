@@ -23,6 +23,7 @@ public static class BeALegendCharacterSetup
     private const int ExpectedBonesPerSkin = 80;
     private const int ExpectedFingerBonesPerHand = 15;
     private const float BallContactNormalizedTime = 0.42f;
+    private const float DribbleContactNormalizedTime = 0.42f;
     private const float TackleContactNormalizedTime = 0.42f;
 
     private static readonly string[] RequiredAnimationNames =
@@ -593,6 +594,15 @@ public static class BeALegendCharacterSetup
                 };
                 AnimationUtility.SetAnimationEvents(clip, new[] { headerEvent });
             }
+            else if (actionName == "Dribble")
+            {
+                var dribbleEvent = new AnimationEvent
+                {
+                    functionName = "OnFootballDribbleContact",
+                    time = duration * DribbleContactNormalizedTime
+                };
+                AnimationUtility.SetAnimationEvents(clip, new[] { dribbleEvent });
+            }
 
             EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
             int expectedCurveCount = specs.Length * 4;
@@ -703,6 +713,19 @@ public static class BeALegendCharacterSetup
                     AssetDatabase.DeleteAsset(stagingActionFolder);
                     generatedClips.Clear();
                     Debug.LogError("[Be A Legend] Staged Header is missing its correctly timed aerial-contact AnimationEvent.", root);
+                    return false;
+                }
+            }
+            else if (actionName == "Dribble")
+            {
+                AnimationEvent[] dribbleEvents = AnimationUtility.GetAnimationEvents(stagedClip);
+                if (dribbleEvents == null || dribbleEvents.Length != 1 ||
+                    dribbleEvents[0].functionName != "OnFootballDribbleContact" ||
+                    Mathf.Abs(dribbleEvents[0].time - stagedClip.length * DribbleContactNormalizedTime) > 0.02f)
+                {
+                    AssetDatabase.DeleteAsset(stagingActionFolder);
+                    generatedClips.Clear();
+                    Debug.LogError("[Be A Legend] Staged Dribble is missing its correctly timed foot-touch AnimationEvent.", root);
                     return false;
                 }
             }
@@ -1364,6 +1387,17 @@ public static class BeALegendCharacterSetup
                     Mathf.Abs(headerEvents[0].time - clip.length * BallContactNormalizedTime) > 0.02f)
                 {
                     problem = "Generated Header clip has no valid aerial-contact AnimationEvent: " + clipPath;
+                    return false;
+                }
+            }
+            else if (actionName == "Dribble")
+            {
+                AnimationEvent[] dribbleEvents = AnimationUtility.GetAnimationEvents(clip);
+                if (dribbleEvents == null || dribbleEvents.Length != 1 ||
+                    dribbleEvents[0].functionName != "OnFootballDribbleContact" ||
+                    Mathf.Abs(dribbleEvents[0].time - clip.length * DribbleContactNormalizedTime) > 0.02f)
+                {
+                    problem = "Generated Dribble clip has no valid foot-touch AnimationEvent: " + clipPath;
                     return false;
                 }
             }
