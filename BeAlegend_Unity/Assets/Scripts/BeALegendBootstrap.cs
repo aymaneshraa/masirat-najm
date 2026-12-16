@@ -8,7 +8,7 @@ public class BeALegendBootstrap : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
-        if (FindObjectOfType<BeALegendBootstrap>() == null)
+        if (FindAnyObjectByType<BeALegendBootstrap>() == null)
             new GameObject("BE A LEGEND - Runtime").AddComponent<BeALegendBootstrap>();
     }
 
@@ -175,7 +175,7 @@ public class BeALegendBootstrap : MonoBehaviour
         var canvasGO=new GameObject("Match HUD",typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
         var canvas=canvasGO.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;
         var scaler=canvasGO.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1920,1080);
-        if(FindObjectOfType<EventSystem>()==null)new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));
+        if(FindAnyObjectByType<EventSystem>()==null)new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));
         var panel=new GameObject("Score Panel",typeof(Image));panel.transform.SetParent(canvas.transform,false);
         var rect=panel.GetComponent<RectTransform>();rect.anchorMin=new Vector2(.35f,.9f);rect.anchorMax=new Vector2(.65f,.99f);rect.offsetMin=rect.offsetMax=Vector2.zero;
         panel.GetComponent<Image>().color=new Color(.02f,.05f,.08f,.82f);
