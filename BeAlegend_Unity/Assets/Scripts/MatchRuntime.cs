@@ -1717,7 +1717,7 @@ public void Dribble()
 
         Vector3 carrierBall = carrier.position - ball.position;
         carrierBall.y = 0f;
-        Vector3 footToBall = (hasContactFoot ? contactPoint : tackler.transform.position) - ball.position;
+        Vector3 footToBall = contactPoint - ball.position;
         footToBall.y = 0f;
         float ballContactDistance = footToBall.magnitude;
         bool playedBallFirst = hasContactFoot
@@ -1755,6 +1755,9 @@ public void Dribble()
         Vector3 goalDirection = new Vector3(attackSign, 0f, 0f);
         Vector3 lateral = new Vector3(0f, 0f, 1f);
         Vector3 wallCenter = ballPosition + goalDirection * 9.2f;
+        // On very close free kicks the defensive line stays on the pitch-side
+        // goal line instead of being pushed beyond the end line.
+        wallCenter.x = Mathf.Clamp(wallCenter.x, -52.25f, 52.25f);
         wallCenter.y = 0.9f;
         float[] offsets = { -1.65f, -0.55f, 0.55f, 1.65f };
         bool[] chosen = new bool[defenders.Length];
