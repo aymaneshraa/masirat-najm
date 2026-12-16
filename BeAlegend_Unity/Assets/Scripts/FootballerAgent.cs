@@ -818,8 +818,13 @@ public class FootballerAgent : MonoBehaviour
                 ForceMode.VelocityChange);
             ApplyDuelContact(direction, 0.28f);
             if (carrierAgent != null) carrierAgent.ApplyDuelContact(-direction, 0.24f);
-            if (animationDriver != null) animationDriver.PlayAction("Tackle");
         }
+
+        // A legacy prefab without the relay still shows the tackle pose while
+        // using the immediate compatibility result.
+        if (!slideStarted && animationDriver != null)
+            animationDriver.TryPlayAction("Tackle");
+
         nextAITouchTime = Time.time + 0.95f;
     }
     bool IsOpponentInPossession(Vector3 ballPos)
