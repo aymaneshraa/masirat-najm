@@ -1262,13 +1262,10 @@ public class FootballerAgent : MonoBehaviour
         Vector3 targetVelocity = bestDirection * touchSpeed + correction * 1.8f;
         targetVelocity = Vector3.ClampMagnitude(targetVelocity, 5.2f);
 
-        Vector3 current = match.ball.velocity;
-        Vector3 horizontal = new Vector3(current.x, 0f, current.z);
-        Vector3 blended = Vector3.Lerp(horizontal, targetVelocity, 0.72f);
-        match.ball.velocity = new Vector3(blended.x, current.y, blended.z);
-
         Face(bestDirection);
-        if (animationDriver != null) animationDriver.PlayAction("Dribble");
+        if (!match.PlayDribbleContactAction(this, targetVelocity, 0.72f, 0.95f, false))
+            return false;
+
         nextAITouchTime = Time.time + 0.72f;
         return true;
     }
