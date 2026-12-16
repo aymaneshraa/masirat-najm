@@ -621,6 +621,19 @@ public void Dribble()
             }
         }
 
+        string fallbackReason = source == null ? "no action owner" :
+            !sourceInActionRange ? "outside the 1.85m animated-contact window" :
+            animation == null ? "Animator unavailable" :
+            !hasContactFoot ? "right-foot contact relay unavailable" :
+            "animation trigger or contact queue unavailable";
+        string actionName = shot ? "Shoot" : "Pass";
+        string fallbackMessage = "[Be A Legend] " + actionName +
+            " used the gameplay impulse fallback: " + fallbackReason + ".";
+        if (source != null)
+            Debug.Log(fallbackMessage, source);
+        else
+            Debug.Log(fallbackMessage);
+
         ApplyBallImpulse(impulse, shot, registerCareerStat);
     }
 
