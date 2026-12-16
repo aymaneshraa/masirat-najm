@@ -999,10 +999,10 @@ public void Dribble()
             (setPieceActive && source != setPieceTaker) ||
             IsBallContactPending || (source != null && source.IsWaitingForBallContact))
             return;
-        if (TryWhistleOffsideInvolvement(source))
+        if (TryWhistleOffsideInvolvement(source, 3.85f))
             return;
 
-        FootballerAnimationDriver animation = source != null
+        FootballerAnimationDriver animation = source != null)
             ? source.GetComponent<FootballerAnimationDriver>()
             : null;
         if (animation == null && source != null)
@@ -1832,10 +1832,12 @@ public void Dribble()
         }
     }
 
-    public bool TryWhistleOffsideInvolvement(FootballerAgent player)
+    public bool TryWhistleOffsideInvolvement(
+        FootballerAgent player,
+        float involvementRadius = 2.55f)
     {
         if (!IsOffsideCandidate(player) || ball == null ||
-            Vector3.Distance(player.transform.position, ball.position) > 2.55f ||
+            Vector3.Distance(player.transform.position, ball.position) > involvementRadius ||
             ball.position.y > 4f)
             return false;
 
@@ -2079,6 +2081,7 @@ public void Dribble()
         bool awardedHome = !tackler.home;
         string cardNotice = directRed
             ? (GetYellowCardCount(tackler) > 0 ? "SECOND YELLOW / RED" : "RED CARD")
+            : tackler.IsSentOff ? "SECOND YELLOW / RED"
             : (GetYellowCardCount(tackler) > 0 ? "YELLOW CARD" : "");
         if (!string.IsNullOrEmpty(cardNotice))
             cardNotice += " - " + (tackler.home ? "HOME" : "AWAY") + " #" + tackler.number;
