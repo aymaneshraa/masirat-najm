@@ -32,6 +32,17 @@ public class MatchRuntime : MonoBehaviour
     bool sprintHeld, shieldHeld, matchEnded;
     bool kickoffTeamHome = true;
     bool kickoffPending;
+    enum SetPieceKind { None, ThrowIn, Corner, GoalKick }
+    SetPieceKind setPieceKind;
+    bool setPieceActive;
+    bool setPieceTeamHome;
+    bool lastTouchHome = true;
+    float setPieceReadyAt;
+    FootballerAgent setPieceTaker;
+    Vector3 setPieceBallPosition;
+    int setPieceSideSign;
+    int setPieceGoalSign;
+    BroadcastCamera broadcastCamera;
     float sprintStamina = 100f;
     const float SprintDrainPerSecond = 24f;
     const float SprintRecoveryPerSecond = 13f;
@@ -41,6 +52,14 @@ public class MatchRuntime : MonoBehaviour
     public bool IsShieldHeld => shieldHeld;
     public bool IsRestarting => restartDelay > 0f || matchEnded;
     public bool IsKickoffPending => kickoffPending;
+    public bool IsSetPiecePending => setPieceActive;
+    public bool IsSetPieceTaker(FootballerAgent player) =>
+        setPieceActive && player != null && setPieceTaker == player;
+    public void SetBroadcastCamera(BroadcastCamera camera) { broadcastCamera = camera; }
+    public void RecordBallTouch(FootballerAgent player)
+    {
+        if (player != null) lastTouchHome = player.home;
+    }
     public bool IsKickoffPlayer(FootballerAgent player)
     {
         return kickoffPending && player != null &&
@@ -118,6 +137,10 @@ public class MatchRuntime : MonoBehaviour
                 sprintStamina + SprintRecoveryPerSecond * Time.deltaTime);
         }
         if(restartDelay>0f){restartDelay-=Time.deltaTime;if(restartDelay<=0f)ResetForKickoff();}
+        if (setPieceActive)
+            UpdateSetPiece();
+        else if (!kickoffPending && restartDelay <= 0f && !IsBallContactPending)
+            DetectBallOutOfPlay();
         elapsed+=Time.deltaTime;
         if(scoreText){float minutes=elapsed*matchLengthMinutes/5400f;scoreText.text=$"HOME  {homeScore}  -  {awayScore}  AWAY     {Mathf.FloorToInt(minutes):00}:{Mathf.FloorToInt((minutes%1f)*60f):00}";}
         if(careerText){CareerSaveData career=CareerProgression.Data;careerText.text=$"CAREER  LV {career.level}   XP {career.experience}   G {career.goals}   SH {career.shots}   P {career.passes}   T {career.successfulTackles}   D {career.dribbles}";}
@@ -391,6 +414,7 @@ public class MatchRuntime : MonoBehaviour
             return;
         }
 
+        RecordBallTouch(keeper);
         if (timeoutFallback)
             Debug.LogWarning("[Be A Legend] Goalkeeper save used a range-checked safety parry because its AnimationEvent did not arrive.", keeper);
 
@@ -409,6 +433,7 @@ public class MatchRuntime : MonoBehaviour
         if (isCatch && TryBeginGoalkeeperBallHold(keeper, holdDuration))
             return;
 
+        RecordBallTouch(keeper);
         ApplyBallImpulse(clearanceImpulse, false, false);
     }
 
@@ -450,6 +475,7 @@ public class MatchRuntime : MonoBehaviour
         ball.detectCollisions = false;
         ball.isKinematic = true;
 
+        RecordBallTouch(keeper);
         goalkeeperBallHolder = keeper;
         goalkeeperBallHoldActive = true;
         goalkeeperBallHoldUntil = Time.time + Mathf.Clamp(holdDuration, 0.35f, 1.6f);
@@ -528,9 +554,15 @@ public class MatchRuntime : MonoBehaviour
 
     public Vector2 ReadMoveInput(){Vector2 keyboard=new Vector2(Input.GetAxisRaw("Horizontal"),Input.GetAxisRaw("Vertical"));return mobileMove.sqrMagnitude>.001f?mobileMove:Vector2.ClampMagnitude(keyboard,1f);}
     public void SetMobileMove(Vector2 v){mobileMove=Vector2.ClampMagnitude(v,1f);} public void SetSprint(bool v){sprintHeld=v;}
-    public void Shoot(){if(kickoffPending)return;Kick(24f,4.2f,true);}
+    public void Shoot(){if(kickoffPending || setPieceActive)return;Kick(24f,4.2f,true);}
     public void Pass()
     {
+        if (setPieceActive)
+        {
+            if (setPieceTeamHome && Controlled != null)
+                TryExecuteSetPiece(Controlled.GetComponent<FootballerAgent>());
+            return;
+        }
         if (kickoffPending)
         {
             if (kickoffTeamHome && Controlled != null)
@@ -628,7 +660,7 @@ public class MatchRuntime : MonoBehaviour
 public void Dribble()
     {
         Transform player = Controlled;
-        if (player == null || ball == null || restartDelay > 0f || kickoffPending ||
+        if (player == null || ball == null || restartDelay > 0f || kickoffPending || setPieceActive ||
             IsBallContactPending || Time.time < nextDribbleTime) return;
         if (ball.position.y > 1.2f) return;
 
@@ -662,7 +694,7 @@ public void Dribble()
     {
         Transform tackler = Controlled;
         if (Time.time < nextTackleTime || tackler == null || ball == null ||
-            away == null || restartDelay > 0f || kickoffPending || IsBallContactPending)
+            away == null || restartDelay > 0f || kickoffPending || setPieceActive || IsBallContactPending)
             return;
 
         Vector3 playerToBall = ball.position - tackler.position;
@@ -761,6 +793,7 @@ public void Dribble()
         }
         else if (poke)
         {
+            RecordBallTouch(source);
             Vector3 looseDirection = (ball.position - target.position);
             looseDirection.y = 0f;
             if (looseDirection.sqrMagnitude < 0.01f) looseDirection = tackleDirection;
@@ -780,7 +813,7 @@ public void Dribble()
     void Kick(float power,float lift,bool shot)
     {
         Transform p = Controlled;
-        if (!p || !ball || restartDelay > 0f || IsBallContactPending ||
+        if (!p || !ball || restartDelay > 0f || setPieceActive || IsBallContactPending ||
             Vector3.Distance(p.position, ball.position) > (shot ? 3.2f : 3.8f))
             return;
 
@@ -866,6 +899,7 @@ public void Dribble()
         float contactTimeout)
     {
         if (ball == null || restartDelay > 0f || matchEnded ||
+            (setPieceActive && source != setPieceTaker) ||
             IsBallContactPending || (source != null && source.IsWaitingForBallContact))
             return;
 
@@ -917,6 +951,7 @@ public void Dribble()
         else
             Debug.Log(fallbackMessage);
 
+        RecordBallTouch(source);
         ApplyBallImpulse(impulse, shot, registerCareerStat);
     }
 
@@ -995,6 +1030,7 @@ public void Dribble()
             return false;
         }
 
+        RecordBallTouch(source);
         Vector3 currentVelocity = ball.velocity;
         Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
         Vector3 controlledVelocity = Vector3.Lerp(
@@ -1077,6 +1113,7 @@ public void Dribble()
         if (timeoutFallback)
             Debug.LogWarning("[Be A Legend] Header used the range-checked safety fallback because its AnimationEvent did not arrive.", source);
 
+        RecordBallTouch(source);
         ApplyBallImpulse(impulse, false, false);
     }
 
@@ -1090,7 +1127,8 @@ public void Dribble()
         bool timeoutFallback)
     {
         if (source == null || ball == null || restartDelay > 0f || matchEnded ||
-            pendingBallContactOwner != source)
+            pendingBallContactOwner != source ||
+            (setPieceActive && source != setPieceTaker))
             return;
 
         // Release the single-owner lock before applying or rejecting the contact.
@@ -1141,7 +1179,10 @@ public void Dribble()
             }
         }
 
+        RecordBallTouch(source);
         ApplyBallImpulse(impulse, shot, registerCareerStat);
+        if (setPieceActive && setPieceTaker == source)
+            CompleteSetPieceLaunch();
     }
 
     public void CancelPendingBallContact(FootballerAgent source)
@@ -1210,6 +1251,7 @@ public void Dribble()
 
         if (cleanWin)
         {
+            RecordBallTouch(source);
             Vector3 release = new Vector3(attack, 0f,
                 Mathf.Clamp(direction.z * 0.28f, -0.35f, 0.35f)).normalized;
             ball.velocity = Vector3.zero;
@@ -1391,7 +1433,7 @@ public void Dribble()
 
     public void SwitchPlayer()
     {
-        if (kickoffPending)
+        if (kickoffPending || setPieceActive)
             return;
 
         // A switch button is an explicit manual request: cycle predictably
@@ -1520,6 +1562,250 @@ public void Dribble()
         PositionKickoffPlayers();
         SelectNearestHomeOutfieldPlayer();
     }
+
+    void DetectBallOutOfPlay()
+    {
+        if (ball == null || ball.isKinematic || matchEnded)
+            return;
+        Vector3 position = ball.position;
+        if (Mathf.Abs(position.z) > 34.18f)
+        {
+            int side = position.z >= 0f ? 1 : -1;
+            bool awardedHome = !lastTouchHome;
+            BeginSetPiece(SetPieceKind.ThrowIn, awardedHome,
+                new Vector3(Mathf.Clamp(position.x, -50.9f, 50.9f), 0.22f, side * 34.02f),
+                side, 0);
+            return;
+        }
+
+        int cornerSide = position.z >= 0f ? 1 : -1;
+        if (position.x > 52.68f)
+        {
+            if (lastTouchHome)
+                BeginSetPiece(SetPieceKind.GoalKick, false, new Vector3(47.1f, 0.22f, 0f), 0, 1);
+            else
+                BeginSetPiece(SetPieceKind.Corner, true,
+                    new Vector3(52.25f, 0.22f, cornerSide * 33.78f), cornerSide, 1);
+        }
+        else if (position.x < -52.68f)
+        {
+            if (!lastTouchHome)
+                BeginSetPiece(SetPieceKind.GoalKick, true, new Vector3(-47.1f, 0.22f, 0f), 0, -1);
+            else
+                BeginSetPiece(SetPieceKind.Corner, false,
+                    new Vector3(-52.25f, 0.22f, cornerSide * 33.78f), cornerSide, -1);
+        }
+    }
+
+    void BeginSetPiece(SetPieceKind kind, bool awardedHome, Vector3 ballPosition, int sideSign, int goalSign)
+    {
+        if (setPieceActive || matchEnded || ball == null) return;
+        CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+        CancelPendingGoalkeeperContact(pendingBallContactOwner);
+        CancelGoalkeeperBallHold(false);
+        if (pendingBallContactOwner != null)
+        {
+            FootballerAgent owner = pendingBallContactOwner;
+            pendingBallContactOwner = null;
+            owner.CancelPendingBallContactFromMatch();
+        }
+
+        setPieceKind = kind;
+        setPieceActive = true;
+        setPieceTeamHome = awardedHome;
+        setPieceSideSign = sideSign;
+        setPieceGoalSign = goalSign;
+        setPieceReadyAt = Time.time + 3f;
+        setPieceBallPosition = ballPosition;
+        mobileMove = Vector2.zero;
+        sprintHeld = false;
+        shieldHeld = false;
+
+        ball.velocity = Vector3.zero;
+        ball.angularVelocity = Vector3.zero;
+        ball.useGravity = false;
+        ball.detectCollisions = false;
+        ball.isKinematic = true;
+        ball.position = ballPosition;
+
+        Transform[] team = awardedHome ? home : away;
+        setPieceTaker = FindSetPieceTaker(team, ballPosition, kind == SetPieceKind.GoalKick);
+        if (setPieceTaker != null)
+        {
+            Vector3 takerPosition;
+            Vector3 facing;
+            if (kind == SetPieceKind.ThrowIn)
+            {
+                takerPosition = new Vector3(ballPosition.x, 0.9f, sideSign * 34.58f);
+                facing = new Vector3(0f, 0f, -sideSign);
+            }
+            else if (kind == SetPieceKind.Corner)
+            {
+                takerPosition = new Vector3(goalSign * 51.02f, 0.9f, sideSign * 32.55f);
+                facing = new Vector3(-goalSign * 0.35f, 0f, -sideSign * 0.94f).normalized;
+            }
+            else
+            {
+                takerPosition = new Vector3(goalSign * 48.0f, 0.9f, 0f);
+                facing = new Vector3(-goalSign, 0f, 0f);
+            }
+
+            setPieceTaker.transform.position = takerPosition;
+            setPieceTaker.transform.rotation = Quaternion.LookRotation(facing, Vector3.up);
+            if (awardedHome && home != null)
+                for (int i = 0; i < home.Length; i++)
+                    if (home[i] == setPieceTaker.transform) { controlledIndex = i; break; }
+
+            Vector3 behind = setPieceTaker.transform.position - ballPosition;
+            behind.y = 0f;
+            if (behind.sqrMagnitude < 0.01f) behind = -facing;
+            if (broadcastCamera != null)
+                broadcastCamera.SetRestartView(ballPosition, behind.normalized * 9.5f + Vector3.up * 5.3f);
+        }
+
+        Debug.Log("[Be A Legend] " + kind + " awarded to " +
+            (awardedHome ? "Home" : "Away") + "; players wait 3 seconds before the restart.", setPieceTaker);
+    }
+
+    FootballerAgent FindSetPieceTaker(Transform[] team, Vector3 reference, bool goalkeeper)
+    {
+        if (team == null) return null;
+        FootballerAgent best = null;
+        float bestDistance = float.MaxValue;
+        for (int i = 0; i < team.Length; i++)
+        {
+            Transform candidate = team[i];
+            if (candidate == null) continue;
+            FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+            if (agent == null) continue;
+            if (goalkeeper)
+            {
+                if (agent.number == 1) return agent;
+                continue;
+            }
+            if (agent.number == 1) continue;
+            float distance = Vector3.Distance(candidate.position, reference);
+            if (distance < bestDistance) { bestDistance = distance; best = agent; }
+        }
+        return best;
+    }
+
+    void UpdateSetPiece()
+    {
+        if (!setPieceActive || Time.time < setPieceReadyAt) return;
+        if (!setPieceTeamHome) TryExecuteSetPiece(setPieceTaker);
+    }
+
+    void TryExecuteSetPiece(FootballerAgent taker)
+    {
+        if (!setPieceActive || taker == null || taker != setPieceTaker ||
+            taker.home != setPieceTeamHome || Time.time < setPieceReadyAt ||
+            ball == null || IsBallContactPending) return;
+
+        float attack = setPieceTeamHome ? 1f : -1f;
+        Vector3 impulse;
+        if (setPieceKind == SetPieceKind.ThrowIn)
+        {
+            Vector3 direction = new Vector3(attack, 0f, -setPieceSideSign * 0.28f).normalized;
+            taker.transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
+            impulse = direction * 8.1f + Vector3.up * 3.55f;
+            if (TryPlayThrowInContactAction(taker, impulse)) return;
+            LaunchThrowInBall(taker, impulse);
+            return;
+        }
+
+        if (setPieceKind == SetPieceKind.Corner)
+        {
+            Vector3 direction = new Vector3(-setPieceGoalSign * 0.34f, 0f,
+                -setPieceSideSign * 0.94f).normalized;
+            taker.transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
+            impulse = direction * 10.8f + Vector3.up * 4.5f;
+        }
+        else
+        {
+            Vector3 direction = new Vector3(attack, 0f, 0.10f).normalized;
+            taker.transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
+            impulse = direction * 15.2f + Vector3.up * 4.2f;
+        }
+
+        ball.isKinematic = false;
+        ball.detectCollisions = true;
+        ball.useGravity = true;
+        PlayBallContactAction(taker, "Pass", impulse, false,
+            setPieceTeamHome && IsControlled(taker), 1.15f);
+        if (pendingBallContactOwner != taker) CompleteSetPieceLaunch();
+    }
+
+    bool TryPlayThrowInContactAction(FootballerAgent taker, Vector3 impulse)
+    {
+        FootballerAnimationDriver animation = taker.GetComponent<FootballerAnimationDriver>();
+        if (animation == null) animation = taker.GetComponentInChildren<FootballerAnimationDriver>(true);
+        if (animation != null && taker.QueuePendingThrowInContact(impulse, 1.2f))
+        {
+            taker.PrepareForBallAction(impulse);
+            if (animation.TryPlayAction("ThrowIn"))
+            {
+                pendingBallContactOwner = taker;
+                ball.isKinematic = true;
+                ball.detectCollisions = false;
+                ball.useGravity = false;
+                ball.velocity = Vector3.zero;
+                ball.angularVelocity = Vector3.zero;
+                return true;
+            }
+            taker.CancelPendingBallContactFromMatch();
+        }
+        Debug.LogWarning("[Be A Legend] Throw-in animation was unavailable; using the timed gameplay release.", taker);
+        return false;
+    }
+
+    void LaunchThrowInBall(FootballerAgent taker, Vector3 impulse)
+    {
+        if (taker == null || ball == null || !setPieceActive) return;
+        pendingBallContactOwner = null;
+        ball.isKinematic = false;
+        ball.detectCollisions = true;
+        ball.useGravity = true;
+        ball.position = taker.transform.position + Vector3.up * 2.05f + taker.transform.forward * 0.48f;
+        RecordBallTouch(taker);
+        ApplyBallImpulse(impulse, false, setPieceTeamHome && IsControlled(taker));
+        CompleteSetPieceLaunch();
+    }
+
+    public void ResolveAnimationThrowInContact(FootballerAgent source, Vector3 impulse, bool timeoutFallback)
+    {
+        if (source == null || ball == null || !setPieceActive ||
+            setPieceKind != SetPieceKind.ThrowIn || setPieceTaker != source ||
+            pendingBallContactOwner != source) return;
+        pendingBallContactOwner = null;
+        if (timeoutFallback)
+            Debug.LogWarning("[Be A Legend] Throw-in used its range-checked timing fallback because the AnimationEvent did not arrive.", source);
+        ball.isKinematic = false;
+        ball.detectCollisions = true;
+        ball.useGravity = true;
+        ball.position = source.transform.position + Vector3.up * 2.05f + source.transform.forward * 0.48f;
+        RecordBallTouch(source);
+        ApplyBallImpulse(impulse, false, setPieceTeamHome && IsControlled(source));
+        CompleteSetPieceLaunch();
+    }
+
+    void CompleteSetPieceLaunch()
+    {
+        if (!setPieceActive) return;
+        setPieceActive = false;
+        setPieceKind = SetPieceKind.None;
+        setPieceTaker = null;
+        setPieceReadyAt = 0f;
+        if (ball != null)
+        {
+            ball.isKinematic = false;
+            ball.detectCollisions = true;
+            ball.useGravity = true;
+        }
+        if (broadcastCamera != null && ball != null)
+            broadcastCamera.ReturnToBallView(ball.transform);
+    }
+
     void FinishMatch()
     {
         if(matchEnded)return;
