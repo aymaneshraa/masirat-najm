@@ -483,12 +483,14 @@ public class FootballerAgent : MonoBehaviour
         float attack = home ? 1f : -1f;
         Vector3 target;
         bool pressingOpponent = false;
+        bool goalkeeperTrackingShot = false;
         if (number == 1)
         {
             float ownX = home ? -47.5f : 47.5f;
             float predictedZ = ballPos.z;
             Vector3 ballVelocity = match.ball.velocity;
             bool shotTowardGoal = home ? ballVelocity.x < -0.25f : ballVelocity.x > 0.25f;
+            goalkeeperTrackingShot = shotTowardGoal;
             if (shotTowardGoal)
             {
                 float travelTime = Mathf.Clamp(Mathf.Abs((ownX - ballPos.x) / ballVelocity.x), 0f, 1.1f);
@@ -581,12 +583,15 @@ public class FootballerAgent : MonoBehaviour
         Vector3 delta = target - transform.position; delta.y = 0;
         delta += GetCollisionAvoidance() * 0.65f;
         float distanceToBall = Vector3.Distance(transform.position, ballPos);
-        float pace = number == 1 ? 4.6f :
-            pressingOpponent ? speed * 1.10f :
-            speed * (distanceToBall < 12f ? 0.9f : 0.68f);
+        float pace = number == 1
+            ? (goalkeeperTrackingShot ? 6.0f : 5.0f)
+            : pressingOpponent ? speed * 1.10f
+            : speed * (distanceToBall < 12f ? 0.9f : 0.68f);
         Vector3 desiredAIVelocity = delta.sqrMagnitude > .12f
             ? Vector3.ClampMagnitude(delta.normalized * pace, pace) : Vector3.zero;
-        float accelerationTarget = pressingOpponent ? 14f : 10.5f;
+        float accelerationTarget = number == 1
+            ? (goalkeeperTrackingShot ? 16f : 12f)
+            : pressingOpponent ? 14f : 10.5f;
         float aiAcceleration = desiredAIVelocity.sqrMagnitude > planarMoveVelocity.sqrMagnitude
             ? accelerationTarget : 15f;
         planarMoveVelocity = Vector3.MoveTowards(planarMoveVelocity, desiredAIVelocity,
