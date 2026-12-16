@@ -117,6 +117,12 @@ public class MatchRuntime : MonoBehaviour
         }
     }
 
+    public void RecordPossessionTouch(FootballerAgent player)
+    {
+        RecordBallTouch(player);
+        MarkOffsideCandidates(player);
+    }
+
     void ShowRefereeStatus(string message, float duration = 2.6f)
     {
         refereeStatusText = message;
