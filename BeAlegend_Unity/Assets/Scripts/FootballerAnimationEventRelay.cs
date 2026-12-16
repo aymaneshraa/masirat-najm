@@ -72,6 +72,13 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
             agent.ReceiveAnimationDribbleContact();
     }
 
+    public void OnFootballKeeperContact()
+    {
+        FootballerAgent agent = GetComponentInParent<FootballerAgent>();
+        if (agent != null)
+            agent.ReceiveAnimationGoalkeeperContact();
+    }
+
     public void OnFootballTackleContact()
     {
         FootballerAgent agent = GetComponentInParent<FootballerAgent>();
