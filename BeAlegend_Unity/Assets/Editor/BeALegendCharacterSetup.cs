@@ -25,6 +25,7 @@ public static class BeALegendCharacterSetup
     private const float BallContactNormalizedTime = 0.42f;
     private const float DribbleContactNormalizedTime = 0.42f;
     private const float TackleContactNormalizedTime = 0.42f;
+    private const float GoalkeeperContactNormalizedTime = 0.18f;
 
     private static readonly string[] RequiredAnimationNames =
     {
@@ -603,6 +604,16 @@ public static class BeALegendCharacterSetup
                 };
                 AnimationUtility.SetAnimationEvents(clip, new[] { dribbleEvent });
             }
+            else if (actionName == "Catch" ||
+                actionName.StartsWith("Save", System.StringComparison.Ordinal))
+            {
+                var keeperEvent = new AnimationEvent
+                {
+                    functionName = "OnFootballKeeperContact",
+                    time = duration * GoalkeeperContactNormalizedTime
+                };
+                AnimationUtility.SetAnimationEvents(clip, new[] { keeperEvent });
+            }
 
             EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
             int expectedCurveCount = specs.Length * 4;
@@ -726,6 +737,21 @@ public static class BeALegendCharacterSetup
                     AssetDatabase.DeleteAsset(stagingActionFolder);
                     generatedClips.Clear();
                     Debug.LogError("[Be A Legend] Staged Dribble is missing its correctly timed foot-touch AnimationEvent.", root);
+                    return false;
+                }
+            }
+            else if (actionName == "Catch" ||
+                actionName.StartsWith("Save", System.StringComparison.Ordinal))
+            {
+                AnimationEvent[] keeperEvents = AnimationUtility.GetAnimationEvents(stagedClip);
+                if (keeperEvents == null || keeperEvents.Length != 1 ||
+                    keeperEvents[0].functionName != "OnFootballKeeperContact" ||
+                    Mathf.Abs(keeperEvents[0].time - stagedClip.length * GoalkeeperContactNormalizedTime) > 0.02f)
+                {
+                    AssetDatabase.DeleteAsset(stagingActionFolder);
+                    generatedClips.Clear();
+                    Debug.LogError("[Be A Legend] Staged goalkeeper action " + actionName +
+                        " is missing its correctly timed keeper-contact AnimationEvent.", root);
                     return false;
                 }
             }
@@ -1398,6 +1424,18 @@ public static class BeALegendCharacterSetup
                     Mathf.Abs(dribbleEvents[0].time - clip.length * DribbleContactNormalizedTime) > 0.02f)
                 {
                     problem = "Generated Dribble clip has no valid foot-touch AnimationEvent: " + clipPath;
+                    return false;
+                }
+            }
+            else if (actionName == "Catch" ||
+                actionName.StartsWith("Save", System.StringComparison.Ordinal))
+            {
+                AnimationEvent[] keeperEvents = AnimationUtility.GetAnimationEvents(clip);
+                if (keeperEvents == null || keeperEvents.Length != 1 ||
+                    keeperEvents[0].functionName != "OnFootballKeeperContact" ||
+                    Mathf.Abs(keeperEvents[0].time - clip.length * GoalkeeperContactNormalizedTime) > 0.02f)
+                {
+                    problem = "Generated goalkeeper action has no valid keeper-contact AnimationEvent: " + clipPath;
                     return false;
                 }
             }
