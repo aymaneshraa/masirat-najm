@@ -692,11 +692,14 @@ public void Dribble()
             return;
 
         pendingBallContactOwner = null;
-        float playerDistance = Vector3.Distance(source.transform.position, ball.position);
-        if (playerDistance > MaximumAnimatedBallActionDistance + 0.25f)
+        Vector3 horizontalOffset = ball.position - source.transform.position;
+        horizontalOffset.y = 0f;
+        float horizontalDistance = horizontalOffset.magnitude;
+        if (horizontalDistance > MaximumAnimatedBallActionDistance + 0.25f ||
+            ball.position.y < 1.0f || ball.position.y > 3.9f)
         {
-            Debug.LogWarning("[Be A Legend] Header contact was rejected because player-to-ball distance was " +
-                playerDistance.ToString("F2") + "m.", source);
+            Debug.LogWarning("[Be A Legend] Header contact was rejected because the ball left the aerial contact window (horizontal distance " +
+                horizontalDistance.ToString("F2") + "m, height " + ball.position.y.ToString("F2") + "m).", source);
             return;
         }
 
