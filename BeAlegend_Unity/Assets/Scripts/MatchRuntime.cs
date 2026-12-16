@@ -346,7 +346,7 @@ public class MatchRuntime : MonoBehaviour
         controlledPlayerLabel.characterSize = 0.22f;
         controlledPlayerLabel.fontStyle = FontStyle.Bold;
         controlledPlayerLabel.color = new Color(1f, 0.9f, 0.08f, 1f);
-        Font builtInFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        Font builtInFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         if (builtInFont != null)
             controlledPlayerLabel.font = builtInFont;
 
