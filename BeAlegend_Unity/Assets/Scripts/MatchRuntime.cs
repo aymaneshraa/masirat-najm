@@ -904,6 +904,8 @@ public void Dribble()
         foreach (Transform opponent in away)
         {
             if (opponent == null) continue;
+            FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
+            if (opponentAgent != null && opponentAgent.IsSentOff) continue;
             Vector3 opponentToBall = ball.position - opponent.position;
             opponentToBall.y = 0f;
             float ballDistance = opponentToBall.magnitude;
