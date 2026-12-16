@@ -878,8 +878,9 @@ public class FootballerAgent : MonoBehaviour
         Vector3 ballOffsetFromCarrier = match.ball.position - carrier.position;
         ballOffsetFromCarrier.y = 0f;
         float ballDistance = ballOffsetFromCarrier.magnitude;
-        // A measured poke is preferred over a reckless lunge from behind.
-        if (facingQuality < 0.38f || ballDistance > 1.55f || nearestBody > 1.95f) return;
+        // Allow close rear approaches to enter the same contact referee check:
+        // a genuine ball-first touch stays legal, while a late rear slide is a foul.
+        if (ballDistance > 1.55f || nearestBody > 1.95f) return;
 
         float challengeQuality = facingQuality * 0.55f +
             Mathf.Clamp01((1.8f - ballDistance) / 1.4f) * 0.3f +
