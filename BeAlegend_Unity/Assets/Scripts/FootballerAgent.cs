@@ -903,6 +903,7 @@ public class FootballerAgent : MonoBehaviour
         // Compatibility path for older prefabs without a working Tackle relay.
         if (cleanWin)
         {
+            match.RecordBallTouch(this);
             Vector3 contestDirection = (release * 0.72f + carrierBallSide * 0.28f).normalized;
             match.ball.velocity = Vector3.zero;
             match.ball.angularVelocity = Vector3.zero;
@@ -913,6 +914,7 @@ public class FootballerAgent : MonoBehaviour
         }
         else
         {
+            match.RecordBallTouch(this);
             Vector3 pokeDirection = (carrierBallSide * 0.72f + release * 0.28f).normalized;
             match.ball.AddForce(pokeDirection * 2.0f + Vector3.up * 0.10f,
                 ForceMode.VelocityChange);
