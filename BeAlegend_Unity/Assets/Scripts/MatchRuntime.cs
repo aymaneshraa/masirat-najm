@@ -100,7 +100,7 @@ public class MatchRuntime : MonoBehaviour
 
         bool sprintButtonHeld =
             sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-        bool sprintWithMovement = !shieldHeld && sprintButtonHeld &&
+        bool sprintWithMovement = !kickoffPending && !shieldHeld && sprintButtonHeld &&
             ReadMoveInput().sqrMagnitude > .04f;
 
         if (sprintWithMovement)
@@ -622,7 +622,7 @@ public class MatchRuntime : MonoBehaviour
 public void Dribble()
     {
         Transform player = Controlled;
-        if (player == null || ball == null || restartDelay > 0f ||
+        if (player == null || ball == null || restartDelay > 0f || kickoffPending ||
             IsBallContactPending || Time.time < nextDribbleTime) return;
         if (ball.position.y > 1.2f) return;
 
@@ -656,7 +656,7 @@ public void Dribble()
     {
         Transform tackler = Controlled;
         if (Time.time < nextTackleTime || tackler == null || ball == null ||
-            away == null || restartDelay > 0f || IsBallContactPending)
+            away == null || restartDelay > 0f || kickoffPending || IsBallContactPending)
             return;
 
         Vector3 playerToBall = ball.position - tackler.position;
@@ -1381,6 +1381,9 @@ public void Dribble()
 
     public void SwitchPlayer()
     {
+        if (kickoffPending)
+            return;
+
         // A switch button is an explicit manual request: cycle predictably
         // through the outfield squad instead of repeatedly toggling between
         // whichever two players happen to be closest to the ball.
