@@ -29,6 +29,7 @@ public class MatchRuntime : MonoBehaviour
         pendingSlideTackleOwner != null || goalkeeperBallHoldActive;
     const float MaximumFootContactDistance = 1.35f;
     LineRenderer controlledPlayerRing;
+    TextMesh controlledPlayerLabel;
     public void SetShield(bool value) { shieldHeld = value; if (value) sprintHeld = false; }
     public bool IsControlled(FootballerAgent p) => p != null && home != null && controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
     Transform Controlled => home != null && controlledIndex >= 0 && controlledIndex < home.Length ? home[controlledIndex] : null;
@@ -150,7 +151,7 @@ public class MatchRuntime : MonoBehaviour
         controlledPlayerRing.useWorldSpace = true;
         controlledPlayerRing.loop = true;
         controlledPlayerRing.positionCount = 48;
-        controlledPlayerRing.widthMultiplier = 0.085f;
+        controlledPlayerRing.widthMultiplier = 0.13f;
         controlledPlayerRing.numCapVertices = 2;
         controlledPlayerRing.numCornerVertices = 2;
         controlledPlayerRing.startColor = new Color(1f, 0.88f, 0.05f, 1f);
@@ -168,6 +169,27 @@ public class MatchRuntime : MonoBehaviour
             controlledPlayerRing.material = markerMaterial;
         }
         controlledPlayerRing.enabled = false;
+
+        GameObject labelObject = new GameObject("Controlled Player Number");
+        controlledPlayerLabel = labelObject.AddComponent<TextMesh>();
+        controlledPlayerLabel.anchor = TextAnchor.LowerCenter;
+        controlledPlayerLabel.alignment = TextAlignment.Center;
+        controlledPlayerLabel.fontSize = 64;
+        controlledPlayerLabel.characterSize = 0.22f;
+        controlledPlayerLabel.fontStyle = FontStyle.Bold;
+        controlledPlayerLabel.color = new Color(1f, 0.9f, 0.08f, 1f);
+        Font builtInFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        if (builtInFont != null)
+            controlledPlayerLabel.font = builtInFont;
+
+        MeshRenderer labelRenderer = controlledPlayerLabel.GetComponent<MeshRenderer>();
+        if (labelRenderer != null)
+        {
+            labelRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            labelRenderer.receiveShadows = false;
+            labelRenderer.sortingOrder = 20;
+        }
+        controlledPlayerLabel.gameObject.SetActive(false);
     }
 
     void UpdateControlledPlayerIndicator()
@@ -179,11 +201,27 @@ public class MatchRuntime : MonoBehaviour
         if (player == null)
         {
             controlledPlayerRing.enabled = false;
+            if (controlledPlayerLabel != null)
+                controlledPlayerLabel.gameObject.SetActive(false);
             return;
         }
 
         controlledPlayerRing.enabled = true;
-        const float radius = 0.82f;
+        if (controlledPlayerLabel != null)
+        {
+            FootballerAgent selectedAgent = player.GetComponent<FootballerAgent>();
+            controlledPlayerLabel.text = selectedAgent != null
+                ? selectedAgent.number.ToString()
+                : "?";
+            controlledPlayerLabel.transform.position = player.position + Vector3.up * 2.55f;
+            Camera activeCamera = Camera.main;
+            if (activeCamera != null)
+                controlledPlayerLabel.transform.rotation = Quaternion.LookRotation(
+                    -activeCamera.transform.forward, activeCamera.transform.up);
+            controlledPlayerLabel.gameObject.SetActive(true);
+        }
+
+        const float radius = 0.98f;
         Vector3 center = player.position;
         center.y = 0.045f;
         for (int i = 0; i < controlledPlayerRing.positionCount; i++)
