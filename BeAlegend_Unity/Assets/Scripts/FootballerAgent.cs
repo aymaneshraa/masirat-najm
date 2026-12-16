@@ -34,6 +34,17 @@ public class FootballerAgent : MonoBehaviour
     FootballerAnimationDriver animationDriver;
 
     public bool IsWaitingForBallContact => pendingBallContact;
+
+    public void PrepareForBallAction(Vector3 kickDirection)
+    {
+        kickDirection.y = 0f;
+        if (kickDirection.sqrMagnitude > 0.001f)
+            transform.rotation = Quaternion.LookRotation(kickDirection.normalized, Vector3.up);
+
+        // Plant the player during the short kick wind-up so residual locomotion
+        // cannot carry the foot away from the ball before the contact event.
+        planarMoveVelocity = Vector3.zero;
+    }
     void Awake()
     {
         animationDriver = GetComponent<FootballerAnimationDriver>();
