@@ -63,8 +63,10 @@ public class MatchRuntime : MonoBehaviour
                 setPieceKind == SetPieceKind.ThrowIn ? "THROW-IN" :
                 setPieceKind == SetPieceKind.Corner ? "CORNER KICK" :
                 setPieceKind == SetPieceKind.GoalKick ? "GOAL KICK" : "";
+            string instruction = setPieceKind == SetPieceKind.FreeKick && setPieceTeamHome
+                ? "  SHOOT / PASS" : "";
             return string.IsNullOrEmpty(restart) ? "" :
-                restart + "  " + (setPieceTeamHome ? "HOME" : "AWAY") +
+                restart + "  " + (setPieceTeamHome ? "HOME" : "AWAY") + instruction +
                 (SetPieceTimeRemaining > 0f ? "  " + Mathf.CeilToInt(SetPieceTimeRemaining).ToString() : "  READY");
         }
     }
@@ -1740,7 +1742,7 @@ public void Dribble()
         if (fouledPlayer != null)
             fouledPlayer.ApplyDuelContact(-tackleDirection, 0.78f);
 
-        Debug.Log("[Be A Legend] Foul awarded for a rear/late slide challenge. Free kick to " +
+        Debug.Log("[Be A Legend] Foul awarded for a reckless slide challenge. Free kick to "
             (tackler.home ? "Away" : "Home") + ".", tackler);
         BeginSetPiece(SetPieceKind.FreeKick, !tackler.home, foulPosition, 0, attackSign);
         return true;
