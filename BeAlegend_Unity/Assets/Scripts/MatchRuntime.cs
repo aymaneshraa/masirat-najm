@@ -637,6 +637,75 @@ public void Dribble()
         ApplyBallImpulse(impulse, shot, registerCareerStat);
     }
 
+    public void PlayHeaderContactAction(
+        FootballerAgent source,
+        Vector3 impulse,
+        float contactTimeout)
+    {
+        if (ball == null || restartDelay > 0f || matchEnded || IsBallContactPending)
+            return;
+
+        if (source == null)
+        {
+            ApplyBallImpulse(impulse, false, false);
+            return;
+        }
+
+        if (source.IsWaitingForBallContact)
+            return;
+
+        FootballerAnimationDriver animation = source.GetComponent<FootballerAnimationDriver>();
+        if (animation == null)
+            animation = source.GetComponentInChildren<FootballerAnimationDriver>(true);
+
+        if (animation == null)
+        {
+            Debug.LogWarning("[Be A Legend] Header used the immediate gameplay fallback because the Animator was unavailable.", source);
+            ApplyBallImpulse(impulse, false, false);
+            return;
+        }
+
+        source.PrepareForBallAction(impulse);
+        if (!source.QueuePendingHeaderContact(impulse, contactTimeout))
+            return;
+
+        if (animation.TryPlayAction("Header"))
+        {
+            pendingBallContactOwner = source;
+            ball.velocity = Vector3.zero;
+            ball.angularVelocity = Vector3.zero;
+            return;
+        }
+
+        source.CancelPendingBallContactFromMatch();
+        Debug.LogWarning("[Be A Legend] Header used the immediate gameplay fallback because the generated Header action could not start.", source);
+        ApplyBallImpulse(impulse, false, false);
+    }
+
+    public void ResolveAnimationHeaderContact(
+        FootballerAgent source,
+        Vector3 impulse,
+        bool timeoutFallback)
+    {
+        if (source == null || ball == null || restartDelay > 0f || matchEnded ||
+            pendingBallContactOwner != source)
+            return;
+
+        pendingBallContactOwner = null;
+        float playerDistance = Vector3.Distance(source.transform.position, ball.position);
+        if (playerDistance > MaximumAnimatedBallActionDistance + 0.25f)
+        {
+            Debug.LogWarning("[Be A Legend] Header contact was rejected because player-to-ball distance was " +
+                playerDistance.ToString("F2") + "m.", source);
+            return;
+        }
+
+        if (timeoutFallback)
+            Debug.LogWarning("[Be A Legend] Header used the range-checked safety fallback because its AnimationEvent did not arrive.", source);
+
+        ApplyBallImpulse(impulse, false, false);
+    }
+
     public void ResolveAnimationBallContact(
         FootballerAgent source,
         Vector3 contactPoint,
