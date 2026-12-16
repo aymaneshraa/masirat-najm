@@ -15,6 +15,7 @@ public class BroadcastCamera : MonoBehaviour
 
     public void SetRestartView(Vector3 focus, Vector3 offset)
     {
+        velocity = Vector3.zero;
         restartFocus = focus;
         restartOffset = offset;
         restartViewActive = true;
@@ -22,6 +23,7 @@ public class BroadcastCamera : MonoBehaviour
 
     public void ReturnToBallView(Transform ballTarget)
     {
+        velocity = Vector3.zero;
         if (ballTarget != null)
             target = ballTarget;
         restartViewActive = false;
