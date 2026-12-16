@@ -36,7 +36,27 @@ public class MatchRuntime : MonoBehaviour
     SetPieceKind setPieceKind;
     bool setPieceActive;
     bool setPieceTeamHome;
+    bool setPieceIsIndirectFreeKick;
     bool lastTouchHome = true;
+
+    readonly Dictionary<FootballerAgent, int> yellowCards =
+        new Dictionary<FootballerAgent, int>();
+    readonly HashSet<FootballerAgent> sentOffPlayers =
+        new HashSet<FootballerAgent>();
+    readonly List<FootballerAgent> offsideCandidates =
+        new List<FootballerAgent>();
+    bool offsideCheckActive;
+    bool offsideTeamHome;
+
+    bool advantageActive;
+    bool advantageTeamHome;
+    bool advantageTeamTouched;
+    bool advantageOpponentTouched;
+    float advantageExpiresAt;
+    Vector3 advantageFoulPosition;
+
+    string refereeStatusText;
+    float refereeStatusUntil;
     float setPieceReadyAt;
     FootballerAgent setPieceTaker;
     Vector3 previousBallPosition;
@@ -54,17 +74,23 @@ public class MatchRuntime : MonoBehaviour
     public bool IsRestarting => restartDelay > 0f || matchEnded;
     public bool IsKickoffPending => kickoffPending;
     public bool IsSetPiecePending => setPieceActive;
+    public bool IsOffsideCandidate(FootballerAgent player) =>
+        offsideCheckActive && player != null && player.home == offsideTeamHome &&
+        offsideCandidates.Contains(player);
+    public string RefereeStatusText =>
+        Time.time <= refereeStatusUntil ? refereeStatusText : "";
     public float SetPieceTimeRemaining => Mathf.Max(0f, setPieceReadyAt - Time.time);
     public string SetPieceStatusText
     {
         get
         {
-            string restart = setPieceKind == SetPieceKind.FreeKick ? "FREE KICK" :
+            string restart = setPieceKind == SetPieceKind.FreeKick
+                ? (setPieceIsIndirectFreeKick ? "INDIRECT FREE KICK" : "FREE KICK") :
                 setPieceKind == SetPieceKind.ThrowIn ? "THROW-IN" :
                 setPieceKind == SetPieceKind.Corner ? "CORNER KICK" :
                 setPieceKind == SetPieceKind.GoalKick ? "GOAL KICK" : "";
             string instruction = setPieceKind == SetPieceKind.FreeKick && setPieceTeamHome
-                ? "  SHOOT / PASS" : "";
+                ? (setPieceIsIndirectFreeKick ? "  PASS ONLY" : "  SHOOT / PASS") : "";
             return string.IsNullOrEmpty(restart) ? "" :
                 restart + "  " + (setPieceTeamHome ? "HOME" : "AWAY") + instruction +
                 (SetPieceTimeRemaining > 0f ? "  " + Mathf.CeilToInt(SetPieceTimeRemaining).ToString() : "  READY");
@@ -73,9 +99,33 @@ public class MatchRuntime : MonoBehaviour
     public bool IsSetPieceTaker(FootballerAgent player) =>
         setPieceActive && player != null && setPieceTaker == player;
     public void SetBroadcastCamera(BroadcastCamera camera) { broadcastCamera = camera; }
-    public void RecordBallTouch(FootballerAgent player)
+    public void RecordBallTouch(FootballerAgent player, bool deliberatePlay = true)
     {
-        if (player != null) lastTouchHome = player.home;
+        if (player == null) return;
+        lastTouchHome = player.home;
+
+        if (offsideCheckActive && deliberatePlay && player.home != offsideTeamHome)
+            ClearOffsideState();
+
+        if (advantageActive)
+        {
+            if (player.home == advantageTeamHome)
+                advantageTeamTouched = true;
+            else
+                advantageOpponentTouched = true;
+        }
+    }
+
+    void ShowRefereeStatus(string message, float duration = 2.6f)
+    {
+        refereeStatusText = message;
+        refereeStatusUntil = Time.time + Mathf.Max(0.25f, duration);
+    }
+
+    public int GetYellowCardCount(FootballerAgent player)
+    {
+        if (player == null) return 0;
+        return yellowCards.TryGetValue(player, out int count) ? count : 0;
     }
     public bool IsKickoffPlayer(FootballerAgent player)
     {
@@ -107,6 +157,9 @@ public class MatchRuntime : MonoBehaviour
     void Update()
     {
         if(matchEnded)return;
+
+        if (advantageActive)
+            UpdateAdvantage();
 
         if (pendingGoalkeeperContact)
         {
@@ -583,8 +636,11 @@ public class MatchRuntime : MonoBehaviour
     {
         if (setPieceActive)
         {
-            if (setPieceKind == SetPieceKind.FreeKick && setPieceTeamHome && Controlled != null)
+            if (setPieceKind == SetPieceKind.FreeKick && setPieceTeamHome &&
+                !setPieceIsIndirectFreeKick && Controlled != null)
                 TryExecuteSetPiece(Controlled.GetComponent<FootballerAgent>(), true);
+            else if (setPieceKind == SetPieceKind.FreeKick && setPieceIsIndirectFreeKick)
+                ShowRefereeStatus("INDIRECT FREE KICK - PASS ONLY", 1.4f);
             return;
         }
         if (kickoffPending) return;
@@ -941,8 +997,10 @@ public void Dribble()
             (setPieceActive && source != setPieceTaker) ||
             IsBallContactPending || (source != null && source.IsWaitingForBallContact))
             return;
+        if (TryWhistleOffsideInvolvement(source))
+            return;
 
-        FootballerAnimationDriver animation = source != null
+        FootballerAnimationDriver animation = source != null)
             ? source.GetComponent<FootballerAnimationDriver>()
             : null;
         if (animation == null && source != null)
@@ -991,6 +1049,8 @@ public void Dribble()
             Debug.Log(fallbackMessage);
 
         RecordBallTouch(source);
+        if (!shot)
+            MarkOffsideCandidates(source);
         ApplyBallImpulse(impulse, shot, registerCareerStat);
     }
 
@@ -1003,6 +1063,8 @@ public void Dribble()
     {
         if (ball == null || source == null || restartDelay > 0f || matchEnded ||
             IsBallContactPending || source.IsWaitingForBallContact)
+            return false;
+        if (TryWhistleOffsideInvolvement(source))
             return false;
 
         if (Vector3.Distance(source.transform.position, ball.position) > 2.15f ||
@@ -1090,6 +1152,8 @@ public void Dribble()
     {
         if (ball == null || restartDelay > 0f || matchEnded || IsBallContactPending)
             return;
+        if (TryWhistleOffsideInvolvement(source))
+            return;
 
         if (source == null)
         {
@@ -1108,6 +1172,7 @@ public void Dribble()
         {
             Debug.LogWarning("[Be A Legend] Header used the immediate gameplay fallback because the Animator was unavailable.", source);
             RecordBallTouch(source);
+            MarkOffsideCandidates(source);
             ApplyBallImpulse(impulse, false, false);
             return;
         }
@@ -1155,6 +1220,7 @@ public void Dribble()
             Debug.LogWarning("[Be A Legend] Header used the range-checked safety fallback because its AnimationEvent did not arrive.", source);
 
         RecordBallTouch(source);
+        MarkOffsideCandidates(source);
         ApplyBallImpulse(impulse, false, false);
     }
 
@@ -1221,6 +1287,8 @@ public void Dribble()
         }
 
         RecordBallTouch(source);
+        if (!shot)
+            MarkOffsideCandidates(source);
         ApplyBallImpulse(impulse, shot, registerCareerStat);
         if (setPieceActive && setPieceTaker == source)
             CompleteSetPieceLaunch();
@@ -1534,6 +1602,19 @@ public void Dribble()
     public void Goal(bool homeScored)
     {
         if (matchEnded || restartDelay > 0f) return;
+        if (advantageActive)
+        {
+            if (homeScored != advantageTeamHome)
+            {
+                EndAdvantage(false);
+                return;
+            }
+            advantageActive = false;
+            advantageTeamTouched = false;
+            advantageOpponentTouched = false;
+            ShowRefereeStatus("ADVANTAGE - GOAL", 2f);
+        }
+        ClearOffsideState();
         CancelPendingSlideTackleContact(pendingSlideTackleOwner);
         CancelPendingGoalkeeperContact(pendingBallContactOwner);
 
@@ -1572,6 +1653,11 @@ public void Dribble()
     }
     void ResetForKickoff()
     {
+        ClearOffsideState();
+        advantageActive = false;
+        advantageTeamTouched = false;
+        advantageOpponentTouched = false;
+        setPieceIsIndirectFreeKick = false;
         CancelPendingSlideTackleContact(pendingSlideTackleOwner);
         CancelPendingGoalkeeperContact(pendingBallContactOwner);
         CancelGoalkeeperBallHold(false);
@@ -1742,7 +1828,7 @@ public void Dribble()
         if (fouledPlayer != null)
             fouledPlayer.ApplyDuelContact(-tackleDirection, 0.78f);
 
-        Debug.Log("[Be A Legend] Foul awarded for a reckless slide challenge. Free kick to "
+        Debug.Log("[Be A Legend] Foul awarded for a reckless slide challenge. Free kick to " +
             (tackler.home ? "Away" : "Home") + ".", tackler);
         BeginSetPiece(SetPieceKind.FreeKick, !tackler.home, foulPosition, 0, attackSign);
         return true;
@@ -1795,9 +1881,19 @@ public void Dribble()
         }
     }
 
-    void BeginSetPiece(SetPieceKind kind, bool awardedHome, Vector3 ballPosition, int sideSign, int goalSign)
+    void BeginSetPiece(
+        SetPieceKind kind,
+        bool awardedHome,
+        Vector3 ballPosition,
+        int sideSign,
+        int goalSign,
+        bool indirectFreeKick = false)
     {
         if (setPieceActive || matchEnded || ball == null) return;
+        ClearOffsideState();
+        advantageActive = false;
+        advantageTeamTouched = false;
+        advantageOpponentTouched = false;
         CancelPendingSlideTackleContact(pendingSlideTackleOwner);
         CancelPendingGoalkeeperContact(pendingBallContactOwner);
         CancelGoalkeeperBallHold(false);
@@ -1811,6 +1907,7 @@ public void Dribble()
         setPieceKind = kind;
         setPieceActive = true;
         setPieceTeamHome = awardedHome;
+        setPieceIsIndirectFreeKick = kind == SetPieceKind.FreeKick && indirectFreeKick;
         setPieceSideSign = sideSign;
         setPieceGoalSign = goalSign;
         setPieceReadyAt = Time.time + 3f;
@@ -1832,6 +1929,7 @@ public void Dribble()
             Debug.LogError("[Be A Legend] " + kind + " restart cancelled because no eligible taker was available.");
             setPieceActive = false;
             setPieceKind = SetPieceKind.None;
+            setPieceIsIndirectFreeKick = false;
             setPieceReadyAt = 0f;
             ball.isKinematic = false;
             ball.detectCollisions = true;
@@ -1913,7 +2011,8 @@ public void Dribble()
         if (!setPieceTeamHome)
         {
             float attackingGoalX = setPieceTeamHome ? 52.5f : -52.5f;
-            bool directFreeKick = setPieceKind == SetPieceKind.FreeKick && ball != null &&
+            bool directFreeKick = setPieceKind == SetPieceKind.FreeKick &&
+                !setPieceIsIndirectFreeKick && ball != null &&
                 Mathf.Abs(attackingGoalX - ball.position.x) <= 27f;
             TryExecuteSetPiece(setPieceTaker, directFreeKick);
         }
@@ -1938,7 +2037,7 @@ public void Dribble()
         }
 
         bool isFreeKick = setPieceKind == SetPieceKind.FreeKick;
-        bool isShot = isFreeKick && directShot;
+        bool isShot = isFreeKick && directShot && !setPieceIsIndirectFreeKick;
         if (setPieceKind == SetPieceKind.Corner)
         {
             Vector3 direction = new Vector3(-setPieceGoalSign * 0.34f, 0f,
@@ -2044,6 +2143,7 @@ public void Dribble()
         if (!setPieceActive) return;
         setPieceActive = false;
         setPieceKind = SetPieceKind.None;
+        setPieceIsIndirectFreeKick = false;
         setPieceTaker = null;
         setPieceReadyAt = 0f;
         if (ball != null)
