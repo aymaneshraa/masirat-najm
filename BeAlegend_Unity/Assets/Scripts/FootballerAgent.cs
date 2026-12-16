@@ -179,7 +179,7 @@ public class FootballerAgent : MonoBehaviour
             planarMoveVelocity = Vector3.zero;
             if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
 
-            // The away AI takes its own kickoff with a deliberate pass to #9.
+            // The away AI takes its own kickoff with a deliberate pass to an active teammate.
             // Every other player waits until the first pass contact is resolved.
             if (!home && match.IsKickoffPlayer(this))
                 match.TryKickoffPass(this);
