@@ -18,7 +18,7 @@ public static class BeALegendCharacterSetup
     private const string StagingOutputPath = BuildStagingFolder + "/BeALegendPlayer.prefab";
     private const string StagingControllerPath = BuildStagingFolder + "/BeALegend.controller";
     private const string StagingAvatarPath = BuildStagingFolder + "/BeALegendAvatar.asset";
-    private static readonly string[] GeneratedActionNames = { "Shoot", "Pass", "Tackle", "Dribble", "Catch", "SaveCenter", "SaveLeft", "SaveRight", "SaveLowCenter", "SaveLowLeft", "SaveLowRight", "Stumble", "Fall", "GetUp" };
+    private static readonly string[] GeneratedActionNames = { "Shoot", "Pass", "Tackle", "Dribble", "Header", "Catch", "SaveCenter", "SaveLeft", "SaveRight", "SaveLowCenter", "SaveLowLeft", "SaveLowRight", "Stumble", "Fall", "GetUp" };
     private const int GoalkeeperActionBoneCount = 14;
     private const int ExpectedBonesPerSkin = 80;
     private const int ExpectedFingerBonesPerHand = 15;
@@ -464,6 +464,29 @@ public static class BeALegendCharacterSetup
                     new BoneRotationSpec("Bip01_L_UpperArm", new Vector3[] { Vector3.zero, new Vector3(-18f, -10f, 54f), new Vector3(-24f, -12f, 42f), new Vector3(-12f, -8f, 26f), Vector3.zero }),
                     new BoneRotationSpec("Bip01_L_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -88f), new Vector3(0f, 0f, -72f), new Vector3(0f, 0f, -42f), Vector3.zero })
                 }
+            },
+            {
+                "Header",
+                new[]
+                {
+                    // A compact aerial-header pose: brace the legs, lift both
+                    // arms for balance, lean back briefly, then drive the torso
+                    // forward through the heading follow-through.
+                    new BoneRotationSpec("Bip01_R_Thigh", new Vector3[] { Vector3.zero, new Vector3(12f, 0f, -5f), new Vector3(20f, 0f, -8f), new Vector3(8f, 0f, -3f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_Calf", new Vector3[] { Vector3.zero, new Vector3(14f, 0f, 0f), new Vector3(24f, 0f, 0f), new Vector3(9f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_Foot", new Vector3[] { Vector3.zero, new Vector3(-3f, 0f, 0f), new Vector3(-5f, 0f, 0f), new Vector3(-2f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_Thigh", new Vector3[] { Vector3.zero, new Vector3(10f, 0f, 5f), new Vector3(16f, 0f, 8f), new Vector3(6f, 0f, 3f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_Calf", new Vector3[] { Vector3.zero, new Vector3(12f, 0f, 0f), new Vector3(21f, 0f, 0f), new Vector3(8f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_Foot", new Vector3[] { Vector3.zero, new Vector3(-2f, 0f, 0f), new Vector3(-4f, 0f, 0f), new Vector3(-1f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Pelvis", new Vector3[] { Vector3.zero, new Vector3(-7f, 0f, 0f), new Vector3(12f, 0f, 0f), new Vector3(5f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine", new Vector3[] { Vector3.zero, new Vector3(-10f, 0f, 0f), new Vector3(18f, 0f, 0f), new Vector3(7f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine1", new Vector3[] { Vector3.zero, new Vector3(-12f, 0f, 0f), new Vector3(22f, 0f, 0f), new Vector3(9f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine2", new Vector3[] { Vector3.zero, new Vector3(-8f, 0f, 0f), new Vector3(14f, 0f, 0f), new Vector3(6f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_UpperArm", new Vector3[] { Vector3.zero, new Vector3(8f, 18f, -48f), new Vector3(18f, 24f, -66f), new Vector3(8f, 16f, -42f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -52f), new Vector3(0f, 0f, -68f), new Vector3(0f, 0f, -44f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_UpperArm", new Vector3[] { Vector3.zero, new Vector3(-8f, -18f, 48f), new Vector3(-18f, -24f, 66f), new Vector3(-8f, -16f, 42f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -52f), new Vector3(0f, 0f, -68f), new Vector3(0f, 0f, -44f), Vector3.zero })
+                }
             }
         };
 
@@ -488,6 +511,7 @@ public static class BeALegendCharacterSetup
             BoneRotationSpec[] specs = definitions[actionName];
             float duration = actionName == "Shoot" ? 0.82f :
                 actionName == "Pass" ? 0.62f :
+                actionName == "Header" ? 0.64f :
                 actionName == "Tackle" ? 0.78f :
                 actionName == "Dribble" ? 0.52f :
                 actionName == "Catch" ? 0.78f :
@@ -681,7 +705,7 @@ public static class BeALegendCharacterSetup
             generatedClips.Add(actionName, stagedClip);
         }
 
-        Debug.Log("[Be A Legend] Staged all 14 Generic football, goalkeeper, and recovery action clips. They are not approved or installed until the complete Player build transaction succeeds.", root);
+        Debug.Log("[Be A Legend] Staged all 15 Generic football, goalkeeper, aerial-header, and recovery action clips. They are not approved or installed until the complete Player build transaction succeeds.", root);
         return true;
     }
 
@@ -747,7 +771,7 @@ public static class BeALegendCharacterSetup
         AddActionState(machine, locomotion, controller, "Stumble", generatedFootballClips["Stumble"]);
         AddActionState(machine, locomotion, controller, "Fall", generatedFootballClips["Fall"]);
         AddActionState(machine, locomotion, controller, "GetUp", generatedFootballClips["GetUp"]);
-        AddActionState(machine, locomotion, assets, controller, "Header", "header", "heading", "head");
+        AddActionState(machine, locomotion, controller, "Header", generatedFootballClips["Header"]);
 
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();
@@ -1277,7 +1301,8 @@ public static class BeALegendCharacterSetup
 
             int expectedCurveCount = actionName == "Tackle" || actionName == "Catch" ||
                 actionName.StartsWith("Save", System.StringComparison.Ordinal) ||
-                actionName == "Stumble" || actionName == "Fall" || actionName == "GetUp"
+                actionName == "Stumble" || actionName == "Fall" || actionName == "GetUp" ||
+                actionName == "Header"
                 ? GoalkeeperActionBoneCount * 4 : 24;
             if (clip == null || clip.legacy || clip.length <= 0f ||
                 settings == null || settings.loopTime || bindings.Length != expectedCurveCount)
