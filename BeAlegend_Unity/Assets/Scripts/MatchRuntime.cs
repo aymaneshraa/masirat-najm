@@ -1940,9 +1940,11 @@ public void Dribble()
         FootballerAgent player,
         float involvementRadius = 2.55f)
     {
-        if (!IsOffsideCandidate(player) || ball == null ||
-            Vector3.Distance(player.transform.position, ball.position) > involvementRadius ||
-            ball.position.y > 4f)
+        if (!IsOffsideCandidate(player) || ball == null)
+            return false;
+        Vector3 horizontalToBall = player.transform.position - ball.position;
+        horizontalToBall.y = 0f;
+        if (horizontalToBall.magnitude > involvementRadius)
             return false;
 
         bool offendingTeamHome = offsideTeamHome;
