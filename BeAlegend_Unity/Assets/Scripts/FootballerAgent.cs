@@ -7,6 +7,7 @@ public class FootballerAgent : MonoBehaviour
     public MatchRuntime match;
     [SerializeField] float speed = 5.2f;
     Vector3 formationPosition;
+    Quaternion formationRotation;
     Vector3 planarMoveVelocity;
     float nextAITouchTime;
     float balanceRecoveryUntil;
@@ -38,7 +39,27 @@ public class FootballerAgent : MonoBehaviour
         animationDriver = GetComponent<FootballerAnimationDriver>();
         if (animationDriver == null) animationDriver = gameObject.AddComponent<FootballerAnimationDriver>();
     }
-    void Start() { formationPosition = transform.position; }
+    void Start()
+    {
+        formationPosition = transform.position;
+        formationRotation = transform.rotation;
+    }
+
+    public void ResetToFormation()
+    {
+        slideTackleActive = false;
+        slideTackleRecoveryUntil = 0f;
+        balanceRecoveryUntil = 0f;
+        getUpUntil = 0f;
+        recoveryAnimationPending = false;
+        goalkeeperDiveActive = false;
+        planarMoveVelocity = Vector3.zero;
+        transform.position = formationPosition;
+        transform.rotation = formationRotation;
+        if (animationDriver != null)
+            animationDriver.SetLocomotion(0f, false);
+        ClampPitch();
+    }
 
     void Update()
     {
