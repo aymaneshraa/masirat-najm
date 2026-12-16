@@ -605,6 +605,8 @@ public class MatchRuntime : MonoBehaviour
         goalkeeperBallHoldActive = false;
         goalkeeperBallHoldUntil = 0f;
         RestoreGoalkeeperHeldBall();
+        RecordBallTouch(keeper);
+        MarkOffsideCandidates(keeper);
         ball.AddForce(releaseDirection * 7.8f, ForceMode.VelocityChange);
     }
 
