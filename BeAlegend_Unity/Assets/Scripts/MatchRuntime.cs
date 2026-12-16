@@ -1650,7 +1650,8 @@ public void Dribble()
             {
                 if (home[i] == null) continue;
                 FootballerAgent fallbackAgent = home[i].GetComponent<FootballerAgent>();
-                if (fallbackAgent != null && fallbackAgent.IsSentOff) continue;
+                if (fallbackAgent != null &&
+                    (fallbackAgent.IsSentOff || fallbackAgent.number == 1)) continue;
                 best = i;
                 break;
             }
