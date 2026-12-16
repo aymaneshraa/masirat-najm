@@ -1649,26 +1649,28 @@ public void Dribble()
         Vector3 takerPosition;
         Vector3 facing;
         if (kind == SetPieceKind.ThrowIn)
-            {
-                takerPosition = new Vector3(ballPosition.x, 0.9f, sideSign * 34.58f);
-                facing = new Vector3(0f, 0f, -sideSign);
-            }
-            else if (kind == SetPieceKind.Corner)
-            {
-                takerPosition = new Vector3(goalSign * 51.02f, 0.9f, sideSign * 32.55f);
-                facing = new Vector3(-goalSign * 0.35f, 0f, -sideSign * 0.94f).normalized;
-            }
-            else
-            {
-                takerPosition = new Vector3(goalSign * 48.0f, 0.9f, 0f);
-                facing = new Vector3(-goalSign, 0f, 0f);
-            }
+        {
+            takerPosition = new Vector3(ballPosition.x, 0.9f, sideSign * 34.58f);
+            facing = new Vector3(0f, 0f, -sideSign);
+        }
+        else if (kind == SetPieceKind.Corner)
+        {
+            // Keep the kicker just inside the touchline and close enough for
+            // the authored pass-contact window while staying behind the corner ball.
+            takerPosition = new Vector3(goalSign * 51.30f, 0.9f, sideSign * 32.90f);
+            facing = new Vector3(-goalSign * 0.35f, 0f, -sideSign * 0.94f).normalized;
+        }
+        else
+        {
+            takerPosition = new Vector3(goalSign * 48.0f, 0.9f, 0f);
+            facing = new Vector3(-goalSign, 0f, 0f);
+        }
 
-            setPieceTaker.transform.position = takerPosition;
-            setPieceTaker.transform.rotation = Quaternion.LookRotation(facing, Vector3.up);
-            if (awardedHome && home != null)
-                for (int i = 0; i < home.Length; i++)
-                    if (home[i] == setPieceTaker.transform) { controlledIndex = i; break; }
+        setPieceTaker.transform.position = takerPosition;
+        setPieceTaker.transform.rotation = Quaternion.LookRotation(facing, Vector3.up);
+        if (awardedHome && home != null)
+            for (int i = 0; i < home.Length; i++)
+                if (home[i] == setPieceTaker.transform) { controlledIndex = i; break; }
 
         Vector3 behind = -facing;
         if (broadcastCamera != null)
