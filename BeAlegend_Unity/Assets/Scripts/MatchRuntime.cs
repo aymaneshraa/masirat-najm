@@ -779,6 +779,7 @@ public void Dribble()
         // The freshly built prefab should take the event-driven branch above.
         if (cleanWin)
         {
+            RecordBallTouch(tacklerAgent);
             Vector3 release = new Vector3(attack, 0f,
                 Mathf.Clamp(tackleDirection.z * 0.28f, -0.35f, 0.35f)).normalized;
             ball.velocity = Vector3.zero;
@@ -1068,6 +1069,7 @@ public void Dribble()
         if (animation == null)
         {
             Debug.LogWarning("[Be A Legend] Header used the immediate gameplay fallback because the Animator was unavailable.", source);
+            RecordBallTouch(source);
             ApplyBallImpulse(impulse, false, false);
             return;
         }
@@ -1086,6 +1088,7 @@ public void Dribble()
 
         source.CancelPendingBallContactFromMatch();
         Debug.LogWarning("[Be A Legend] Header used the immediate gameplay fallback because the generated Header action could not start.", source);
+        RecordBallTouch(source);
         ApplyBallImpulse(impulse, false, false);
     }
 
