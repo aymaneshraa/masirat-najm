@@ -53,6 +53,7 @@ public class FootballerAgent : MonoBehaviour
         getUpUntil = 0f;
         recoveryAnimationPending = false;
         goalkeeperDiveActive = false;
+        nextAITouchTime = 0f;
         planarMoveVelocity = Vector3.zero;
         transform.position = formationPosition;
         transform.rotation = formationRotation;
