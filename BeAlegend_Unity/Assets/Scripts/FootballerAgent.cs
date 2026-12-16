@@ -15,6 +15,7 @@ public class FootballerAgent : MonoBehaviour
     bool recoveryAnimationPending;
     bool pendingBallContact;
     bool pendingBallWasShot;
+    bool pendingBallIsHeader;
     bool pendingBallShouldRegisterCareerStat;
     Vector3 pendingBallImpulse;
     float pendingBallContactExpiresAt;
@@ -139,7 +140,23 @@ public class FootballerAgent : MonoBehaviour
 
         pendingBallImpulse = impulse;
         pendingBallWasShot = shot;
+        pendingBallIsHeader = false;
         pendingBallShouldRegisterCareerStat = registerCareerStat;
+        pendingBallContactExpiresAt = Time.time + Mathf.Clamp(timeout, 0.1f, 2f);
+        pendingBallContact = true;
+        return true;
+    }
+
+    public bool QueuePendingHeaderContact(Vector3 impulse, float timeout)
+    {
+        if (match == null || match.IsRestarting || pendingBallContact ||
+            timeout <= 0f || impulse.sqrMagnitude < 0.0001f)
+            return false;
+
+        pendingBallImpulse = impulse;
+        pendingBallWasShot = false;
+        pendingBallIsHeader = true;
+        pendingBallShouldRegisterCareerStat = false;
         pendingBallContactExpiresAt = Time.time + Mathf.Clamp(timeout, 0.1f, 2f);
         pendingBallContact = true;
         return true;
@@ -151,9 +168,19 @@ public class FootballerAgent : MonoBehaviour
         DeliverPendingBallContact(false, contactPoint, hasContactFoot);
     }
 
+    public void ReceiveAnimationHeaderContact()
+    {
+        DeliverPendingHeaderContact(false);
+    }
+
     void DeliverPendingBallContact(bool timeoutFallback)
     {
         if (!pendingBallContact) return;
+        if (pendingBallIsHeader)
+        {
+            DeliverPendingHeaderContact(timeoutFallback);
+            return;
+        }
 
         FootballerAnimationEventRelay relay = GetComponentInChildren<FootballerAnimationEventRelay>(true);
         Vector3 contactPoint = relay != null ? relay.ContactPoint : transform.position;
@@ -161,9 +188,29 @@ public class FootballerAgent : MonoBehaviour
         DeliverPendingBallContact(timeoutFallback, contactPoint, hasContactFoot);
     }
 
+    void DeliverPendingHeaderContact(bool timeoutFallback)
+    {
+        if (!pendingBallContact || !pendingBallIsHeader) return;
+
+        if (match == null || match.IsRestarting ||
+            (!timeoutFallback && Time.time >= pendingBallContactExpiresAt))
+        {
+            ClearPendingBallContact();
+            return;
+        }
+
+        if (timeoutFallback)
+            Debug.LogWarning("[Be A Legend] Header contact AnimationEvent did not arrive in time for player " +
+                number + "; the queued header was released by its safety timeout.", this);
+
+        Vector3 impulse = pendingBallImpulse;
+        match.ResolveAnimationHeaderContact(this, impulse, timeoutFallback);
+        ClearPendingBallContact(false);
+    }
+
     void DeliverPendingBallContact(bool timeoutFallback, Vector3 contactPoint, bool hasContactFoot)
     {
-        if (!pendingBallContact) return;
+        if (!pendingBallContact || pendingBallIsHeader) return;
 
         if (match == null || match.IsRestarting ||
             (!timeoutFallback && Time.time >= pendingBallContactExpiresAt))
@@ -194,6 +241,7 @@ public class FootballerAgent : MonoBehaviour
         bool hadPendingContact = pendingBallContact;
         pendingBallContact = false;
         pendingBallWasShot = false;
+        pendingBallIsHeader = false;
         pendingBallShouldRegisterCareerStat = false;
         pendingBallImpulse = Vector3.zero;
         pendingBallContactExpiresAt = 0f;
