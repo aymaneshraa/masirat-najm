@@ -1147,8 +1147,7 @@ public void Dribble()
             Debug.Log(fallbackMessage);
 
         RecordBallTouch(source);
-        if (!shot)
-            MarkOffsideCandidates(source);
+        MarkOffsideCandidates(source);
         ApplyBallImpulse(impulse, shot, registerCareerStat);
     }
 
@@ -1386,8 +1385,7 @@ public void Dribble()
         }
 
         RecordBallTouch(source);
-        if (!shot)
-            MarkOffsideCandidates(source);
+        MarkOffsideCandidates(source);
         ApplyBallImpulse(impulse, shot, registerCareerStat);
         if (setPieceActive && setPieceTaker == source)
             CompleteSetPieceLaunch();
