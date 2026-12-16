@@ -7,6 +7,11 @@ public class MatchRuntime : MonoBehaviour
     public Rigidbody ball; public Transform[] home, away; public Text scoreText, careerText;
     public int homeScore, awayScore; public float matchLengthMinutes = 90f;
     FootballerAgent pendingBallContactOwner;
+    bool pendingGoalkeeperContact;
+    bool pendingGoalkeeperContactIsCatch;
+    Vector3 pendingGoalkeeperContactImpulse;
+    float pendingGoalkeeperHoldDuration;
+    float pendingGoalkeeperContactExpiresAt;
     FootballerAgent pendingSlideTackleOwner;
     Transform pendingSlideTackleTarget;
     Vector3 pendingSlideTackleDirection;
@@ -55,6 +60,20 @@ public class MatchRuntime : MonoBehaviour
     void Update()
     {
         if(matchEnded)return;
+
+        if (pendingGoalkeeperContact)
+        {
+            if (IsRestarting || pendingBallContactOwner == null ||
+                !pendingBallContactOwner.isActiveAndEnabled)
+            {
+                CancelPendingGoalkeeperContact(pendingBallContactOwner);
+            }
+            else if (Time.time >= pendingGoalkeeperContactExpiresAt)
+            {
+                Debug.LogWarning("[Be A Legend] Goalkeeper contact AnimationEvent timed out; applying a range-checked safety resolution.", pendingBallContactOwner);
+                ResolveAnimationGoalkeeperContact(pendingBallContactOwner, true);
+            }
+        }
 
         if (pendingSlideTackleOwner != null)
         {
@@ -262,6 +281,137 @@ public class MatchRuntime : MonoBehaviour
     public bool IsGoalkeeperBallHeldBy(FootballerAgent keeper)
     {
         return goalkeeperBallHoldActive && keeper != null && goalkeeperBallHolder == keeper;
+    }
+
+    public bool TryPlayGoalkeeperContactAction(
+        FootballerAgent keeper,
+        string action,
+        Vector3 clearanceImpulse,
+        float holdDuration,
+        float timeout,
+        float timeToGoal)
+    {
+        if (keeper == null || keeper.number != 1 || ball == null || IsRestarting ||
+            IsBallContactPending || string.IsNullOrEmpty(action) || timeout <= 0f)
+            return false;
+
+        bool isCatch = action == "Catch";
+        if (!isCatch && !action.StartsWith("Save", System.StringComparison.Ordinal))
+            return false;
+
+        FootballerAnimationDriver animation = keeper.GetComponent<FootballerAnimationDriver>();
+        if (animation == null)
+            animation = keeper.GetComponentInChildren<FootballerAnimationDriver>(true);
+        FootballerAnimationEventRelay relay =
+            keeper.GetComponentInChildren<FootballerAnimationEventRelay>(true);
+
+        if (animation == null || relay == null)
+        {
+            Debug.LogWarning("[Be A Legend] Goalkeeper " + action +
+                " used the immediate compatibility path because its Animator or AnimationEvent relay is unavailable.", keeper);
+            ResolveGoalkeeperContactFallback(keeper, isCatch, clearanceImpulse, holdDuration);
+            return false;
+        }
+
+        if (!animation.TryPlayAction(action))
+        {
+            Debug.LogWarning("[Be A Legend] Goalkeeper " + action +
+                " used the immediate compatibility path because the action could not start.", keeper);
+            ResolveGoalkeeperContactFallback(keeper, isCatch, clearanceImpulse, holdDuration);
+            return false;
+        }
+
+        // Very late shots cannot wait for the authored event without risking a goal.
+        // Start the save pose, but resolve the emergency parry immediately.
+        if (!isCatch && timeToGoal <= 0.20f)
+        {
+            ResolveGoalkeeperContactFallback(keeper, false, clearanceImpulse, 0f);
+            return true;
+        }
+
+        pendingBallContactOwner = keeper;
+        pendingGoalkeeperContact = true;
+        pendingGoalkeeperContactIsCatch = isCatch;
+        pendingGoalkeeperContactImpulse = clearanceImpulse;
+        pendingGoalkeeperHoldDuration = Mathf.Clamp(holdDuration, 0.35f, 1.6f);
+        pendingGoalkeeperContactExpiresAt = Time.time + Mathf.Clamp(timeout, 0.25f, 1.25f);
+        return true;
+    }
+
+    public void ResolveAnimationGoalkeeperContact(
+        FootballerAgent keeper,
+        bool timeoutFallback)
+    {
+        if (!pendingGoalkeeperContact || keeper == null ||
+            pendingBallContactOwner != keeper)
+            return;
+
+        bool isCatch = pendingGoalkeeperContactIsCatch;
+        Vector3 clearanceImpulse = pendingGoalkeeperContactImpulse;
+        float holdDuration = pendingGoalkeeperHoldDuration;
+        ClearPendingGoalkeeperContactState();
+
+        if (IsRestarting || ball == null || !keeper.isActiveAndEnabled)
+            return;
+
+        if (isCatch)
+        {
+            if (TryBeginGoalkeeperBallHold(keeper, holdDuration))
+                return;
+
+            Debug.LogWarning("[Be A Legend] Keeper could not secure the ball at the Catch contact frame; using a safe clearance.", keeper);
+            ResolveGoalkeeperContactFallback(keeper, false, clearanceImpulse, 0f);
+            return;
+        }
+
+        Vector3 horizontalOffset = ball.position - keeper.transform.position;
+        horizontalOffset.y = 0f;
+        bool ballStillInField = keeper.home
+            ? ball.position.x > -51.45f
+            : ball.position.x < 51.45f;
+        if (!ballStillInField || horizontalOffset.magnitude > 5.8f ||
+            ball.position.y < -0.1f || ball.position.y > 5.6f)
+        {
+            Debug.LogWarning("[Be A Legend] Goalkeeper save contact was cancelled because the shot left the keeper's live reach window.", keeper);
+            return;
+        }
+
+        if (timeoutFallback)
+            Debug.LogWarning("[Be A Legend] Goalkeeper save used a range-checked safety parry because its AnimationEvent did not arrive.", keeper);
+
+        ApplyBallImpulse(clearanceImpulse, false, false);
+    }
+
+    void ResolveGoalkeeperContactFallback(
+        FootballerAgent keeper,
+        bool isCatch,
+        Vector3 clearanceImpulse,
+        float holdDuration)
+    {
+        if (keeper == null || ball == null || IsRestarting)
+            return;
+
+        if (isCatch && TryBeginGoalkeeperBallHold(keeper, holdDuration))
+            return;
+
+        ApplyBallImpulse(clearanceImpulse, false, false);
+    }
+
+    void ClearPendingGoalkeeperContactState()
+    {
+        pendingGoalkeeperContact = false;
+        pendingGoalkeeperContactIsCatch = false;
+        pendingGoalkeeperContactImpulse = Vector3.zero;
+        pendingGoalkeeperHoldDuration = 0f;
+        pendingGoalkeeperContactExpiresAt = 0f;
+        pendingBallContactOwner = null;
+    }
+
+    public void CancelPendingGoalkeeperContact(FootballerAgent keeper)
+    {
+        if (pendingGoalkeeperContact &&
+            (keeper == null || pendingBallContactOwner == keeper))
+            ClearPendingGoalkeeperContactState();
     }
 
     public bool TryBeginGoalkeeperBallHold(FootballerAgent keeper, float holdDuration)
@@ -881,7 +1031,12 @@ public void Dribble()
 
     public void CancelPendingBallContact(FootballerAgent source)
     {
-        if (source != null && pendingBallContactOwner == source)
+        if (source == null || pendingBallContactOwner != source)
+            return;
+
+        if (pendingGoalkeeperContact)
+            ClearPendingGoalkeeperContactState();
+        else
             pendingBallContactOwner = null;
     }
 
@@ -1166,6 +1321,7 @@ public void Dribble()
     {
         if (matchEnded || restartDelay > 0f) return;
         CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+        CancelPendingGoalkeeperContact(pendingBallContactOwner);
 
         if (homeScored) homeScore++;
         else awayScore++;
@@ -1201,6 +1357,7 @@ public void Dribble()
     void ResetForKickoff()
     {
         CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+        CancelPendingGoalkeeperContact(pendingBallContactOwner);
         CancelGoalkeeperBallHold(false);
         if (pendingBallContactOwner != null)
         {
@@ -1257,6 +1414,7 @@ public void Dribble()
     {
         if(matchEnded)return;
         CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+        CancelPendingGoalkeeperContact(pendingBallContactOwner);
         CancelGoalkeeperBallHold(false);
         matchEnded=true;CareerProgression.RegisterMatch(homeScore,awayScore);
         if(scoreText)scoreText.text=$"FULL TIME   {homeScore} - {awayScore}";
