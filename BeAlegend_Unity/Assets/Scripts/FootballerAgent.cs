@@ -435,7 +435,7 @@ public class FootballerAgent : MonoBehaviour
         if (match == null || match.ball == null || match.IsSetPiecePending)
             return;
         if (collision.rigidbody == match.ball)
-            match.RecordBallTouch(this);
+            match.RecordBallTouch(this, false);
     }
 
     void OnDisable()
