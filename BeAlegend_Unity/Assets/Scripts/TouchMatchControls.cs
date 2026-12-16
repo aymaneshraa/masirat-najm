@@ -13,12 +13,12 @@ public class TouchMatchControls : MonoBehaviour
         float d = s * .35f;
         Rect stick = new Rect(18, Screen.height - d - 18, d, d);
         Rect shoot = new Rect(Screen.width - s * .205f, Screen.height - s * .24f, s * .17f, s * .17f);
-        Rect pass = new Rect(Screen.width - s * .36f, Screen.height - s * .18f, s * .12f, s * .12f);
+        Rect pass = new Rect(Screen.width - s * .39f, Screen.height - s * .24f, s * .12f, s * .12f);
         Rect change = new Rect(Screen.width - s * .19f, Screen.height - s * .42f, s * .12f, s * .12f);
-        Rect run = new Rect(Screen.width - s * .36f, Screen.height - s * .34f, s * .12f, s * .12f);
-        Rect tackle = new Rect(Screen.width - s * .36f, Screen.height - s * .49f, s * .12f, s * .12f);
+        Rect run = new Rect(Screen.width - s * .39f, Screen.height - s * .42f, s * .12f, s * .12f);
+        Rect tackle = new Rect(Screen.width - s * .39f, Screen.height - s * .60f, s * .12f, s * .12f);
         Rect dribble = new Rect(Screen.width - s * .19f, Screen.height - s * .60f, s * .12f, s * .12f);
-        Rect shield = new Rect(Screen.width - s * .19f, Screen.height - s * .25f, s * .12f, s * .12f);
+        Rect shield = new Rect(Screen.width - s * .39f, Screen.height - s * .78f, s * .12f, s * .12f);
         if (buttonStyle == null)
         {
             buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(s * .032f), fontStyle = FontStyle.Bold };
@@ -40,7 +40,7 @@ public class TouchMatchControls : MonoBehaviour
         GUI.color = new Color(1, 1, 1, .22f); GUI.Box(stick, "");
         GUI.color = Color.white;
         GUI.Label(new Rect(stick.x, stick.yMax - 24, stick.width, 24), "MOVE", labelStyle);
-        Rect staminaBack = new Rect(Screen.width - s * .34f, Screen.height - s * .075f, s * .30f, s * .025f);
+        Rect staminaBack = new Rect(Screen.width - s * .34f, Screen.height - s * .045f, s * .30f, s * .025f);
         GUI.color = new Color(0, 0, 0, .65f); GUI.Box(staminaBack, "");
         GUI.color = new Color(.2f, .85f, .35f, .95f);
         GUI.DrawTexture(new Rect(staminaBack.x + 2, staminaBack.y + 2, (staminaBack.width - 4) * game.SprintStaminaNormalized, staminaBack.height - 4), Texture2D.whiteTexture);
