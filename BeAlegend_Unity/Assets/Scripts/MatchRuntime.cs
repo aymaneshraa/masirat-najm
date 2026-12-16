@@ -1246,6 +1246,16 @@ public void Dribble()
 
     public void ResolveSlideTackleContact(FootballerAgent source)
     {
+        ResolveSlideTackleContact(source,
+            source != null ? source.transform.position + source.transform.forward * 0.65f : Vector3.zero,
+            false);
+    }
+
+    public void ResolveSlideTackleContact(
+        FootballerAgent source,
+        Vector3 contactPoint,
+        bool hasContactFoot)
+    {
         if (source == null || source != pendingSlideTackleOwner)
             return;
 
@@ -1274,7 +1284,7 @@ public void Dribble()
             return;
         }
 
-        if (TryAwardFoul(source, target, direction, cleanWin))
+        if (TryAwardFoul(source, target, direction, cleanWin, contactPoint, hasContactFoot))
             return;
 
         if (cleanWin)
@@ -1658,6 +1668,21 @@ public void Dribble()
         Vector3 tackleDirection,
         bool cleanWin)
     {
+        Vector3 approximateFoot = tackler != null
+            ? tackler.transform.position + tackler.transform.forward * 0.65f
+            : Vector3.zero;
+        return TryAwardFoul(tackler, carrier, tackleDirection, cleanWin,
+            approximateFoot, false);
+    }
+
+    public bool TryAwardFoul(
+        FootballerAgent tackler,
+        Transform carrier,
+        Vector3 tackleDirection,
+        bool cleanWin,
+        Vector3 contactPoint,
+        bool hasContactFoot)
+    {
         if (tackler == null || carrier == null || ball == null ||
             cleanWin || setPieceActive || matchEnded)
             return false;
@@ -1676,12 +1701,14 @@ public void Dribble()
         Vector3 fromCarrierToDefender = carrierToTackler / bodyDistance;
         float behindDot = Vector3.Dot(targetForward, fromCarrierToDefender);
 
-        Vector3 tacklerBall = tackler.transform.position - ball.position;
-        tacklerBall.y = 0f;
         Vector3 carrierBall = carrier.position - ball.position;
         carrierBall.y = 0f;
-        bool playedBallFirst = tacklerBall.magnitude <= MaximumFootContactDistance ||
-            tacklerBall.magnitude + 0.20f < carrierBall.magnitude;
+        Vector3 footToBall = (hasContactFoot ? contactPoint : tackler.transform.position) - ball.position;
+        footToBall.y = 0f;
+        float ballContactDistance = footToBall.magnitude;
+        bool playedBallFirst = hasContactFoot
+            ? ballContactDistance <= MaximumFootContactDistance
+            : ballContactDistance + 0.20f < carrierBall.magnitude;
 
         bool recklessRearChallenge = behindDot < -0.12f && bodyDistance <= 1.35f;
         bool dangerousContact = bodyDistance <= 0.78f;
@@ -1693,6 +1720,10 @@ public void Dribble()
         foulPosition.x = Mathf.Clamp(foulPosition.x, -49.8f, 49.8f);
         foulPosition.z = Mathf.Clamp(foulPosition.z, -32.8f, 32.8f);
         int attackSign = tackler.home ? -1 : 1;
+        FootballerAgent fouledPlayer = carrier.GetComponent<FootballerAgent>();
+        if (fouledPlayer != null)
+            fouledPlayer.ApplyDuelContact(-tackleDirection, 0.78f);
+
         Debug.Log("[Be A Legend] Foul awarded for a rear/late slide challenge. Free kick to " +
             (tackler.home ? "Away" : "Home") + ".", tackler);
         BeginSetPiece(SetPieceKind.FreeKick, !tackler.home, foulPosition, 0, attackSign);
