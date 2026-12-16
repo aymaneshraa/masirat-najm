@@ -348,6 +348,7 @@ public class FootballerAgent : MonoBehaviour
         Vector3 ballPos = match.ball.position;
         float attack = home ? 1f : -1f;
         Vector3 target;
+        bool pressingOpponent = false;
         if (number == 1)
         {
             float ownX = home ? -47.5f : 47.5f;
@@ -385,9 +386,14 @@ public class FootballerAgent : MonoBehaviour
             // Only the closest defender presses; teammates protect the central lane
             // and goal-side space instead of chasing the same ball carrier.
             if (match.IsNearestTeammate(this))
+            {
                 target = GetPressingTarget(ballPos, attack);
+                pressingOpponent = true;
+            }
             else
+            {
                 target = GetDefensiveCoverTarget(ballPos, attack);
+            }
         }
         else if (match.IsNearestTeammate(this))
         {
@@ -440,10 +446,15 @@ public class FootballerAgent : MonoBehaviour
         target.y = .9f;
         Vector3 delta = target - transform.position; delta.y = 0;
         delta += GetCollisionAvoidance() * 0.65f;
-        float pace = number == 1 ? 4.6f : speed * (Vector3.Distance(transform.position, ballPos) < 12 ? .9f : .68f);
+        float distanceToBall = Vector3.Distance(transform.position, ballPos);
+        float pace = number == 1 ? 4.6f :
+            pressingOpponent ? speed * 1.10f :
+            speed * (distanceToBall < 12f ? 0.9f : 0.68f);
         Vector3 desiredAIVelocity = delta.sqrMagnitude > .12f
             ? Vector3.ClampMagnitude(delta.normalized * pace, pace) : Vector3.zero;
-        float aiAcceleration = desiredAIVelocity.sqrMagnitude > planarMoveVelocity.sqrMagnitude ? 10.5f : 15f;
+        float accelerationTarget = pressingOpponent ? 14f : 10.5f;
+        float aiAcceleration = desiredAIVelocity.sqrMagnitude > planarMoveVelocity.sqrMagnitude
+            ? accelerationTarget : 15f;
         planarMoveVelocity = Vector3.MoveTowards(planarMoveVelocity, desiredAIVelocity,
             aiAcceleration * Time.deltaTime);
         transform.position += planarMoveVelocity * Time.deltaTime;
