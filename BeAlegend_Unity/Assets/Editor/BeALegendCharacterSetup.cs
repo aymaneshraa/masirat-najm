@@ -564,8 +564,8 @@ public static class BeALegendCharacterSetup
 
             clip.EnsureQuaternionContinuity();
 
-            // Ball actions and slide tackles resolve their gameplay effect at
-            // the authored contact frame instead of at button-press time.
+            // Ball actions, aerial headers, and slide tackles resolve their
+            // gameplay effect at the authored contact frame instead of at button-press time.
             if (actionName == "Shoot" || actionName == "Pass")
             {
                 var contactEvent = new AnimationEvent
@@ -583,6 +583,15 @@ public static class BeALegendCharacterSetup
                     time = duration * TackleContactNormalizedTime
                 };
                 AnimationUtility.SetAnimationEvents(clip, new[] { tackleEvent });
+            }
+            else if (actionName == "Header")
+            {
+                var headerEvent = new AnimationEvent
+                {
+                    functionName = "OnFootballHeaderContact",
+                    time = duration * BallContactNormalizedTime
+                };
+                AnimationUtility.SetAnimationEvents(clip, new[] { headerEvent });
             }
 
             EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
@@ -681,6 +690,19 @@ public static class BeALegendCharacterSetup
                     AssetDatabase.DeleteAsset(stagingActionFolder);
                     generatedClips.Clear();
                     Debug.LogError("[Be A Legend] Staged Tackle is missing its correctly timed slide-contact AnimationEvent.", root);
+                    return false;
+                }
+            }
+            else if (actionName == "Header")
+            {
+                AnimationEvent[] headerEvents = AnimationUtility.GetAnimationEvents(stagedClip);
+                if (headerEvents == null || headerEvents.Length != 1 ||
+                    headerEvents[0].functionName != "OnFootballHeaderContact" ||
+                    Mathf.Abs(headerEvents[0].time - stagedClip.length * BallContactNormalizedTime) > 0.02f)
+                {
+                    AssetDatabase.DeleteAsset(stagingActionFolder);
+                    generatedClips.Clear();
+                    Debug.LogError("[Be A Legend] Staged Header is missing its correctly timed aerial-contact AnimationEvent.", root);
                     return false;
                 }
             }
@@ -1331,6 +1353,17 @@ public static class BeALegendCharacterSetup
                     Mathf.Abs(tackleEvents[0].time - clip.length * TackleContactNormalizedTime) > 0.02f)
                 {
                     problem = "Generated Tackle clip has no valid slide-contact AnimationEvent: " + clipPath;
+                    return false;
+                }
+            }
+            else if (actionName == "Header")
+            {
+                AnimationEvent[] headerEvents = AnimationUtility.GetAnimationEvents(clip);
+                if (headerEvents == null || headerEvents.Length != 1 ||
+                    headerEvents[0].functionName != "OnFootballHeaderContact" ||
+                    Mathf.Abs(headerEvents[0].time - clip.length * BallContactNormalizedTime) > 0.02f)
+                {
+                    problem = "Generated Header clip has no valid aerial-contact AnimationEvent: " + clipPath;
                     return false;
                 }
             }
