@@ -1391,6 +1391,7 @@ public void Dribble()
         }
         else if (poke)
         {
+            RecordBallTouch(source);
             Vector3 looseDirection = ball.position - target.position;
             looseDirection.y = 0f;
             if (looseDirection.sqrMagnitude < 0.01f) looseDirection = direction;
