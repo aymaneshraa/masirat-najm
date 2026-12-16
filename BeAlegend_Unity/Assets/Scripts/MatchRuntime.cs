@@ -879,7 +879,33 @@ public void Dribble()
 
     public void SwitchPlayer()
     {
-        SelectNearestHomeOutfieldPlayer(true);
+        // A switch button is an explicit manual request: cycle predictably
+        // through the outfield squad instead of repeatedly toggling between
+        // whichever two players happen to be closest to the ball.
+        if (home == null || home.Length == 0)
+            return;
+
+        int start = controlledIndex >= 0 && controlledIndex < home.Length
+            ? controlledIndex
+            : -1;
+
+        for (int step = 1; step <= home.Length; step++)
+        {
+            int candidateIndex = (start + step) % home.Length;
+            Transform candidate = home[candidateIndex];
+            if (candidate == null)
+                continue;
+
+            FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+            if (agent != null && agent.number == 1)
+                continue;
+
+            controlledIndex = candidateIndex;
+            Debug.Log("[Be A Legend] Manual control switched to Home #" +
+                (agent != null ? agent.number.ToString() : (candidateIndex + 1).ToString()) +
+                " — manual squad cycle.", candidate);
+            return;
+        }
     }
     public bool IsNearestTeammate(FootballerAgent p)
     {
