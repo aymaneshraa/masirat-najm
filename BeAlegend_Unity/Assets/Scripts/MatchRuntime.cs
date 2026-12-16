@@ -107,7 +107,7 @@ public class MatchRuntime : MonoBehaviour
         if (offsideCheckActive && deliberatePlay && player.home != offsideTeamHome)
             ClearOffsideState();
 
-        if (advantageActive)
+        if (advantageActive && deliberatePlay)
         {
             if (player.home == advantageTeamHome)
                 advantageTeamTouched = true;
@@ -1194,6 +1194,7 @@ public void Dribble()
         source.CancelPendingBallContactFromMatch();
         Debug.LogWarning("[Be A Legend] Header used the immediate gameplay fallback because the generated Header action could not start.", source);
         RecordBallTouch(source);
+        MarkOffsideCandidates(source);
         ApplyBallImpulse(impulse, false, false);
     }
 
@@ -1868,7 +1869,7 @@ public void Dribble()
         return forwardSpeed > -1.25f || ball.velocity.sqrMagnitude < 4f;
     }
 
-    void BeginAdvantage(bool awardedHome, Vector3 foulPosition)
+    void BeginAdvantage(bool awardedHome, Vector3 foulPosition, string disciplinaryNotice = "")
     {
         advantageActive = true;
         advantageTeamHome = awardedHome;
@@ -1876,7 +1877,10 @@ public void Dribble()
         advantageOpponentTouched = false;
         advantageFoulPosition = foulPosition;
         advantageExpiresAt = Time.time + 1.85f;
-        ShowRefereeStatus("ADVANTAGE - " + (awardedHome ? "HOME" : "AWAY"), 2f);
+        string message = "ADVANTAGE - " + (awardedHome ? "HOME" : "AWAY");
+        if (!string.IsNullOrEmpty(disciplinaryNotice))
+            message += "  |  " + disciplinaryNotice;
+        ShowRefereeStatus(message, 2.8f);
         Debug.Log("[Be A Legend] Advantage is being played for " +
             (awardedHome ? "Home" : "Away") + ".");
     }
@@ -2073,8 +2077,13 @@ public void Dribble()
         Debug.Log("[Be A Legend] Foul awarded for a reckless slide challenge. Free kick to " +
             (tackler.home ? "Away" : "Home") + ".", tackler);
         bool awardedHome = !tackler.home;
+        string cardNotice = directRed
+            ? (GetYellowCardCount(tackler) > 0 ? "SECOND YELLOW / RED" : "RED CARD")
+            : (GetYellowCardCount(tackler) > 0 ? "YELLOW CARD" : "");
+        if (!string.IsNullOrEmpty(cardNotice))
+            cardNotice += " - " + (tackler.home ? "HOME" : "AWAY") + " #" + tackler.number;
         if (ShouldPlayAdvantage(fouledPlayer))
-            BeginAdvantage(awardedHome, foulPosition);
+            BeginAdvantage(awardedHome, foulPosition, cardNotice);
         else
             BeginSetPiece(SetPieceKind.FreeKick, awardedHome, foulPosition, 0, attackSign);
         return true;
