@@ -53,6 +53,13 @@ public class TouchMatchControls : MonoBehaviour
                 Screen.width * 0.44f, 34f), game.SetPieceStatusText, labelStyle);
             GUI.color = Color.white;
         }
+        if (!string.IsNullOrEmpty(game.RefereeStatusText))
+        {
+            GUI.color = new Color(1f, 0.78f, 0.28f, 1f);
+            GUI.Label(new Rect(Screen.width * 0.22f, Screen.height * 0.105f,
+                Screen.width * 0.56f, 34f), game.RefereeStatusText, labelStyle);
+            GUI.color = Color.white;
+        }
         if (GUI.Button(shoot, "SHOOT", buttonStyle)) game.Shoot();
         if (GUI.Button(pass, "PASS", buttonStyle)) game.Pass();
         if (GUI.Button(change, "SWITCH", buttonStyle)) game.SwitchPlayer();
