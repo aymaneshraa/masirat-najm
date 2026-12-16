@@ -28,6 +28,7 @@ public class MatchRuntime : MonoBehaviour
     public bool IsBallContactPending => pendingBallContactOwner != null ||
         pendingSlideTackleOwner != null || goalkeeperBallHoldActive;
     const float MaximumFootContactDistance = 1.35f;
+    const float MaximumAnimatedBallActionDistance = 1.85f;
     LineRenderer controlledPlayerRing;
     TextMesh controlledPlayerLabel;
     public void SetShield(bool value) { shieldHeld = value; if (value) sprintHeld = false; }
@@ -596,23 +597,27 @@ public void Dribble()
             : null;
 
         bool hasContactFoot = relay != null && relay.HasContactFoot;
-        float maximumActionStartDistance = shot ? 3.2f : 3.8f;
         bool sourceInActionRange = source != null &&
-            Vector3.Distance(source.transform.position, ball.position) <= maximumActionStartDistance;
+            Vector3.Distance(source.transform.position, ball.position) <=
+                MaximumAnimatedBallActionDistance;
 
-        // The foot is expected to move during the kick. Check that the bone exists
-        // before starting the action, then validate its actual position at the
-        // authored AnimationEvent contact frame below.
-        if (sourceInActionRange && animation != null && hasContactFoot &&
-            animation.TryPlayAction(action))
+        // Only play a foot-contact animation when the player is close enough to
+        // make a believable contact. Plant and face the player before queuing the
+        // event; distant requests retain the existing gameplay impulse fallback.
+        if (sourceInActionRange && animation != null && hasContactFoot)
         {
+            source.PrepareForBallAction(impulse);
             if (source.QueuePendingBallContact(impulse, shot, registerCareerStat, contactTimeout))
             {
-                pendingBallContactOwner = source;
-                // Freeze any previous rolling motion during the short kicking wind-up.
-                ball.velocity = Vector3.zero;
-                ball.angularVelocity = Vector3.zero;
-                return;
+                if (animation.TryPlayAction(action))
+                {
+                    pendingBallContactOwner = source;
+                    ball.velocity = Vector3.zero;
+                    ball.angularVelocity = Vector3.zero;
+                    return;
+                }
+
+                source.CancelPendingBallContactFromMatch();
             }
         }
 
@@ -637,11 +642,11 @@ public void Dribble()
 
         if (timeoutFallback)
         {
-            float maximumDistance = shot ? 3.2f : 3.8f;
-            if (Vector3.Distance(source.transform.position, ball.position) > maximumDistance)
+            if (Vector3.Distance(source.transform.position, ball.position) >
+                MaximumAnimatedBallActionDistance + 0.25f)
             {
                 Debug.LogWarning("[Be A Legend] Safety fallback was ignored because player " +
-                    source.number + " moved too far from the ball.", source);
+                    source.number + " moved outside the short kick-contact window.", source);
                 return;
             }
         }
@@ -656,7 +661,7 @@ public void Dribble()
             float footDistance = Vector3.Distance(contactPoint, ball.position);
             if (footDistance > MaximumFootContactDistance)
             {
-                float safeFallbackDistance = shot ? 3.2f : 3.8f;
+                float safeFallbackDistance = MaximumAnimatedBallActionDistance + 0.25f;
                 float playerDistance = Vector3.Distance(source.transform.position, ball.position);
                 if (playerDistance > safeFallbackDistance)
                 {
