@@ -32,6 +32,7 @@ public class FootballerAgent : MonoBehaviour
     float slideTackleRecoveryDuration;
     float slideTackleRecoveryUntil;
     bool goalkeeperDiveActive;
+    bool sentOff;
     Vector3 goalkeeperDiveStartPosition;
     Vector3 goalkeeperDiveTargetPosition;
     float goalkeeperDiveStartTime;
@@ -39,6 +40,23 @@ public class FootballerAgent : MonoBehaviour
     FootballerAnimationDriver animationDriver;
 
     public bool IsWaitingForBallContact => pendingBallContact;
+    public bool IsSentOff => sentOff;
+
+    public void SendOff()
+    {
+        if (sentOff) return;
+        sentOff = true;
+        pendingBallContact = false;
+        slideTackleActive = false;
+        goalkeeperDiveActive = false;
+        planarMoveVelocity = Vector3.zero;
+        foreach (Renderer visual in GetComponentsInChildren<Renderer>(true))
+            visual.enabled = false;
+        foreach (Collider hitbox in GetComponentsInChildren<Collider>(true))
+            hitbox.enabled = false;
+        if (animationDriver != null)
+            animationDriver.SetLocomotion(0f, false);
+    }
 
     public void PrepareForBallAction(Vector3 kickDirection)
     {
@@ -70,6 +88,7 @@ public class FootballerAgent : MonoBehaviour
 
     public void ResetToFormation()
     {
+        if (sentOff) return;
         slideTackleActive = false;
         slideTackleRecoveryUntil = 0f;
         balanceRecoveryUntil = 0f;
@@ -87,7 +106,7 @@ public class FootballerAgent : MonoBehaviour
 
     void Update()
     {
-        if (match == null || match.ball == null) return;
+        if (sentOff || match == null || match.ball == null) return;
 
         if (pendingBallContact && match.IsRestarting)
             ClearPendingBallContact();
@@ -167,6 +186,8 @@ public class FootballerAgent : MonoBehaviour
             return;
         }
 
+        if (match.TryWhistleOffsideInvolvement(this))
+            return;
         if (match.IsControlled(this)) { MoveUser(); return; }
         MoveAI();
     }
@@ -648,7 +669,8 @@ public class FootballerAgent : MonoBehaviour
                     {
                         if (teammate == null || teammate == transform) continue;
                         FootballerAgent teammateAgent = teammate.GetComponent<FootballerAgent>();
-                        if (teammateAgent == null || teammateAgent.number == 1 || match.IsNearestTeammate(teammateAgent)) continue;
+                        if (teammateAgent == null || teammateAgent.IsSentOff ||
+                            teammateAgent.number == 1 || match.IsNearestTeammate(teammateAgent)) continue;
                         float distance = Vector3.Distance(teammate.position, ballPos);
                         if (distance < nearestDistance)
                         {
@@ -728,7 +750,7 @@ public class FootballerAgent : MonoBehaviour
         {
             if (teammate == null || teammate == transform) continue;
             FootballerAgent agent = teammate.GetComponent<FootballerAgent>();
-            if (agent == null || agent.number == 1) continue;
+            if (agent == null || agent.IsSentOff || agent.number == 1) continue;
             float otherScore = Vector3.Distance(teammate.position, predicted) /
                 Mathf.Max(agent.speed, 1f);
             if (otherScore + 0.08f < myScore) return false;
@@ -818,7 +840,7 @@ public class FootballerAgent : MonoBehaviour
 
     public void ApplyDuelContact(Vector3 direction, float severity)
     {
-        if (match == null || match.IsRestarting || match.IsSetPiecePending)
+        if (sentOff || match == null || match.IsRestarting || match.IsSetPiecePending)
             return;
 
         direction.y = 0f;
@@ -842,7 +864,7 @@ public class FootballerAgent : MonoBehaviour
 
     void TryAIDefensiveChallenge()
     {
-        if (match.IsBallContactPending || Time.time < nextAITouchTime ||
+        if (sentOff || match.IsBallContactPending || Time.time < nextAITouchTime ||
             !IsOpponentInPossession(match.ball.position) || !match.IsNearestTeammate(this) ||
             match.ball.position.y > 1.35f) return;
 
@@ -1011,7 +1033,7 @@ public class FootballerAgent : MonoBehaviour
             {
                 if (opponent == null) continue;
                 FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
-                if (opponentAgent != null && opponentAgent.number == 1) continue;
+                if (opponentAgent != null && (opponentAgent.IsSentOff || opponentAgent.number == 1)) continue;
 
                 // Prioritize opponents who are advanced and near our defensive lane.
                 float opponentProgress = (opponent.position.x * -attack);
@@ -1184,6 +1206,8 @@ public class FootballerAgent : MonoBehaviour
         foreach (Transform player in team)
         {
             if (player == null) continue;
+            FootballerAgent agent = player.GetComponent<FootballerAgent>();
+            if (agent != null && agent.IsSentOff) continue;
             float distance = Vector3.Distance(player.position, ballPos);
             if (distance < nearest) nearest = distance;
         }
@@ -1221,7 +1245,7 @@ public class FootballerAgent : MonoBehaviour
         {
             if (teammate == null) continue;
             FootballerAgent agent = teammate.GetComponent<FootballerAgent>();
-            if (agent == null || agent.number == 1) continue;
+            if (agent == null || agent.IsSentOff || agent.number == 1) continue;
 
             Vector3 offset = landingPoint - teammate.position;
             offset.y = 0f;
@@ -1245,6 +1269,8 @@ public class FootballerAgent : MonoBehaviour
 
     void TryAIPlayBall()
     {
+        if (sentOff || match.IsOffsideCandidate(this))
+            return;
         // Home is the user's team. Unselected teammates may position and support,
         // but must not autonomously pass or shoot; the user switches to the carrier
         // and chooses the action. Away-team players retain full match AI behavior.
@@ -1605,7 +1631,7 @@ public class FootballerAgent : MonoBehaviour
         {
             if (mate == null || mate == transform) continue;
             FootballerAgent mateAgent = mate.GetComponent<FootballerAgent>();
-            if (mateAgent == null || mateAgent.number == 1) continue;
+            if (mateAgent == null || mateAgent.IsSentOff || mateAgent.number == 1) continue;
             float progress = (mate.position.x - transform.position.x) * attack;
             if (progress < 1.5f) continue;
             float distance = Vector3.Distance(transform.position, mate.position);
