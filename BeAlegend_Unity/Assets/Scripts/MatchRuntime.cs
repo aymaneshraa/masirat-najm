@@ -621,6 +621,8 @@ public class MatchRuntime : MonoBehaviour
                 position.x = ownHalfSign * depth;
             }
             player.position = position;
+            player.rotation = Quaternion.LookRotation(
+                new Vector3(isHome ? 1f : -1f, 0f, 0f), Vector3.up);
         }
     }
 public void Dribble()
