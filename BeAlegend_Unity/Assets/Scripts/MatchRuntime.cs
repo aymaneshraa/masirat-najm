@@ -565,8 +565,12 @@ public class MatchRuntime : MonoBehaviour
         if (!actionAccepted)
             return false;
 
-        kickoffPending = false;
-        Debug.Log("[Be A Legend] Kickoff completed by " +
+        // Keep the kickoff lock while the Pass animation is waiting for its
+        // authored contact event. Immediate compatibility impulses complete it now.
+        if (pendingBallContactOwner != kicker)
+            kickoffPending = false;
+
+        Debug.Log("[Be A Legend] Kickoff pass started by " +
             (kickoffTeamHome ? "Home" : "Away") + " #10 with a pass to #9.", kicker);
         return true;
     }
@@ -1089,6 +1093,8 @@ public void Dribble()
 
         // Release the single-owner lock before applying or rejecting the contact.
         pendingBallContactOwner = null;
+        if (kickoffPending && IsKickoffPlayer(source))
+            kickoffPending = false;
 
         if (timeoutFallback)
         {
