@@ -1751,22 +1751,25 @@ public void Dribble()
     {
         FootballerAnimationDriver animation = taker.GetComponent<FootballerAnimationDriver>();
         if (animation == null) animation = taker.GetComponentInChildren<FootballerAnimationDriver>(true);
-        if (animation != null && taker.QueuePendingThrowInContact(impulse, 1.2f))
+        if (animation != null)
         {
             taker.PrepareForBallAction(impulse);
-            if (animation.TryPlayAction("ThrowIn"))
+            if (taker.QueuePendingThrowInContact(impulse, 1.2f))
             {
-                pendingBallContactOwner = taker;
-                ball.isKinematic = true;
-                ball.detectCollisions = false;
-                ball.useGravity = false;
-                ball.position = taker.transform.position + Vector3.up * 1.78f +
-                    taker.transform.forward * 0.38f;
-                ball.velocity = Vector3.zero;
-                ball.angularVelocity = Vector3.zero;
-                return true;
+                if (animation.TryPlayAction("ThrowIn"))
+                {
+                    pendingBallContactOwner = taker;
+                    ball.isKinematic = true;
+                    ball.detectCollisions = false;
+                    ball.useGravity = false;
+                    ball.position = taker.transform.position + Vector3.up * 1.78f +
+                        taker.transform.forward * 0.38f;
+                    ball.velocity = Vector3.zero;
+                    ball.angularVelocity = Vector3.zero;
+                    return true;
+                }
+                taker.CancelPendingBallContactFromMatch();
             }
-            taker.CancelPendingBallContactFromMatch();
         }
         Debug.LogWarning("[Be A Legend] Throw-in animation was unavailable; using the timed gameplay release.", taker);
         return false;
