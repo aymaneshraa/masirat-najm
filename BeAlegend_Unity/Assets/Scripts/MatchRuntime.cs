@@ -492,7 +492,7 @@ public class MatchRuntime : MonoBehaviour
             return;
         }
 
-        RecordBallTouch(keeper);
+        RecordBallTouch(keeper, false);
         if (timeoutFallback)
             Debug.LogWarning("[Be A Legend] Goalkeeper save used a range-checked safety parry because its AnimationEvent did not arrive.", keeper);
 
@@ -511,7 +511,7 @@ public class MatchRuntime : MonoBehaviour
         if (isCatch && TryBeginGoalkeeperBallHold(keeper, holdDuration))
             return;
 
-        RecordBallTouch(keeper);
+        RecordBallTouch(keeper, false);
         ApplyBallImpulse(clearanceImpulse, false, false);
     }
 
@@ -1000,7 +1000,7 @@ public void Dribble()
         if (TryWhistleOffsideInvolvement(source))
             return;
 
-        FootballerAnimationDriver animation = source != null)
+        FootballerAnimationDriver animation = source != null
             ? source.GetComponent<FootballerAnimationDriver>()
             : null;
         if (animation == null && source != null)
@@ -1542,7 +1542,13 @@ public void Dribble()
         if (best < 0)
         {
             for (int i = 0; i < home.Length; i++)
-                if (home[i] != null) { best = i; break; }
+            {
+                if (home[i] == null) continue;
+                FootballerAgent fallbackAgent = home[i].GetComponent<FootballerAgent>();
+                if (fallbackAgent != null && fallbackAgent.IsSentOff) continue;
+                best = i;
+                break;
+            }
         }
 
         if (best >= 0)
