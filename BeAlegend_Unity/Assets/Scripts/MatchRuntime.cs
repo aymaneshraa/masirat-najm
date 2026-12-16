@@ -150,7 +150,8 @@ public class MatchRuntime : MonoBehaviour
 
     void LateUpdate()
     {
-        ResolvePlayerBodyContacts();
+        if (!setPieceActive)
+            ResolvePlayerBodyContacts();
         UpdateControlledPlayerIndicator();
 
         if (!goalkeeperBallHoldActive || ball == null)
@@ -1659,9 +1660,7 @@ public void Dribble()
                 for (int i = 0; i < home.Length; i++)
                     if (home[i] == setPieceTaker.transform) { controlledIndex = i; break; }
 
-            Vector3 behind = setPieceTaker.transform.position - ballPosition;
-            behind.y = 0f;
-            if (behind.sqrMagnitude < 0.01f) behind = -facing;
+            Vector3 behind = -facing;
             if (broadcastCamera != null)
                 broadcastCamera.SetRestartView(ballPosition, behind.normalized * 9.5f + Vector3.up * 5.3f);
         }
@@ -1752,6 +1751,8 @@ public void Dribble()
                 ball.isKinematic = true;
                 ball.detectCollisions = false;
                 ball.useGravity = false;
+                ball.position = taker.transform.position + Vector3.up * 1.78f +
+                    taker.transform.forward * 0.38f;
                 ball.velocity = Vector3.zero;
                 ball.angularVelocity = Vector3.zero;
                 return true;
