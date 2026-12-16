@@ -1764,6 +1764,226 @@ public void Dribble()
     }
 
 
+
+    void ClearOffsideState()
+    {
+        offsideCheckActive = false;
+        offsideCandidates.Clear();
+    }
+
+    void MarkOffsideCandidates(FootballerAgent passer)
+    {
+        ClearOffsideState();
+        if (passer == null || passer.IsSentOff || ball == null)
+            return;
+        if (setPieceActive &&
+            (setPieceKind == SetPieceKind.ThrowIn ||
+             setPieceKind == SetPieceKind.Corner ||
+             setPieceKind == SetPieceKind.GoalKick))
+            return;
+
+        float attackSign = passer.home ? 1f : -1f;
+        Transform[] defenders = passer.home ? away : home;
+        Transform[] attackers = passer.home ? home : away;
+        if (defenders == null || attackers == null) return;
+
+        List<float> defenderProgress = new List<float>();
+        foreach (Transform defender in defenders)
+        {
+            if (defender == null) continue;
+            FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
+            if (defenderAgent != null && defenderAgent.IsSentOff) continue;
+            defenderProgress.Add(attackSign * defender.position.x);
+        }
+        if (defenderProgress.Count < 2) return;
+
+        defenderProgress.Sort((left, right) => right.CompareTo(left));
+        float offsideLine = Mathf.Max(defenderProgress[1], attackSign * ball.position.x);
+        foreach (Transform attacker in attackers)
+        {
+            if (attacker == null || attacker == passer.transform) continue;
+            FootballerAgent attackerAgent = attacker.GetComponent<FootballerAgent>();
+            if (attackerAgent == null || attackerAgent.IsSentOff) continue;
+            float progress = attackSign * attacker.position.x;
+            if (progress > 0.05f && progress > offsideLine + 0.05f)
+                offsideCandidates.Add(attackerAgent);
+        }
+
+        if (offsideCandidates.Count > 0)
+        {
+            offsideCheckActive = true;
+            offsideTeamHome = passer.home;
+        }
+    }
+
+    public bool TryWhistleOffsideInvolvement(FootballerAgent player)
+    {
+        if (!IsOffsideCandidate(player) || ball == null ||
+            Vector3.Distance(player.transform.position, ball.position) > 2.55f ||
+            ball.position.y > 4f)
+            return false;
+
+        bool offendingTeamHome = offsideTeamHome;
+        Vector3 offenceSpot = player.transform.position;
+        offenceSpot.y = 0.22f;
+        offenceSpot.x = Mathf.Clamp(offenceSpot.x, -49.8f, 49.8f);
+        offenceSpot.z = Mathf.Clamp(offenceSpot.z, -32.8f, 32.8f);
+        ClearOffsideState();
+
+        bool awardedHome = !offendingTeamHome;
+        int attackSign = awardedHome ? 1 : -1;
+        ShowRefereeStatus("OFFSIDE - " + (offendingTeamHome ? "HOME" : "AWAY"), 2.7f);
+        Debug.Log("[Be A Legend] Offside offence by " +
+            (offendingTeamHome ? "Home" : "Away") + " #" + player.number +
+            "; indirect free kick awarded to the opponents.", player);
+        BeginSetPiece(SetPieceKind.FreeKick, awardedHome, offenceSpot, 0, attackSign, true);
+        return true;
+    }
+
+    bool ShouldPlayAdvantage(FootballerAgent fouledPlayer)
+    {
+        if (fouledPlayer == null || ball == null || ball.position.y > 2.8f)
+            return false;
+        Vector3 carrierToBall = ball.position - fouledPlayer.transform.position;
+        carrierToBall.y = 0f;
+        if (carrierToBall.magnitude > 2.5f)
+            return false;
+        float attackSign = fouledPlayer.home ? 1f : -1f;
+        float forwardSpeed = ball.velocity.x * attackSign;
+        return forwardSpeed > -1.25f || ball.velocity.sqrMagnitude < 4f;
+    }
+
+    void BeginAdvantage(bool awardedHome, Vector3 foulPosition)
+    {
+        advantageActive = true;
+        advantageTeamHome = awardedHome;
+        advantageTeamTouched = false;
+        advantageOpponentTouched = false;
+        advantageFoulPosition = foulPosition;
+        advantageExpiresAt = Time.time + 1.85f;
+        ShowRefereeStatus("ADVANTAGE - " + (awardedHome ? "HOME" : "AWAY"), 2f);
+        Debug.Log("[Be A Legend] Advantage is being played for " +
+            (awardedHome ? "Home" : "Away") + ".");
+    }
+
+    bool IsTeamClosestToBall(bool teamHome)
+    {
+        if (ball == null) return false;
+        Transform[] ownTeam = teamHome ? home : away;
+        Transform[] opponents = teamHome ? away : home;
+        float ownDistance = float.MaxValue;
+        float opponentDistance = float.MaxValue;
+        if (ownTeam != null)
+        {
+            foreach (Transform member in ownTeam)
+            {
+                if (member == null) continue;
+                FootballerAgent agent = member.GetComponent<FootballerAgent>();
+                if (agent != null && agent.IsSentOff) continue;
+                ownDistance = Mathf.Min(ownDistance, Vector3.Distance(member.position, ball.position));
+            }
+        }
+        if (opponents != null)
+        {
+            foreach (Transform member in opponents)
+            {
+                if (member == null) continue;
+                FootballerAgent agent = member.GetComponent<FootballerAgent>();
+                if (agent != null && agent.IsSentOff) continue;
+                opponentDistance = Mathf.Min(opponentDistance, Vector3.Distance(member.position, ball.position));
+            }
+        }
+        return ownDistance < 2.9f && ownDistance <= opponentDistance + 0.65f;
+    }
+
+    void UpdateAdvantage()
+    {
+        if (!advantageActive) return;
+        if (advantageOpponentTouched)
+        {
+            EndAdvantage(false);
+            return;
+        }
+        if (Time.time < advantageExpiresAt) return;
+        EndAdvantage(advantageTeamTouched || IsTeamClosestToBall(advantageTeamHome));
+    }
+
+    void EndAdvantage(bool advantagePlayed)
+    {
+        if (!advantageActive) return;
+        bool awardedHome = advantageTeamHome;
+        Vector3 foulPosition = advantageFoulPosition;
+        advantageActive = false;
+        advantageTeamTouched = false;
+        advantageOpponentTouched = false;
+        if (advantagePlayed)
+        {
+            ShowRefereeStatus("ADVANTAGE PLAYED", 1.8f);
+            Debug.Log("[Be A Legend] Advantage was retained; play continues.");
+            return;
+        }
+        ShowRefereeStatus("FOUL - FREE KICK", 2.2f);
+        BeginSetPiece(SetPieceKind.FreeKick, awardedHome, foulPosition, 0,
+            awardedHome ? 1 : -1);
+    }
+
+    bool IsDenialOfObviousGoalScoringOpportunity(FootballerAgent offender, Transform attacker)
+    {
+        if (offender == null || attacker == null) return false;
+        FootballerAgent attackerAgent = attacker.GetComponent<FootballerAgent>();
+        if (attackerAgent == null) return false;
+        float attackSign = attackerAgent.home ? 1f : -1f;
+        float goalDistance = 52.5f - attackSign * attacker.position.x;
+        if (goalDistance < 0f || goalDistance > 22f || Mathf.Abs(attacker.position.z) > 19f)
+            return false;
+
+        Transform[] defendingTeam = offender.home ? home : away;
+        if (defendingTeam == null) return false;
+        float attackerProgress = attackSign * attacker.position.x;
+        int coveringOutfieldDefenders = 0;
+        foreach (Transform defender in defendingTeam)
+        {
+            if (defender == null || defender == offender.transform) continue;
+            FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
+            if (defenderAgent == null || defenderAgent.IsSentOff || defenderAgent.number == 1)
+                continue;
+            float defenderProgress = attackSign * defender.position.x;
+            if (defenderProgress > attackerProgress + 0.6f &&
+                defenderProgress < 52f &&
+                Mathf.Abs(defender.position.z - attacker.position.z) < 10f)
+                coveringOutfieldDefenders++;
+        }
+        return coveringOutfieldDefenders == 0;
+    }
+
+    void IssueDisciplinaryCard(FootballerAgent offender, bool straightRed, string reason)
+    {
+        if (offender == null || offender.IsSentOff || sentOffPlayers.Contains(offender))
+            return;
+        int previousYellows = GetYellowCardCount(offender);
+        bool dismissed = straightRed || previousYellows >= 1;
+        if (dismissed)
+        {
+            sentOffPlayers.Add(offender);
+            offender.SendOff();
+            string cardText = straightRed ? "RED CARD" : "SECOND YELLOW / RED CARD";
+            ShowRefereeStatus(cardText + " - " +
+                (offender.home ? "HOME" : "AWAY") + " #" + offender.number, 3.5f);
+            Debug.Log("[Be A Legend] " + cardText + " for " +
+                (offender.home ? "Home" : "Away") + " #" + offender.number +
+                ". Reason: " + reason, offender);
+            if (offender.home && IsControlled(offender))
+                SelectNearestHomeOutfieldPlayer();
+            return;
+        }
+        yellowCards[offender] = previousYellows + 1;
+        ShowRefereeStatus("YELLOW CARD - " +
+            (offender.home ? "HOME" : "AWAY") + " #" + offender.number, 3.1f);
+        Debug.Log("[Be A Legend] Yellow card for " +
+            (offender.home ? "Home" : "Away") + " #" + offender.number +
+            ". Reason: " + reason, offender);
+    }
+
     public bool TryAwardFoul(
         FootballerAgent tackler,
         Transform carrier,
@@ -1825,12 +2045,23 @@ public void Dribble()
         foulPosition.z = Mathf.Clamp(foulPosition.z, -32.8f, 32.8f);
         int attackSign = tackler.home ? -1 : 1;
         FootballerAgent fouledPlayer = carrier.GetComponent<FootballerAgent>();
+        bool dogso = IsDenialOfObviousGoalScoringOpportunity(tackler, carrier);
+        bool excessiveForce = bodyDistance <= 0.48f && behindDot < -0.78f;
+        bool directRed = dogso || excessiveForce;
+        IssueDisciplinaryCard(tackler, directRed,
+            dogso ? "denial of an obvious goal-scoring opportunity" :
+            excessiveForce ? "excessive force from behind" : "reckless slide tackle");
+
         if (fouledPlayer != null)
             fouledPlayer.ApplyDuelContact(-tackleDirection, 0.78f);
 
         Debug.Log("[Be A Legend] Foul awarded for a reckless slide challenge. Free kick to " +
             (tackler.home ? "Away" : "Home") + ".", tackler);
-        BeginSetPiece(SetPieceKind.FreeKick, !tackler.home, foulPosition, 0, attackSign);
+        bool awardedHome = !tackler.home;
+        if (ShouldPlayAdvantage(fouledPlayer))
+            BeginAdvantage(awardedHome, foulPosition);
+        else
+            BeginSetPiece(SetPieceKind.FreeKick, awardedHome, foulPosition, 0, attackSign);
         return true;
     }
 
