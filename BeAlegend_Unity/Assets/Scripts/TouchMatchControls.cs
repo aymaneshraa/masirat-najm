@@ -55,7 +55,10 @@ public class TouchMatchControls : MonoBehaviour
         }
         if (!string.IsNullOrEmpty(game.RefereeStatusText))
         {
-            GUI.color = new Color(1f, 0.78f, 0.28f, 1f);
+            bool redCardNotice = game.RefereeStatusText.Contains("RED CARD");
+            GUI.color = redCardNotice
+                ? new Color(1f, 0.28f, 0.24f, 1f)
+                : new Color(1f, 0.78f, 0.28f, 1f);
             GUI.Label(new Rect(Screen.width * 0.22f, Screen.height * 0.105f,
                 Screen.width * 0.56f, 34f), game.RefereeStatusText, labelStyle);
             GUI.color = Color.white;
