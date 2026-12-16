@@ -107,6 +107,35 @@ public class BeALegendBootstrap : MonoBehaviour
         Circle(new Vector3(0,.03f,0),9.15f);
         BoxLine(-52.5f,-20.16f,16.5f,40); BoxLine(52.5f,-20.16f,16.5f,40);
         BoxLine(-52.5f,-9.16f,5.5f,18.32f); BoxLine(52.5f,-9.16f,5.5f,18.32f);
+        BuildCornerArcs();
+    }
+    void BuildCornerArcs()
+    {
+        const int segments = 16;
+        const float radius = 0.95f;
+        for (int xSign = -1; xSign <= 1; xSign += 2)
+        {
+            for (int zSign = -1; zSign <= 1; zSign += 2)
+            {
+                var arc = new GameObject("Corner Arc " + xSign + " " + zSign);
+                var line = arc.AddComponent<LineRenderer>();
+                line.useWorldSpace = true;
+                line.loop = false;
+                line.positionCount = segments + 1;
+                line.startWidth = 0.10f;
+                line.endWidth = 0.10f;
+                line.material = Mat(Color.white);
+                for (int i = 0; i <= segments; i++)
+                {
+                    float angle = (Mathf.PI * 0.5f) * i / segments;
+                    Vector3 point = new Vector3(
+                        xSign * 52.5f - xSign * Mathf.Cos(angle) * radius,
+                        0.035f,
+                        zSign * 34f - zSign * Mathf.Sin(angle) * radius);
+                    line.SetPosition(i, point);
+                }
+            }
+        }
     }
     void BoxLine(float x,float z,float dx,float dz)
     {
