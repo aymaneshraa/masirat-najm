@@ -678,10 +678,35 @@ public class MatchRuntime : MonoBehaviour
             return false;
 
         Transform[] team = kickoffTeamHome ? home : away;
-        Transform receiver = team != null && team.Length > 8 ? team[8] : null;
-        Vector3 passDirection = receiver != null
-            ? receiver.position - kicker.transform.position
-            : new Vector3(kickoffTeamHome ? 1f : -1f, 0f, 0f);
+        Transform receiver = null;
+        if (team != null && team.Length > 8 && team[8] != null)
+        {
+            FootballerAgent preferredReceiver = team[8].GetComponent<FootballerAgent>();
+            if (preferredReceiver != null && !preferredReceiver.IsSentOff &&
+                preferredReceiver.number != 1 && preferredReceiver != kicker)
+                receiver = team[8];
+        }
+        if (receiver == null && team != null)
+        {
+            float nearest = float.MaxValue;
+            foreach (Transform candidate in team)
+            {
+                if (candidate == null || candidate == kicker.transform) continue;
+                FootballerAgent candidateAgent = candidate.GetComponent<FootballerAgent>();
+                if (candidateAgent == null || candidateAgent.IsSentOff || candidateAgent.number == 1)
+                    continue;
+                float distance = Vector3.Distance(candidate.position, kicker.transform.position);
+                if (distance < nearest)
+                {
+                    nearest = distance;
+                    receiver = candidate;
+                }
+            }
+        }
+        if (receiver == null)
+            return false;
+
+        Vector3 passDirection = receiver.position - kicker.transform.position;
         passDirection.y = 0f;
         if (passDirection.sqrMagnitude < 0.01f)
             passDirection = new Vector3(kickoffTeamHome ? 1f : -1f, 0f, 0f);
@@ -701,8 +726,10 @@ public class MatchRuntime : MonoBehaviour
         if (pendingBallContactOwner != kicker)
             kickoffPending = false;
 
+        FootballerAgent receiverAgent = receiver.GetComponent<FootballerAgent>();
         Debug.Log("[Be A Legend] Kickoff pass started by " +
-            (kickoffTeamHome ? "Home" : "Away") + " #10 with a pass to #9.", kicker);
+            (kickoffTeamHome ? "Home" : "Away") + " #" + kicker.number +
+            " with a pass to #" + (receiverAgent != null ? receiverAgent.number.ToString() : "?") + ".", kicker);
         return true;
     }
 
