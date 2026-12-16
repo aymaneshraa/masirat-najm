@@ -6,7 +6,7 @@ public class GoalTrigger : MonoBehaviour
     void OnTriggerEnter(Collider other)
     {
         if (other.GetComponent<BallMarker>() == null) return;
-        MatchRuntime match = FindObjectOfType<MatchRuntime>();
+        MatchRuntime match = FindAnyObjectByType<MatchRuntime>();
         if (match != null) match.Goal(!homeGoal);
     }
 }

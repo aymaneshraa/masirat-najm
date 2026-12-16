@@ -8,7 +8,7 @@ public class BeALegendBootstrap : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
-        if (FindObjectOfType<BeALegendBootstrap>() == null)
+        if (FindAnyObjectByType<BeALegendBootstrap>() == null)
             new GameObject("BE A LEGEND - Runtime").AddComponent<BeALegendBootstrap>();
     }
 
@@ -43,7 +43,9 @@ public class BeALegendBootstrap : MonoBehaviour
         var cameraObject = new GameObject("Broadcast Camera");
         cameraObject.tag = "MainCamera";
         var cam = cameraObject.AddComponent<Camera>();
-        cameraObject.AddComponent<BroadcastCamera>().target=ball.transform;
+        BroadcastCamera broadcastCamera = cameraObject.AddComponent<BroadcastCamera>();
+        broadcastCamera.target = ball.transform;
+        game.SetBroadcastCamera(broadcastCamera);
 
         BuildUI(game);
     }
@@ -89,6 +91,7 @@ public class BeALegendBootstrap : MonoBehaviour
             if (ctl == null) ctl = p.AddComponent<FootballerAgent>();
             ctl.home = home;
             ctl.number = i + 1;
+            ctl.CaptureFormationPosition();
             list.Add(p.transform);
         }
         return list;
@@ -104,6 +107,35 @@ public class BeALegendBootstrap : MonoBehaviour
         Circle(new Vector3(0,.03f,0),9.15f);
         BoxLine(-52.5f,-20.16f,16.5f,40); BoxLine(52.5f,-20.16f,16.5f,40);
         BoxLine(-52.5f,-9.16f,5.5f,18.32f); BoxLine(52.5f,-9.16f,5.5f,18.32f);
+        BuildCornerArcs();
+    }
+    void BuildCornerArcs()
+    {
+        const int segments = 16;
+        const float radius = 0.95f;
+        for (int xSign = -1; xSign <= 1; xSign += 2)
+        {
+            for (int zSign = -1; zSign <= 1; zSign += 2)
+            {
+                var arc = new GameObject("Corner Arc " + xSign + " " + zSign);
+                var line = arc.AddComponent<LineRenderer>();
+                line.useWorldSpace = true;
+                line.loop = false;
+                line.positionCount = segments + 1;
+                line.startWidth = 0.10f;
+                line.endWidth = 0.10f;
+                line.material = Mat(Color.white);
+                for (int i = 0; i <= segments; i++)
+                {
+                    float angle = (Mathf.PI * 0.5f) * i / segments;
+                    Vector3 point = new Vector3(
+                        xSign * 52.5f - xSign * Mathf.Cos(angle) * radius,
+                        0.035f,
+                        zSign * 34f - zSign * Mathf.Sin(angle) * radius);
+                    line.SetPosition(i, point);
+                }
+            }
+        }
     }
     void BoxLine(float x,float z,float dx,float dz)
     {
@@ -143,7 +175,7 @@ public class BeALegendBootstrap : MonoBehaviour
         var canvasGO=new GameObject("Match HUD",typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
         var canvas=canvasGO.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;
         var scaler=canvasGO.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1920,1080);
-        if(FindObjectOfType<EventSystem>()==null)new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));
+        if(FindAnyObjectByType<EventSystem>()==null)new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));
         var panel=new GameObject("Score Panel",typeof(Image));panel.transform.SetParent(canvas.transform,false);
         var rect=panel.GetComponent<RectTransform>();rect.anchorMin=new Vector2(.35f,.9f);rect.anchorMax=new Vector2(.65f,.99f);rect.offsetMin=rect.offsetMax=Vector2.zero;
         panel.GetComponent<Image>().color=new Color(.02f,.05f,.08f,.82f);

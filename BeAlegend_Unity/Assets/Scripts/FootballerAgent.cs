@@ -7,6 +7,8 @@ public class FootballerAgent : MonoBehaviour
     public MatchRuntime match;
     [SerializeField] float speed = 5.2f;
     Vector3 formationPosition;
+    Quaternion formationRotation;
+    bool formationCaptured;
     Vector3 planarMoveVelocity;
     float nextAITouchTime;
     float balanceRecoveryUntil;
@@ -14,6 +16,10 @@ public class FootballerAgent : MonoBehaviour
     bool recoveryAnimationPending;
     bool pendingBallContact;
     bool pendingBallWasShot;
+    bool pendingBallIsHeader;
+    bool pendingBallIsDribble;
+    bool pendingBallIsThrowIn;
+    float pendingDribbleBlend;
     bool pendingBallShouldRegisterCareerStat;
     Vector3 pendingBallImpulse;
     float pendingBallContactExpiresAt;
@@ -26,6 +32,7 @@ public class FootballerAgent : MonoBehaviour
     float slideTackleRecoveryDuration;
     float slideTackleRecoveryUntil;
     bool goalkeeperDiveActive;
+    bool sentOff;
     Vector3 goalkeeperDiveStartPosition;
     Vector3 goalkeeperDiveTargetPosition;
     float goalkeeperDiveStartTime;
@@ -33,21 +40,88 @@ public class FootballerAgent : MonoBehaviour
     FootballerAnimationDriver animationDriver;
 
     public bool IsWaitingForBallContact => pendingBallContact;
+    public bool IsSentOff => sentOff;
+
+    public void SendOff()
+    {
+        if (sentOff) return;
+        sentOff = true;
+        pendingBallContact = false;
+        slideTackleActive = false;
+        goalkeeperDiveActive = false;
+        planarMoveVelocity = Vector3.zero;
+        foreach (Renderer visual in GetComponentsInChildren<Renderer>(true))
+            visual.enabled = false;
+        foreach (Collider hitbox in GetComponentsInChildren<Collider>(true))
+            hitbox.enabled = false;
+        if (animationDriver != null)
+            animationDriver.SetLocomotion(0f, false);
+    }
+
+    public void PrepareForBallAction(Vector3 kickDirection)
+    {
+        kickDirection.y = 0f;
+        if (kickDirection.sqrMagnitude > 0.001f)
+            transform.rotation = Quaternion.LookRotation(kickDirection.normalized, Vector3.up);
+
+        // Plant the player during the short kick wind-up so residual locomotion
+        // cannot carry the foot away from the ball before the contact event.
+        planarMoveVelocity = Vector3.zero;
+    }
     void Awake()
     {
         animationDriver = GetComponent<FootballerAnimationDriver>();
         if (animationDriver == null) animationDriver = gameObject.AddComponent<FootballerAnimationDriver>();
     }
-    void Start() { formationPosition = transform.position; }
+    public void CaptureFormationPosition()
+    {
+        formationPosition = transform.position;
+        formationRotation = transform.rotation;
+        formationCaptured = true;
+    }
+
+    void Start()
+    {
+        if (!formationCaptured)
+            CaptureFormationPosition();
+    }
+
+    public void ResetToFormation()
+    {
+        if (sentOff) return;
+        slideTackleActive = false;
+        slideTackleRecoveryUntil = 0f;
+        balanceRecoveryUntil = 0f;
+        getUpUntil = 0f;
+        recoveryAnimationPending = false;
+        goalkeeperDiveActive = false;
+        nextAITouchTime = 0f;
+        planarMoveVelocity = Vector3.zero;
+        transform.position = formationPosition;
+        transform.rotation = formationRotation;
+        if (animationDriver != null)
+            animationDriver.SetLocomotion(0f, false);
+        ClampPitch();
+    }
 
     void Update()
     {
-        if (match == null || match.ball == null) return;
+        if (sentOff || match == null || match.ball == null) return;
 
         if (pendingBallContact && match.IsRestarting)
             ClearPendingBallContact();
         else if (pendingBallContact && Time.time >= pendingBallContactExpiresAt)
             DeliverPendingBallContact(true);
+
+        if (match.IsSetPiecePending)
+        {
+            slideTackleActive = false;
+            slideTackleRecoveryUntil = 0f;
+            goalkeeperDiveActive = false;
+            planarMoveVelocity = Vector3.zero;
+            if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
+            return;
+        }
 
         UpdateBalanceRecovery();
         if (slideTackleActive)
@@ -67,10 +141,9 @@ public class FootballerAgent : MonoBehaviour
             }
         }
 
-        if (pendingBallContact)
+        if (pendingBallContact && !pendingBallIsDribble)
         {
-            // Keep the kicking foot and ball relationship stable until the
-            // authored AnimationEvent reaches the contact frame.
+            // Kicks and headers stay planted until their authored contact frame.
             if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
             return;
         }
@@ -94,6 +167,27 @@ public class FootballerAgent : MonoBehaviour
             return;
         }
 
+        if (match.IsGoalkeeperContactPending(this))
+        {
+            planarMoveVelocity = Vector3.zero;
+            if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
+            return;
+        }
+
+        if (match.IsKickoffPending)
+        {
+            planarMoveVelocity = Vector3.zero;
+            if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
+
+            // The away AI takes its own kickoff with a deliberate pass to an active teammate.
+            // Every other player waits until the first pass contact is resolved.
+            if (!home && match.IsKickoffPlayer(this))
+                match.TryKickoffPass(this);
+            return;
+        }
+
+        if (match.TryWhistleOffsideInvolvement(this))
+            return;
         if (match.IsControlled(this)) { MoveUser(); return; }
         MoveAI();
     }
@@ -106,6 +200,68 @@ public class FootballerAgent : MonoBehaviour
 
         pendingBallImpulse = impulse;
         pendingBallWasShot = shot;
+        pendingBallIsHeader = false;
+        pendingBallIsDribble = false;
+        pendingBallIsThrowIn = false;
+        pendingDribbleBlend = 0f;
+        pendingBallShouldRegisterCareerStat = registerCareerStat;
+        pendingBallContactExpiresAt = Time.time + Mathf.Clamp(timeout, 0.1f, 2f);
+        pendingBallContact = true;
+        return true;
+    }
+
+    public bool QueuePendingThrowInContact(Vector3 impulse, float timeout)
+    {
+        if (match == null || match.IsRestarting || pendingBallContact ||
+            timeout <= 0f || impulse.sqrMagnitude < 0.0001f)
+            return false;
+
+        pendingBallImpulse = impulse;
+        pendingBallWasShot = false;
+        pendingBallIsHeader = false;
+        pendingBallIsDribble = false;
+        pendingBallIsThrowIn = true;
+        pendingDribbleBlend = 0f;
+        pendingBallShouldRegisterCareerStat = false;
+        pendingBallContactExpiresAt = Time.time + Mathf.Clamp(timeout, 0.1f, 2f);
+        pendingBallContact = true;
+        return true;
+    }
+
+    public bool QueuePendingHeaderContact(Vector3 impulse, float timeout)
+    {
+        if (match == null || match.IsRestarting || pendingBallContact ||
+            timeout <= 0f || impulse.sqrMagnitude < 0.0001f)
+            return false;
+
+        pendingBallImpulse = impulse;
+        pendingBallWasShot = false;
+        pendingBallIsHeader = true;
+        pendingBallIsDribble = false;
+        pendingBallIsThrowIn = false;
+        pendingDribbleBlend = 0f;
+        pendingBallShouldRegisterCareerStat = false;
+        pendingBallContactExpiresAt = Time.time + Mathf.Clamp(timeout, 0.1f, 2f);
+        pendingBallContact = true;
+        return true;
+    }
+
+    public bool QueuePendingDribbleContact(
+        Vector3 targetVelocity,
+        float blend,
+        bool registerCareerStat,
+        float timeout)
+    {
+        if (match == null || match.IsRestarting || pendingBallContact ||
+            timeout <= 0f || targetVelocity.sqrMagnitude < 0.0001f)
+            return false;
+
+        pendingBallImpulse = targetVelocity;
+        pendingBallWasShot = false;
+        pendingBallIsHeader = false;
+        pendingBallIsDribble = true;
+        pendingBallIsThrowIn = false;
+        pendingDribbleBlend = Mathf.Clamp01(blend);
         pendingBallShouldRegisterCareerStat = registerCareerStat;
         pendingBallContactExpiresAt = Time.time + Mathf.Clamp(timeout, 0.1f, 2f);
         pendingBallContact = true;
@@ -118,9 +274,45 @@ public class FootballerAgent : MonoBehaviour
         DeliverPendingBallContact(false, contactPoint, hasContactFoot);
     }
 
+    public void ReceiveAnimationHeaderContact()
+    {
+        DeliverPendingHeaderContact(false);
+    }
+
+    public void ReceiveAnimationGoalkeeperContact()
+    {
+        if (match != null)
+            match.ResolveAnimationGoalkeeperContact(this, false);
+    }
+
+    public void ReceiveAnimationDribbleContact()
+    {
+        DeliverPendingDribbleContact(false);
+    }
+
+    public void ReceiveAnimationThrowInContact()
+    {
+        DeliverPendingThrowInContact(false);
+    }
+
     void DeliverPendingBallContact(bool timeoutFallback)
     {
         if (!pendingBallContact) return;
+        if (pendingBallIsThrowIn)
+        {
+            DeliverPendingThrowInContact(timeoutFallback);
+            return;
+        }
+        if (pendingBallIsHeader)
+        {
+            DeliverPendingHeaderContact(timeoutFallback);
+            return;
+        }
+        if (pendingBallIsDribble)
+        {
+            DeliverPendingDribbleContact(timeoutFallback);
+            return;
+        }
 
         FootballerAnimationEventRelay relay = GetComponentInChildren<FootballerAnimationEventRelay>(true);
         Vector3 contactPoint = relay != null ? relay.ContactPoint : transform.position;
@@ -128,9 +320,74 @@ public class FootballerAgent : MonoBehaviour
         DeliverPendingBallContact(timeoutFallback, contactPoint, hasContactFoot);
     }
 
+    void DeliverPendingThrowInContact(bool timeoutFallback)
+    {
+        if (!pendingBallContact || !pendingBallIsThrowIn)
+            return;
+
+        if (match == null || match.IsRestarting ||
+            (!timeoutFallback && Time.time >= pendingBallContactExpiresAt))
+        {
+            ClearPendingBallContact();
+            return;
+        }
+
+        if (timeoutFallback)
+            Debug.LogWarning("[Be A Legend] Throw-in AnimationEvent did not arrive in time for player " +
+                number + "; the queued throw was released by its safety timeout.", this);
+
+        Vector3 impulse = pendingBallImpulse;
+        match.ResolveAnimationThrowInContact(this, impulse, timeoutFallback);
+        ClearPendingBallContact(false);
+    }
+
+    void DeliverPendingHeaderContact(bool timeoutFallback)
+    {
+        if (!pendingBallContact || !pendingBallIsHeader) return;
+
+        if (match == null || match.IsRestarting ||
+            (!timeoutFallback && Time.time >= pendingBallContactExpiresAt))
+        {
+            ClearPendingBallContact();
+            return;
+        }
+
+        if (timeoutFallback)
+            Debug.LogWarning("[Be A Legend] Header contact AnimationEvent did not arrive in time for player " +
+                number + "; the queued header was released by its safety timeout.", this);
+
+        Vector3 impulse = pendingBallImpulse;
+        match.ResolveAnimationHeaderContact(this, impulse, timeoutFallback);
+        ClearPendingBallContact(false);
+    }
+
+    void DeliverPendingDribbleContact(bool timeoutFallback)
+    {
+        if (!pendingBallContact || !pendingBallIsDribble) return;
+
+        if (match == null || match.IsRestarting ||
+            (!timeoutFallback && Time.time >= pendingBallContactExpiresAt))
+        {
+            ClearPendingBallContact();
+            return;
+        }
+
+        if (timeoutFallback)
+            Debug.LogWarning("[Be A Legend] Dribble contact AnimationEvent did not arrive in time for player " +
+                number + "; the queued touch was released by its safety timeout.", this);
+
+        Vector3 targetVelocity = pendingBallImpulse;
+        float blend = pendingDribbleBlend;
+        bool registerCareerStat = pendingBallShouldRegisterCareerStat;
+        match.ResolveAnimationDribbleContact(
+            this, targetVelocity, blend, registerCareerStat, timeoutFallback);
+        ClearPendingBallContact(false);
+    }
+
     void DeliverPendingBallContact(bool timeoutFallback, Vector3 contactPoint, bool hasContactFoot)
     {
-        if (!pendingBallContact) return;
+        if (!pendingBallContact || pendingBallIsHeader || pendingBallIsDribble ||
+            pendingBallIsThrowIn) return;
 
         if (match == null || match.IsRestarting ||
             (!timeoutFallback && Time.time >= pendingBallContactExpiresAt))
@@ -161,12 +418,24 @@ public class FootballerAgent : MonoBehaviour
         bool hadPendingContact = pendingBallContact;
         pendingBallContact = false;
         pendingBallWasShot = false;
+        pendingBallIsHeader = false;
+        pendingBallIsDribble = false;
+        pendingBallIsThrowIn = false;
+        pendingDribbleBlend = 0f;
         pendingBallShouldRegisterCareerStat = false;
         pendingBallImpulse = Vector3.zero;
         pendingBallContactExpiresAt = 0f;
 
         if (notifyMatch && hadPendingContact && match != null)
             match.CancelPendingBallContact(this);
+    }
+
+    void OnCollisionEnter(Collision collision)
+    {
+        if (match == null || match.ball == null || match.IsSetPiecePending)
+            return;
+        if (collision.rigidbody == match.ball)
+            match.RecordBallTouch(this, false);
     }
 
     void OnDisable()
@@ -179,10 +448,10 @@ public class FootballerAgent : MonoBehaviour
         goalkeeperDiveActive = false;
     }
 
-    public void ReceiveAnimationTackleContact()
+    public void ReceiveAnimationTackleContact(Vector3 contactPoint, bool hasContactFoot)
     {
         if (match != null)
-            match.ResolveSlideTackleContact(this);
+            match.ResolveSlideTackleContact(this, contactPoint, hasContactFoot);
     }
 
     void UpdateBalanceRecovery()
@@ -220,10 +489,6 @@ public class FootballerAgent : MonoBehaviour
         Vector2 axis = match.ReadMoveInput();
         Vector3 move = new Vector3(axis.x, 0, axis.y);
         if (move.sqrMagnitude > 1) move.Normalize();
-        Vector3 emergencySeparation = GetCollisionAvoidance();
-        if (move.sqrMagnitude > .0025f && emergencySeparation.sqrMagnitude > .01f)
-            move = (move + emergencySeparation * .28f).normalized;
-
         float movementScale = match.IsShieldHeld ? 0.68f : (match.IsSprintHeld ? 1.45f : 1f);
         Vector3 desiredVelocity = move * speed * movementScale;
         float turnBrake = 1f;
@@ -239,7 +504,6 @@ public class FootballerAgent : MonoBehaviour
         planarMoveVelocity = Vector3.MoveTowards(planarMoveVelocity, desiredVelocity,
             acceleration * Time.deltaTime);
         transform.position += planarMoveVelocity * Time.deltaTime;
-        ResolvePlayerBodyContacts();
         if (planarMoveVelocity.sqrMagnitude > 0.04f) Face(planarMoveVelocity);
 
         if (animationDriver != null)
@@ -250,7 +514,7 @@ public class FootballerAgent : MonoBehaviour
     }
     void UpdateUserBallControl(Vector3 move)
     {
-        if (match == null || match.ball == null) return;
+        if (match == null || match.ball == null || pendingBallContact) return;
         if (match.IsShieldHeld) { ApplyBallShield(); return; }
         if (move.sqrMagnitude < .0025f) return;
         Rigidbody ballBody = match.ball;
@@ -273,6 +537,7 @@ public class FootballerAgent : MonoBehaviour
         if (horizontalVelocity.magnitude > 11f) return;
 
         Vector3 controlledVelocity = Vector3.Lerp(horizontalVelocity, targetVelocity, Mathf.Clamp01(Time.deltaTime * 7.5f));
+        match.RecordPossessionTouch(this);
         ballBody.velocity = new Vector3(controlledVelocity.x, currentVelocity.y, controlledVelocity.z);
     }
 
@@ -292,6 +557,8 @@ public class FootballerAgent : MonoBehaviour
             foreach (Transform opponent in opponents)
             {
                 if (opponent == null) continue;
+                FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
+                if (opponentAgent != null && opponentAgent.IsSentOff) continue;
                 Vector3 offset = opponent.position - transform.position;
                 offset.y = 0f;
                 float distance = offset.magnitude;
@@ -319,6 +586,7 @@ public class FootballerAgent : MonoBehaviour
         Vector3 protectedVelocity = correction * 3.1f - opponentDirection * 0.35f;
         protectedVelocity = Vector3.ClampMagnitude(protectedVelocity, 3.2f);
         Vector3 blended = Vector3.Lerp(horizontal, protectedVelocity, Mathf.Clamp01(Time.deltaTime * 5.5f));
+        match.RecordPossessionTouch(this);
         ballBody.velocity = new Vector3(blended.x, current.y, blended.z);
     }
 
@@ -332,12 +600,15 @@ public class FootballerAgent : MonoBehaviour
         Vector3 ballPos = match.ball.position;
         float attack = home ? 1f : -1f;
         Vector3 target;
+        bool pressingOpponent = false;
+        bool goalkeeperTrackingShot = false;
         if (number == 1)
         {
             float ownX = home ? -47.5f : 47.5f;
             float predictedZ = ballPos.z;
             Vector3 ballVelocity = match.ball.velocity;
             bool shotTowardGoal = home ? ballVelocity.x < -0.25f : ballVelocity.x > 0.25f;
+            goalkeeperTrackingShot = shotTowardGoal;
             if (shotTowardGoal)
             {
                 float travelTime = Mathf.Clamp(Mathf.Abs((ownX - ballPos.x) / ballVelocity.x), 0f, 1.1f);
@@ -369,9 +640,14 @@ public class FootballerAgent : MonoBehaviour
             // Only the closest defender presses; teammates protect the central lane
             // and goal-side space instead of chasing the same ball carrier.
             if (match.IsNearestTeammate(this))
+            {
                 target = GetPressingTarget(ballPos, attack);
+                pressingOpponent = true;
+            }
             else
+            {
                 target = GetDefensiveCoverTarget(ballPos, attack);
+            }
         }
         else if (match.IsNearestTeammate(this))
         {
@@ -395,7 +671,8 @@ public class FootballerAgent : MonoBehaviour
                     {
                         if (teammate == null || teammate == transform) continue;
                         FootballerAgent teammateAgent = teammate.GetComponent<FootballerAgent>();
-                        if (teammateAgent == null || teammateAgent.number == 1 || match.IsNearestTeammate(teammateAgent)) continue;
+                        if (teammateAgent == null || teammateAgent.IsSentOff ||
+                            teammateAgent.number == 1 || match.IsNearestTeammate(teammateAgent)) continue;
                         float distance = Vector3.Distance(teammate.position, ballPos);
                         if (distance < nearestDistance)
                         {
@@ -423,15 +700,22 @@ public class FootballerAgent : MonoBehaviour
 
         target.y = .9f;
         Vector3 delta = target - transform.position; delta.y = 0;
-        delta += GetCollisionAvoidance() * 2.1f;
-        float pace = number == 1 ? 4.6f : speed * (Vector3.Distance(transform.position, ballPos) < 12 ? .9f : .68f);
+        delta += GetCollisionAvoidance() * 0.65f;
+        float distanceToBall = Vector3.Distance(transform.position, ballPos);
+        float pace = number == 1
+            ? (goalkeeperTrackingShot ? 6.0f : 5.0f)
+            : pressingOpponent ? speed * 1.10f
+            : speed * (distanceToBall < 12f ? 0.9f : 0.68f);
         Vector3 desiredAIVelocity = delta.sqrMagnitude > .12f
             ? Vector3.ClampMagnitude(delta.normalized * pace, pace) : Vector3.zero;
-        float aiAcceleration = desiredAIVelocity.sqrMagnitude > planarMoveVelocity.sqrMagnitude ? 10.5f : 15f;
+        float accelerationTarget = number == 1
+            ? (goalkeeperTrackingShot ? 16f : 12f)
+            : pressingOpponent ? 14f : 10.5f;
+        float aiAcceleration = desiredAIVelocity.sqrMagnitude > planarMoveVelocity.sqrMagnitude
+            ? accelerationTarget : 15f;
         planarMoveVelocity = Vector3.MoveTowards(planarMoveVelocity, desiredAIVelocity,
             aiAcceleration * Time.deltaTime);
         transform.position += planarMoveVelocity * Time.deltaTime;
-        ResolvePlayerBodyContacts();
         if (number == 1)
             Face(new Vector3(home ? 1f : -1f, 0f, 0f));
         else if (planarMoveVelocity.sqrMagnitude > 0.04f)
@@ -468,7 +752,7 @@ public class FootballerAgent : MonoBehaviour
         {
             if (teammate == null || teammate == transform) continue;
             FootballerAgent agent = teammate.GetComponent<FootballerAgent>();
-            if (agent == null || agent.number == 1) continue;
+            if (agent == null || agent.IsSentOff || agent.number == 1) continue;
             float otherScore = Vector3.Distance(teammate.position, predicted) /
                 Mathf.Max(agent.speed, 1f);
             if (otherScore + 0.08f < myScore) return false;
@@ -484,9 +768,105 @@ public class FootballerAgent : MonoBehaviour
         return true;
     }
 
+    public void CancelSlideTackleMotionFromMatch()
+    {
+        if (!slideTackleActive) return;
+
+        slideTackleActive = false;
+        slideTackleRecoveryUntil = Time.time + 0.12f;
+        planarMoveVelocity = Vector3.zero;
+        if (animationDriver != null)
+            animationDriver.SetLocomotion(0f, false);
+        ClampPitch();
+    }
+
+    public bool TryBeginSlideTackle(
+        Vector3 direction,
+        float distance,
+        float duration,
+        float recoveryDuration)
+    {
+        if (match == null || match.IsRestarting || slideTackleActive ||
+            IsBalanceRecovering() || pendingBallContact ||
+            direction.sqrMagnitude < 0.001f)
+            return false;
+
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.001f)
+            return false;
+        direction.Normalize();
+
+        // Start only when the actual tackle action is available. MatchRuntime
+        // retains its compatibility path when a prefab has no valid trigger.
+        if (animationDriver == null || !animationDriver.TryPlayAction("Tackle"))
+            return false;
+
+        slideTackleStartPosition = transform.position;
+        slideTackleDirection = direction;
+        slideTackleStartTime = Time.time;
+        slideTackleDuration = Mathf.Clamp(duration, 0.35f, 1.0f);
+        slideTackleDistance = Mathf.Clamp(distance, 0.35f, 2.0f);
+        slideTackleRecoveryDuration = Mathf.Clamp(recoveryDuration, 0.05f, 0.9f);
+        slideTackleRecoveryUntil = 0f;
+        planarMoveVelocity = Vector3.zero;
+        slideTackleActive = true;
+        Face(slideTackleDirection);
+        animationDriver.SetLocomotion(0f, false);
+        return true;
+    }
+
+    void UpdateSlideTackle()
+    {
+        if (!slideTackleActive)
+            return;
+
+        float elapsed = Time.time - slideTackleStartTime;
+        float normalizedTime = Mathf.Clamp01(elapsed / Mathf.Max(slideTackleDuration, 0.01f));
+        // Smooth acceleration and deceleration keep the slide grounded and avoid
+        // a sudden teleport at either end of the movement.
+        float easedTime = normalizedTime * normalizedTime * (3f - 2f * normalizedTime);
+        transform.position = slideTackleStartPosition +
+            slideTackleDirection * (slideTackleDistance * easedTime);
+        Face(slideTackleDirection);
+        ClampPitch();
+
+        if (normalizedTime < 1f)
+            return;
+
+        slideTackleActive = false;
+        planarMoveVelocity = Vector3.zero;
+        slideTackleRecoveryUntil = Time.time + slideTackleRecoveryDuration;
+        if (animationDriver != null)
+            animationDriver.SetLocomotion(0f, false);
+    }
+
+    public void ApplyDuelContact(Vector3 direction, float severity)
+    {
+        if (sentOff || match == null || match.IsRestarting || match.IsSetPiecePending)
+            return;
+
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.001f)
+            direction = transform.forward;
+        direction.Normalize();
+
+        float strength = Mathf.Clamp01(severity);
+        // Small physical displacement plus decaying movement velocity gives
+        // the duel visible weight without launching players or breaking pitch bounds.
+        transform.position += direction * (0.16f + 0.24f * strength);
+        planarMoveVelocity = direction * (0.65f + 1.1f * strength);
+        balanceRecoveryUntil = Time.time + Mathf.Lerp(0.18f, 0.62f, strength);
+        recoveryAnimationPending = true;
+        getUpUntil = 0f;
+
+        if (animationDriver != null)
+            animationDriver.TryPlayAction(strength >= 0.58f ? "Fall" : "Stumble");
+        ClampPitch();
+    }
+
     void TryAIDefensiveChallenge()
     {
-        if (match.IsBallContactPending || Time.time < nextAITouchTime ||
+        if (sentOff || match.IsBallContactPending || Time.time < nextAITouchTime ||
             !IsOpponentInPossession(match.ball.position) || !match.IsNearestTeammate(this) ||
             match.ball.position.y > 1.35f) return;
 
@@ -497,6 +877,8 @@ public class FootballerAgent : MonoBehaviour
         foreach (Transform opponent in opponents)
         {
             if (opponent == null) continue;
+            FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
+            if (opponentAgent != null && opponentAgent.IsSentOff) continue;
             Vector3 bodyOffset = opponent.position - transform.position;
             bodyOffset.y = 0f;
             float bodyDistance = bodyOffset.magnitude;
@@ -522,8 +904,9 @@ public class FootballerAgent : MonoBehaviour
         Vector3 ballOffsetFromCarrier = match.ball.position - carrier.position;
         ballOffsetFromCarrier.y = 0f;
         float ballDistance = ballOffsetFromCarrier.magnitude;
-        // A measured poke is preferred over a reckless lunge from behind.
-        if (facingQuality < 0.38f || ballDistance > 1.55f || nearestBody > 1.95f) return;
+        // Allow close rear approaches to enter the same contact referee check:
+        // a genuine ball-first touch stays legal, while a late rear slide is a foul.
+        if (ballDistance > 1.55f || nearestBody > 1.95f) return;
 
         float challengeQuality = facingQuality * 0.55f +
             Mathf.Clamp01((1.8f - ballDistance) / 1.4f) * 0.3f +
@@ -532,10 +915,39 @@ public class FootballerAgent : MonoBehaviour
         FootballerAgent carrierAgent = carrier.GetComponent<FootballerAgent>();
         Vector3 carrierBallSide = ballOffsetFromCarrier.sqrMagnitude > 0.01f
             ? ballOffsetFromCarrier.normalized : -direction;
-        if (challengeQuality >= 0.68f && ballDistance < 1.05f)
+        bool cleanWin = challengeQuality >= 0.68f && ballDistance < 1.05f;
+        bool poke = !cleanWin;
+
+        // AI tackles use the same authored contact event as a user slide tackle.
+        // The ball/carrier outcome is held until the slide reaches its contact frame.
+        FootballerAnimationEventRelay tackleRelay =
+            GetComponentInChildren<FootballerAnimationEventRelay>(true);
+        bool slideStarted = tackleRelay != null &&
+            TryBeginSlideTackle(
+                direction,
+                cleanWin ? 1.55f : 1.18f,
+                0.70f,
+                cleanWin ? 0.22f : 0.40f);
+
+        if (slideStarted && match.QueueSlideTackleContact(
+            this, carrier, direction, cleanWin, poke,
+            home ? 1f : -1f, 1.05f))
         {
-            // A clean shoulder challenge wins space and redirects the ball into
-            // the tackler's reachable path instead of launching it straight away.
+            nextAITouchTime = Time.time + 0.95f;
+            return;
+        }
+
+        if (slideStarted)
+            CancelSlideTackleMotionFromMatch();
+
+        // Compatibility path for older prefabs without a working Tackle relay.
+        if (match.TryAwardFoul(this, carrier, direction, cleanWin,
+            transform.position + transform.forward * 0.65f, false))
+            return;
+
+        if (cleanWin)
+        {
+            match.RecordBallTouch(this);
             Vector3 contestDirection = (release * 0.72f + carrierBallSide * 0.28f).normalized;
             match.ball.velocity = Vector3.zero;
             match.ball.angularVelocity = Vector3.zero;
@@ -546,15 +958,19 @@ public class FootballerAgent : MonoBehaviour
         }
         else
         {
-            // Glancing contact nudges the ball across the carrier's body; both
-            // players retain momentum so the duel can continue naturally.
+            match.RecordBallTouch(this);
             Vector3 pokeDirection = (carrierBallSide * 0.72f + release * 0.28f).normalized;
             match.ball.AddForce(pokeDirection * 2.0f + Vector3.up * 0.10f,
                 ForceMode.VelocityChange);
             ApplyDuelContact(direction, 0.28f);
             if (carrierAgent != null) carrierAgent.ApplyDuelContact(-direction, 0.24f);
         }
-        if (animationDriver != null) animationDriver.PlayAction("Tackle");
+
+        // A legacy prefab without the relay still shows the tackle pose while
+        // using the immediate compatibility result.
+        if (!slideStarted && animationDriver != null)
+            animationDriver.TryPlayAction("Tackle");
+
         nextAITouchTime = Time.time + 0.95f;
     }
     bool IsOpponentInPossession(Vector3 ballPos)
@@ -565,6 +981,8 @@ public class FootballerAgent : MonoBehaviour
         foreach (Transform opponent in opponents)
         {
             if (opponent == null) continue;
+            FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
+            if (opponentAgent != null && opponentAgent.IsSentOff) continue;
             Vector3 offset = opponent.position - ballPos;
             offset.y = 0f;
             nearestOpponent = Mathf.Min(nearestOpponent, offset.magnitude);
@@ -588,6 +1006,8 @@ public class FootballerAgent : MonoBehaviour
             foreach (Transform opponent in opponents)
             {
                 if (opponent == null) continue;
+                FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
+                if (opponentAgent != null && opponentAgent.IsSentOff) continue;
                 Vector3 offset = opponent.position - ballPos;
                 offset.y = 0f;
                 float distance = offset.magnitude;
@@ -621,7 +1041,7 @@ public class FootballerAgent : MonoBehaviour
             {
                 if (opponent == null) continue;
                 FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
-                if (opponentAgent != null && opponentAgent.number == 1) continue;
+                if (opponentAgent != null && (opponentAgent.IsSentOff || opponentAgent.number == 1)) continue;
 
                 // Prioritize opponents who are advanced and near our defensive lane.
                 float opponentProgress = (opponent.position.x * -attack);
@@ -770,6 +1190,8 @@ public class FootballerAgent : MonoBehaviour
                 foreach (Transform defender in opponents)
                 {
                     if (defender == null) continue;
+                    FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
+                    if (defenderAgent != null && defenderAgent.IsSentOff) continue;
                     Vector3 offset = defender.position - candidate;
                     offset.y = 0f;
                     nearestDefender = Mathf.Min(nearestDefender, offset.magnitude);
@@ -794,6 +1216,8 @@ public class FootballerAgent : MonoBehaviour
         foreach (Transform player in team)
         {
             if (player == null) continue;
+            FootballerAgent agent = player.GetComponent<FootballerAgent>();
+            if (agent != null && agent.IsSentOff) continue;
             float distance = Vector3.Distance(player.position, ballPos);
             if (distance < nearest) nearest = distance;
         }
@@ -831,7 +1255,7 @@ public class FootballerAgent : MonoBehaviour
         {
             if (teammate == null) continue;
             FootballerAgent agent = teammate.GetComponent<FootballerAgent>();
-            if (agent == null || agent.number == 1) continue;
+            if (agent == null || agent.IsSentOff || agent.number == 1) continue;
 
             Vector3 offset = landingPoint - teammate.position;
             offset.y = 0f;
@@ -855,6 +1279,8 @@ public class FootballerAgent : MonoBehaviour
 
     void TryAIPlayBall()
     {
+        if (sentOff || match.IsOffsideCandidate(this))
+            return;
         // Home is the user's team. Unselected teammates may position and support,
         // but must not autonomously pass or shoot; the user switches to the carrier
         // and chooses the action. Away-team players retain full match AI behavior.
@@ -875,10 +1301,8 @@ public class FootballerAgent : MonoBehaviour
             float aerialAttack = home ? 1f : -1f;
             Vector3 headerDirection = new Vector3(aerialAttack, 0.18f,
                 Mathf.Clamp((match.ball.position.z - transform.position.z) * 0.12f, -0.32f, 0.32f)).normalized;
-            match.ball.velocity = Vector3.zero;
-            match.ball.angularVelocity = Vector3.zero;
-            match.ball.AddForce(headerDirection * 8.2f + Vector3.up * 1.1f, ForceMode.VelocityChange);
-            if (animationDriver != null) animationDriver.PlayAction("Header");
+            Vector3 headerImpulse = headerDirection * 8.2f + Vector3.up * 1.1f;
+            match.PlayHeaderContactAction(this, headerImpulse, 0.95f);
             nextAITouchTime = Time.time + 1.05f;
             return;
         }
@@ -939,6 +1363,8 @@ public class FootballerAgent : MonoBehaviour
         foreach (Transform opponent in opponents)
         {
             if (opponent == null) continue;
+            FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
+            if (opponentAgent != null && opponentAgent.IsSentOff) continue;
             Vector3 offset = opponent.position - position;
             offset.y = 0f;
             nearest = Mathf.Min(nearest, offset.magnitude);
@@ -960,6 +1386,8 @@ public class FootballerAgent : MonoBehaviour
         foreach (Transform defender in opponents)
         {
             if (defender == null) continue;
+            FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
+            if (defenderAgent != null && defenderAgent.IsSentOff) continue;
             Vector3 offset = defender.position - origin;
             offset.y = 0f;
             float alongShot = Vector3.Dot(offset, direction);
@@ -982,6 +1410,8 @@ public class FootballerAgent : MonoBehaviour
         foreach (Transform defender in opponents)
         {
             if (defender == null) continue;
+            FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
+            if (defenderAgent != null && defenderAgent.IsSentOff) continue;
             Vector3 offset = defender.position - transform.position;
             offset.y = 0f;
             float distance = offset.magnitude;
@@ -1007,6 +1437,8 @@ public class FootballerAgent : MonoBehaviour
             foreach (Transform defender in opponents)
             {
                 if (defender == null) continue;
+                FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
+                if (defenderAgent != null && defenderAgent.IsSentOff) continue;
                 Vector3 relative = defender.position - transform.position;
                 relative.y = 0f;
                 float along = Vector3.Dot(relative, lane);
@@ -1033,13 +1465,10 @@ public class FootballerAgent : MonoBehaviour
         Vector3 targetVelocity = bestDirection * touchSpeed + correction * 1.8f;
         targetVelocity = Vector3.ClampMagnitude(targetVelocity, 5.2f);
 
-        Vector3 current = match.ball.velocity;
-        Vector3 horizontal = new Vector3(current.x, 0f, current.z);
-        Vector3 blended = Vector3.Lerp(horizontal, targetVelocity, 0.72f);
-        match.ball.velocity = new Vector3(blended.x, current.y, blended.z);
-
         Face(bestDirection);
-        if (animationDriver != null) animationDriver.PlayAction("Dribble");
+        if (!match.PlayDribbleContactAction(this, targetVelocity, 0.72f, 0.95f, false))
+            return false;
+
         nextAITouchTime = Time.time + 0.72f;
         return true;
     }
@@ -1086,7 +1515,6 @@ public class FootballerAgent : MonoBehaviour
 
         // Preserve the same dive trajectory while resolving overlaps with nearby players.
         Vector3 positionBeforeContact = transform.position;
-        ResolvePlayerBodyContacts();
         ClampPitch();
         Vector3 contactCorrection = transform.position - positionBeforeContact;
         goalkeeperDiveStartPosition += contactCorrection;
@@ -1113,8 +1541,7 @@ public class FootballerAgent : MonoBehaviour
         float ownX = home ? -49.2f : 49.2f;
 
         // Secure a slow rebound or loose ball near the keeper before an attacker
-        // can take a second touch. Avoid claiming while an opponent is already
-        // right beside the ball.
+        // can take a second touch. The ball is attached only at the Catch event.
         Vector3 looseBallOffset = ballPosition - transform.position;
         looseBallOffset.y = 0f;
         bool inKeeperZone = home ? ballPosition.x < -38f : ballPosition.x > 38f;
@@ -1128,6 +1555,8 @@ public class FootballerAgent : MonoBehaviour
                 foreach (Transform opponent in opponents)
                 {
                     if (opponent == null) continue;
+                    FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
+                    if (opponentAgent != null && opponentAgent.IsSentOff) continue;
                     Vector3 offset = opponent.position - ballPosition;
                     offset.y = 0f;
                     nearestAttacker = Mathf.Min(nearestAttacker, offset.magnitude);
@@ -1136,24 +1565,11 @@ public class FootballerAgent : MonoBehaviour
 
             if (nearestAttacker > 1.15f)
             {
-                bool catchStarted = animationDriver != null &&
-                    animationDriver.TryPlayAction("Catch") &&
-                    match.TryBeginGoalkeeperBallHold(this, 0.82f);
-
-                if (catchStarted)
-                {
-                    nextAITouchTime = Time.time + 1.55f;
-                    return;
-                }
-
-                // Preserve a playable clearance if the catch trigger or the
-                // physical hold could not start on this imported player.
-                match.ball.velocity = Vector3.zero;
-                match.ball.angularVelocity = Vector3.zero;
                 Vector3 safeRelease = new Vector3(home ? 1f : -1f, 0.22f,
                     Mathf.Abs(ballPosition.z) < 2f ? 0.72f : -Mathf.Sign(ballPosition.z) * 0.65f).normalized;
-                match.ball.AddForce(safeRelease * 7.2f, ForceMode.VelocityChange);
-                nextAITouchTime = Time.time + 1.15f;
+                match.TryPlayGoalkeeperContactAction(
+                    this, "Catch", safeRelease * 7.2f, 0.82f, 0.80f, 1f);
+                nextAITouchTime = Time.time + 1.55f;
                 return;
             }
         }
@@ -1188,10 +1604,13 @@ public class FootballerAgent : MonoBehaviour
         bool catchableAerial = ballPosition.y > 0.75f && ballPosition.y < 2.25f &&
             ballVelocity.magnitude < 13.5f && keeperToBall.magnitude < 1.85f &&
             lateralReach < 1.15f;
-        if (catchableAerial && animationDriver != null &&
-            animationDriver.TryPlayAction("Catch") &&
-            match.TryBeginGoalkeeperBallHold(this, 0.82f))
+        if (catchableAerial)
         {
+            Vector3 catchClearance = new Vector3(home ? 1f : -1f, 0.24f,
+                Mathf.Abs(ballPosition.z) < 2f ? (home ? 0.68f : -0.68f) :
+                -Mathf.Sign(ballPosition.z) * 0.55f).normalized * 7.8f;
+            match.TryPlayGoalkeeperContactAction(
+                this, "Catch", catchClearance, 0.82f, 0.80f, 1f);
             nextAITouchTime = Time.time + 1.55f;
             return;
         }
@@ -1216,12 +1635,8 @@ public class FootballerAgent : MonoBehaviour
             ? (centralSave ? "SaveLowCenter" : (towardViewRight < 0f ? "SaveLowLeft" : "SaveLowRight"))
             : (centralSave ? "SaveCenter" : (towardViewRight < 0f ? "SaveLeft" : "SaveRight"));
 
-        match.ball.velocity = Vector3.zero;
-        match.ball.angularVelocity = Vector3.zero;
-        match.ball.AddForce(clearance * 9.5f, ForceMode.VelocityChange);
-
-        bool saveAnimationStarted = animationDriver != null &&
-            animationDriver.TryPlayAction(saveAction);
+        bool saveAnimationStarted = match.TryPlayGoalkeeperContactAction(
+            this, saveAction, clearance * 9.5f, 0f, 0.75f, timeToGoal);
         if (saveAnimationStarted)
             BeginGoalkeeperDive(predictedCrossingZ, timeToGoal, lowSave);
         nextAITouchTime = Time.time + 1.0f;
@@ -1236,7 +1651,7 @@ public class FootballerAgent : MonoBehaviour
         {
             if (mate == null || mate == transform) continue;
             FootballerAgent mateAgent = mate.GetComponent<FootballerAgent>();
-            if (mateAgent == null || mateAgent.number == 1) continue;
+            if (mateAgent == null || mateAgent.IsSentOff || mateAgent.number == 1) continue;
             float progress = (mate.position.x - transform.position.x) * attack;
             if (progress < 1.5f) continue;
             float distance = Vector3.Distance(transform.position, mate.position);
@@ -1247,6 +1662,8 @@ public class FootballerAgent : MonoBehaviour
                 foreach (Transform opponent in opponents)
                 {
                     if (opponent == null) continue;
+                    FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
+                    if (opponentAgent != null && opponentAgent.IsSentOff) continue;
                     float defenderDistance = Vector3.Distance(opponent.position, mate.position);
                     if (defenderDistance < 4.5f) pressure += (4.5f - defenderDistance) * 1.6f;
                 }
@@ -1256,149 +1673,6 @@ public class FootballerAgent : MonoBehaviour
         }
         return best;
     }
-    void ResolvePlayerBodyContacts()
-    {
-        if (match == null) return;
-
-        // Players are moved directly by Transform in this prototype, so resolve
-        // body overlap explicitly instead of relying on physics colliders.
-        ResolveContactsInTeam(match.home);
-        ResolveContactsInTeam(match.away);
-    }
-
-    void ResolveContactsInTeam(Transform[] players)
-    {
-        if (players == null) return;
-
-        const float bodySpacing = 0.94f;
-        const float maxCorrectionPerFrame = 0.22f;
-
-        foreach (Transform other in players)
-        {
-            if (other == null || other == transform) continue;
-
-            Vector3 offset = transform.position - other.position;
-            offset.y = 0f;
-            float distance = offset.magnitude;
-            if (distance >= bodySpacing) continue;
-
-            Vector3 awayDirection;
-            if (distance > 0.001f)
-            {
-                awayDirection = offset / distance;
-            }
-            else
-            {
-                // Stable fallback prevents NaN and frame-to-frame random jitter
-                // when two players occupy exactly the same position.
-                float side = ((number + (home ? 0 : 11)) % 2 == 0) ? 1f : -1f;
-                awayDirection = new Vector3(side, 0f, 0.25f * side).normalized;
-            }
-
-            float overlap = bodySpacing - distance;
-            float correction = Mathf.Min(overlap * 0.55f, maxCorrectionPerFrame);
-            transform.position += awayDirection * correction;
-
-            // Remove most of the velocity pushing directly into the opponent,
-            // while preserving tangential motion so players can brush past.
-            float inwardSpeed = Vector3.Dot(planarMoveVelocity, awayDirection);
-            if (inwardSpeed < 0f)
-                planarMoveVelocity -= awayDirection * inwardSpeed * 0.68f;
-        }
-    }
-
-    public bool TryBeginSlideTackle(
-        Vector3 direction,
-        float distance,
-        float duration,
-        float recoveryDuration)
-    {
-        if (match == null || match.IsRestarting || slideTackleActive ||
-            IsBalanceRecovering() || animationDriver == null)
-            return false;
-
-        direction.y = 0f;
-        if (direction.sqrMagnitude < 0.001f || distance <= 0f || duration <= 0f)
-            return false;
-
-        direction.Normalize();
-        if (!animationDriver.TryPlayAction("Tackle"))
-            return false;
-
-        slideTackleDirection = direction;
-        slideTackleStartPosition = transform.position;
-        slideTackleStartTime = Time.time;
-        slideTackleDuration = Mathf.Clamp(duration, 0.35f, 1.1f);
-        slideTackleDistance = Mathf.Clamp(distance, 0.5f, 2.1f);
-        slideTackleRecoveryDuration = Mathf.Clamp(recoveryDuration, 0.1f, 0.8f);
-        slideTackleRecoveryUntil = 0f;
-        planarMoveVelocity = Vector3.zero;
-        transform.rotation = Quaternion.LookRotation(slideTackleDirection, Vector3.up);
-        slideTackleActive = true;
-        animationDriver.SetLocomotion(0f, false);
-        return true;
-    }
-
-    void UpdateSlideTackle()
-    {
-        float normalizedTime = Mathf.Clamp01(
-            (Time.time - slideTackleStartTime) / Mathf.Max(slideTackleDuration, 0.01f));
-        float easedTravel = normalizedTime * normalizedTime *
-            (3f - 2f * normalizedTime);
-
-        Vector3 nextPosition = slideTackleStartPosition +
-            slideTackleDirection * (slideTackleDistance * easedTravel);
-        nextPosition.y = slideTackleStartPosition.y;
-        transform.position = nextPosition;
-
-        planarMoveVelocity = slideTackleDirection *
-            (slideTackleDistance / slideTackleDuration) *
-            (6f * normalizedTime * (1f - normalizedTime));
-
-        ResolvePlayerBodyContacts();
-        ClampPitch();
-        if (animationDriver != null)
-            animationDriver.SetLocomotion(0f, false);
-
-        if (normalizedTime >= 1f)
-        {
-            slideTackleActive = false;
-            planarMoveVelocity = Vector3.zero;
-            slideTackleRecoveryUntil = Time.time + slideTackleRecoveryDuration;
-        }
-    }
-
-    public void ApplyDuelContact(Vector3 pushDirection, float strength)
-    {
-        pushDirection.y = 0f;
-        if (pushDirection.sqrMagnitude < 0.001f || strength <= 0f) return;
-        pushDirection.Normalize();
-
-        // A short body impulse creates a shoulder-to-shoulder response without
-        // introducing rigidbody dependencies into the transform-driven players.
-        float impulse = Mathf.Clamp(strength, 0f, 1f);
-        if (!IsBalanceRecovering() && impulse >= 0.78f)
-        {
-            bool fallStarted = animationDriver != null && animationDriver.TryPlayAction("Fall");
-            balanceRecoveryUntil = Time.time + (fallStarted ? 0.74f : 0.42f);
-            recoveryAnimationPending = fallStarted;
-            getUpUntil = 0f;
-        }
-        else if (!IsBalanceRecovering() && impulse >= 0.42f)
-        {
-            bool stumbleStarted = animationDriver != null && animationDriver.TryPlayAction("Stumble");
-            balanceRecoveryUntil = Time.time + (stumbleStarted ? 0.42f : 0.24f);
-            recoveryAnimationPending = stumbleStarted;
-            getUpUntil = 0f;
-        }
-        transform.position += pushDirection * (0.10f + impulse * 0.16f);
-        float opposingVelocity = Vector3.Dot(planarMoveVelocity, pushDirection);
-        if (opposingVelocity < 0f)
-            planarMoveVelocity -= pushDirection * opposingVelocity * 0.82f;
-        planarMoveVelocity += pushDirection * (0.35f + impulse * 0.75f);
-        planarMoveVelocity = Vector3.ClampMagnitude(planarMoveVelocity, speed * 1.45f);
-    }
-
     Vector3 GetCollisionAvoidance()
     {
         if (match == null) return Vector3.zero;

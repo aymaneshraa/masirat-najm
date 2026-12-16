@@ -7,6 +7,11 @@ public class MatchRuntime : MonoBehaviour
     public Rigidbody ball; public Transform[] home, away; public Text scoreText, careerText;
     public int homeScore, awayScore; public float matchLengthMinutes = 90f;
     FootballerAgent pendingBallContactOwner;
+    bool pendingGoalkeeperContact;
+    bool pendingGoalkeeperContactIsCatch;
+    Vector3 pendingGoalkeeperContactImpulse;
+    float pendingGoalkeeperHoldDuration;
+    float pendingGoalkeeperContactExpiresAt;
     FootballerAgent pendingSlideTackleOwner;
     Transform pendingSlideTackleTarget;
     Vector3 pendingSlideTackleDirection;
@@ -20,27 +25,163 @@ public class MatchRuntime : MonoBehaviour
     bool ballWasKinematicBeforeGoalkeeperHold;
     bool ballDetectCollisionsBeforeGoalkeeperHold;
     bool ballUseGravityBeforeGoalkeeperHold;
-    float elapsed, restartDelay, nextTackleTime, nextDribbleTime; int controlledIndex = 9; Vector2 mobileMove; bool sprintHeld, shieldHeld, matchEnded; float sprintStamina = 100f;
+    float elapsed, restartDelay, nextTackleTime, nextDribbleTime;
+    float lastSprintUseTime;
+    int controlledIndex = -1;
+    Vector2 mobileMove;
+    bool sprintHeld, shieldHeld, matchEnded;
+    bool kickoffTeamHome = true;
+    bool kickoffPending;
+    FootballerAgent kickoffTaker;
+    enum SetPieceKind { None, ThrowIn, Corner, GoalKick, FreeKick }
+    SetPieceKind setPieceKind;
+    bool setPieceActive;
+    bool setPieceTeamHome;
+    bool setPieceIsIndirectFreeKick;
+    bool lastTouchHome = true;
+
+    readonly Dictionary<FootballerAgent, int> yellowCards =
+        new Dictionary<FootballerAgent, int>();
+    readonly HashSet<FootballerAgent> sentOffPlayers =
+        new HashSet<FootballerAgent>();
+    readonly List<FootballerAgent> offsideCandidates =
+        new List<FootballerAgent>();
+    bool offsideCheckActive;
+    bool offsideTeamHome;
+
+    bool advantageActive;
+    bool advantageTeamHome;
+    bool advantageTeamTouched;
+    bool advantageOpponentTouched;
+    float advantageExpiresAt;
+    Vector3 advantageFoulPosition;
+
+    string refereeStatusText;
+    float refereeStatusUntil;
+    float setPieceReadyAt;
+    FootballerAgent setPieceTaker;
+    Vector3 previousBallPosition;
+    bool hasPreviousBallPosition;
+    int setPieceSideSign;
+    int setPieceGoalSign;
+    BroadcastCamera broadcastCamera;
+    float sprintStamina = 100f;
+    const float SprintDrainPerSecond = 24f;
+    const float SprintRecoveryPerSecond = 13f;
+    const float SprintRecoveryDelay = 0.65f;
     public float SprintStaminaNormalized => sprintStamina / 100f;
     public bool IsSprintHeld => !shieldHeld && sprintStamina > 0.5f && (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
     public bool IsShieldHeld => shieldHeld;
     public bool IsRestarting => restartDelay > 0f || matchEnded;
+    public bool IsKickoffPending => kickoffPending;
+    public bool IsSetPiecePending => setPieceActive;
+    public bool IsOffsideCandidate(FootballerAgent player) =>
+        offsideCheckActive && player != null && player.home == offsideTeamHome &&
+        offsideCandidates.Contains(player);
+    public string RefereeStatusText =>
+        Time.time <= refereeStatusUntil ? refereeStatusText : "";
+    public float SetPieceTimeRemaining => Mathf.Max(0f, setPieceReadyAt - Time.time);
+    public string SetPieceStatusText
+    {
+        get
+        {
+            string restart = setPieceKind == SetPieceKind.FreeKick
+                ? (setPieceIsIndirectFreeKick ? "INDIRECT FREE KICK" : "FREE KICK") :
+                setPieceKind == SetPieceKind.ThrowIn ? "THROW-IN" :
+                setPieceKind == SetPieceKind.Corner ? "CORNER KICK" :
+                setPieceKind == SetPieceKind.GoalKick ? "GOAL KICK" : "";
+            string instruction = setPieceKind == SetPieceKind.FreeKick && setPieceTeamHome
+                ? (setPieceIsIndirectFreeKick ? "  PASS ONLY" : "  SHOOT / PASS") : "";
+            return string.IsNullOrEmpty(restart) ? "" :
+                restart + "  " + (setPieceTeamHome ? "HOME" : "AWAY") + instruction +
+                (SetPieceTimeRemaining > 0f ? "  " + Mathf.CeilToInt(SetPieceTimeRemaining).ToString() : "  READY");
+        }
+    }
+    public bool IsSetPieceTaker(FootballerAgent player) =>
+        setPieceActive && player != null && setPieceTaker == player;
+    public void SetBroadcastCamera(BroadcastCamera camera) { broadcastCamera = camera; }
+    public void RecordBallTouch(FootballerAgent player, bool deliberatePlay = true)
+    {
+        if (player == null) return;
+        lastTouchHome = player.home;
+
+        if (offsideCheckActive && deliberatePlay && player.home != offsideTeamHome)
+            ClearOffsideState();
+
+        if (advantageActive && deliberatePlay)
+        {
+            if (player.home == advantageTeamHome)
+                advantageTeamTouched = true;
+            else
+                advantageOpponentTouched = true;
+        }
+    }
+
+    public void RecordPossessionTouch(FootballerAgent player)
+    {
+        RecordBallTouch(player);
+        MarkOffsideCandidates(player);
+    }
+
+    void ShowRefereeStatus(string message, float duration = 2.6f)
+    {
+        refereeStatusText = message;
+        refereeStatusUntil = Time.time + Mathf.Max(0.25f, duration);
+    }
+
+    public int GetYellowCardCount(FootballerAgent player)
+    {
+        if (player == null) return 0;
+        return yellowCards.TryGetValue(player, out int count) ? count : 0;
+    }
+    public bool IsKickoffPlayer(FootballerAgent player)
+    {
+        return kickoffPending && player != null &&
+            player.home == kickoffTeamHome && player == kickoffTaker &&
+            !player.IsSentOff;
+    }
     public bool IsBallContactPending => pendingBallContactOwner != null ||
         pendingSlideTackleOwner != null || goalkeeperBallHoldActive;
     const float MaximumFootContactDistance = 1.35f;
+    const float MaximumAnimatedBallActionDistance = 1.85f;
+    LineRenderer controlledPlayerRing;
+    TextMesh controlledPlayerLabel;
     public void SetShield(bool value) { shieldHeld = value; if (value) sprintHeld = false; }
     public bool IsControlled(FootballerAgent p) => p != null && home != null && controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
     Transform Controlled => home != null && controlledIndex >= 0 && controlledIndex < home.Length ? home[controlledIndex] : null;
     public void Initialize(GameObject ballObject, List<Transform> h, List<Transform> a)
     {
         ball=ballObject.GetComponent<Rigidbody>(); home=h.ToArray(); away=a.ToArray();
+        previousBallPosition = ball != null ? ball.position : Vector3.zero;
+        hasPreviousBallPosition = ball != null;
         foreach(Transform p in home)p.GetComponent<FootballerAgent>().match=this;
         foreach(Transform p in away)p.GetComponent<FootballerAgent>().match=this;
+        PositionKickoffPlayers();
+        SelectNearestHomeOutfieldPlayer();
+        CreateControlledPlayerIndicator();
         CareerProgression.Load();
+        lastSprintUseTime = Time.time;
     }
     void Update()
     {
         if(matchEnded)return;
+
+        if (advantageActive)
+            UpdateAdvantage();
+
+        if (pendingGoalkeeperContact)
+        {
+            if (IsRestarting || pendingBallContactOwner == null ||
+                !pendingBallContactOwner.isActiveAndEnabled)
+            {
+                CancelPendingGoalkeeperContact(pendingBallContactOwner);
+            }
+            else if (Time.time >= pendingGoalkeeperContactExpiresAt)
+            {
+                Debug.LogWarning("[Be A Legend] Goalkeeper contact AnimationEvent timed out; applying a range-checked safety resolution.", pendingBallContactOwner);
+                ResolveAnimationGoalkeeperContact(pendingBallContactOwner, true);
+            }
+        }
 
         if (pendingSlideTackleOwner != null)
         {
@@ -56,18 +197,48 @@ public class MatchRuntime : MonoBehaviour
             }
         }
 
-        bool sprintRequested = (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) && ReadMoveInput().sqrMagnitude > .04f;
-        sprintStamina = Mathf.Clamp(sprintStamina + (sprintRequested ? -24f : 13f) * Time.deltaTime, 0f, 100f);
+        bool sprintButtonHeld =
+            sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        bool sprintWithMovement = !kickoffPending && !shieldHeld && sprintButtonHeld &&
+            ReadMoveInput().sqrMagnitude > .04f;
+
+        if (sprintWithMovement)
+        {
+            // Keep the recovery timer alive while sprint is requested, even if
+            // stamina is empty; otherwise holding sprint can cause refill/drain flicker.
+            lastSprintUseTime = Time.time;
+            if (sprintStamina > 0.5f)
+                sprintStamina = Mathf.Max(0f,
+                    sprintStamina - SprintDrainPerSecond * Time.deltaTime);
+        }
+        else if (Time.time - lastSprintUseTime >= SprintRecoveryDelay)
+        {
+            sprintStamina = Mathf.Min(100f,
+                sprintStamina + SprintRecoveryPerSecond * Time.deltaTime);
+        }
         if(restartDelay>0f){restartDelay-=Time.deltaTime;if(restartDelay<=0f)ResetForKickoff();}
+        if (setPieceActive)
+            UpdateSetPiece();
+        else if (!kickoffPending && restartDelay <= 0f && !IsBallContactPending)
+            DetectBallOutOfPlay();
         elapsed+=Time.deltaTime;
         if(scoreText){float minutes=elapsed*matchLengthMinutes/5400f;scoreText.text=$"HOME  {homeScore}  -  {awayScore}  AWAY     {Mathf.FloorToInt(minutes):00}:{Mathf.FloorToInt((minutes%1f)*60f):00}";}
         if(careerText){CareerSaveData career=CareerProgression.Data;careerText.text=$"CAREER  LV {career.level}   XP {career.experience}   G {career.goals}   SH {career.shots}   P {career.passes}   T {career.successfulTackles}   D {career.dribbles}";}
         if(Input.GetKeyDown(KeyCode.Space))Shoot(); if(Input.GetKeyDown(KeyCode.X))Pass(); if(Input.GetKeyDown(KeyCode.Tab))SwitchPlayer(); if(Input.GetKeyDown(KeyCode.C))Tackle(); if(Input.GetKeyDown(KeyCode.V))Dribble();
         if(elapsed>=5400f)FinishMatch();
+        if (ball != null)
+        {
+            previousBallPosition = ball.position;
+            hasPreviousBallPosition = true;
+        }
     }
 
     void LateUpdate()
     {
+        if (!setPieceActive)
+            ResolvePlayerBodyContacts();
+        UpdateControlledPlayerIndicator();
+
         if (!goalkeeperBallHoldActive || ball == null)
             return;
 
@@ -83,9 +254,294 @@ public class MatchRuntime : MonoBehaviour
             ReleaseGoalkeeperBallHold();
     }
 
+    void ResolvePlayerBodyContacts()
+    {
+        if (home == null || away == null) return;
+
+        int total = home.Length + away.Length;
+        const float desiredSpacing = 0.88f;
+        const float maximumCorrectionPerPlayer = 0.045f;
+
+        // Resolve each pair exactly once after all players have moved this frame.
+        // Symmetric, capped corrections avoid the old per-agent push/pull jitter.
+        for (int i = 0; i < total; i++)
+        {
+            Transform a = i < home.Length ? home[i] : away[i - home.Length];
+            if (a == null) continue;
+            FootballerAgent agentA = a.GetComponent<FootballerAgent>();
+            if (agentA != null && agentA.IsSentOff) continue;
+
+            for (int j = i + 1; j < total; j++)
+            {
+                Transform b = j < home.Length ? home[j] : away[j - home.Length];
+                if (b == null) continue;
+                FootballerAgent agentB = b.GetComponent<FootballerAgent>();
+                if (agentB != null && agentB.IsSentOff) continue;
+
+                Vector3 offset = a.position - b.position;
+                offset.y = 0f;
+                float distance = offset.magnitude;
+                if (distance >= desiredSpacing) continue;
+
+                Vector3 direction;
+                if (distance > 0.001f)
+                {
+                    direction = offset / distance;
+                }
+                else
+                {
+                    int stableSide = ((i * 31 + j * 17) % 2 == 0) ? 1 : -1;
+                    direction = new Vector3(stableSide, 0f, 0.25f * stableSide).normalized;
+                }
+
+                float overlap = desiredSpacing - distance;
+                float correction = Mathf.Min(overlap * 0.28f, maximumCorrectionPerPlayer);
+                Vector3 displacement = direction * correction;
+
+                Vector3 nextA = a.position + displacement;
+                Vector3 nextB = b.position - displacement;
+                nextA.x = Mathf.Clamp(nextA.x, -51f, 51f);
+                nextA.z = Mathf.Clamp(nextA.z, -33f, 33f);
+                nextB.x = Mathf.Clamp(nextB.x, -51f, 51f);
+                nextB.z = Mathf.Clamp(nextB.z, -33f, 33f);
+                a.position = nextA;
+                b.position = nextB;
+            }
+        }
+    }
+
+    void CreateControlledPlayerIndicator()
+    {
+        if (controlledPlayerRing != null) return;
+
+        GameObject marker = new GameObject("Controlled Player Indicator");
+        controlledPlayerRing = marker.AddComponent<LineRenderer>();
+        controlledPlayerRing.useWorldSpace = true;
+        controlledPlayerRing.loop = true;
+        controlledPlayerRing.positionCount = 48;
+        controlledPlayerRing.widthMultiplier = 0.13f;
+        controlledPlayerRing.numCapVertices = 2;
+        controlledPlayerRing.numCornerVertices = 2;
+        controlledPlayerRing.startColor = new Color(1f, 0.88f, 0.05f, 1f);
+        controlledPlayerRing.endColor = controlledPlayerRing.startColor;
+        controlledPlayerRing.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        controlledPlayerRing.receiveShadows = false;
+
+        Shader markerShader = Shader.Find("Universal Render Pipeline/Unlit") ??
+            Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Color") ??
+            Shader.Find("Standard");
+        if (markerShader != null)
+        {
+            Material markerMaterial = new Material(markerShader);
+            markerMaterial.color = new Color(1f, 0.88f, 0.05f, 1f);
+            controlledPlayerRing.material = markerMaterial;
+        }
+        controlledPlayerRing.enabled = false;
+
+        GameObject labelObject = new GameObject("Controlled Player Number");
+        controlledPlayerLabel = labelObject.AddComponent<TextMesh>();
+        controlledPlayerLabel.anchor = TextAnchor.LowerCenter;
+        controlledPlayerLabel.alignment = TextAlignment.Center;
+        controlledPlayerLabel.fontSize = 64;
+        controlledPlayerLabel.characterSize = 0.22f;
+        controlledPlayerLabel.fontStyle = FontStyle.Bold;
+        controlledPlayerLabel.color = new Color(1f, 0.9f, 0.08f, 1f);
+        Font builtInFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        if (builtInFont != null)
+            controlledPlayerLabel.font = builtInFont;
+
+        MeshRenderer labelRenderer = controlledPlayerLabel.GetComponent<MeshRenderer>();
+        if (labelRenderer != null)
+        {
+            labelRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            labelRenderer.receiveShadows = false;
+            labelRenderer.sortingOrder = 20;
+        }
+        controlledPlayerLabel.gameObject.SetActive(false);
+    }
+
+    void UpdateControlledPlayerIndicator()
+    {
+        if (controlledPlayerRing == null)
+            CreateControlledPlayerIndicator();
+
+        Transform player = Controlled;
+        if (player == null)
+        {
+            controlledPlayerRing.enabled = false;
+            if (controlledPlayerLabel != null)
+                controlledPlayerLabel.gameObject.SetActive(false);
+            return;
+        }
+
+        controlledPlayerRing.enabled = true;
+        if (controlledPlayerLabel != null)
+        {
+            FootballerAgent selectedAgent = player.GetComponent<FootballerAgent>();
+            controlledPlayerLabel.text = selectedAgent != null
+                ? selectedAgent.number.ToString()
+                : "?";
+            controlledPlayerLabel.transform.position = player.position + Vector3.up * 2.55f;
+            Camera activeCamera = Camera.main;
+            if (activeCamera != null)
+                controlledPlayerLabel.transform.rotation = Quaternion.LookRotation(
+                    -activeCamera.transform.forward, activeCamera.transform.up);
+            controlledPlayerLabel.gameObject.SetActive(true);
+        }
+
+        const float radius = 0.98f;
+        Vector3 center = player.position;
+        center.y = 0.045f;
+        for (int i = 0; i < controlledPlayerRing.positionCount; i++)
+        {
+            float angle = i * Mathf.PI * 2f / controlledPlayerRing.positionCount;
+            controlledPlayerRing.SetPosition(i, center +
+                new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius));
+        }
+    }
+
     public bool IsGoalkeeperBallHeldBy(FootballerAgent keeper)
     {
         return goalkeeperBallHoldActive && keeper != null && goalkeeperBallHolder == keeper;
+    }
+
+    public bool IsGoalkeeperContactPending(FootballerAgent keeper)
+    {
+        return pendingGoalkeeperContact && keeper != null &&
+            pendingBallContactOwner == keeper;
+    }
+
+    public bool TryPlayGoalkeeperContactAction(
+        FootballerAgent keeper,
+        string action,
+        Vector3 clearanceImpulse,
+        float holdDuration,
+        float timeout,
+        float timeToGoal)
+    {
+        if (keeper == null || keeper.number != 1 || ball == null || IsRestarting ||
+            IsBallContactPending || string.IsNullOrEmpty(action) || timeout <= 0f)
+            return false;
+
+        bool isCatch = action == "Catch";
+        if (!isCatch && !action.StartsWith("Save", System.StringComparison.Ordinal))
+            return false;
+
+        FootballerAnimationDriver animation = keeper.GetComponent<FootballerAnimationDriver>();
+        if (animation == null)
+            animation = keeper.GetComponentInChildren<FootballerAnimationDriver>(true);
+        FootballerAnimationEventRelay relay =
+            keeper.GetComponentInChildren<FootballerAnimationEventRelay>(true);
+
+        if (animation == null || relay == null)
+        {
+            Debug.LogWarning("[Be A Legend] Goalkeeper " + action +
+                " used the immediate compatibility path because its Animator or AnimationEvent relay is unavailable.", keeper);
+            ResolveGoalkeeperContactFallback(keeper, isCatch, clearanceImpulse, holdDuration);
+            return false;
+        }
+
+        if (!animation.TryPlayAction(action))
+        {
+            Debug.LogWarning("[Be A Legend] Goalkeeper " + action +
+                " used the immediate compatibility path because the action could not start.", keeper);
+            ResolveGoalkeeperContactFallback(keeper, isCatch, clearanceImpulse, holdDuration);
+            return false;
+        }
+
+        // Very late shots cannot wait for the authored event without risking a goal.
+        // Start the save pose, but resolve the emergency parry immediately.
+        if (!isCatch && timeToGoal <= 0.20f)
+        {
+            ResolveGoalkeeperContactFallback(keeper, false, clearanceImpulse, 0f);
+            return true;
+        }
+
+        pendingBallContactOwner = keeper;
+        pendingGoalkeeperContact = true;
+        pendingGoalkeeperContactIsCatch = isCatch;
+        pendingGoalkeeperContactImpulse = clearanceImpulse;
+        pendingGoalkeeperHoldDuration = Mathf.Clamp(holdDuration, 0.35f, 1.6f);
+        pendingGoalkeeperContactExpiresAt = Time.time + Mathf.Clamp(timeout, 0.25f, 1.25f);
+        return true;
+    }
+
+    public void ResolveAnimationGoalkeeperContact(
+        FootballerAgent keeper,
+        bool timeoutFallback)
+    {
+        if (!pendingGoalkeeperContact || keeper == null ||
+            pendingBallContactOwner != keeper)
+            return;
+
+        bool isCatch = pendingGoalkeeperContactIsCatch;
+        Vector3 clearanceImpulse = pendingGoalkeeperContactImpulse;
+        float holdDuration = pendingGoalkeeperHoldDuration;
+        ClearPendingGoalkeeperContactState();
+
+        if (IsRestarting || ball == null || !keeper.isActiveAndEnabled)
+            return;
+
+        if (isCatch)
+        {
+            if (TryBeginGoalkeeperBallHold(keeper, holdDuration))
+                return;
+
+            Debug.LogWarning("[Be A Legend] Keeper could not secure the ball at the Catch contact frame; using a safe clearance.", keeper);
+            ResolveGoalkeeperContactFallback(keeper, false, clearanceImpulse, 0f);
+            return;
+        }
+
+        Vector3 horizontalOffset = ball.position - keeper.transform.position;
+        horizontalOffset.y = 0f;
+        bool ballStillInField = keeper.home
+            ? ball.position.x > -51.45f
+            : ball.position.x < 51.45f;
+        if (!ballStillInField || horizontalOffset.magnitude > 5.8f ||
+            ball.position.y < -0.1f || ball.position.y > 5.6f)
+        {
+            Debug.LogWarning("[Be A Legend] Goalkeeper save contact was cancelled because the shot left the keeper's live reach window.", keeper);
+            return;
+        }
+
+        RecordBallTouch(keeper, false);
+        if (timeoutFallback)
+            Debug.LogWarning("[Be A Legend] Goalkeeper save used a range-checked safety parry because its AnimationEvent did not arrive.", keeper);
+
+        ApplyBallImpulse(clearanceImpulse, false, false);
+    }
+
+    void ResolveGoalkeeperContactFallback(
+        FootballerAgent keeper,
+        bool isCatch,
+        Vector3 clearanceImpulse,
+        float holdDuration)
+    {
+        if (keeper == null || ball == null || IsRestarting)
+            return;
+
+        if (isCatch && TryBeginGoalkeeperBallHold(keeper, holdDuration))
+            return;
+
+        RecordBallTouch(keeper, false);
+        ApplyBallImpulse(clearanceImpulse, false, false);
+    }
+
+    void ClearPendingGoalkeeperContactState()
+    {
+        pendingGoalkeeperContact = false;
+        pendingGoalkeeperContactIsCatch = false;
+        pendingGoalkeeperContactImpulse = Vector3.zero;
+        pendingGoalkeeperHoldDuration = 0f;
+        pendingGoalkeeperContactExpiresAt = 0f;
+        pendingBallContactOwner = null;
+    }
+
+    public void CancelPendingGoalkeeperContact(FootballerAgent keeper)
+    {
+        if (pendingGoalkeeperContact &&
+            (keeper == null || pendingBallContactOwner == keeper))
+            ClearPendingGoalkeeperContactState();
     }
 
     public bool TryBeginGoalkeeperBallHold(FootballerAgent keeper, float holdDuration)
@@ -109,6 +565,7 @@ public class MatchRuntime : MonoBehaviour
         ball.detectCollisions = false;
         ball.isKinematic = true;
 
+        RecordBallTouch(keeper);
         goalkeeperBallHolder = keeper;
         goalkeeperBallHoldActive = true;
         goalkeeperBallHoldUntil = Time.time + Mathf.Clamp(holdDuration, 0.35f, 1.6f);
@@ -160,6 +617,8 @@ public class MatchRuntime : MonoBehaviour
         goalkeeperBallHoldActive = false;
         goalkeeperBallHoldUntil = 0f;
         RestoreGoalkeeperHeldBall();
+        RecordBallTouch(keeper);
+        MarkOffsideCandidates(keeper);
         ball.AddForce(releaseDirection * 7.8f, ForceMode.VelocityChange);
     }
 
@@ -187,11 +646,216 @@ public class MatchRuntime : MonoBehaviour
 
     public Vector2 ReadMoveInput(){Vector2 keyboard=new Vector2(Input.GetAxisRaw("Horizontal"),Input.GetAxisRaw("Vertical"));return mobileMove.sqrMagnitude>.001f?mobileMove:Vector2.ClampMagnitude(keyboard,1f);}
     public void SetMobileMove(Vector2 v){mobileMove=Vector2.ClampMagnitude(v,1f);} public void SetSprint(bool v){sprintHeld=v;}
-    public void Shoot(){Kick(24f,4.2f,true);} public void Pass(){Kick(13f,1.4f,false);}
+    public void Shoot()
+    {
+        if (setPieceActive)
+        {
+            if (setPieceKind == SetPieceKind.FreeKick && setPieceTeamHome &&
+                !setPieceIsIndirectFreeKick && Controlled != null)
+                TryExecuteSetPiece(Controlled.GetComponent<FootballerAgent>(), true);
+            else if (setPieceKind == SetPieceKind.FreeKick && setPieceIsIndirectFreeKick)
+                ShowRefereeStatus("INDIRECT FREE KICK - PASS ONLY", 1.4f);
+            return;
+        }
+        if (kickoffPending) return;
+        Kick(24f, 4.2f, true);
+    }
+    public void Pass()
+    {
+        if (setPieceActive)
+        {
+            if (setPieceTeamHome && Controlled != null)
+                TryExecuteSetPiece(Controlled.GetComponent<FootballerAgent>(), false);
+            return;
+        }
+        if (kickoffPending)
+        {
+            if (kickoffTeamHome && Controlled != null)
+                TryKickoffPass(Controlled.GetComponent<FootballerAgent>());
+            return;
+        }
+        Kick(13f,1.4f,false);
+    }
+
+    public bool TryKickoffPass(FootballerAgent kicker)
+    {
+        if (!IsKickoffPlayer(kicker) || ball == null || IsRestarting ||
+            IsBallContactPending || Vector3.Distance(kicker.transform.position, ball.position) > 1.6f)
+            return false;
+
+        Transform[] team = kickoffTeamHome ? home : away;
+        Transform receiver = null;
+        if (team != null && team.Length > 8 && team[8] != null)
+        {
+            FootballerAgent preferredReceiver = team[8].GetComponent<FootballerAgent>();
+            if (preferredReceiver != null && !preferredReceiver.IsSentOff &&
+                preferredReceiver.number != 1 && preferredReceiver != kicker)
+                receiver = team[8];
+        }
+        if (receiver == null && team != null)
+        {
+            float nearest = float.MaxValue;
+            foreach (Transform candidate in team)
+            {
+                if (candidate == null || candidate == kicker.transform) continue;
+                FootballerAgent candidateAgent = candidate.GetComponent<FootballerAgent>();
+                if (candidateAgent == null || candidateAgent.IsSentOff || candidateAgent.number == 1)
+                    continue;
+                float distance = Vector3.Distance(candidate.position, kicker.transform.position);
+                if (distance < nearest)
+                {
+                    nearest = distance;
+                    receiver = candidate;
+                }
+            }
+        }
+        if (receiver == null)
+            return false;
+
+        Vector3 passDirection = receiver.position - kicker.transform.position;
+        passDirection.y = 0f;
+        if (passDirection.sqrMagnitude < 0.01f)
+            passDirection = new Vector3(kickoffTeamHome ? 1f : -1f, 0f, 0f);
+
+        Vector3 impulse = passDirection.normalized * 9.6f + Vector3.up * 0.75f;
+        PlayBallContactAction(
+            kicker, "Pass", impulse, false,
+            kickoffTeamHome && IsControlled(kicker), 0.95f);
+
+        bool actionAccepted = pendingBallContactOwner == kicker ||
+            (ball.velocity.sqrMagnitude > 0.01f && !IsBallContactPending);
+        if (!actionAccepted)
+            return false;
+
+        // Keep the kickoff lock while the Pass animation is waiting for its
+        // authored contact event. Immediate compatibility impulses complete it now.
+        if (pendingBallContactOwner != kicker)
+            kickoffPending = false;
+
+        FootballerAgent receiverAgent = receiver.GetComponent<FootballerAgent>();
+        Debug.Log("[Be A Legend] Kickoff pass started by " +
+            (kickoffTeamHome ? "Home" : "Away") + " #" + kicker.number +
+            " with a pass to #" + (receiverAgent != null ? receiverAgent.number.ToString() : "?") + ".", kicker);
+        return true;
+    }
+
+    void PositionKickoffPlayers()
+    {
+        kickoffPending = true;
+        kickoffTaker = null;
+
+        // Keep both teams in their own half and outside the centre circle.
+        PositionTeamForKickoff(home, true);
+        PositionTeamForKickoff(away, false);
+
+        Transform[] kickingTeam = kickoffTeamHome ? home : away;
+        if (kickingTeam == null)
+        {
+            kickoffPending = false;
+            return;
+        }
+
+        // Prefer the original #10, but never leave kickoff waiting for a player
+        // who has been sent off. Select the closest active outfielder instead.
+        FootballerAgent preferred = kickingTeam.Length > 9 && kickingTeam[9] != null
+            ? kickingTeam[9].GetComponent<FootballerAgent>() : null;
+        if (preferred != null && !preferred.IsSentOff && preferred.number != 1)
+            kickoffTaker = preferred;
+        else
+        {
+            float nearest = float.MaxValue;
+            foreach (Transform candidate in kickingTeam)
+            {
+                if (candidate == null) continue;
+                FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+                if (agent == null || agent.IsSentOff || agent.number == 1) continue;
+                float distance = Vector3.Distance(candidate.position, Vector3.zero);
+                if (distance < nearest)
+                {
+                    nearest = distance;
+                    kickoffTaker = agent;
+                }
+            }
+        }
+
+        if (kickoffTaker == null)
+        {
+            kickoffPending = false;
+            Debug.LogError("[Be A Legend] Kickoff cancelled because no active outfield player is available.");
+            return;
+        }
+
+        float direction = kickoffTeamHome ? 1f : -1f;
+        Transform kicker = kickoffTaker.transform;
+        kicker.position = new Vector3(kickoffTeamHome ? -0.82f : 0.82f, 0.9f, 0f);
+        kicker.rotation = Quaternion.LookRotation(new Vector3(direction, 0f, 0f), Vector3.up);
+
+        Transform receiver = null;
+        if (kickingTeam.Length > 8 && kickingTeam[8] != null)
+        {
+            FootballerAgent preferredReceiver = kickingTeam[8].GetComponent<FootballerAgent>();
+            if (preferredReceiver != null && !preferredReceiver.IsSentOff &&
+                preferredReceiver.number != 1 && preferredReceiver != kickoffTaker)
+                receiver = kickingTeam[8];
+        }
+        if (receiver == null)
+        {
+            float nearest = float.MaxValue;
+            foreach (Transform candidate in kickingTeam)
+            {
+                if (candidate == null || candidate == kicker) continue;
+                FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+                if (agent == null || agent.IsSentOff || agent.number == 1) continue;
+                float distance = Vector3.Distance(candidate.position, kicker.position);
+                if (distance < nearest)
+                {
+                    nearest = distance;
+                    receiver = candidate;
+                }
+            }
+        }
+
+        if (receiver != null)
+        {
+            receiver.position = new Vector3(kickoffTeamHome ? -10.4f : 10.4f, 0.9f, 0f);
+            receiver.rotation = Quaternion.LookRotation(new Vector3(direction, 0f, 0f), Vector3.up);
+        }
+
+        if (kickoffTeamHome && home != null)
+        {
+            for (int i = 0; i < home.Length; i++)
+                if (home[i] == kicker) { controlledIndex = i; break; }
+        }
+    }
+
+    void PositionTeamForKickoff(Transform[] team, bool isHome)
+    {
+        if (team == null) return;
+        for (int i = 0; i < team.Length; i++)
+        {
+            Transform player = team[i];
+            if (player == null) continue;
+            FootballerAgent agent = player.GetComponent<FootballerAgent>();
+            if (agent != null && (agent.IsSentOff || IsKickoffPlayer(agent))) continue;
+
+            Vector3 position = player.position;
+            float ownHalfSign = isHome ? -1f : 1f;
+            bool onWrongHalf = isHome ? position.x > -9.6f : position.x < 9.6f;
+            if (onWrongHalf)
+            {
+                float depth = Mathf.Lerp(10.0f, 14.5f,
+                    Mathf.Clamp01(Mathf.Abs(position.x) / 28f));
+                position.x = ownHalfSign * depth;
+            }
+            player.position = position;
+            player.rotation = Quaternion.LookRotation(
+                new Vector3(isHome ? 1f : -1f, 0f, 0f), Vector3.up);
+        }
+    }
 public void Dribble()
     {
         Transform player = Controlled;
-        if (player == null || ball == null || restartDelay > 0f ||
+        if (player == null || ball == null || restartDelay > 0f || kickoffPending || setPieceActive ||
             IsBallContactPending || Time.time < nextDribbleTime) return;
         if (ball.position.y > 1.2f) return;
 
@@ -214,22 +878,18 @@ public void Dribble()
         Vector3 targetVelocity = direction * touchSpeed + correction * 1.35f;
         targetVelocity = Vector3.ClampMagnitude(targetVelocity, IsSprintHeld ? 5.8f : 4.2f);
 
-        Vector3 currentVelocity = ball.velocity;
-        Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
-        Vector3 controlledVelocity = Vector3.Lerp(horizontalVelocity, targetVelocity, .62f);
-        ball.velocity = new Vector3(controlledVelocity.x, currentVelocity.y, controlledVelocity.z);
+        if (agent == null || !PlayDribbleContactAction(
+            agent, targetVelocity, 0.62f, 0.95f, true))
+            return;
 
-        nextDribbleTime = Time.time + (IsSprintHeld ? .48f : .62f);
-        CareerProgression.RegisterDribble();
-        FootballerAnimationDriver dribbleAnimation = player.GetComponent<FootballerAnimationDriver>();
-        if (dribbleAnimation != null) dribbleAnimation.PlayAction("Dribble");
+        nextDribbleTime = Time.time + (IsSprintHeld ? .56f : .68f);
     }
 
     public void Tackle()
     {
         Transform tackler = Controlled;
         if (Time.time < nextTackleTime || tackler == null || ball == null ||
-            away == null || restartDelay > 0f || IsBallContactPending)
+            away == null || restartDelay > 0f || kickoffPending || setPieceActive || IsBallContactPending)
             return;
 
         Vector3 playerToBall = ball.position - tackler.position;
@@ -244,6 +904,8 @@ public void Dribble()
         foreach (Transform opponent in away)
         {
             if (opponent == null) continue;
+            FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
+            if (opponentAgent != null && opponentAgent.IsSentOff) continue;
             Vector3 opponentToBall = ball.position - opponent.position;
             opponentToBall.y = 0f;
             float ballDistance = opponentToBall.magnitude;
@@ -312,8 +974,12 @@ public void Dribble()
 
         // Compatibility fallback for a prefab/controller without the new relay event.
         // The freshly built prefab should take the event-driven branch above.
+        if (TryAwardFoul(tacklerAgent, target, tackleDirection, cleanWin))
+            return;
+
         if (cleanWin)
         {
+            RecordBallTouch(tacklerAgent);
             Vector3 release = new Vector3(attack, 0f,
                 Mathf.Clamp(tackleDirection.z * 0.28f, -0.35f, 0.35f)).normalized;
             ball.velocity = Vector3.zero;
@@ -328,6 +994,7 @@ public void Dribble()
         }
         else if (poke)
         {
+            RecordBallTouch(tacklerAgent);
             Vector3 looseDirection = (ball.position - target.position);
             looseDirection.y = 0f;
             if (looseDirection.sqrMagnitude < 0.01f) looseDirection = tackleDirection;
@@ -347,7 +1014,7 @@ public void Dribble()
     void Kick(float power,float lift,bool shot)
     {
         Transform p = Controlled;
-        if (!p || !ball || restartDelay > 0f || IsBallContactPending ||
+        if (!p || !ball || restartDelay > 0f || setPieceActive || IsBallContactPending ||
             Vector3.Distance(p.position, ball.position) > (shot ? 3.2f : 3.8f))
             return;
 
@@ -433,7 +1100,10 @@ public void Dribble()
         float contactTimeout)
     {
         if (ball == null || restartDelay > 0f || matchEnded ||
+            (setPieceActive && source != setPieceTaker) ||
             IsBallContactPending || (source != null && source.IsWaitingForBallContact))
+            return;
+        if (TryWhistleOffsideInvolvement(source, 3.85f))
             return;
 
         FootballerAnimationDriver animation = source != null
@@ -447,27 +1117,218 @@ public void Dribble()
             : null;
 
         bool hasContactFoot = relay != null && relay.HasContactFoot;
-        float maximumActionStartDistance = shot ? 3.2f : 3.8f;
         bool sourceInActionRange = source != null &&
-            Vector3.Distance(source.transform.position, ball.position) <= maximumActionStartDistance;
+            Vector3.Distance(source.transform.position, ball.position) <=
+                MaximumAnimatedBallActionDistance;
 
-        // The foot is expected to move during the kick. Check that the bone exists
-        // before starting the action, then validate its actual position at the
-        // authored AnimationEvent contact frame below.
-        if (sourceInActionRange && animation != null && hasContactFoot &&
-            animation.TryPlayAction(action))
+        // Only play a foot-contact animation when the player is close enough to
+        // make a believable contact. Plant and face the player before queuing the
+        // event; distant requests retain the existing gameplay impulse fallback.
+        if (sourceInActionRange && animation != null && hasContactFoot)
         {
+            source.PrepareForBallAction(impulse);
             if (source.QueuePendingBallContact(impulse, shot, registerCareerStat, contactTimeout))
             {
-                pendingBallContactOwner = source;
-                // Freeze any previous rolling motion during the short kicking wind-up.
-                ball.velocity = Vector3.zero;
-                ball.angularVelocity = Vector3.zero;
-                return;
+                if (animation.TryPlayAction(action))
+                {
+                    pendingBallContactOwner = source;
+                    ball.velocity = Vector3.zero;
+                    ball.angularVelocity = Vector3.zero;
+                    return;
+                }
+
+                source.CancelPendingBallContactFromMatch();
             }
         }
 
+        string fallbackReason = source == null ? "no action owner" :
+            !sourceInActionRange ? "outside the 1.85m animated-contact window" :
+            animation == null ? "Animator unavailable" :
+            !hasContactFoot ? "right-foot contact relay unavailable" :
+            "animation trigger or contact queue unavailable";
+        string actionName = shot ? "Shoot" : "Pass";
+        string fallbackMessage = "[Be A Legend] " + actionName +
+            " used the gameplay impulse fallback: " + fallbackReason + ".";
+        if (source != null)
+            Debug.Log(fallbackMessage, source);
+        else
+            Debug.Log(fallbackMessage);
+
+        RecordBallTouch(source);
+        MarkOffsideCandidates(source);
         ApplyBallImpulse(impulse, shot, registerCareerStat);
+    }
+
+    public bool PlayDribbleContactAction(
+        FootballerAgent source,
+        Vector3 targetVelocity,
+        float blend,
+        float contactTimeout,
+        bool registerCareerStat)
+    {
+        if (ball == null || source == null || restartDelay > 0f || matchEnded ||
+            IsBallContactPending || source.IsWaitingForBallContact)
+            return false;
+        if (TryWhistleOffsideInvolvement(source))
+            return false;
+
+        if (Vector3.Distance(source.transform.position, ball.position) > 2.15f ||
+            ball.position.y > 1.2f)
+            return false;
+
+        FootballerAnimationDriver animation = source.GetComponent<FootballerAnimationDriver>();
+        if (animation == null)
+            animation = source.GetComponentInChildren<FootballerAnimationDriver>(true);
+
+        if (animation == null)
+        {
+            Debug.LogWarning("[Be A Legend] Dribble used the immediate gameplay fallback because the Animator was unavailable.", source);
+            return ApplyDribbleTouch(source, targetVelocity, blend, registerCareerStat);
+        }
+
+        if (!source.QueuePendingDribbleContact(
+            targetVelocity, blend, registerCareerStat, contactTimeout))
+            return false;
+
+        if (animation.TryPlayAction("Dribble"))
+        {
+            pendingBallContactOwner = source;
+            return true;
+        }
+
+        source.CancelPendingBallContactFromMatch();
+        Debug.LogWarning("[Be A Legend] Dribble used the immediate gameplay fallback because the generated Dribble action could not start.", source);
+        return ApplyDribbleTouch(source, targetVelocity, blend, registerCareerStat);
+    }
+
+    public void ResolveAnimationDribbleContact(
+        FootballerAgent source,
+        Vector3 targetVelocity,
+        float blend,
+        bool registerCareerStat,
+        bool timeoutFallback)
+    {
+        if (source == null || ball == null || restartDelay > 0f || matchEnded ||
+            pendingBallContactOwner != source)
+            return;
+
+        pendingBallContactOwner = null;
+        if (timeoutFallback)
+            Debug.LogWarning("[Be A Legend] Dribble applied a range-checked safety touch because its AnimationEvent did not arrive.", source);
+
+        ApplyDribbleTouch(source, targetVelocity, blend, registerCareerStat);
+    }
+
+    bool ApplyDribbleTouch(
+        FootballerAgent source,
+        Vector3 targetVelocity,
+        float blend,
+        bool registerCareerStat)
+    {
+        if (source == null || ball == null || restartDelay > 0f || matchEnded)
+            return false;
+
+        Vector3 playerToBall = ball.position - source.transform.position;
+        playerToBall.y = 0f;
+        if (playerToBall.magnitude > 2.85f || ball.position.y > 1.35f)
+        {
+            Debug.LogWarning("[Be A Legend] Dribble touch was cancelled because the player or ball left the close-control window.", source);
+            return false;
+        }
+
+        RecordBallTouch(source);
+        MarkOffsideCandidates(source);
+        Vector3 currentVelocity = ball.velocity;
+        Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
+        Vector3 controlledVelocity = Vector3.Lerp(
+            horizontalVelocity, new Vector3(targetVelocity.x, 0f, targetVelocity.z),
+            Mathf.Clamp01(blend));
+        controlledVelocity = Vector3.ClampMagnitude(controlledVelocity, 8f);
+        ball.velocity = new Vector3(controlledVelocity.x, currentVelocity.y, controlledVelocity.z);
+
+        if (registerCareerStat)
+            CareerProgression.RegisterDribble();
+        return true;
+    }
+
+    public void PlayHeaderContactAction(
+        FootballerAgent source,
+        Vector3 impulse,
+        float contactTimeout)
+    {
+        if (ball == null || restartDelay > 0f || matchEnded || IsBallContactPending)
+            return;
+        if (TryWhistleOffsideInvolvement(source))
+            return;
+
+        if (source == null)
+        {
+            ApplyBallImpulse(impulse, false, false);
+            return;
+        }
+
+        if (source.IsWaitingForBallContact)
+            return;
+
+        FootballerAnimationDriver animation = source.GetComponent<FootballerAnimationDriver>();
+        if (animation == null)
+            animation = source.GetComponentInChildren<FootballerAnimationDriver>(true);
+
+        if (animation == null)
+        {
+            Debug.LogWarning("[Be A Legend] Header used the immediate gameplay fallback because the Animator was unavailable.", source);
+            RecordBallTouch(source);
+            MarkOffsideCandidates(source);
+            ApplyBallImpulse(impulse, false, false);
+            return;
+        }
+
+        source.PrepareForBallAction(impulse);
+        if (!source.QueuePendingHeaderContact(impulse, contactTimeout))
+            return;
+
+        if (animation.TryPlayAction("Header"))
+        {
+            pendingBallContactOwner = source;
+            ball.velocity = Vector3.zero;
+            ball.angularVelocity = Vector3.zero;
+            return;
+        }
+
+        source.CancelPendingBallContactFromMatch();
+        Debug.LogWarning("[Be A Legend] Header used the immediate gameplay fallback because the generated Header action could not start.", source);
+        RecordBallTouch(source);
+        MarkOffsideCandidates(source);
+        ApplyBallImpulse(impulse, false, false);
+    }
+
+    public void ResolveAnimationHeaderContact(
+        FootballerAgent source,
+        Vector3 impulse,
+        bool timeoutFallback)
+    {
+        if (source == null || ball == null || restartDelay > 0f || matchEnded ||
+            pendingBallContactOwner != source)
+            return;
+
+        pendingBallContactOwner = null;
+        Vector3 horizontalOffset = ball.position - source.transform.position;
+        horizontalOffset.y = 0f;
+        float horizontalDistance = horizontalOffset.magnitude;
+        if (horizontalDistance > MaximumAnimatedBallActionDistance + 0.25f ||
+            ball.position.y < 1.0f || ball.position.y > 3.9f)
+        {
+            Debug.LogWarning("[Be A Legend] Header contact was rejected because the ball left the aerial contact window (horizontal distance " +
+                horizontalDistance.ToString("F2") + "m, height " + ball.position.y.ToString("F2") + "m).", source);
+            return;
+        }
+
+        if (timeoutFallback)
+            Debug.LogWarning("[Be A Legend] Header used the range-checked safety fallback because its AnimationEvent did not arrive.", source);
+
+        RecordBallTouch(source);
+        MarkOffsideCandidates(source);
+        ApplyBallImpulse(impulse, false, false);
     }
 
     public void ResolveAnimationBallContact(
@@ -480,19 +1341,23 @@ public void Dribble()
         bool timeoutFallback)
     {
         if (source == null || ball == null || restartDelay > 0f || matchEnded ||
-            pendingBallContactOwner != source)
+            pendingBallContactOwner != source ||
+            (setPieceActive && source != setPieceTaker))
             return;
 
         // Release the single-owner lock before applying or rejecting the contact.
+        bool isKickoffPass = kickoffPending && IsKickoffPlayer(source);
         pendingBallContactOwner = null;
+        if (isKickoffPass)
+            kickoffPending = false;
 
         if (timeoutFallback)
         {
-            float maximumDistance = shot ? 3.2f : 3.8f;
-            if (Vector3.Distance(source.transform.position, ball.position) > maximumDistance)
+            if (Vector3.Distance(source.transform.position, ball.position) >
+                MaximumAnimatedBallActionDistance + 0.25f)
             {
                 Debug.LogWarning("[Be A Legend] Safety fallback was ignored because player " +
-                    source.number + " moved too far from the ball.", source);
+                    source.number + " moved outside the short kick-contact window.", source);
                 return;
             }
         }
@@ -501,13 +1366,14 @@ public void Dribble()
             if (!hasContactFoot)
             {
                 Debug.LogWarning("[Be A Legend] Animation contact was ignored because the right-foot bone could not be resolved.", source);
-                return;
+                if (!isKickoffPass)
+                    return;
             }
 
             float footDistance = Vector3.Distance(contactPoint, ball.position);
             if (footDistance > MaximumFootContactDistance)
             {
-                float safeFallbackDistance = shot ? 3.2f : 3.8f;
+                float safeFallbackDistance = MaximumAnimatedBallActionDistance + 0.25f;
                 float playerDistance = Vector3.Distance(source.transform.position, ball.position);
                 if (playerDistance > safeFallbackDistance)
                 {
@@ -527,12 +1393,21 @@ public void Dribble()
             }
         }
 
+        RecordBallTouch(source);
+        MarkOffsideCandidates(source);
         ApplyBallImpulse(impulse, shot, registerCareerStat);
+        if (setPieceActive && setPieceTaker == source)
+            CompleteSetPieceLaunch();
     }
 
     public void CancelPendingBallContact(FootballerAgent source)
     {
-        if (source != null && pendingBallContactOwner == source)
+        if (source == null || pendingBallContactOwner != source)
+            return;
+
+        if (pendingGoalkeeperContact)
+            ClearPendingGoalkeeperContactState();
+        else
             pendingBallContactOwner = null;
     }
 
@@ -560,6 +1435,16 @@ public void Dribble()
     }
 
     public void ResolveSlideTackleContact(FootballerAgent source)
+    {
+        ResolveSlideTackleContact(source,
+            source != null ? source.transform.position + source.transform.forward * 0.65f : Vector3.zero,
+            false);
+    }
+
+    public void ResolveSlideTackleContact(
+        FootballerAgent source,
+        Vector3 contactPoint,
+        bool hasContactFoot)
     {
         if (source == null || source != pendingSlideTackleOwner)
             return;
@@ -589,8 +1474,12 @@ public void Dribble()
             return;
         }
 
+        if (TryAwardFoul(source, target, direction, cleanWin, contactPoint, hasContactFoot))
+            return;
+
         if (cleanWin)
         {
+            RecordBallTouch(source);
             Vector3 release = new Vector3(attack, 0f,
                 Mathf.Clamp(direction.z * 0.28f, -0.35f, 0.35f)).normalized;
             ball.velocity = Vector3.zero;
@@ -600,10 +1489,15 @@ public void Dribble()
             FootballerAgent targetAgent = target.GetComponent<FootballerAgent>();
             if (targetAgent != null) targetAgent.ApplyDuelContact(-direction, 0.82f);
             else target.position -= direction * 0.18f;
-            CareerProgression.RegisterSuccessfulTackle();
+
+            // Career progression belongs to the manually controlled home player;
+            // AI tackles still resolve gameplay but must not credit the user profile.
+            if (source.home && IsControlled(source))
+                CareerProgression.RegisterSuccessfulTackle();
         }
         else if (poke)
         {
+            RecordBallTouch(source);
             Vector3 looseDirection = ball.position - target.position;
             looseDirection.y = 0f;
             if (looseDirection.sqrMagnitude < 0.01f) looseDirection = direction;
@@ -664,7 +1558,7 @@ public void Dribble()
         {
             if (mate == null || mate == p) continue;
             FootballerAgent mateAgent = mate.GetComponent<FootballerAgent>();
-            if (mateAgent != null && mateAgent.number == 1) continue;
+            if (mateAgent != null && (mateAgent.number == 1 || mateAgent.IsSentOff)) continue;
 
             Vector3 receiverPoint = mate.position;
             Vector3 passVector = receiverPoint - origin;
@@ -683,6 +1577,8 @@ public void Dribble()
                 foreach (Transform opponent in opponents)
                 {
                     if (opponent == null) continue;
+                    FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
+                    if (opponentAgent != null && opponentAgent.IsSentOff) continue;
                     Vector3 defenderOffset = opponent.position - receiverPoint;
                     defenderOffset.y = 0f;
                     float defenderDistance = defenderOffset.magnitude;
@@ -724,26 +1620,87 @@ public void Dribble()
         // No safe teammate found: retain a simple forward outlet rather than aim at a marked player.
         return new Vector3(attack, 0f, 0f);
     }
-    public void SwitchPlayer()
+    void SelectNearestHomeOutfieldPlayer(bool excludeCurrent = false)
     {
-        if (home == null || home.Length == 0 || ball == null) return;
+        if (home == null || home.Length == 0 || ball == null)
+        {
+            controlledIndex = -1;
+            return;
+        }
+
         int best = -1;
         float nearest = float.MaxValue;
         for (int i = 0; i < home.Length; i++)
         {
+            if (excludeCurrent && i == controlledIndex) continue;
             Transform candidate = home[i];
             if (candidate == null) continue;
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-            if (agent != null && agent.number == 1) continue;
+            if (agent != null && (agent.number == 1 || agent.IsSentOff)) continue;
+
             float distance = Vector3.Distance(candidate.position, ball.position);
-            if (distance < nearest) { nearest = distance; best = i; }
+            if (distance < nearest)
+            {
+                nearest = distance;
+                best = i;
+            }
         }
+
         if (best < 0)
         {
             for (int i = 0; i < home.Length; i++)
-                if (home[i] != null) { best = i; break; }
+            {
+                if (home[i] == null) continue;
+                FootballerAgent fallbackAgent = home[i].GetComponent<FootballerAgent>();
+                if (fallbackAgent != null &&
+                    (fallbackAgent.IsSentOff || fallbackAgent.number == 1)) continue;
+                best = i;
+                break;
+            }
         }
-        if (best >= 0) controlledIndex = best;
+
+        if (best >= 0)
+        {
+            controlledIndex = best;
+            FootballerAgent selected = home[best].GetComponent<FootballerAgent>();
+            Debug.Log("[Be A Legend] Manual control assigned to Home #" +
+                (selected != null ? selected.number.ToString() : (best + 1).ToString()) +
+                " — nearest outfield player to the ball.", home[best]);
+        }
+    }
+
+    public void SwitchPlayer()
+    {
+        if (kickoffPending || setPieceActive)
+            return;
+
+        // A switch button is an explicit manual request: cycle predictably
+        // through the outfield squad instead of repeatedly toggling between
+        // whichever two players happen to be closest to the ball.
+        if (home == null || home.Length == 0)
+            return;
+
+        int start = controlledIndex >= 0 && controlledIndex < home.Length
+            ? controlledIndex
+            : -1;
+
+        for (int step = 1; step <= home.Length; step++)
+        {
+            int candidateIndex = (start + step) % home.Length;
+            Transform candidate = home[candidateIndex];
+            if (candidate == null)
+                continue;
+
+            FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+            if (agent != null && (agent.number == 1 || agent.IsSentOff))
+                continue;
+
+            controlledIndex = candidateIndex;
+            Debug.Log("[Be A Legend] Manual control switched to Home #" +
+                (agent != null ? agent.number.ToString() : (candidateIndex + 1).ToString()) +
+                " — manual squad cycle.", candidate);
+            return;
+        }
     }
     public bool IsNearestTeammate(FootballerAgent p)
     {
@@ -754,6 +1711,8 @@ public void Dribble()
         foreach (Transform other in team)
         {
             if (other == null || other == p.transform) continue;
+            FootballerAgent otherAgent = other.GetComponent<FootballerAgent>();
+            if (otherAgent != null && otherAgent.IsSentOff) continue;
             if (Vector3.Distance(other.position, ball.position) + .05f < mine) return false;
         }
         return true;
@@ -761,10 +1720,26 @@ public void Dribble()
     public void Goal(bool homeScored)
     {
         if (matchEnded || restartDelay > 0f) return;
+        if (advantageActive)
+        {
+            if (homeScored != advantageTeamHome)
+            {
+                EndAdvantage(false);
+                return;
+            }
+            advantageActive = false;
+            advantageTeamTouched = false;
+            advantageOpponentTouched = false;
+            ShowRefereeStatus("ADVANTAGE - GOAL", 2f);
+        }
+        ClearOffsideState();
         CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+        CancelPendingGoalkeeperContact(pendingBallContactOwner);
 
         if (homeScored) homeScore++;
         else awayScore++;
+        // The team that conceded restarts play.
+        kickoffTeamHome = !homeScored;
         CareerProgression.RegisterGoal();
 
         // Trigger only real celebration clips present in the imported GLB.
@@ -776,6 +1751,8 @@ public void Dribble()
                 Transform player = celebratingTeam[i];
                 if (player == null) continue;
 
+                FootballerAgent celebrant = player.GetComponent<FootballerAgent>();
+                if (celebrant != null && celebrant.IsSentOff) continue;
                 FootballerAnimationDriver animation = player.GetComponent<FootballerAnimationDriver>();
                 if (animation == null)
                     animation = player.GetComponentInChildren<FootballerAnimationDriver>(true);
@@ -796,7 +1773,13 @@ public void Dribble()
     }
     void ResetForKickoff()
     {
+        ClearOffsideState();
+        advantageActive = false;
+        advantageTeamTouched = false;
+        advantageOpponentTouched = false;
+        setPieceIsIndirectFreeKick = false;
         CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+        CancelPendingGoalkeeperContact(pendingBallContactOwner);
         CancelGoalkeeperBallHold(false);
         if (pendingBallContactOwner != null)
         {
@@ -804,14 +1787,744 @@ public void Dribble()
             pendingBallContactOwner = null;
             owner.CancelPendingBallContactFromMatch();
         }
-        if(ball){ball.velocity=Vector3.zero;ball.angularVelocity=Vector3.zero;ball.position=new Vector3(0f,.35f,0f);}
-        if(home!=null&&home.Length>9)home[9].position=new Vector3(-2f,1f,0f);
-        if(away!=null&&away.Length>9)away[9].position=new Vector3(2f,1f,0f);
+        if (ball)
+        {
+            ball.velocity = Vector3.zero;
+            ball.angularVelocity = Vector3.zero;
+            ball.position = new Vector3(0f, .35f, 0f);
+        }
+
+        // A goal ends the previous phase of play: restore every player to the
+        // original formation before placing the two kickoff players around the ball.
+        if (home != null)
+        {
+            foreach (Transform player in home)
+            {
+                if (player == null) continue;
+                FootballerAgent agent = player.GetComponent<FootballerAgent>();
+                if (agent != null) agent.ResetToFormation();
+            }
+        }
+        if (away != null)
+        {
+            foreach (Transform player in away)
+            {
+                if (player == null) continue;
+                FootballerAgent agent = player.GetComponent<FootballerAgent>();
+                if (agent != null) agent.ResetToFormation();
+            }
+        }
+
+        mobileMove = Vector2.zero;
+        sprintHeld = false;
+        shieldHeld = false;
+
+        PositionKickoffPlayers();
+        SelectNearestHomeOutfieldPlayer();
     }
+
+    void DetectBallOutOfPlay()
+    {
+        if (ball == null || ball.isKinematic || matchEnded)
+            return;
+        Vector3 position = ball.position;
+        bool crossedTouchline = Mathf.Abs(position.z) > 34.18f;
+        bool crossedGoalLine = Mathf.Abs(position.x) > 52.68f;
+        if (crossedTouchline && crossedGoalLine && hasPreviousBallPosition)
+        {
+            float touchBoundary = Mathf.Sign(position.z) * 34.18f;
+            float goalBoundary = Mathf.Sign(position.x) * 52.68f;
+            float touchFraction = BoundaryCrossingFraction(
+                previousBallPosition.z, position.z, touchBoundary);
+            float goalFraction = BoundaryCrossingFraction(
+                previousBallPosition.x, position.x, goalBoundary);
+            // At a diagonal corner crossing, award the restart from the boundary
+            // the ball crossed first rather than always preferring the sideline.
+            if (goalFraction < touchFraction)
+                crossedTouchline = false;
+            else
+                crossedGoalLine = false;
+        }
+
+        if (crossedTouchline)
+        {
+            int side = position.z >= 0f ? 1 : -1;
+            bool awardedHome = !lastTouchHome;
+            BeginSetPiece(SetPieceKind.ThrowIn, awardedHome,
+                new Vector3(Mathf.Clamp(position.x, -50.9f, 50.9f), 0.22f, side * 34.02f),
+                side, 0);
+            return;
+        }
+
+        int cornerSide = position.z >= 0f ? 1 : -1;
+        if (position.x > 52.68f)
+        {
+            if (lastTouchHome)
+                BeginSetPiece(SetPieceKind.GoalKick, false, new Vector3(47.1f, 0.22f, 0f), 0, 1);
+            else
+                BeginSetPiece(SetPieceKind.Corner, true,
+                    new Vector3(52.25f, 0.22f, cornerSide * 33.78f), cornerSide, 1);
+        }
+        else if (position.x < -52.68f)
+        {
+            if (!lastTouchHome)
+                BeginSetPiece(SetPieceKind.GoalKick, true, new Vector3(-47.1f, 0.22f, 0f), 0, -1);
+            else
+                BeginSetPiece(SetPieceKind.Corner, false,
+                    new Vector3(-52.25f, 0.22f, cornerSide * 33.78f), cornerSide, -1);
+        }
+    }
+
+    static float BoundaryCrossingFraction(float previous, float current, float boundary)
+    {
+        float delta = current - previous;
+        if (Mathf.Abs(delta) < 0.0001f)
+            return 1f;
+        return Mathf.Clamp01((boundary - previous) / delta);
+    }
+
+
+
+    void ClearOffsideState()
+    {
+        offsideCheckActive = false;
+        offsideCandidates.Clear();
+    }
+
+    void MarkOffsideCandidates(FootballerAgent passer)
+    {
+        ClearOffsideState();
+        if (passer == null || passer.IsSentOff || ball == null)
+            return;
+        if (setPieceActive &&
+            (setPieceKind == SetPieceKind.ThrowIn ||
+             setPieceKind == SetPieceKind.Corner ||
+             setPieceKind == SetPieceKind.GoalKick))
+            return;
+
+        float attackSign = passer.home ? 1f : -1f;
+        Transform[] defenders = passer.home ? away : home;
+        Transform[] attackers = passer.home ? home : away;
+        if (defenders == null || attackers == null) return;
+
+        List<float> defenderProgress = new List<float>();
+        foreach (Transform defender in defenders)
+        {
+            if (defender == null) continue;
+            FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
+            if (defenderAgent != null && defenderAgent.IsSentOff) continue;
+            defenderProgress.Add(attackSign * defender.position.x);
+        }
+        if (defenderProgress.Count < 2) return;
+
+        defenderProgress.Sort((left, right) => right.CompareTo(left));
+        float offsideLine = Mathf.Max(defenderProgress[1], attackSign * ball.position.x);
+        foreach (Transform attacker in attackers)
+        {
+            if (attacker == null || attacker == passer.transform) continue;
+            FootballerAgent attackerAgent = attacker.GetComponent<FootballerAgent>();
+            if (attackerAgent == null || attackerAgent.IsSentOff) continue;
+            float progress = attackSign * attacker.position.x;
+            if (progress > 0.05f && progress > offsideLine + 0.05f)
+                offsideCandidates.Add(attackerAgent);
+        }
+
+        if (offsideCandidates.Count > 0)
+        {
+            offsideCheckActive = true;
+            offsideTeamHome = passer.home;
+        }
+    }
+
+    public bool TryWhistleOffsideInvolvement(
+        FootballerAgent player,
+        float involvementRadius = 2.55f)
+    {
+        if (!IsOffsideCandidate(player) || ball == null)
+            return false;
+        Vector3 horizontalToBall = player.transform.position - ball.position;
+        horizontalToBall.y = 0f;
+        if (horizontalToBall.magnitude > involvementRadius)
+            return false;
+
+        bool offendingTeamHome = offsideTeamHome;
+        Vector3 offenceSpot = player.transform.position;
+        offenceSpot.y = 0.22f;
+        offenceSpot.x = Mathf.Clamp(offenceSpot.x, -49.8f, 49.8f);
+        offenceSpot.z = Mathf.Clamp(offenceSpot.z, -32.8f, 32.8f);
+        ClearOffsideState();
+
+        bool awardedHome = !offendingTeamHome;
+        int attackSign = awardedHome ? 1 : -1;
+        ShowRefereeStatus("OFFSIDE - " + (offendingTeamHome ? "HOME" : "AWAY"), 2.7f);
+        Debug.Log("[Be A Legend] Offside offence by " +
+            (offendingTeamHome ? "Home" : "Away") + " #" + player.number +
+            "; indirect free kick awarded to the opponents.", player);
+        BeginSetPiece(SetPieceKind.FreeKick, awardedHome, offenceSpot, 0, attackSign, true);
+        return true;
+    }
+
+    bool ShouldPlayAdvantage(FootballerAgent fouledPlayer)
+    {
+        if (fouledPlayer == null || ball == null || ball.position.y > 2.8f)
+            return false;
+        Vector3 carrierToBall = ball.position - fouledPlayer.transform.position;
+        carrierToBall.y = 0f;
+        if (carrierToBall.magnitude > 2.5f)
+            return false;
+        float attackSign = fouledPlayer.home ? 1f : -1f;
+        float forwardSpeed = ball.velocity.x * attackSign;
+        return forwardSpeed > -1.25f || ball.velocity.sqrMagnitude < 4f;
+    }
+
+    void BeginAdvantage(bool awardedHome, Vector3 foulPosition, string disciplinaryNotice = "")
+    {
+        advantageActive = true;
+        advantageTeamHome = awardedHome;
+        advantageTeamTouched = false;
+        advantageOpponentTouched = false;
+        advantageFoulPosition = foulPosition;
+        advantageExpiresAt = Time.time + 1.85f;
+        string message = "ADVANTAGE - " + (awardedHome ? "HOME" : "AWAY");
+        if (!string.IsNullOrEmpty(disciplinaryNotice))
+            message += "  |  " + disciplinaryNotice;
+        ShowRefereeStatus(message, 2.8f);
+        Debug.Log("[Be A Legend] Advantage is being played for " +
+            (awardedHome ? "Home" : "Away") + ".");
+    }
+
+    bool IsTeamClosestToBall(bool teamHome)
+    {
+        if (ball == null) return false;
+        Transform[] ownTeam = teamHome ? home : away;
+        Transform[] opponents = teamHome ? away : home;
+        float ownDistance = float.MaxValue;
+        float opponentDistance = float.MaxValue;
+        if (ownTeam != null)
+        {
+            foreach (Transform member in ownTeam)
+            {
+                if (member == null) continue;
+                FootballerAgent agent = member.GetComponent<FootballerAgent>();
+                if (agent != null && agent.IsSentOff) continue;
+                ownDistance = Mathf.Min(ownDistance, Vector3.Distance(member.position, ball.position));
+            }
+        }
+        if (opponents != null)
+        {
+            foreach (Transform member in opponents)
+            {
+                if (member == null) continue;
+                FootballerAgent agent = member.GetComponent<FootballerAgent>();
+                if (agent != null && agent.IsSentOff) continue;
+                opponentDistance = Mathf.Min(opponentDistance, Vector3.Distance(member.position, ball.position));
+            }
+        }
+        return ownDistance < 2.9f && ownDistance <= opponentDistance + 0.65f;
+    }
+
+    void UpdateAdvantage()
+    {
+        if (!advantageActive) return;
+        if (advantageOpponentTouched)
+        {
+            EndAdvantage(false);
+            return;
+        }
+        if (Time.time < advantageExpiresAt) return;
+        EndAdvantage(advantageTeamTouched || IsTeamClosestToBall(advantageTeamHome));
+    }
+
+    void EndAdvantage(bool advantagePlayed)
+    {
+        if (!advantageActive) return;
+        bool awardedHome = advantageTeamHome;
+        Vector3 foulPosition = advantageFoulPosition;
+        advantageActive = false;
+        advantageTeamTouched = false;
+        advantageOpponentTouched = false;
+        if (advantagePlayed)
+        {
+            ShowRefereeStatus("ADVANTAGE PLAYED", 1.8f);
+            Debug.Log("[Be A Legend] Advantage was retained; play continues.");
+            return;
+        }
+        ShowRefereeStatus("FOUL - FREE KICK", 2.2f);
+        BeginSetPiece(SetPieceKind.FreeKick, awardedHome, foulPosition, 0,
+            awardedHome ? 1 : -1);
+    }
+
+    bool IsDenialOfObviousGoalScoringOpportunity(FootballerAgent offender, Transform attacker)
+    {
+        if (offender == null || attacker == null) return false;
+        FootballerAgent attackerAgent = attacker.GetComponent<FootballerAgent>();
+        if (attackerAgent == null) return false;
+        float attackSign = attackerAgent.home ? 1f : -1f;
+        float goalDistance = 52.5f - attackSign * attacker.position.x;
+        if (goalDistance < 0f || goalDistance > 22f || Mathf.Abs(attacker.position.z) > 19f)
+            return false;
+
+        Transform[] defendingTeam = offender.home ? home : away;
+        if (defendingTeam == null) return false;
+        float attackerProgress = attackSign * attacker.position.x;
+        int coveringOutfieldDefenders = 0;
+        foreach (Transform defender in defendingTeam)
+        {
+            if (defender == null || defender == offender.transform) continue;
+            FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
+            if (defenderAgent == null || defenderAgent.IsSentOff || defenderAgent.number == 1)
+                continue;
+            float defenderProgress = attackSign * defender.position.x;
+            if (defenderProgress > attackerProgress + 0.6f &&
+                defenderProgress < 52f &&
+                Mathf.Abs(defender.position.z - attacker.position.z) < 10f)
+                coveringOutfieldDefenders++;
+        }
+        return coveringOutfieldDefenders == 0;
+    }
+
+    void IssueDisciplinaryCard(FootballerAgent offender, bool straightRed, string reason)
+    {
+        if (offender == null || offender.IsSentOff || sentOffPlayers.Contains(offender))
+            return;
+        int previousYellows = GetYellowCardCount(offender);
+        bool dismissed = straightRed || previousYellows >= 1;
+        if (dismissed)
+        {
+            sentOffPlayers.Add(offender);
+            offender.SendOff();
+            string cardText = straightRed ? "RED CARD" : "SECOND YELLOW / RED CARD";
+            ShowRefereeStatus(cardText + " - " +
+                (offender.home ? "HOME" : "AWAY") + " #" + offender.number, 3.5f);
+            Debug.Log("[Be A Legend] " + cardText + " for " +
+                (offender.home ? "Home" : "Away") + " #" + offender.number +
+                ". Reason: " + reason, offender);
+            if (offender.home && IsControlled(offender))
+                SelectNearestHomeOutfieldPlayer();
+            return;
+        }
+        yellowCards[offender] = previousYellows + 1;
+        ShowRefereeStatus("YELLOW CARD - " +
+            (offender.home ? "HOME" : "AWAY") + " #" + offender.number, 3.1f);
+        Debug.Log("[Be A Legend] Yellow card for " +
+            (offender.home ? "Home" : "Away") + " #" + offender.number +
+            ". Reason: " + reason, offender);
+    }
+
+    public bool TryAwardFoul(
+        FootballerAgent tackler,
+        Transform carrier,
+        Vector3 tackleDirection,
+        bool cleanWin)
+    {
+        Vector3 approximateFoot = tackler != null
+            ? tackler.transform.position + tackler.transform.forward * 0.65f
+            : Vector3.zero;
+        return TryAwardFoul(tackler, carrier, tackleDirection, cleanWin,
+            approximateFoot, false);
+    }
+
+    public bool TryAwardFoul(
+        FootballerAgent tackler,
+        Transform carrier,
+        Vector3 tackleDirection,
+        bool cleanWin,
+        Vector3 contactPoint,
+        bool hasContactFoot)
+    {
+        if (tackler == null || carrier == null || ball == null ||
+            setPieceActive || matchEnded)
+            return false;
+
+        Vector3 carrierToTackler = tackler.transform.position - carrier.position;
+        carrierToTackler.y = 0f;
+        float bodyDistance = carrierToTackler.magnitude;
+        if (bodyDistance > 1.35f || bodyDistance < 0.01f)
+            return false;
+
+        Vector3 targetForward = carrier.forward;
+        targetForward.y = 0f;
+        if (targetForward.sqrMagnitude < 0.01f)
+            return false;
+        targetForward.Normalize();
+        Vector3 fromCarrierToDefender = carrierToTackler / bodyDistance;
+        float behindDot = Vector3.Dot(targetForward, fromCarrierToDefender);
+
+        Vector3 carrierBall = carrier.position - ball.position;
+        carrierBall.y = 0f;
+        Vector3 footToBall = contactPoint - ball.position;
+        footToBall.y = 0f;
+        float ballContactDistance = footToBall.magnitude;
+        float clearBallTouchRadius = hasContactFoot ? 0.55f : 0.65f;
+        bool playedBallFirst = ballContactDistance <= clearBallTouchRadius ||
+            ballContactDistance + 0.15f < carrierBall.magnitude;
+
+        bool cleanChallengeConfirmed = cleanWin && playedBallFirst;
+        bool recklessRearChallenge = behindDot < -0.12f && bodyDistance <= 1.35f;
+        bool dangerousContact = bodyDistance <= 0.78f;
+        if (playedBallFirst || cleanChallengeConfirmed ||
+            (!recklessRearChallenge && !dangerousContact))
+            return false;
+
+        Vector3 foulPosition = ball.position;
+        foulPosition.y = 0.22f;
+        foulPosition.x = Mathf.Clamp(foulPosition.x, -49.8f, 49.8f);
+        foulPosition.z = Mathf.Clamp(foulPosition.z, -32.8f, 32.8f);
+        int attackSign = tackler.home ? -1 : 1;
+        FootballerAgent fouledPlayer = carrier.GetComponent<FootballerAgent>();
+        bool dogso = IsDenialOfObviousGoalScoringOpportunity(tackler, carrier);
+        bool excessiveForce = bodyDistance <= 0.48f && behindDot < -0.78f;
+        bool directRed = dogso || excessiveForce;
+        IssueDisciplinaryCard(tackler, directRed,
+            dogso ? "denial of an obvious goal-scoring opportunity" :
+            excessiveForce ? "excessive force from behind" : "reckless slide tackle");
+
+        if (fouledPlayer != null)
+            fouledPlayer.ApplyDuelContact(-tackleDirection, 0.78f);
+
+        Debug.Log("[Be A Legend] Foul awarded for a reckless slide challenge. Free kick to " +
+            (tackler.home ? "Away" : "Home") + ".", tackler);
+        bool awardedHome = !tackler.home;
+        string cardNotice = directRed
+            ? (GetYellowCardCount(tackler) > 0 ? "SECOND YELLOW / RED" : "RED CARD")
+            : tackler.IsSentOff ? "SECOND YELLOW / RED"
+            : (GetYellowCardCount(tackler) > 0 ? "YELLOW CARD" : "");
+        if (!string.IsNullOrEmpty(cardNotice))
+            cardNotice += " - " + (tackler.home ? "HOME" : "AWAY") + " #" + tackler.number;
+        if (ShouldPlayAdvantage(fouledPlayer))
+            BeginAdvantage(awardedHome, foulPosition, cardNotice);
+        else
+            BeginSetPiece(SetPieceKind.FreeKick, awardedHome, foulPosition, 0, attackSign);
+        return true;
+    }
+
+    void PositionFreeKickWall(Vector3 ballPosition, bool defendingHome, int attackSign)
+    {
+        Transform[] defenders = defendingHome ? home : away;
+        if (defenders == null)
+            return;
+
+        Vector3 goalDirection = new Vector3(attackSign, 0f, 0f);
+        Vector3 lateral = new Vector3(0f, 0f, 1f);
+        Vector3 wallCenter = ballPosition + goalDirection * 9.2f;
+        // On very close free kicks the defensive line stays on the pitch-side
+        // goal line instead of being pushed beyond the end line.
+        wallCenter.x = Mathf.Clamp(wallCenter.x, -52.25f, 52.25f);
+        wallCenter.y = 0.9f;
+        float[] offsets = { -1.65f, -0.55f, 0.55f, 1.65f };
+        bool[] chosen = new bool[defenders.Length];
+
+        for (int wallIndex = 0; wallIndex < offsets.Length; wallIndex++)
+        {
+            int bestIndex = -1;
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < defenders.Length; i++)
+            {
+                if (chosen[i] || defenders[i] == null)
+                    continue;
+                FootballerAgent candidate = defenders[i].GetComponent<FootballerAgent>();
+                if (candidate == null || candidate.IsSentOff || candidate.number == 1)
+                    continue;
+                float distance = (defenders[i].position - wallCenter).sqrMagnitude;
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    bestIndex = i;
+                }
+            }
+            if (bestIndex < 0)
+                break;
+
+            chosen[bestIndex] = true;
+            Transform wallPlayer = defenders[bestIndex];
+            wallPlayer.position = wallCenter + lateral * offsets[wallIndex];
+            wallPlayer.position = new Vector3(
+                wallPlayer.position.x, 0.9f,
+                Mathf.Clamp(wallPlayer.position.z, -33f, 33f));
+            wallPlayer.rotation = Quaternion.LookRotation(-goalDirection, Vector3.up);
+        }
+    }
+
+    void BeginSetPiece(
+        SetPieceKind kind,
+        bool awardedHome,
+        Vector3 ballPosition,
+        int sideSign,
+        int goalSign,
+        bool indirectFreeKick = false)
+    {
+        if (setPieceActive || matchEnded || ball == null) return;
+        ClearOffsideState();
+        advantageActive = false;
+        advantageTeamTouched = false;
+        advantageOpponentTouched = false;
+        CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+        CancelPendingGoalkeeperContact(pendingBallContactOwner);
+        CancelGoalkeeperBallHold(false);
+        if (pendingBallContactOwner != null)
+        {
+            FootballerAgent owner = pendingBallContactOwner;
+            pendingBallContactOwner = null;
+            owner.CancelPendingBallContactFromMatch();
+        }
+
+        setPieceKind = kind;
+        setPieceActive = true;
+        setPieceTeamHome = awardedHome;
+        setPieceIsIndirectFreeKick = kind == SetPieceKind.FreeKick && indirectFreeKick;
+        setPieceSideSign = sideSign;
+        setPieceGoalSign = goalSign;
+        setPieceReadyAt = Time.time + 3f;
+        mobileMove = Vector2.zero;
+        sprintHeld = false;
+        shieldHeld = false;
+
+        ball.velocity = Vector3.zero;
+        ball.angularVelocity = Vector3.zero;
+        ball.useGravity = false;
+        ball.detectCollisions = false;
+        ball.isKinematic = true;
+        ball.position = ballPosition;
+
+        Transform[] team = awardedHome ? home : away;
+        setPieceTaker = FindSetPieceTaker(team, ballPosition, kind == SetPieceKind.GoalKick);
+        if (setPieceTaker == null)
+        {
+            Debug.LogError("[Be A Legend] " + kind + " restart cancelled because no eligible taker was available.");
+            setPieceActive = false;
+            setPieceKind = SetPieceKind.None;
+            setPieceIsIndirectFreeKick = false;
+            setPieceReadyAt = 0f;
+            ball.isKinematic = false;
+            ball.detectCollisions = true;
+            ball.useGravity = true;
+            if (broadcastCamera != null)
+                broadcastCamera.ReturnToBallView(ball.transform);
+            return;
+        }
+
+        Vector3 takerPosition;
+        Vector3 facing;
+        if (kind == SetPieceKind.ThrowIn)
+        {
+            takerPosition = new Vector3(ballPosition.x, 0.9f, sideSign * 34.58f);
+            facing = new Vector3(0f, 0f, -sideSign);
+        }
+        else if (kind == SetPieceKind.Corner)
+        {
+            // Stand just beyond both boundary lines, behind the ball, and face
+            // diagonally into the pitch as a real corner taker would.
+            takerPosition = new Vector3(goalSign * 52.95f, 0.9f, sideSign * 34.65f);
+            facing = new Vector3(-goalSign * 0.55f, 0f, -sideSign * 0.84f).normalized;
+        }
+        else if (kind == SetPieceKind.FreeKick)
+        {
+            Vector3 directionToGoal = new Vector3(goalSign, 0f, 0f);
+            takerPosition = ballPosition - directionToGoal * 1.35f;
+            takerPosition.y = 0.9f;
+            facing = directionToGoal;
+        }
+        else
+        {
+            takerPosition = new Vector3(goalSign * 48.0f, 0.9f, 0f);
+            facing = new Vector3(-goalSign, 0f, 0f);
+        }
+
+        setPieceTaker.transform.position = takerPosition;
+        setPieceTaker.transform.rotation = Quaternion.LookRotation(facing, Vector3.up);
+        if (awardedHome && home != null)
+            for (int i = 0; i < home.Length; i++)
+                if (home[i] == setPieceTaker.transform) { controlledIndex = i; break; }
+
+        Vector3 behind = -facing;
+        if (kind == SetPieceKind.FreeKick)
+            PositionFreeKickWall(ballPosition, !awardedHome, goalSign);
+        if (broadcastCamera != null)
+            broadcastCamera.SetRestartView(ballPosition, behind.normalized * 9.5f + Vector3.up * 5.3f);
+
+        Debug.Log("[Be A Legend] " + kind + " awarded to " +
+            (awardedHome ? "Home" : "Away") + "; players wait 3 seconds before the restart.", setPieceTaker);
+    }
+
+    FootballerAgent FindSetPieceTaker(Transform[] team, Vector3 reference, bool goalkeeper)
+    {
+        if (team == null) return null;
+        FootballerAgent best = null;
+        float bestDistance = float.MaxValue;
+        for (int i = 0; i < team.Length; i++)
+        {
+            Transform candidate = team[i];
+            if (candidate == null) continue;
+            FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+            if (agent == null || agent.IsSentOff) continue;
+            if (goalkeeper)
+            {
+                if (agent.number == 1) return agent;
+                continue;
+            }
+            if (agent.number == 1) continue;
+            float distance = Vector3.Distance(candidate.position, reference);
+            if (distance < bestDistance) { bestDistance = distance; best = agent; }
+        }
+        return best;
+    }
+
+    void UpdateSetPiece()
+    {
+        if (!setPieceActive || Time.time < setPieceReadyAt) return;
+        if (!setPieceTeamHome)
+        {
+            float attackingGoalX = setPieceTeamHome ? 52.5f : -52.5f;
+            bool directFreeKick = setPieceKind == SetPieceKind.FreeKick &&
+                !setPieceIsIndirectFreeKick && ball != null &&
+                Mathf.Abs(attackingGoalX - ball.position.x) <= 27f;
+            TryExecuteSetPiece(setPieceTaker, directFreeKick);
+        }
+    }
+
+    void TryExecuteSetPiece(FootballerAgent taker, bool directShot = false)
+    {
+        if (!setPieceActive || taker == null || taker != setPieceTaker ||
+            taker.home != setPieceTeamHome || Time.time < setPieceReadyAt ||
+            ball == null || IsBallContactPending) return;
+
+        float attack = setPieceTeamHome ? 1f : -1f;
+        Vector3 impulse;
+        if (setPieceKind == SetPieceKind.ThrowIn)
+        {
+            Vector3 direction = new Vector3(attack, 0f, -setPieceSideSign * 0.28f).normalized;
+            taker.transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
+            impulse = direction * 8.1f + Vector3.up * 3.55f;
+            if (TryPlayThrowInContactAction(taker, impulse)) return;
+            LaunchThrowInBall(taker, impulse);
+            return;
+        }
+
+        bool isFreeKick = setPieceKind == SetPieceKind.FreeKick;
+        bool isShot = isFreeKick && directShot && !setPieceIsIndirectFreeKick;
+        if (setPieceKind == SetPieceKind.Corner)
+        {
+            Vector3 direction = new Vector3(-setPieceGoalSign * 0.34f, 0f,
+                -setPieceSideSign * 0.94f).normalized;
+            taker.transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
+            impulse = direction * 10.8f + Vector3.up * 4.5f;
+        }
+        else if (isFreeKick)
+        {
+            Vector3 goal = new Vector3(attack * 52.5f, 0.15f, 0f);
+            Vector3 goalDirection = goal - ball.position;
+            goalDirection.y = 0f;
+            if (goalDirection.sqrMagnitude < 0.01f)
+                goalDirection = new Vector3(attack, 0f, 0f);
+            goalDirection.Normalize();
+
+            Vector3 direction = isShot ? goalDirection : PassDirection(taker.transform);
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 0.01f)
+                direction = goalDirection;
+            direction.Normalize();
+
+            taker.transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
+            impulse = isShot
+                ? goalDirection * 24f + Vector3.up * 4.25f
+                : direction * 10.8f + Vector3.up * 1.65f;
+        }
+        else
+        {
+            Vector3 direction = new Vector3(attack, 0f, 0.10f).normalized;
+            taker.transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
+            impulse = direction * 15.2f + Vector3.up * 4.2f;
+        }
+
+        ball.isKinematic = false;
+        ball.detectCollisions = true;
+        ball.useGravity = true;
+        PlayBallContactAction(taker, isShot ? "Shoot" : "Pass", impulse, isShot,
+            setPieceTeamHome && IsControlled(taker), 1.15f);
+        if (pendingBallContactOwner != taker) CompleteSetPieceLaunch();
+    }
+
+    bool TryPlayThrowInContactAction(FootballerAgent taker, Vector3 impulse)
+    {
+        FootballerAnimationDriver animation = taker.GetComponent<FootballerAnimationDriver>();
+        if (animation == null) animation = taker.GetComponentInChildren<FootballerAnimationDriver>(true);
+        if (animation != null)
+        {
+            taker.PrepareForBallAction(impulse);
+            if (taker.QueuePendingThrowInContact(impulse, 1.2f))
+            {
+                if (animation.TryPlayAction("ThrowIn"))
+                {
+                    pendingBallContactOwner = taker;
+                    ball.isKinematic = true;
+                    ball.detectCollisions = false;
+                    ball.useGravity = false;
+                    ball.position = taker.transform.position + Vector3.up * 1.78f +
+                        taker.transform.forward * 0.38f;
+                    ball.velocity = Vector3.zero;
+                    ball.angularVelocity = Vector3.zero;
+                    return true;
+                }
+                taker.CancelPendingBallContactFromMatch();
+            }
+        }
+        Debug.LogWarning("[Be A Legend] Throw-in animation was unavailable; using the timed gameplay release.", taker);
+        return false;
+    }
+
+    void LaunchThrowInBall(FootballerAgent taker, Vector3 impulse)
+    {
+        if (taker == null || ball == null || !setPieceActive) return;
+        pendingBallContactOwner = null;
+        ball.isKinematic = false;
+        ball.detectCollisions = true;
+        ball.useGravity = true;
+        ball.position = taker.transform.position + Vector3.up * 2.05f + taker.transform.forward * 0.48f;
+        RecordBallTouch(taker);
+        ApplyBallImpulse(impulse, false, setPieceTeamHome && IsControlled(taker));
+        CompleteSetPieceLaunch();
+    }
+
+    public void ResolveAnimationThrowInContact(FootballerAgent source, Vector3 impulse, bool timeoutFallback)
+    {
+        if (source == null || ball == null || !setPieceActive ||
+            setPieceKind != SetPieceKind.ThrowIn || setPieceTaker != source ||
+            pendingBallContactOwner != source) return;
+        pendingBallContactOwner = null;
+        if (timeoutFallback)
+            Debug.LogWarning("[Be A Legend] Throw-in used its range-checked timing fallback because the AnimationEvent did not arrive.", source);
+        ball.isKinematic = false;
+        ball.detectCollisions = true;
+        ball.useGravity = true;
+        ball.position = source.transform.position + Vector3.up * 2.05f + source.transform.forward * 0.48f;
+        RecordBallTouch(source);
+        ApplyBallImpulse(impulse, false, setPieceTeamHome && IsControlled(source));
+        CompleteSetPieceLaunch();
+    }
+
+    void CompleteSetPieceLaunch()
+    {
+        if (!setPieceActive) return;
+        setPieceActive = false;
+        setPieceKind = SetPieceKind.None;
+        setPieceIsIndirectFreeKick = false;
+        setPieceTaker = null;
+        setPieceReadyAt = 0f;
+        if (ball != null)
+        {
+            ball.isKinematic = false;
+            ball.detectCollisions = true;
+            ball.useGravity = true;
+        }
+        if (broadcastCamera != null && ball != null)
+            broadcastCamera.ReturnToBallView(ball.transform);
+    }
+
     void FinishMatch()
     {
         if(matchEnded)return;
         CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+        CancelPendingGoalkeeperContact(pendingBallContactOwner);
         CancelGoalkeeperBallHold(false);
         matchEnded=true;CareerProgression.RegisterMatch(homeScore,awayScore);
         if(scoreText)scoreText.text=$"FULL TIME   {homeScore} - {awayScore}";

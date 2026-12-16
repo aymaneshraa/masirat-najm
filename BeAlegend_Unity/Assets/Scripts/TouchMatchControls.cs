@@ -13,12 +13,12 @@ public class TouchMatchControls : MonoBehaviour
         float d = s * .35f;
         Rect stick = new Rect(18, Screen.height - d - 18, d, d);
         Rect shoot = new Rect(Screen.width - s * .205f, Screen.height - s * .24f, s * .17f, s * .17f);
-        Rect pass = new Rect(Screen.width - s * .36f, Screen.height - s * .18f, s * .12f, s * .12f);
+        Rect pass = new Rect(Screen.width - s * .39f, Screen.height - s * .24f, s * .12f, s * .12f);
         Rect change = new Rect(Screen.width - s * .19f, Screen.height - s * .42f, s * .12f, s * .12f);
-        Rect run = new Rect(Screen.width - s * .36f, Screen.height - s * .34f, s * .12f, s * .12f);
-        Rect tackle = new Rect(Screen.width - s * .36f, Screen.height - s * .49f, s * .12f, s * .12f);
+        Rect run = new Rect(Screen.width - s * .39f, Screen.height - s * .42f, s * .12f, s * .12f);
+        Rect tackle = new Rect(Screen.width - s * .39f, Screen.height - s * .60f, s * .12f, s * .12f);
         Rect dribble = new Rect(Screen.width - s * .19f, Screen.height - s * .60f, s * .12f, s * .12f);
-        Rect shield = new Rect(Screen.width - s * .19f, Screen.height - s * .25f, s * .12f, s * .12f);
+        Rect shield = new Rect(Screen.width - s * .39f, Screen.height - s * .78f, s * .12f, s * .12f);
         if (buttonStyle == null)
         {
             buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(s * .032f), fontStyle = FontStyle.Bold };
@@ -40,12 +40,29 @@ public class TouchMatchControls : MonoBehaviour
         GUI.color = new Color(1, 1, 1, .22f); GUI.Box(stick, "");
         GUI.color = Color.white;
         GUI.Label(new Rect(stick.x, stick.yMax - 24, stick.width, 24), "MOVE", labelStyle);
-        Rect staminaBack = new Rect(Screen.width - s * .34f, Screen.height - s * .075f, s * .30f, s * .025f);
+        Rect staminaBack = new Rect(Screen.width - s * .34f, Screen.height - s * .045f, s * .30f, s * .025f);
         GUI.color = new Color(0, 0, 0, .65f); GUI.Box(staminaBack, "");
         GUI.color = new Color(.2f, .85f, .35f, .95f);
         GUI.DrawTexture(new Rect(staminaBack.x + 2, staminaBack.y + 2, (staminaBack.width - 4) * game.SprintStaminaNormalized, staminaBack.height - 4), Texture2D.whiteTexture);
         GUI.color = Color.white;
         GUI.Label(new Rect(staminaBack.x, staminaBack.y - 25, staminaBack.width, 22), "STAMINA", labelStyle);
+        if (game.IsSetPiecePending)
+        {
+            GUI.color = new Color(1f, 0.88f, 0.50f, 1f);
+            GUI.Label(new Rect(Screen.width * 0.28f, Screen.height * 0.055f,
+                Screen.width * 0.44f, 34f), game.SetPieceStatusText, labelStyle);
+            GUI.color = Color.white;
+        }
+        if (!string.IsNullOrEmpty(game.RefereeStatusText))
+        {
+            bool redCardNotice = game.RefereeStatusText.Contains("RED CARD");
+            GUI.color = redCardNotice
+                ? new Color(1f, 0.28f, 0.24f, 1f)
+                : new Color(1f, 0.78f, 0.28f, 1f);
+            GUI.Label(new Rect(Screen.width * 0.22f, Screen.height * 0.105f,
+                Screen.width * 0.56f, 34f), game.RefereeStatusText, labelStyle);
+            GUI.color = Color.white;
+        }
         if (GUI.Button(shoot, "SHOOT", buttonStyle)) game.Shoot();
         if (GUI.Button(pass, "PASS", buttonStyle)) game.Pass();
         if (GUI.Button(change, "SWITCH", buttonStyle)) game.SwitchPlayer();

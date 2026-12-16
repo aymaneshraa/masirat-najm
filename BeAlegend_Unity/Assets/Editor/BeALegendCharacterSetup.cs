@@ -18,12 +18,15 @@ public static class BeALegendCharacterSetup
     private const string StagingOutputPath = BuildStagingFolder + "/BeALegendPlayer.prefab";
     private const string StagingControllerPath = BuildStagingFolder + "/BeALegend.controller";
     private const string StagingAvatarPath = BuildStagingFolder + "/BeALegendAvatar.asset";
-    private static readonly string[] GeneratedActionNames = { "Shoot", "Pass", "Tackle", "Dribble", "Catch", "SaveCenter", "SaveLeft", "SaveRight", "SaveLowCenter", "SaveLowLeft", "SaveLowRight", "Stumble", "Fall", "GetUp" };
+    private static readonly string[] GeneratedActionNames = { "Shoot", "Pass", "ThrowIn", "Tackle", "Dribble", "Header", "Catch", "SaveCenter", "SaveLeft", "SaveRight", "SaveLowCenter", "SaveLowLeft", "SaveLowRight", "Stumble", "Fall", "GetUp" };
     private const int GoalkeeperActionBoneCount = 14;
     private const int ExpectedBonesPerSkin = 80;
     private const int ExpectedFingerBonesPerHand = 15;
     private const float BallContactNormalizedTime = 0.42f;
+    private const float DribbleContactNormalizedTime = 0.42f;
     private const float TackleContactNormalizedTime = 0.42f;
+    private const float GoalkeeperContactNormalizedTime = 0.18f;
+    private const float ThrowInContactNormalizedTime = 0.58f;
 
     private static readonly string[] RequiredAnimationNames =
     {
@@ -464,8 +467,49 @@ public static class BeALegendCharacterSetup
                     new BoneRotationSpec("Bip01_L_UpperArm", new Vector3[] { Vector3.zero, new Vector3(-18f, -10f, 54f), new Vector3(-24f, -12f, 42f), new Vector3(-12f, -8f, 26f), Vector3.zero }),
                     new BoneRotationSpec("Bip01_L_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -88f), new Vector3(0f, 0f, -72f), new Vector3(0f, 0f, -42f), Vector3.zero })
                 }
+            },
+            {
+                "Header",
+                new[]
+                {
+                    // A compact aerial-header pose: brace the legs, lift both
+                    // arms for balance, lean back briefly, then drive the torso
+                    // forward through the heading follow-through.
+                    new BoneRotationSpec("Bip01_R_Thigh", new Vector3[] { Vector3.zero, new Vector3(12f, 0f, -5f), new Vector3(20f, 0f, -8f), new Vector3(8f, 0f, -3f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_Calf", new Vector3[] { Vector3.zero, new Vector3(14f, 0f, 0f), new Vector3(24f, 0f, 0f), new Vector3(9f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_Foot", new Vector3[] { Vector3.zero, new Vector3(-3f, 0f, 0f), new Vector3(-5f, 0f, 0f), new Vector3(-2f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_Thigh", new Vector3[] { Vector3.zero, new Vector3(10f, 0f, 5f), new Vector3(16f, 0f, 8f), new Vector3(6f, 0f, 3f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_Calf", new Vector3[] { Vector3.zero, new Vector3(12f, 0f, 0f), new Vector3(21f, 0f, 0f), new Vector3(8f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_Foot", new Vector3[] { Vector3.zero, new Vector3(-2f, 0f, 0f), new Vector3(-4f, 0f, 0f), new Vector3(-1f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Pelvis", new Vector3[] { Vector3.zero, new Vector3(-7f, 0f, 0f), new Vector3(12f, 0f, 0f), new Vector3(5f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine", new Vector3[] { Vector3.zero, new Vector3(-10f, 0f, 0f), new Vector3(18f, 0f, 0f), new Vector3(7f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine1", new Vector3[] { Vector3.zero, new Vector3(-12f, 0f, 0f), new Vector3(22f, 0f, 0f), new Vector3(9f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_Spine2", new Vector3[] { Vector3.zero, new Vector3(-8f, 0f, 0f), new Vector3(14f, 0f, 0f), new Vector3(6f, 0f, 0f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_UpperArm", new Vector3[] { Vector3.zero, new Vector3(8f, 18f, -48f), new Vector3(18f, 24f, -66f), new Vector3(8f, 16f, -42f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_R_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -52f), new Vector3(0f, 0f, -68f), new Vector3(0f, 0f, -44f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_UpperArm", new Vector3[] { Vector3.zero, new Vector3(-8f, -18f, 48f), new Vector3(-18f, -24f, 66f), new Vector3(-8f, -16f, 42f), Vector3.zero }),
+                    new BoneRotationSpec("Bip01_L_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -52f), new Vector3(0f, 0f, -68f), new Vector3(0f, 0f, -44f), Vector3.zero })
+                }
             }
         };
+
+        definitions.Add("ThrowIn", new[]
+        {
+            new BoneRotationSpec("Bip01_R_Thigh", 0f, -5f, -12f, -4f, 0f),
+            new BoneRotationSpec("Bip01_R_Calf", 0f, 8f, 18f, 7f, 0f),
+            new BoneRotationSpec("Bip01_R_Foot", 0f, 0f, -3f, 0f, 0f),
+            new BoneRotationSpec("Bip01_L_Thigh", 0f, 4f, 10f, 3f, 0f),
+            new BoneRotationSpec("Bip01_L_Calf", 0f, -4f, -10f, -3f, 0f),
+            new BoneRotationSpec("Bip01_L_Foot", 0f, 0f, 2f, 0f, 0f),
+            new BoneRotationSpec("Bip01_Pelvis", new Vector3[] { Vector3.zero, new Vector3(-9f, 0f, 0f), new Vector3(-15f, 0f, 0f), new Vector3(7f, 0f, 0f), Vector3.zero }),
+            new BoneRotationSpec("Bip01_Spine", new Vector3[] { Vector3.zero, new Vector3(-12f, 0f, 0f), new Vector3(-22f, 0f, 0f), new Vector3(15f, 0f, 0f), Vector3.zero }),
+            new BoneRotationSpec("Bip01_Spine1", new Vector3[] { Vector3.zero, new Vector3(-14f, 0f, 0f), new Vector3(-26f, 0f, 0f), new Vector3(17f, 0f, 0f), Vector3.zero }),
+            new BoneRotationSpec("Bip01_Spine2", new Vector3[] { Vector3.zero, new Vector3(-10f, 0f, 0f), new Vector3(-18f, 0f, 0f), new Vector3(12f, 0f, 0f), Vector3.zero }),
+            new BoneRotationSpec("Bip01_R_UpperArm", new Vector3[] { Vector3.zero, new Vector3(8f, 0f, -82f), new Vector3(20f, 0f, -112f), new Vector3(4f, 0f, -48f), Vector3.zero }),
+            new BoneRotationSpec("Bip01_R_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -82f), new Vector3(0f, 0f, -104f), new Vector3(0f, 0f, -52f), Vector3.zero }),
+            new BoneRotationSpec("Bip01_L_UpperArm", new Vector3[] { Vector3.zero, new Vector3(-8f, 0f, 82f), new Vector3(-20f, 0f, 112f), new Vector3(-4f, 0f, 48f), Vector3.zero }),
+            new BoneRotationSpec("Bip01_L_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -82f), new Vector3(0f, 0f, -104f), new Vector3(0f, 0f, -52f), Vector3.zero })
+        });
 
         if (!AssetDatabase.IsValidFolder(stagingActionFolder))
         {
@@ -488,6 +532,8 @@ public static class BeALegendCharacterSetup
             BoneRotationSpec[] specs = definitions[actionName];
             float duration = actionName == "Shoot" ? 0.82f :
                 actionName == "Pass" ? 0.62f :
+                actionName == "ThrowIn" ? 0.94f :
+                actionName == "Header" ? 0.64f :
                 actionName == "Tackle" ? 0.78f :
                 actionName == "Dribble" ? 0.52f :
                 actionName == "Catch" ? 0.78f :
@@ -540,8 +586,8 @@ public static class BeALegendCharacterSetup
 
             clip.EnsureQuaternionContinuity();
 
-            // Ball actions and slide tackles resolve their gameplay effect at
-            // the authored contact frame instead of at button-press time.
+            // Ball actions, aerial headers, and slide tackles resolve their
+            // gameplay effect at the authored contact frame instead of at button-press time.
             if (actionName == "Shoot" || actionName == "Pass")
             {
                 var contactEvent = new AnimationEvent
@@ -551,6 +597,15 @@ public static class BeALegendCharacterSetup
                 };
                 AnimationUtility.SetAnimationEvents(clip, new[] { contactEvent });
             }
+            else if (actionName == "ThrowIn")
+            {
+                var throwInEvent = new AnimationEvent
+                {
+                    functionName = "OnFootballThrowInContact",
+                    time = duration * ThrowInContactNormalizedTime
+                };
+                AnimationUtility.SetAnimationEvents(clip, new[] { throwInEvent });
+            }
             else if (actionName == "Tackle")
             {
                 var tackleEvent = new AnimationEvent
@@ -559,6 +614,34 @@ public static class BeALegendCharacterSetup
                     time = duration * TackleContactNormalizedTime
                 };
                 AnimationUtility.SetAnimationEvents(clip, new[] { tackleEvent });
+            }
+            else if (actionName == "Header")
+            {
+                var headerEvent = new AnimationEvent
+                {
+                    functionName = "OnFootballHeaderContact",
+                    time = duration * BallContactNormalizedTime
+                };
+                AnimationUtility.SetAnimationEvents(clip, new[] { headerEvent });
+            }
+            else if (actionName == "Dribble")
+            {
+                var dribbleEvent = new AnimationEvent
+                {
+                    functionName = "OnFootballDribbleContact",
+                    time = duration * DribbleContactNormalizedTime
+                };
+                AnimationUtility.SetAnimationEvents(clip, new[] { dribbleEvent });
+            }
+            else if (actionName == "Catch" ||
+                actionName.StartsWith("Save", System.StringComparison.Ordinal))
+            {
+                var keeperEvent = new AnimationEvent
+                {
+                    functionName = "OnFootballKeeperContact",
+                    time = duration * GoalkeeperContactNormalizedTime
+                };
+                AnimationUtility.SetAnimationEvents(clip, new[] { keeperEvent });
             }
 
             EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
@@ -660,6 +743,60 @@ public static class BeALegendCharacterSetup
                     return false;
                 }
             }
+            else if (actionName == "ThrowIn")
+            {
+                AnimationEvent[] throwInEvents = AnimationUtility.GetAnimationEvents(stagedClip);
+                if (throwInEvents == null || throwInEvents.Length != 1 ||
+                    throwInEvents[0].functionName != "OnFootballThrowInContact" ||
+                    Mathf.Abs(throwInEvents[0].time - stagedClip.length * ThrowInContactNormalizedTime) > 0.02f)
+                {
+                    AssetDatabase.DeleteAsset(stagingActionFolder);
+                    generatedClips.Clear();
+                    Debug.LogError("[Be A Legend] Staged ThrowIn is missing its correctly timed throw-release AnimationEvent.", root);
+                    return false;
+                }
+            }
+            else if (actionName == "Header")
+            {
+                AnimationEvent[] headerEvents = AnimationUtility.GetAnimationEvents(stagedClip);
+                if (headerEvents == null || headerEvents.Length != 1 ||
+                    headerEvents[0].functionName != "OnFootballHeaderContact" ||
+                    Mathf.Abs(headerEvents[0].time - stagedClip.length * BallContactNormalizedTime) > 0.02f)
+                {
+                    AssetDatabase.DeleteAsset(stagingActionFolder);
+                    generatedClips.Clear();
+                    Debug.LogError("[Be A Legend] Staged Header is missing its correctly timed aerial-contact AnimationEvent.", root);
+                    return false;
+                }
+            }
+            else if (actionName == "Dribble")
+            {
+                AnimationEvent[] dribbleEvents = AnimationUtility.GetAnimationEvents(stagedClip);
+                if (dribbleEvents == null || dribbleEvents.Length != 1 ||
+                    dribbleEvents[0].functionName != "OnFootballDribbleContact" ||
+                    Mathf.Abs(dribbleEvents[0].time - stagedClip.length * DribbleContactNormalizedTime) > 0.02f)
+                {
+                    AssetDatabase.DeleteAsset(stagingActionFolder);
+                    generatedClips.Clear();
+                    Debug.LogError("[Be A Legend] Staged Dribble is missing its correctly timed foot-touch AnimationEvent.", root);
+                    return false;
+                }
+            }
+            else if (actionName == "Catch" ||
+                actionName.StartsWith("Save", System.StringComparison.Ordinal))
+            {
+                AnimationEvent[] keeperEvents = AnimationUtility.GetAnimationEvents(stagedClip);
+                if (keeperEvents == null || keeperEvents.Length != 1 ||
+                    keeperEvents[0].functionName != "OnFootballKeeperContact" ||
+                    Mathf.Abs(keeperEvents[0].time - stagedClip.length * GoalkeeperContactNormalizedTime) > 0.02f)
+                {
+                    AssetDatabase.DeleteAsset(stagingActionFolder);
+                    generatedClips.Clear();
+                    Debug.LogError("[Be A Legend] Staged goalkeeper action " + actionName +
+                        " is missing its correctly timed keeper-contact AnimationEvent.", root);
+                    return false;
+                }
+            }
 
             foreach (EditorCurveBinding binding in stagedBindings)
             {
@@ -681,7 +818,7 @@ public static class BeALegendCharacterSetup
             generatedClips.Add(actionName, stagedClip);
         }
 
-        Debug.Log("[Be A Legend] Staged all 14 Generic football, goalkeeper, and recovery action clips. They are not approved or installed until the complete Player build transaction succeeds.", root);
+        Debug.Log("[Be A Legend] Staged all 15 Generic football, goalkeeper, aerial-header, and recovery action clips. They are not approved or installed until the complete Player build transaction succeeds.", root);
         return true;
     }
 
@@ -735,6 +872,7 @@ public static class BeALegendCharacterSetup
         // Football and goalkeeper actions use authored clips on the exact source Generic rig.
         AddActionState(machine, locomotion, controller, "Shoot", generatedFootballClips["Shoot"]);
         AddActionState(machine, locomotion, controller, "Pass", generatedFootballClips["Pass"]);
+        AddActionState(machine, locomotion, controller, "ThrowIn", generatedFootballClips["ThrowIn"]);
         AddActionState(machine, locomotion, controller, "Tackle", generatedFootballClips["Tackle"]);
         AddActionState(machine, locomotion, controller, "Dribble", generatedFootballClips["Dribble"]);
         AddActionState(machine, locomotion, controller, "Catch", generatedFootballClips["Catch"]);
@@ -747,7 +885,7 @@ public static class BeALegendCharacterSetup
         AddActionState(machine, locomotion, controller, "Stumble", generatedFootballClips["Stumble"]);
         AddActionState(machine, locomotion, controller, "Fall", generatedFootballClips["Fall"]);
         AddActionState(machine, locomotion, controller, "GetUp", generatedFootballClips["GetUp"]);
-        AddActionState(machine, locomotion, assets, controller, "Header", "header", "heading", "head");
+        AddActionState(machine, locomotion, controller, "Header", generatedFootballClips["Header"]);
 
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();
@@ -1277,7 +1415,8 @@ public static class BeALegendCharacterSetup
 
             int expectedCurveCount = actionName == "Tackle" || actionName == "Catch" ||
                 actionName.StartsWith("Save", System.StringComparison.Ordinal) ||
-                actionName == "Stumble" || actionName == "Fall" || actionName == "GetUp"
+                actionName == "Stumble" || actionName == "Fall" || actionName == "GetUp" ||
+                actionName == "Header" || actionName == "ThrowIn"
                 ? GoalkeeperActionBoneCount * 4 : 24;
             if (clip == null || clip.legacy || clip.length <= 0f ||
                 settings == null || settings.loopTime || bindings.Length != expectedCurveCount)
@@ -1306,6 +1445,51 @@ public static class BeALegendCharacterSetup
                     Mathf.Abs(tackleEvents[0].time - clip.length * TackleContactNormalizedTime) > 0.02f)
                 {
                     problem = "Generated Tackle clip has no valid slide-contact AnimationEvent: " + clipPath;
+                    return false;
+                }
+            }
+            else if (actionName == "ThrowIn")
+            {
+                AnimationEvent[] throwInEvents = AnimationUtility.GetAnimationEvents(clip);
+                if (throwInEvents == null || throwInEvents.Length != 1 ||
+                    throwInEvents[0].functionName != "OnFootballThrowInContact" ||
+                    Mathf.Abs(throwInEvents[0].time - clip.length * ThrowInContactNormalizedTime) > 0.02f)
+                {
+                    problem = "Generated ThrowIn clip has no valid throw-release AnimationEvent: " + clipPath;
+                    return false;
+                }
+            }
+            else if (actionName == "Header")
+            {
+                AnimationEvent[] headerEvents = AnimationUtility.GetAnimationEvents(clip);
+                if (headerEvents == null || headerEvents.Length != 1 ||
+                    headerEvents[0].functionName != "OnFootballHeaderContact" ||
+                    Mathf.Abs(headerEvents[0].time - clip.length * BallContactNormalizedTime) > 0.02f)
+                {
+                    problem = "Generated Header clip has no valid aerial-contact AnimationEvent: " + clipPath;
+                    return false;
+                }
+            }
+            else if (actionName == "Dribble")
+            {
+                AnimationEvent[] dribbleEvents = AnimationUtility.GetAnimationEvents(clip);
+                if (dribbleEvents == null || dribbleEvents.Length != 1 ||
+                    dribbleEvents[0].functionName != "OnFootballDribbleContact" ||
+                    Mathf.Abs(dribbleEvents[0].time - clip.length * DribbleContactNormalizedTime) > 0.02f)
+                {
+                    problem = "Generated Dribble clip has no valid foot-touch AnimationEvent: " + clipPath;
+                    return false;
+                }
+            }
+            else if (actionName == "Catch" ||
+                actionName.StartsWith("Save", System.StringComparison.Ordinal))
+            {
+                AnimationEvent[] keeperEvents = AnimationUtility.GetAnimationEvents(clip);
+                if (keeperEvents == null || keeperEvents.Length != 1 ||
+                    keeperEvents[0].functionName != "OnFootballKeeperContact" ||
+                    Mathf.Abs(keeperEvents[0].time - clip.length * GoalkeeperContactNormalizedTime) > 0.02f)
+                {
+                    problem = "Generated goalkeeper action has no valid keeper-contact AnimationEvent: " + clipPath;
                     return false;
                 }
             }
