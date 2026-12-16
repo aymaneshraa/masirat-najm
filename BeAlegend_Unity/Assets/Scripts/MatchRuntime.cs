@@ -364,15 +364,11 @@ public void Dribble()
         Vector3 targetVelocity = direction * touchSpeed + correction * 1.35f;
         targetVelocity = Vector3.ClampMagnitude(targetVelocity, IsSprintHeld ? 5.8f : 4.2f);
 
-        Vector3 currentVelocity = ball.velocity;
-        Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
-        Vector3 controlledVelocity = Vector3.Lerp(horizontalVelocity, targetVelocity, .62f);
-        ball.velocity = new Vector3(controlledVelocity.x, currentVelocity.y, controlledVelocity.z);
+        if (agent == null || !PlayDribbleContactAction(
+            agent, targetVelocity, 0.62f, 0.95f, true))
+            return;
 
-        nextDribbleTime = Time.time + (IsSprintHeld ? .48f : .62f);
-        CareerProgression.RegisterDribble();
-        FootballerAnimationDriver dribbleAnimation = player.GetComponent<FootballerAnimationDriver>();
-        if (dribbleAnimation != null) dribbleAnimation.PlayAction("Dribble");
+        nextDribbleTime = Time.time + (IsSprintHeld ? .56f : .68f);
     }
 
     public void Tackle()
@@ -635,6 +631,94 @@ public void Dribble()
             Debug.Log(fallbackMessage);
 
         ApplyBallImpulse(impulse, shot, registerCareerStat);
+    }
+
+    public bool PlayDribbleContactAction(
+        FootballerAgent source,
+        Vector3 targetVelocity,
+        float blend,
+        float contactTimeout,
+        bool registerCareerStat)
+    {
+        if (ball == null || source == null || restartDelay > 0f || matchEnded ||
+            IsBallContactPending || source.IsWaitingForBallContact)
+            return false;
+
+        if (Vector3.Distance(source.transform.position, ball.position) > 2.15f ||
+            ball.position.y > 1.2f)
+            return false;
+
+        FootballerAnimationDriver animation = source.GetComponent<FootballerAnimationDriver>();
+        if (animation == null)
+            animation = source.GetComponentInChildren<FootballerAnimationDriver>(true);
+
+        if (animation == null)
+        {
+            Debug.LogWarning("[Be A Legend] Dribble used the immediate gameplay fallback because the Animator was unavailable.", source);
+            return ApplyDribbleTouch(source, targetVelocity, blend, registerCareerStat);
+        }
+
+        if (!source.QueuePendingDribbleContact(
+            targetVelocity, blend, registerCareerStat, contactTimeout))
+            return false;
+
+        if (animation.TryPlayAction("Dribble"))
+        {
+            pendingBallContactOwner = source;
+            return true;
+        }
+
+        source.CancelPendingBallContactFromMatch();
+        Debug.LogWarning("[Be A Legend] Dribble used the immediate gameplay fallback because the generated Dribble action could not start.", source);
+        return ApplyDribbleTouch(source, targetVelocity, blend, registerCareerStat);
+    }
+
+    public void ResolveAnimationDribbleContact(
+        FootballerAgent source,
+        Vector3 targetVelocity,
+        float blend,
+        bool registerCareerStat,
+        bool timeoutFallback)
+    {
+        if (source == null || ball == null || restartDelay > 0f || matchEnded ||
+            pendingBallContactOwner != source)
+            return;
+
+        pendingBallContactOwner = null;
+        if (timeoutFallback)
+            Debug.LogWarning("[Be A Legend] Dribble applied a range-checked safety touch because its AnimationEvent did not arrive.", source);
+
+        ApplyDribbleTouch(source, targetVelocity, blend, registerCareerStat);
+    }
+
+    bool ApplyDribbleTouch(
+        FootballerAgent source,
+        Vector3 targetVelocity,
+        float blend,
+        bool registerCareerStat)
+    {
+        if (source == null || ball == null || restartDelay > 0f || matchEnded)
+            return false;
+
+        Vector3 playerToBall = ball.position - source.transform.position;
+        playerToBall.y = 0f;
+        if (playerToBall.magnitude > 2.85f || ball.position.y > 1.35f)
+        {
+            Debug.LogWarning("[Be A Legend] Dribble touch was cancelled because the player or ball left the close-control window.", source);
+            return false;
+        }
+
+        Vector3 currentVelocity = ball.velocity;
+        Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
+        Vector3 controlledVelocity = Vector3.Lerp(
+            horizontalVelocity, new Vector3(targetVelocity.x, 0f, targetVelocity.z),
+            Mathf.Clamp01(blend));
+        controlledVelocity = Vector3.ClampMagnitude(controlledVelocity, 8f);
+        ball.velocity = new Vector3(controlledVelocity.x, currentVelocity.y, controlledVelocity.z);
+
+        if (registerCareerStat)
+            CareerProgression.RegisterDribble();
+        return true;
     }
 
     public void PlayHeaderContactAction(
