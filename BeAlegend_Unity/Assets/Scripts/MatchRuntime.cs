@@ -1004,9 +1004,49 @@ public void Dribble()
             pendingBallContactOwner = null;
             owner.CancelPendingBallContactFromMatch();
         }
-        if(ball){ball.velocity=Vector3.zero;ball.angularVelocity=Vector3.zero;ball.position=new Vector3(0f,.35f,0f);}
-        if(home!=null&&home.Length>9)home[9].position=new Vector3(-2f,1f,0f);
-        if(away!=null&&away.Length>9)away[9].position=new Vector3(2f,1f,0f);
+        if (ball)
+        {
+            ball.velocity = Vector3.zero;
+            ball.angularVelocity = Vector3.zero;
+            ball.position = new Vector3(0f, .35f, 0f);
+        }
+
+        // A goal ends the previous phase of play: restore every player to the
+        // original formation before placing the two kickoff players around the ball.
+        if (home != null)
+        {
+            foreach (Transform player in home)
+            {
+                if (player == null) continue;
+                FootballerAgent agent = player.GetComponent<FootballerAgent>();
+                if (agent != null) agent.ResetToFormation();
+            }
+        }
+        if (away != null)
+        {
+            foreach (Transform player in away)
+            {
+                if (player == null) continue;
+                FootballerAgent agent = player.GetComponent<FootballerAgent>();
+                if (agent != null) agent.ResetToFormation();
+            }
+        }
+
+        mobileMove = Vector2.zero;
+        sprintHeld = false;
+        shieldHeld = false;
+
+        if (home != null && home.Length > 9 && home[9] != null)
+        {
+            home[9].position = new Vector3(-2f, .9f, 0f);
+            home[9].rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
+        }
+        if (away != null && away.Length > 9 && away[9] != null)
+        {
+            away[9].position = new Vector3(2f, .9f, 0f);
+            away[9].rotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
+        }
+
         SelectNearestHomeOutfieldPlayer();
     }
     void FinishMatch()
