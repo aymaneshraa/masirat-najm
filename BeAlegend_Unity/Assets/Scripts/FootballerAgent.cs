@@ -16,6 +16,8 @@ public class FootballerAgent : MonoBehaviour
     bool pendingBallContact;
     bool pendingBallWasShot;
     bool pendingBallIsHeader;
+    bool pendingBallIsDribble;
+    float pendingDribbleBlend;
     bool pendingBallShouldRegisterCareerStat;
     Vector3 pendingBallImpulse;
     float pendingBallContactExpiresAt;
@@ -101,10 +103,9 @@ public class FootballerAgent : MonoBehaviour
             }
         }
 
-        if (pendingBallContact)
+        if (pendingBallContact && !pendingBallIsDribble)
         {
-            // Keep the kicking foot and ball relationship stable until the
-            // authored AnimationEvent reaches the contact frame.
+            // Kicks and headers stay planted until their authored contact frame.
             if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
             return;
         }
@@ -141,6 +142,8 @@ public class FootballerAgent : MonoBehaviour
         pendingBallImpulse = impulse;
         pendingBallWasShot = shot;
         pendingBallIsHeader = false;
+        pendingBallIsDribble = false;
+        pendingDribbleBlend = 0f;
         pendingBallShouldRegisterCareerStat = registerCareerStat;
         pendingBallContactExpiresAt = Time.time + Mathf.Clamp(timeout, 0.1f, 2f);
         pendingBallContact = true;
@@ -156,7 +159,30 @@ public class FootballerAgent : MonoBehaviour
         pendingBallImpulse = impulse;
         pendingBallWasShot = false;
         pendingBallIsHeader = true;
+        pendingBallIsDribble = false;
+        pendingDribbleBlend = 0f;
         pendingBallShouldRegisterCareerStat = false;
+        pendingBallContactExpiresAt = Time.time + Mathf.Clamp(timeout, 0.1f, 2f);
+        pendingBallContact = true;
+        return true;
+    }
+
+    public bool QueuePendingDribbleContact(
+        Vector3 targetVelocity,
+        float blend,
+        bool registerCareerStat,
+        float timeout)
+    {
+        if (match == null || match.IsRestarting || pendingBallContact ||
+            timeout <= 0f || targetVelocity.sqrMagnitude < 0.0001f)
+            return false;
+
+        pendingBallImpulse = targetVelocity;
+        pendingBallWasShot = false;
+        pendingBallIsHeader = false;
+        pendingBallIsDribble = true;
+        pendingDribbleBlend = Mathf.Clamp01(blend);
+        pendingBallShouldRegisterCareerStat = registerCareerStat;
         pendingBallContactExpiresAt = Time.time + Mathf.Clamp(timeout, 0.1f, 2f);
         pendingBallContact = true;
         return true;
@@ -173,12 +199,22 @@ public class FootballerAgent : MonoBehaviour
         DeliverPendingHeaderContact(false);
     }
 
+    public void ReceiveAnimationDribbleContact()
+    {
+        DeliverPendingDribbleContact(false);
+    }
+
     void DeliverPendingBallContact(bool timeoutFallback)
     {
         if (!pendingBallContact) return;
         if (pendingBallIsHeader)
         {
             DeliverPendingHeaderContact(timeoutFallback);
+            return;
+        }
+        if (pendingBallIsDribble)
+        {
+            DeliverPendingDribbleContact(timeoutFallback);
             return;
         }
 
@@ -208,9 +244,32 @@ public class FootballerAgent : MonoBehaviour
         ClearPendingBallContact(false);
     }
 
+    void DeliverPendingDribbleContact(bool timeoutFallback)
+    {
+        if (!pendingBallContact || !pendingBallIsDribble) return;
+
+        if (match == null || match.IsRestarting ||
+            (!timeoutFallback && Time.time >= pendingBallContactExpiresAt))
+        {
+            ClearPendingBallContact();
+            return;
+        }
+
+        if (timeoutFallback)
+            Debug.LogWarning("[Be A Legend] Dribble contact AnimationEvent did not arrive in time for player " +
+                number + "; the queued touch was released by its safety timeout.", this);
+
+        Vector3 targetVelocity = pendingBallImpulse;
+        float blend = pendingDribbleBlend;
+        bool registerCareerStat = pendingBallShouldRegisterCareerStat;
+        match.ResolveAnimationDribbleContact(
+            this, targetVelocity, blend, registerCareerStat, timeoutFallback);
+        ClearPendingBallContact(false);
+    }
+
     void DeliverPendingBallContact(bool timeoutFallback, Vector3 contactPoint, bool hasContactFoot)
     {
-        if (!pendingBallContact || pendingBallIsHeader) return;
+        if (!pendingBallContact || pendingBallIsHeader || pendingBallIsDribble) return;
 
         if (match == null || match.IsRestarting ||
             (!timeoutFallback && Time.time >= pendingBallContactExpiresAt))
@@ -242,6 +301,8 @@ public class FootballerAgent : MonoBehaviour
         pendingBallContact = false;
         pendingBallWasShot = false;
         pendingBallIsHeader = false;
+        pendingBallIsDribble = false;
+        pendingDribbleBlend = 0f;
         pendingBallShouldRegisterCareerStat = false;
         pendingBallImpulse = Vector3.zero;
         pendingBallContactExpiresAt = 0f;
@@ -326,7 +387,7 @@ public class FootballerAgent : MonoBehaviour
     }
     void UpdateUserBallControl(Vector3 move)
     {
-        if (match == null || match.ball == null) return;
+        if (match == null || match.ball == null || pendingBallContact) return;
         if (match.IsShieldHeld) { ApplyBallShield(); return; }
         if (move.sqrMagnitude < .0025f) return;
         Rigidbody ballBody = match.ball;
