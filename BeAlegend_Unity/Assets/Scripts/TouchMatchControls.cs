@@ -46,6 +46,13 @@ public class TouchMatchControls : MonoBehaviour
         GUI.DrawTexture(new Rect(staminaBack.x + 2, staminaBack.y + 2, (staminaBack.width - 4) * game.SprintStaminaNormalized, staminaBack.height - 4), Texture2D.whiteTexture);
         GUI.color = Color.white;
         GUI.Label(new Rect(staminaBack.x, staminaBack.y - 25, staminaBack.width, 22), "STAMINA", labelStyle);
+        if (game.IsSetPiecePending)
+        {
+            GUI.color = new Color(1f, 0.88f, 0.50f, 1f);
+            GUI.Label(new Rect(Screen.width * 0.28f, Screen.height * 0.055f,
+                Screen.width * 0.44f, 34f), game.SetPieceStatusText, labelStyle);
+            GUI.color = Color.white;
+        }
         if (GUI.Button(shoot, "SHOOT", buttonStyle)) game.Shoot();
         if (GUI.Button(pass, "PASS", buttonStyle)) game.Pass();
         if (GUI.Button(change, "SWITCH", buttonStyle)) game.SwitchPlayer();
