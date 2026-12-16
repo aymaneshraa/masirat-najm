@@ -1720,9 +1720,9 @@ public void Dribble()
         Vector3 footToBall = contactPoint - ball.position;
         footToBall.y = 0f;
         float ballContactDistance = footToBall.magnitude;
-        bool playedBallFirst = hasContactFoot
-            ? ballContactDistance <= MaximumFootContactDistance
-            : ballContactDistance + 0.20f < carrierBall.magnitude;
+        float clearBallTouchRadius = hasContactFoot ? 0.55f : 0.65f;
+        bool playedBallFirst = ballContactDistance <= clearBallTouchRadius ||
+            ballContactDistance + 0.15f < carrierBall.magnitude;
 
         bool cleanChallengeConfirmed = cleanWin && playedBallFirst;
         bool recklessRearChallenge = behindDot < -0.12f && bodyDistance <= 1.35f;
