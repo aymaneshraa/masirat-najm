@@ -1092,8 +1092,9 @@ public void Dribble()
             return;
 
         // Release the single-owner lock before applying or rejecting the contact.
+        bool isKickoffPass = kickoffPending && IsKickoffPlayer(source);
         pendingBallContactOwner = null;
-        if (kickoffPending && IsKickoffPlayer(source))
+        if (isKickoffPass)
             kickoffPending = false;
 
         if (timeoutFallback)
@@ -1111,7 +1112,8 @@ public void Dribble()
             if (!hasContactFoot)
             {
                 Debug.LogWarning("[Be A Legend] Animation contact was ignored because the right-foot bone could not be resolved.", source);
-                return;
+                if (!isKickoffPass)
+                    return;
             }
 
             float footDistance = Vector3.Distance(contactPoint, ball.position);
