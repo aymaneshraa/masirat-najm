@@ -631,6 +631,18 @@ public class FootballerAgent : MonoBehaviour
         return true;
     }
 
+    public void CancelSlideTackleMotionFromMatch()
+    {
+        if (!slideTackleActive) return;
+
+        slideTackleActive = false;
+        slideTackleRecoveryUntil = Time.time + 0.12f;
+        planarMoveVelocity = Vector3.zero;
+        if (animationDriver != null)
+            animationDriver.SetLocomotion(0f, false);
+        ClampPitch();
+    }
+
     public bool TryBeginSlideTackle(
         Vector3 direction,
         float distance,
@@ -763,10 +775,34 @@ public class FootballerAgent : MonoBehaviour
         FootballerAgent carrierAgent = carrier.GetComponent<FootballerAgent>();
         Vector3 carrierBallSide = ballOffsetFromCarrier.sqrMagnitude > 0.01f
             ? ballOffsetFromCarrier.normalized : -direction;
-        if (challengeQuality >= 0.68f && ballDistance < 1.05f)
+        bool cleanWin = challengeQuality >= 0.68f && ballDistance < 1.05f;
+        bool poke = !cleanWin;
+
+        // AI tackles use the same authored contact event as a user slide tackle.
+        // The ball/carrier outcome is held until the slide reaches its contact frame.
+        FootballerAnimationEventRelay tackleRelay =
+            GetComponentInChildren<FootballerAnimationEventRelay>(true);
+        bool slideStarted = tackleRelay != null &&
+            TryBeginSlideTackle(
+                direction,
+                cleanWin ? 1.55f : 1.18f,
+                0.70f,
+                cleanWin ? 0.22f : 0.40f);
+
+        if (slideStarted && match.QueueSlideTackleContact(
+            this, carrier, direction, cleanWin, poke,
+            home ? 1f : -1f, 1.05f))
         {
-            // A clean shoulder challenge wins space and redirects the ball into
-            // the tackler's reachable path instead of launching it straight away.
+            nextAITouchTime = Time.time + 0.95f;
+            return;
+        }
+
+        if (slideStarted)
+            CancelSlideTackleMotionFromMatch();
+
+        // Compatibility path for older prefabs without a working Tackle relay.
+        if (cleanWin)
+        {
             Vector3 contestDirection = (release * 0.72f + carrierBallSide * 0.28f).normalized;
             match.ball.velocity = Vector3.zero;
             match.ball.angularVelocity = Vector3.zero;
@@ -777,15 +813,13 @@ public class FootballerAgent : MonoBehaviour
         }
         else
         {
-            // Glancing contact nudges the ball across the carrier's body; both
-            // players retain momentum so the duel can continue naturally.
             Vector3 pokeDirection = (carrierBallSide * 0.72f + release * 0.28f).normalized;
             match.ball.AddForce(pokeDirection * 2.0f + Vector3.up * 0.10f,
                 ForceMode.VelocityChange);
             ApplyDuelContact(direction, 0.28f);
             if (carrierAgent != null) carrierAgent.ApplyDuelContact(-direction, 0.24f);
+            if (animationDriver != null) animationDriver.PlayAction("Tackle");
         }
-        if (animationDriver != null) animationDriver.PlayAction("Tackle");
         nextAITouchTime = Time.time + 0.95f;
     }
     bool IsOpponentInPossession(Vector3 ballPos)
