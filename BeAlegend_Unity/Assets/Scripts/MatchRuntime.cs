@@ -923,7 +923,11 @@ public void Dribble()
             FootballerAgent targetAgent = target.GetComponent<FootballerAgent>();
             if (targetAgent != null) targetAgent.ApplyDuelContact(-direction, 0.82f);
             else target.position -= direction * 0.18f;
-            CareerProgression.RegisterSuccessfulTackle();
+
+            // Career progression belongs to the manually controlled home player;
+            // AI tackles still resolve gameplay but must not credit the user profile.
+            if (source.home && IsControlled(source))
+                CareerProgression.RegisterSuccessfulTackle();
         }
         else if (poke)
         {
