@@ -32,6 +32,7 @@ public class MatchRuntime : MonoBehaviour
     bool sprintHeld, shieldHeld, matchEnded;
     bool kickoffTeamHome = true;
     bool kickoffPending;
+    FootballerAgent kickoffTaker;
     enum SetPieceKind { None, ThrowIn, Corner, GoalKick, FreeKick }
     SetPieceKind setPieceKind;
     bool setPieceActive;
@@ -130,7 +131,8 @@ public class MatchRuntime : MonoBehaviour
     public bool IsKickoffPlayer(FootballerAgent player)
     {
         return kickoffPending && player != null &&
-            player.home == kickoffTeamHome && player.number == 10;
+            player.home == kickoffTeamHome && player == kickoffTaker &&
+            !player.IsSentOff;
     }
     public bool IsBallContactPending => pendingBallContactOwner != null ||
         pendingSlideTackleOwner != null || goalkeeperBallHoldActive;
@@ -260,11 +262,15 @@ public class MatchRuntime : MonoBehaviour
         {
             Transform a = i < home.Length ? home[i] : away[i - home.Length];
             if (a == null) continue;
+            FootballerAgent agentA = a.GetComponent<FootballerAgent>();
+            if (agentA != null && agentA.IsSentOff) continue;
 
             for (int j = i + 1; j < total; j++)
             {
                 Transform b = j < home.Length ? home[j] : away[j - home.Length];
                 if (b == null) continue;
+                FootballerAgent agentB = b.GetComponent<FootballerAgent>();
+                if (agentB != null && agentB.IsSentOff) continue;
 
                 Vector3 offset = a.position - b.position;
                 offset.y = 0f;
@@ -703,26 +709,89 @@ public class MatchRuntime : MonoBehaviour
     void PositionKickoffPlayers()
     {
         kickoffPending = true;
+        kickoffTaker = null;
 
-        // Keep both teams in their own half and outside the centre circle,
-        // preserving their original width and as much depth as possible.
+        // Keep both teams in their own half and outside the centre circle.
         PositionTeamForKickoff(home, true);
         PositionTeamForKickoff(away, false);
 
         Transform[] kickingTeam = kickoffTeamHome ? home : away;
-        if (kickingTeam == null || kickingTeam.Length <= 9 || kickingTeam[9] == null)
+        if (kickingTeam == null)
+        {
+            kickoffPending = false;
             return;
+        }
+
+        // Prefer the original #10, but never leave kickoff waiting for a player
+        // who has been sent off. Select the closest active outfielder instead.
+        FootballerAgent preferred = kickingTeam.Length > 9 && kickingTeam[9] != null
+            ? kickingTeam[9].GetComponent<FootballerAgent>() : null;
+        if (preferred != null && !preferred.IsSentOff && preferred.number != 1)
+            kickoffTaker = preferred;
+        else
+        {
+            float nearest = float.MaxValue;
+            foreach (Transform candidate in kickingTeam)
+            {
+                if (candidate == null) continue;
+                FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+                if (agent == null || agent.IsSentOff || agent.number == 1) continue;
+                float distance = Vector3.Distance(candidate.position, Vector3.zero);
+                if (distance < nearest)
+                {
+                    nearest = distance;
+                    kickoffTaker = agent;
+                }
+            }
+        }
+
+        if (kickoffTaker == null)
+        {
+            kickoffPending = false;
+            Debug.LogError("[Be A Legend] Kickoff cancelled because no active outfield player is available.");
+            return;
+        }
 
         float direction = kickoffTeamHome ? 1f : -1f;
-        Transform kicker = kickingTeam[9];
+        Transform kicker = kickoffTaker.transform;
         kicker.position = new Vector3(kickoffTeamHome ? -0.82f : 0.82f, 0.9f, 0f);
         kicker.rotation = Quaternion.LookRotation(new Vector3(direction, 0f, 0f), Vector3.up);
 
+        Transform receiver = null;
         if (kickingTeam.Length > 8 && kickingTeam[8] != null)
         {
-            Transform receiver = kickingTeam[8];
+            FootballerAgent preferredReceiver = kickingTeam[8].GetComponent<FootballerAgent>();
+            if (preferredReceiver != null && !preferredReceiver.IsSentOff &&
+                preferredReceiver.number != 1 && preferredReceiver != kickoffTaker)
+                receiver = kickingTeam[8];
+        }
+        if (receiver == null)
+        {
+            float nearest = float.MaxValue;
+            foreach (Transform candidate in kickingTeam)
+            {
+                if (candidate == null || candidate == kicker) continue;
+                FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+                if (agent == null || agent.IsSentOff || agent.number == 1) continue;
+                float distance = Vector3.Distance(candidate.position, kicker.position);
+                if (distance < nearest)
+                {
+                    nearest = distance;
+                    receiver = candidate;
+                }
+            }
+        }
+
+        if (receiver != null)
+        {
             receiver.position = new Vector3(kickoffTeamHome ? -10.4f : 10.4f, 0.9f, 0f);
             receiver.rotation = Quaternion.LookRotation(new Vector3(direction, 0f, 0f), Vector3.up);
+        }
+
+        if (kickoffTeamHome && home != null)
+        {
+            for (int i = 0; i < home.Length; i++)
+                if (home[i] == kicker) { controlledIndex = i; break; }
         }
     }
 
