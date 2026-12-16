@@ -1947,15 +1947,22 @@ public void Dribble()
         else if (isFreeKick)
         {
             Vector3 goal = new Vector3(attack * 52.5f, 0.15f, 0f);
-            Vector3 direction = goal - ball.position;
+            Vector3 goalDirection = goal - ball.position;
+            goalDirection.y = 0f;
+            if (goalDirection.sqrMagnitude < 0.01f)
+                goalDirection = new Vector3(attack, 0f, 0f);
+            goalDirection.Normalize();
+
+            Vector3 direction = isShot ? goalDirection : PassDirection(taker.transform);
             direction.y = 0f;
             if (direction.sqrMagnitude < 0.01f)
-                direction = new Vector3(attack, 0f, 0f);
+                direction = goalDirection;
             direction.Normalize();
+
             taker.transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
             impulse = isShot
-                ? direction * 24f + Vector3.up * 4.25f
-                : direction * 11.5f + Vector3.up * 2.6f;
+                ? goalDirection * 24f + Vector3.up * 4.25f
+                : direction * 10.8f + Vector3.up * 1.65f;
         }
         else
         {
