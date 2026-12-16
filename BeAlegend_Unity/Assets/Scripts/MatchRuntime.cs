@@ -30,6 +30,8 @@ public class MatchRuntime : MonoBehaviour
     int controlledIndex = -1;
     Vector2 mobileMove;
     bool sprintHeld, shieldHeld, matchEnded;
+    bool kickoffTeamHome = true;
+    bool kickoffPending;
     float sprintStamina = 100f;
     const float SprintDrainPerSecond = 24f;
     const float SprintRecoveryPerSecond = 13f;
@@ -38,6 +40,12 @@ public class MatchRuntime : MonoBehaviour
     public bool IsSprintHeld => !shieldHeld && sprintStamina > 0.5f && (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
     public bool IsShieldHeld => shieldHeld;
     public bool IsRestarting => restartDelay > 0f || matchEnded;
+    public bool IsKickoffPending => kickoffPending;
+    public bool IsKickoffPlayer(FootballerAgent player)
+    {
+        return kickoffPending && player != null &&
+            player.home == kickoffTeamHome && player.number == 10;
+    }
     public bool IsBallContactPending => pendingBallContactOwner != null ||
         pendingSlideTackleOwner != null || goalkeeperBallHoldActive;
     const float MaximumFootContactDistance = 1.35f;
@@ -52,6 +60,7 @@ public class MatchRuntime : MonoBehaviour
         ball=ballObject.GetComponent<Rigidbody>(); home=h.ToArray(); away=a.ToArray();
         foreach(Transform p in home)p.GetComponent<FootballerAgent>().match=this;
         foreach(Transform p in away)p.GetComponent<FootballerAgent>().match=this;
+        PositionKickoffPlayers();
         SelectNearestHomeOutfieldPlayer();
         CreateControlledPlayerIndicator();
         CareerProgression.Load();
@@ -519,7 +528,97 @@ public class MatchRuntime : MonoBehaviour
 
     public Vector2 ReadMoveInput(){Vector2 keyboard=new Vector2(Input.GetAxisRaw("Horizontal"),Input.GetAxisRaw("Vertical"));return mobileMove.sqrMagnitude>.001f?mobileMove:Vector2.ClampMagnitude(keyboard,1f);}
     public void SetMobileMove(Vector2 v){mobileMove=Vector2.ClampMagnitude(v,1f);} public void SetSprint(bool v){sprintHeld=v;}
-    public void Shoot(){Kick(24f,4.2f,true);} public void Pass(){Kick(13f,1.4f,false);}
+    public void Shoot(){if(kickoffPending)return;Kick(24f,4.2f,true);}
+    public void Pass()
+    {
+        if (kickoffPending)
+        {
+            if (kickoffTeamHome && Controlled != null)
+                TryKickoffPass(Controlled.GetComponent<FootballerAgent>());
+            return;
+        }
+        Kick(13f,1.4f,false);
+    }
+
+    public bool TryKickoffPass(FootballerAgent kicker)
+    {
+        if (!IsKickoffPlayer(kicker) || ball == null || IsRestarting ||
+            IsBallContactPending || Vector3.Distance(kicker.transform.position, ball.position) > 1.6f)
+            return false;
+
+        Transform[] team = kickoffTeamHome ? home : away;
+        Transform receiver = team != null && team.Length > 8 ? team[8] : null;
+        Vector3 passDirection = receiver != null
+            ? receiver.position - kicker.transform.position
+            : new Vector3(kickoffTeamHome ? 1f : -1f, 0f, 0f);
+        passDirection.y = 0f;
+        if (passDirection.sqrMagnitude < 0.01f)
+            passDirection = new Vector3(kickoffTeamHome ? 1f : -1f, 0f, 0f);
+
+        Vector3 impulse = passDirection.normalized * 9.6f + Vector3.up * 0.75f;
+        PlayBallContactAction(
+            kicker, "Pass", impulse, false,
+            kickoffTeamHome && IsControlled(kicker), 0.95f);
+
+        bool actionAccepted = pendingBallContactOwner == kicker ||
+            (ball.velocity.sqrMagnitude > 0.01f && !IsBallContactPending);
+        if (!actionAccepted)
+            return false;
+
+        kickoffPending = false;
+        Debug.Log("[Be A Legend] Kickoff completed by " +
+            (kickoffTeamHome ? "Home" : "Away") + " #10 with a pass to #9.", kicker);
+        return true;
+    }
+
+    void PositionKickoffPlayers()
+    {
+        kickoffPending = true;
+
+        // Keep both teams in their own half and outside the centre circle,
+        // preserving their original width and as much depth as possible.
+        PositionTeamForKickoff(home, true);
+        PositionTeamForKickoff(away, false);
+
+        Transform[] kickingTeam = kickoffTeamHome ? home : away;
+        if (kickingTeam == null || kickingTeam.Length <= 9 || kickingTeam[9] == null)
+            return;
+
+        float direction = kickoffTeamHome ? 1f : -1f;
+        Transform kicker = kickingTeam[9];
+        kicker.position = new Vector3(kickoffTeamHome ? -0.82f : 0.82f, 0.9f, 0f);
+        kicker.rotation = Quaternion.LookRotation(new Vector3(direction, 0f, 0f), Vector3.up);
+
+        if (kickingTeam.Length > 8 && kickingTeam[8] != null)
+        {
+            Transform receiver = kickingTeam[8];
+            receiver.position = new Vector3(kickoffTeamHome ? -10.4f : 10.4f, 0.9f, 0f);
+            receiver.rotation = Quaternion.LookRotation(new Vector3(direction, 0f, 0f), Vector3.up);
+        }
+    }
+
+    void PositionTeamForKickoff(Transform[] team, bool isHome)
+    {
+        if (team == null) return;
+        for (int i = 0; i < team.Length; i++)
+        {
+            Transform player = team[i];
+            if (player == null) continue;
+            FootballerAgent agent = player.GetComponent<FootballerAgent>();
+            if (agent != null && IsKickoffPlayer(agent)) continue;
+
+            Vector3 position = player.position;
+            float ownHalfSign = isHome ? -1f : 1f;
+            bool onWrongHalf = isHome ? position.x > -9.6f : position.x < 9.6f;
+            if (onWrongHalf)
+            {
+                float depth = Mathf.Lerp(10.0f, 14.5f,
+                    Mathf.Clamp01(Mathf.Abs(position.x) / 28f));
+                position.x = ownHalfSign * depth;
+            }
+            player.position = position;
+        }
+    }
 public void Dribble()
     {
         Transform player = Controlled;
@@ -1331,6 +1430,8 @@ public void Dribble()
 
         if (homeScored) homeScore++;
         else awayScore++;
+        // The team that conceded restarts play.
+        kickoffTeamHome = !homeScored;
         CareerProgression.RegisterGoal();
 
         // Trigger only real celebration clips present in the imported GLB.
@@ -1403,17 +1504,7 @@ public void Dribble()
         sprintHeld = false;
         shieldHeld = false;
 
-        if (home != null && home.Length > 9 && home[9] != null)
-        {
-            home[9].position = new Vector3(-2f, .9f, 0f);
-            home[9].rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
-        }
-        if (away != null && away.Length > 9 && away[9] != null)
-        {
-            away[9].position = new Vector3(2f, .9f, 0f);
-            away[9].rotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
-        }
-
+        PositionKickoffPlayers();
         SelectNearestHomeOutfieldPlayer();
     }
     void FinishMatch()
