@@ -1045,10 +1045,8 @@ public class FootballerAgent : MonoBehaviour
             float aerialAttack = home ? 1f : -1f;
             Vector3 headerDirection = new Vector3(aerialAttack, 0.18f,
                 Mathf.Clamp((match.ball.position.z - transform.position.z) * 0.12f, -0.32f, 0.32f)).normalized;
-            match.ball.velocity = Vector3.zero;
-            match.ball.angularVelocity = Vector3.zero;
-            match.ball.AddForce(headerDirection * 8.2f + Vector3.up * 1.1f, ForceMode.VelocityChange);
-            if (animationDriver != null) animationDriver.PlayAction("Header");
+            Vector3 headerImpulse = headerDirection * 8.2f + Vector3.up * 1.1f;
+            match.PlayHeaderContactAction(this, headerImpulse, 0.95f);
             nextAITouchTime = Time.time + 1.05f;
             return;
         }
