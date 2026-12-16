@@ -54,6 +54,20 @@ public class MatchRuntime : MonoBehaviour
     public bool IsRestarting => restartDelay > 0f || matchEnded;
     public bool IsKickoffPending => kickoffPending;
     public bool IsSetPiecePending => setPieceActive;
+    public float SetPieceTimeRemaining => Mathf.Max(0f, setPieceReadyAt - Time.time);
+    public string SetPieceStatusText
+    {
+        get
+        {
+            string restart = setPieceKind == SetPieceKind.FreeKick ? "FREE KICK" :
+                setPieceKind == SetPieceKind.ThrowIn ? "THROW-IN" :
+                setPieceKind == SetPieceKind.Corner ? "CORNER KICK" :
+                setPieceKind == SetPieceKind.GoalKick ? "GOAL KICK" : "";
+            return string.IsNullOrEmpty(restart) ? "" :
+                restart + "  " + (setPieceTeamHome ? "HOME" : "AWAY") +
+                (SetPieceTimeRemaining > 0f ? "  " + Mathf.CeilToInt(SetPieceTimeRemaining).ToString() : "  READY");
+        }
+    }
     public bool IsSetPieceTaker(FootballerAgent player) =>
         setPieceActive && player != null && setPieceTaker == player;
     public void SetBroadcastCamera(BroadcastCamera camera) { broadcastCamera = camera; }
@@ -1684,7 +1698,7 @@ public void Dribble()
         bool hasContactFoot)
     {
         if (tackler == null || carrier == null || ball == null ||
-            cleanWin || setPieceActive || matchEnded)
+            setPieceActive || matchEnded)
             return false;
 
         Vector3 carrierToTackler = tackler.transform.position - carrier.position;
@@ -1710,9 +1724,11 @@ public void Dribble()
             ? ballContactDistance <= MaximumFootContactDistance
             : ballContactDistance + 0.20f < carrierBall.magnitude;
 
+        bool cleanChallengeConfirmed = cleanWin && playedBallFirst;
         bool recklessRearChallenge = behindDot < -0.12f && bodyDistance <= 1.35f;
         bool dangerousContact = bodyDistance <= 0.78f;
-        if (playedBallFirst || (!recklessRearChallenge && !dangerousContact))
+        if (playedBallFirst || cleanChallengeConfirmed ||
+            (!recklessRearChallenge && !dangerousContact))
             return false;
 
         Vector3 foulPosition = ball.position;
