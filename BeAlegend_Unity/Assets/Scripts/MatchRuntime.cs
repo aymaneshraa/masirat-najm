@@ -1860,8 +1860,9 @@ public void Dribble()
         if (!setPieceActive || Time.time < setPieceReadyAt) return;
         if (!setPieceTeamHome)
         {
-            bool directFreeKick = setPieceKind == SetPieceKind.FreeKick &&
-                Mathf.Abs((setPieceTeamHome ? 52.5f : -52.5f) - setPieceBallPosition.x) <= 27f;
+            float attackingGoalX = setPieceTeamHome ? 52.5f : -52.5f;
+            bool directFreeKick = setPieceKind == SetPieceKind.FreeKick && ball != null &&
+                Mathf.Abs(attackingGoalX - ball.position.x) <= 27f;
             TryExecuteSetPiece(setPieceTaker, directFreeKick);
         }
     }
