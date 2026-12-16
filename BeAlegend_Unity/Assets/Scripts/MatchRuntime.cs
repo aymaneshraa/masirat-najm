@@ -1655,10 +1655,10 @@ public void Dribble()
         }
         else if (kind == SetPieceKind.Corner)
         {
-            // Keep the kicker just inside the touchline and close enough for
-            // the authored pass-contact window while staying behind the corner ball.
-            takerPosition = new Vector3(goalSign * 51.30f, 0.9f, sideSign * 32.90f);
-            facing = new Vector3(-goalSign * 0.35f, 0f, -sideSign * 0.94f).normalized;
+            // Stand just beyond both boundary lines, behind the ball, and face
+            // diagonally into the pitch as a real corner taker would.
+            takerPosition = new Vector3(goalSign * 52.95f, 0.9f, sideSign * 34.65f);
+            facing = new Vector3(-goalSign * 0.55f, 0f, -sideSign * 0.84f).normalized;
         }
         else
         {
