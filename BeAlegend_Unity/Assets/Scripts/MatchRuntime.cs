@@ -39,7 +39,6 @@ public class MatchRuntime : MonoBehaviour
     bool lastTouchHome = true;
     float setPieceReadyAt;
     FootballerAgent setPieceTaker;
-    Vector3 setPieceBallPosition;
     int setPieceSideSign;
     int setPieceGoalSign;
     BroadcastCamera broadcastCamera;
@@ -1620,7 +1619,6 @@ public void Dribble()
         setPieceSideSign = sideSign;
         setPieceGoalSign = goalSign;
         setPieceReadyAt = Time.time + 3f;
-        setPieceBallPosition = ballPosition;
         mobileMove = Vector2.zero;
         sprintHeld = false;
         shieldHeld = false;
@@ -1634,7 +1632,20 @@ public void Dribble()
 
         Transform[] team = awardedHome ? home : away;
         setPieceTaker = FindSetPieceTaker(team, ballPosition, kind == SetPieceKind.GoalKick);
-        if (setPieceTaker != null)
+        if (setPieceTaker == null)
+        {
+            Debug.LogError("[Be A Legend] " + kind + " restart cancelled because no eligible taker was available.");
+            setPieceActive = false;
+            setPieceKind = SetPieceKind.None;
+            setPieceReadyAt = 0f;
+            ball.isKinematic = false;
+            ball.detectCollisions = true;
+            ball.useGravity = true;
+            if (broadcastCamera != null)
+                broadcastCamera.ReturnToBallView(ball.transform);
+            return;
+        }
+
         {
             Vector3 takerPosition;
             Vector3 facing;
