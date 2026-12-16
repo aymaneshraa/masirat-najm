@@ -43,7 +43,9 @@ public class BeALegendBootstrap : MonoBehaviour
         var cameraObject = new GameObject("Broadcast Camera");
         cameraObject.tag = "MainCamera";
         var cam = cameraObject.AddComponent<Camera>();
-        cameraObject.AddComponent<BroadcastCamera>().target=ball.transform;
+        BroadcastCamera broadcastCamera = cameraObject.AddComponent<BroadcastCamera>();
+        broadcastCamera.target = ball.transform;
+        game.SetBroadcastCamera(broadcastCamera);
 
         BuildUI(game);
     }
