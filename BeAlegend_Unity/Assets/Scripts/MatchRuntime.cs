@@ -1229,6 +1229,7 @@ public void Dribble()
         }
 
         RecordBallTouch(source);
+        MarkOffsideCandidates(source);
         Vector3 currentVelocity = ball.velocity;
         Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
         Vector3 controlledVelocity = Vector3.Lerp(
