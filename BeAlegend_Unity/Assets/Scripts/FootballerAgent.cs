@@ -18,6 +18,7 @@ public class FootballerAgent : MonoBehaviour
     bool pendingBallWasShot;
     bool pendingBallIsHeader;
     bool pendingBallIsDribble;
+    bool pendingBallIsThrowIn;
     float pendingDribbleBlend;
     bool pendingBallShouldRegisterCareerStat;
     Vector3 pendingBallImpulse;
@@ -156,6 +157,13 @@ public class FootballerAgent : MonoBehaviour
             return;
         }
 
+        if (match.IsSetPiecePending)
+        {
+            planarMoveVelocity = Vector3.zero;
+            if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
+            return;
+        }
+
         if (match.IsControlled(this)) { MoveUser(); return; }
         MoveAI();
     }
@@ -170,8 +178,27 @@ public class FootballerAgent : MonoBehaviour
         pendingBallWasShot = shot;
         pendingBallIsHeader = false;
         pendingBallIsDribble = false;
+        pendingBallIsThrowIn = false;
         pendingDribbleBlend = 0f;
         pendingBallShouldRegisterCareerStat = registerCareerStat;
+        pendingBallContactExpiresAt = Time.time + Mathf.Clamp(timeout, 0.1f, 2f);
+        pendingBallContact = true;
+        return true;
+    }
+
+    public bool QueuePendingThrowInContact(Vector3 impulse, float timeout)
+    {
+        if (match == null || match.IsRestarting || pendingBallContact ||
+            timeout <= 0f || impulse.sqrMagnitude < 0.0001f)
+            return false;
+
+        pendingBallImpulse = impulse;
+        pendingBallWasShot = false;
+        pendingBallIsHeader = false;
+        pendingBallIsDribble = false;
+        pendingBallIsThrowIn = true;
+        pendingDribbleBlend = 0f;
+        pendingBallShouldRegisterCareerStat = false;
         pendingBallContactExpiresAt = Time.time + Mathf.Clamp(timeout, 0.1f, 2f);
         pendingBallContact = true;
         return true;
@@ -187,6 +214,7 @@ public class FootballerAgent : MonoBehaviour
         pendingBallWasShot = false;
         pendingBallIsHeader = true;
         pendingBallIsDribble = false;
+        pendingBallIsThrowIn = false;
         pendingDribbleBlend = 0f;
         pendingBallShouldRegisterCareerStat = false;
         pendingBallContactExpiresAt = Time.time + Mathf.Clamp(timeout, 0.1f, 2f);
@@ -208,6 +236,7 @@ public class FootballerAgent : MonoBehaviour
         pendingBallWasShot = false;
         pendingBallIsHeader = false;
         pendingBallIsDribble = true;
+        pendingBallIsThrowIn = false;
         pendingDribbleBlend = Mathf.Clamp01(blend);
         pendingBallShouldRegisterCareerStat = registerCareerStat;
         pendingBallContactExpiresAt = Time.time + Mathf.Clamp(timeout, 0.1f, 2f);
@@ -237,9 +266,19 @@ public class FootballerAgent : MonoBehaviour
         DeliverPendingDribbleContact(false);
     }
 
+    public void ReceiveAnimationThrowInContact()
+    {
+        DeliverPendingThrowInContact(false);
+    }
+
     void DeliverPendingBallContact(bool timeoutFallback)
     {
         if (!pendingBallContact) return;
+        if (pendingBallIsThrowIn)
+        {
+            DeliverPendingThrowInContact(timeoutFallback);
+            return;
+        }
         if (pendingBallIsHeader)
         {
             DeliverPendingHeaderContact(timeoutFallback);
@@ -255,6 +294,27 @@ public class FootballerAgent : MonoBehaviour
         Vector3 contactPoint = relay != null ? relay.ContactPoint : transform.position;
         bool hasContactFoot = relay != null && relay.HasContactFoot;
         DeliverPendingBallContact(timeoutFallback, contactPoint, hasContactFoot);
+    }
+
+    void DeliverPendingThrowInContact(bool timeoutFallback)
+    {
+        if (!pendingBallContact || !pendingBallIsThrowIn)
+            return;
+
+        if (match == null || match.IsRestarting ||
+            (!timeoutFallback && Time.time >= pendingBallContactExpiresAt))
+        {
+            ClearPendingBallContact();
+            return;
+        }
+
+        if (timeoutFallback)
+            Debug.LogWarning("[Be A Legend] Throw-in AnimationEvent did not arrive in time for player " +
+                number + "; the queued throw was released by its safety timeout.", this);
+
+        Vector3 impulse = pendingBallImpulse;
+        match.ResolveAnimationThrowInContact(this, impulse, timeoutFallback);
+        ClearPendingBallContact(false);
     }
 
     void DeliverPendingHeaderContact(bool timeoutFallback)
@@ -302,7 +362,8 @@ public class FootballerAgent : MonoBehaviour
 
     void DeliverPendingBallContact(bool timeoutFallback, Vector3 contactPoint, bool hasContactFoot)
     {
-        if (!pendingBallContact || pendingBallIsHeader || pendingBallIsDribble) return;
+        if (!pendingBallContact || pendingBallIsHeader || pendingBallIsDribble ||
+            pendingBallIsThrowIn) return;
 
         if (match == null || match.IsRestarting ||
             (!timeoutFallback && Time.time >= pendingBallContactExpiresAt))
@@ -335,6 +396,7 @@ public class FootballerAgent : MonoBehaviour
         pendingBallWasShot = false;
         pendingBallIsHeader = false;
         pendingBallIsDribble = false;
+        pendingBallIsThrowIn = false;
         pendingDribbleBlend = 0f;
         pendingBallShouldRegisterCareerStat = false;
         pendingBallImpulse = Vector3.zero;
