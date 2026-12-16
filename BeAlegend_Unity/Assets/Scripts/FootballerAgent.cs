@@ -94,6 +94,16 @@ public class FootballerAgent : MonoBehaviour
         else if (pendingBallContact && Time.time >= pendingBallContactExpiresAt)
             DeliverPendingBallContact(true);
 
+        if (match.IsSetPiecePending)
+        {
+            slideTackleActive = false;
+            slideTackleRecoveryUntil = 0f;
+            goalkeeperDiveActive = false;
+            planarMoveVelocity = Vector3.zero;
+            if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
+            return;
+        }
+
         UpdateBalanceRecovery();
         if (slideTackleActive)
         {
@@ -154,13 +164,6 @@ public class FootballerAgent : MonoBehaviour
             // Every other player waits until the first pass contact is resolved.
             if (!home && match.IsKickoffPlayer(this))
                 match.TryKickoffPass(this);
-            return;
-        }
-
-        if (match.IsSetPiecePending)
-        {
-            planarMoveVelocity = Vector3.zero;
-            if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
             return;
         }
 
