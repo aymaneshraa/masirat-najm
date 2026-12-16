@@ -9,6 +9,23 @@ public class BroadcastCamera : MonoBehaviour
     public float followSmooth = .55f;
     Camera cam;
     Vector3 velocity;
+    bool restartViewActive;
+    Vector3 restartFocus;
+    Vector3 restartOffset;
+
+    public void SetRestartView(Vector3 focus, Vector3 offset)
+    {
+        restartFocus = focus;
+        restartOffset = offset;
+        restartViewActive = true;
+    }
+
+    public void ReturnToBallView(Transform ballTarget)
+    {
+        if (ballTarget != null)
+            target = ballTarget;
+        restartViewActive = false;
+    }
 
     void Awake()
     {
@@ -23,17 +40,31 @@ public class BroadcastCamera : MonoBehaviour
 
     void LateUpdate()
     {
-        if (!target) return;
-        Vector3 focus = target.position;
-        // Follow aerial balls, but never let an out-of-play ball falling below
-        // the pitch drag the broadcast camera toward the ground indefinitely.
-        focus.y = Mathf.Clamp(focus.y, 0.35f, 5.0f);
-        focus.x = Mathf.Clamp(focus.x * .42f, -23f, 23f);
-        focus.z = Mathf.Clamp(focus.z * .22f, -8f, 8f);
-        Vector3 desired = focus + new Vector3(0f, height, sidelineOffset);
-        transform.position = Vector3.SmoothDamp(transform.position, desired, ref velocity, followSmooth);
+        if (!restartViewActive && !target) return;
+
+        Vector3 focus;
+        Vector3 desired;
+        if (restartViewActive)
+        {
+            focus = restartFocus;
+            desired = focus + restartOffset;
+        }
+        else
+        {
+            focus = target.position;
+            // Follow aerial balls, but never let an out-of-play ball falling below
+            // the pitch drag the broadcast camera toward the ground indefinitely.
+            focus.y = Mathf.Clamp(focus.y, 0.35f, 5.0f);
+            focus.x = Mathf.Clamp(focus.x * .42f, -23f, 23f);
+            focus.z = Mathf.Clamp(focus.z * .22f, -8f, 8f);
+            desired = focus + new Vector3(0f, height, sidelineOffset);
+        }
+
+        transform.position = Vector3.SmoothDamp(transform.position, desired, ref velocity,
+            restartViewActive ? 0.32f : followSmooth);
         Vector3 lookPoint = focus + Vector3.up * .1f;
         transform.rotation = Quaternion.Slerp(transform.rotation,
-            Quaternion.LookRotation(lookPoint - transform.position, Vector3.up), 4f * Time.deltaTime);
+            Quaternion.LookRotation(lookPoint - transform.position, Vector3.up),
+            (restartViewActive ? 5.5f : 4f) * Time.deltaTime);
     }
 }
