@@ -818,7 +818,7 @@ public class FootballerAgent : MonoBehaviour
 
     public void ApplyDuelContact(Vector3 direction, float severity)
     {
-        if (match == null || match.IsRestarting)
+        if (match == null || match.IsRestarting || match.IsSetPiecePending)
             return;
 
         direction.y = 0f;
@@ -914,6 +914,9 @@ public class FootballerAgent : MonoBehaviour
             CancelSlideTackleMotionFromMatch();
 
         // Compatibility path for older prefabs without a working Tackle relay.
+        if (match.TryAwardFoul(this, carrier, direction, cleanWin))
+            return;
+
         if (cleanWin)
         {
             match.RecordBallTouch(this);
