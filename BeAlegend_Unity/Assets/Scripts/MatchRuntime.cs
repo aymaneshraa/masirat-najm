@@ -1646,10 +1646,9 @@ public void Dribble()
             return;
         }
 
-        {
-            Vector3 takerPosition;
-            Vector3 facing;
-            if (kind == SetPieceKind.ThrowIn)
+        Vector3 takerPosition;
+        Vector3 facing;
+        if (kind == SetPieceKind.ThrowIn)
             {
                 takerPosition = new Vector3(ballPosition.x, 0.9f, sideSign * 34.58f);
                 facing = new Vector3(0f, 0f, -sideSign);
@@ -1671,10 +1670,9 @@ public void Dribble()
                 for (int i = 0; i < home.Length; i++)
                     if (home[i] == setPieceTaker.transform) { controlledIndex = i; break; }
 
-            Vector3 behind = -facing;
-            if (broadcastCamera != null)
-                broadcastCamera.SetRestartView(ballPosition, behind.normalized * 9.5f + Vector3.up * 5.3f);
-        }
+        Vector3 behind = -facing;
+        if (broadcastCamera != null)
+            broadcastCamera.SetRestartView(ballPosition, behind.normalized * 9.5f + Vector3.up * 5.3f);
 
         Debug.Log("[Be A Legend] " + kind + " awarded to " +
             (awardedHome ? "Home" : "Away") + "; players wait 3 seconds before the restart.", setPieceTaker);
