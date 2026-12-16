@@ -732,7 +732,7 @@ public class MatchRuntime : MonoBehaviour
             Transform player = team[i];
             if (player == null) continue;
             FootballerAgent agent = player.GetComponent<FootballerAgent>();
-            if (agent != null && IsKickoffPlayer(agent)) continue;
+            if (agent != null && (agent.IsSentOff || IsKickoffPlayer(agent))) continue;
 
             Vector3 position = player.position;
             float ownHalfSign = isHome ? -1f : 1f;
@@ -1451,7 +1451,7 @@ public void Dribble()
         {
             if (mate == null || mate == p) continue;
             FootballerAgent mateAgent = mate.GetComponent<FootballerAgent>();
-            if (mateAgent != null && mateAgent.number == 1) continue;
+            if (mateAgent != null && (mateAgent.number == 1 || mateAgent.IsSentOff)) continue;
 
             Vector3 receiverPoint = mate.position;
             Vector3 passVector = receiverPoint - origin;
@@ -1470,6 +1470,8 @@ public void Dribble()
                 foreach (Transform opponent in opponents)
                 {
                     if (opponent == null) continue;
+                    FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
+                    if (opponentAgent != null && opponentAgent.IsSentOff) continue;
                     Vector3 defenderOffset = opponent.position - receiverPoint;
                     defenderOffset.y = 0f;
                     float defenderDistance = defenderOffset.magnitude;
@@ -1527,7 +1529,7 @@ public void Dribble()
             Transform candidate = home[i];
             if (candidate == null) continue;
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-            if (agent != null && agent.number == 1) continue;
+            if (agent != null && (agent.number == 1 || agent.IsSentOff)) continue;
 
             float distance = Vector3.Distance(candidate.position, ball.position);
             if (distance < nearest)
@@ -1576,7 +1578,7 @@ public void Dribble()
                 continue;
 
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-            if (agent != null && agent.number == 1)
+            if (agent != null && (agent.number == 1 || agent.IsSentOff))
                 continue;
 
             controlledIndex = candidateIndex;
@@ -1595,6 +1597,8 @@ public void Dribble()
         foreach (Transform other in team)
         {
             if (other == null || other == p.transform) continue;
+            FootballerAgent otherAgent = other.GetComponent<FootballerAgent>();
+            if (otherAgent != null && otherAgent.IsSentOff) continue;
             if (Vector3.Distance(other.position, ball.position) + .05f < mine) return false;
         }
         return true;
@@ -1633,6 +1637,8 @@ public void Dribble()
                 Transform player = celebratingTeam[i];
                 if (player == null) continue;
 
+                FootballerAgent celebrant = player.GetComponent<FootballerAgent>();
+                if (celebrant != null && celebrant.IsSentOff) continue;
                 FootballerAnimationDriver animation = player.GetComponent<FootballerAnimationDriver>();
                 if (animation == null)
                     animation = player.GetComponentInChildren<FootballerAnimationDriver>(true);
@@ -2090,7 +2096,7 @@ public void Dribble()
                 if (chosen[i] || defenders[i] == null)
                     continue;
                 FootballerAgent candidate = defenders[i].GetComponent<FootballerAgent>();
-                if (candidate == null || candidate.number == 1)
+                if (candidate == null || candidate.IsSentOff || candidate.number == 1)
                     continue;
                 float distance = (defenders[i].position - wallCenter).sqrMagnitude;
                 if (distance < bestDistance)
@@ -2223,7 +2229,7 @@ public void Dribble()
             Transform candidate = team[i];
             if (candidate == null) continue;
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-            if (agent == null) continue;
+            if (agent == null || agent.IsSentOff) continue;
             if (goalkeeper)
             {
                 if (agent.number == 1) return agent;
