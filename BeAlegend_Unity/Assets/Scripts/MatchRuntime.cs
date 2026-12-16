@@ -20,7 +20,15 @@ public class MatchRuntime : MonoBehaviour
     bool ballWasKinematicBeforeGoalkeeperHold;
     bool ballDetectCollisionsBeforeGoalkeeperHold;
     bool ballUseGravityBeforeGoalkeeperHold;
-    float elapsed, restartDelay, nextTackleTime, nextDribbleTime; int controlledIndex = -1; Vector2 mobileMove; bool sprintHeld, shieldHeld, matchEnded; float sprintStamina = 100f;
+    float elapsed, restartDelay, nextTackleTime, nextDribbleTime;
+    float lastSprintUseTime;
+    int controlledIndex = -1;
+    Vector2 mobileMove;
+    bool sprintHeld, shieldHeld, matchEnded;
+    float sprintStamina = 100f;
+    const float SprintDrainPerSecond = 24f;
+    const float SprintRecoveryPerSecond = 13f;
+    const float SprintRecoveryDelay = 0.65f;
     public float SprintStaminaNormalized => sprintStamina / 100f;
     public bool IsSprintHeld => !shieldHeld && sprintStamina > 0.5f && (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
     public bool IsShieldHeld => shieldHeld;
@@ -42,6 +50,7 @@ public class MatchRuntime : MonoBehaviour
         SelectNearestHomeOutfieldPlayer();
         CreateControlledPlayerIndicator();
         CareerProgression.Load();
+        lastSprintUseTime = Time.time;
     }
     void Update()
     {
@@ -61,8 +70,25 @@ public class MatchRuntime : MonoBehaviour
             }
         }
 
-        bool sprintRequested = (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) && ReadMoveInput().sqrMagnitude > .04f;
-        sprintStamina = Mathf.Clamp(sprintStamina + (sprintRequested ? -24f : 13f) * Time.deltaTime, 0f, 100f);
+        bool sprintButtonHeld =
+            sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        bool sprintWithMovement = !shieldHeld && sprintButtonHeld &&
+            ReadMoveInput().sqrMagnitude > .04f;
+
+        if (sprintWithMovement)
+        {
+            // Keep the recovery timer alive while sprint is requested, even if
+            // stamina is empty; otherwise holding sprint can cause refill/drain flicker.
+            lastSprintUseTime = Time.time;
+            if (sprintStamina > 0.5f)
+                sprintStamina = Mathf.Max(0f,
+                    sprintStamina - SprintDrainPerSecond * Time.deltaTime);
+        }
+        else if (Time.time - lastSprintUseTime >= SprintRecoveryDelay)
+        {
+            sprintStamina = Mathf.Min(100f,
+                sprintStamina + SprintRecoveryPerSecond * Time.deltaTime);
+        }
         if(restartDelay>0f){restartDelay-=Time.deltaTime;if(restartDelay<=0f)ResetForKickoff();}
         elapsed+=Time.deltaTime;
         if(scoreText){float minutes=elapsed*matchLengthMinutes/5400f;scoreText.text=$"HOME  {homeScore}  -  {awayScore}  AWAY     {Mathf.FloorToInt(minutes):00}:{Mathf.FloorToInt((minutes%1f)*60f):00}";}
