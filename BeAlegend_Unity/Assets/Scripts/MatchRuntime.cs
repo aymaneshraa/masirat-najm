@@ -39,6 +39,8 @@ public class MatchRuntime : MonoBehaviour
     bool lastTouchHome = true;
     float setPieceReadyAt;
     FootballerAgent setPieceTaker;
+    Vector3 previousBallPosition;
+    bool hasPreviousBallPosition;
     int setPieceSideSign;
     int setPieceGoalSign;
     BroadcastCamera broadcastCamera;
@@ -76,6 +78,8 @@ public class MatchRuntime : MonoBehaviour
     public void Initialize(GameObject ballObject, List<Transform> h, List<Transform> a)
     {
         ball=ballObject.GetComponent<Rigidbody>(); home=h.ToArray(); away=a.ToArray();
+        previousBallPosition = ball != null ? ball.position : Vector3.zero;
+        hasPreviousBallPosition = ball != null;
         foreach(Transform p in home)p.GetComponent<FootballerAgent>().match=this;
         foreach(Transform p in away)p.GetComponent<FootballerAgent>().match=this;
         PositionKickoffPlayers();
@@ -145,6 +149,11 @@ public class MatchRuntime : MonoBehaviour
         if(careerText){CareerSaveData career=CareerProgression.Data;careerText.text=$"CAREER  LV {career.level}   XP {career.experience}   G {career.goals}   SH {career.shots}   P {career.passes}   T {career.successfulTackles}   D {career.dribbles}";}
         if(Input.GetKeyDown(KeyCode.Space))Shoot(); if(Input.GetKeyDown(KeyCode.X))Pass(); if(Input.GetKeyDown(KeyCode.Tab))SwitchPlayer(); if(Input.GetKeyDown(KeyCode.C))Tackle(); if(Input.GetKeyDown(KeyCode.V))Dribble();
         if(elapsed>=5400f)FinishMatch();
+        if (ball != null)
+        {
+            previousBallPosition = ball.position;
+            hasPreviousBallPosition = true;
+        }
     }
 
     void LateUpdate()
@@ -1571,7 +1580,25 @@ public void Dribble()
         if (ball == null || ball.isKinematic || matchEnded)
             return;
         Vector3 position = ball.position;
-        if (Mathf.Abs(position.z) > 34.18f)
+        bool crossedTouchline = Mathf.Abs(position.z) > 34.18f;
+        bool crossedGoalLine = Mathf.Abs(position.x) > 52.68f;
+        if (crossedTouchline && crossedGoalLine && hasPreviousBallPosition)
+        {
+            float touchBoundary = Mathf.Sign(position.z) * 34.18f;
+            float goalBoundary = Mathf.Sign(position.x) * 52.68f;
+            float touchFraction = BoundaryCrossingFraction(
+                previousBallPosition.z, position.z, touchBoundary);
+            float goalFraction = BoundaryCrossingFraction(
+                previousBallPosition.x, position.x, goalBoundary);
+            // At a diagonal corner crossing, award the restart from the boundary
+            // the ball crossed first rather than always preferring the sideline.
+            if (goalFraction < touchFraction)
+                crossedTouchline = false;
+            else
+                crossedGoalLine = false;
+        }
+
+        if (crossedTouchline)
         {
             int side = position.z >= 0f ? 1 : -1;
             bool awardedHome = !lastTouchHome;
@@ -1598,6 +1625,14 @@ public void Dribble()
                 BeginSetPiece(SetPieceKind.Corner, false,
                     new Vector3(-52.25f, 0.22f, cornerSide * 33.78f), cornerSide, -1);
         }
+    }
+
+    static float BoundaryCrossingFraction(float previous, float current, float boundary)
+    {
+        float delta = current - previous;
+        if (Mathf.Abs(delta) < 0.0001f)
+            return 1f;
+        return Mathf.Clamp01((boundary - previous) / delta);
     }
 
     void BeginSetPiece(SetPieceKind kind, bool awardedHome, Vector3 ballPosition, int sideSign, int goalSign)
