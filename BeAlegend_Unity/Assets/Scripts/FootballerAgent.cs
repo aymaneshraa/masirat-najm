@@ -537,7 +537,7 @@ public class FootballerAgent : MonoBehaviour
         if (horizontalVelocity.magnitude > 11f) return;
 
         Vector3 controlledVelocity = Vector3.Lerp(horizontalVelocity, targetVelocity, Mathf.Clamp01(Time.deltaTime * 7.5f));
-        match.RecordBallTouch(this);
+        match.RecordPossessionTouch(this);
         ballBody.velocity = new Vector3(controlledVelocity.x, currentVelocity.y, controlledVelocity.z);
     }
 
@@ -586,7 +586,7 @@ public class FootballerAgent : MonoBehaviour
         Vector3 protectedVelocity = correction * 3.1f - opponentDirection * 0.35f;
         protectedVelocity = Vector3.ClampMagnitude(protectedVelocity, 3.2f);
         Vector3 blended = Vector3.Lerp(horizontal, protectedVelocity, Mathf.Clamp01(Time.deltaTime * 5.5f));
-        match.RecordBallTouch(this);
+        match.RecordPossessionTouch(this);
         ballBody.velocity = new Vector3(blended.x, current.y, blended.z);
     }
 
