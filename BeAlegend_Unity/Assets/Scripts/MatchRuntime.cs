@@ -870,13 +870,13 @@ public void Dribble()
             ? new Vector3(input.x, 0f, input.y).normalized
             : (player.forward.sqrMagnitude > .01f ? Vector3.ProjectOnPlane(player.forward, Vector3.up).normalized : new Vector3(attack, 0f, 0f));
 
-        // A controlled touch keeps the ball close; sprinting adds distance without a fixed cannon-like kick.
-        float touchSpeed = IsSprintHeld ? 4.4f : 2.9f;
-        Vector3 desiredPoint = player.position + direction * (IsSprintHeld ? 1.45f : 1.05f);
+        // Dribble is a measured close-control touch, not a short-range pass.
+        float touchSpeed = IsSprintHeld ? 3.6f : 2.35f;
+        Vector3 desiredPoint = player.position + direction * (IsSprintHeld ? 1.08f : 0.86f);
         Vector3 correction = desiredPoint - ball.position;
         correction.y = 0f;
-        Vector3 targetVelocity = direction * touchSpeed + correction * 1.35f;
-        targetVelocity = Vector3.ClampMagnitude(targetVelocity, IsSprintHeld ? 5.8f : 4.2f);
+        Vector3 targetVelocity = direction * touchSpeed + correction * 1.05f;
+        targetVelocity = Vector3.ClampMagnitude(targetVelocity, IsSprintHeld ? 4.9f : 3.6f);
 
         if (agent == null || !PlayDribbleContactAction(
             agent, targetVelocity, 0.62f, 0.95f, true))
@@ -1243,7 +1243,7 @@ public void Dribble()
         Vector3 controlledVelocity = Vector3.Lerp(
             horizontalVelocity, new Vector3(targetVelocity.x, 0f, targetVelocity.z),
             Mathf.Clamp01(blend));
-        controlledVelocity = Vector3.ClampMagnitude(controlledVelocity, 8f);
+        controlledVelocity = Vector3.ClampMagnitude(controlledVelocity, 5.2f);
         ball.velocity = new Vector3(controlledVelocity.x, currentVelocity.y, controlledVelocity.z);
 
         if (registerCareerStat)
