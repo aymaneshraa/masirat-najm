@@ -129,6 +129,13 @@ public class FootballerAgent : MonoBehaviour
             return;
         }
 
+        if (match.IsGoalkeeperContactPending(this))
+        {
+            planarMoveVelocity = Vector3.zero;
+            if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
+            return;
+        }
+
         if (match.IsControlled(this)) { MoveUser(); return; }
         MoveAI();
     }
@@ -197,6 +204,12 @@ public class FootballerAgent : MonoBehaviour
     public void ReceiveAnimationHeaderContact()
     {
         DeliverPendingHeaderContact(false);
+    }
+
+    public void ReceiveAnimationGoalkeeperContact()
+    {
+        if (match != null)
+            match.ResolveAnimationGoalkeeperContact(this, false);
     }
 
     public void ReceiveAnimationDribbleContact()
@@ -1377,8 +1390,7 @@ public class FootballerAgent : MonoBehaviour
         float ownX = home ? -49.2f : 49.2f;
 
         // Secure a slow rebound or loose ball near the keeper before an attacker
-        // can take a second touch. Avoid claiming while an opponent is already
-        // right beside the ball.
+        // can take a second touch. The ball is attached only at the Catch event.
         Vector3 looseBallOffset = ballPosition - transform.position;
         looseBallOffset.y = 0f;
         bool inKeeperZone = home ? ballPosition.x < -38f : ballPosition.x > 38f;
@@ -1400,24 +1412,11 @@ public class FootballerAgent : MonoBehaviour
 
             if (nearestAttacker > 1.15f)
             {
-                bool catchStarted = animationDriver != null &&
-                    animationDriver.TryPlayAction("Catch") &&
-                    match.TryBeginGoalkeeperBallHold(this, 0.82f);
-
-                if (catchStarted)
-                {
-                    nextAITouchTime = Time.time + 1.55f;
-                    return;
-                }
-
-                // Preserve a playable clearance if the catch trigger or the
-                // physical hold could not start on this imported player.
-                match.ball.velocity = Vector3.zero;
-                match.ball.angularVelocity = Vector3.zero;
                 Vector3 safeRelease = new Vector3(home ? 1f : -1f, 0.22f,
                     Mathf.Abs(ballPosition.z) < 2f ? 0.72f : -Mathf.Sign(ballPosition.z) * 0.65f).normalized;
-                match.ball.AddForce(safeRelease * 7.2f, ForceMode.VelocityChange);
-                nextAITouchTime = Time.time + 1.15f;
+                match.TryPlayGoalkeeperContactAction(
+                    this, "Catch", safeRelease * 7.2f, 0.82f, 0.80f, 1f);
+                nextAITouchTime = Time.time + 1.55f;
                 return;
             }
         }
@@ -1452,10 +1451,13 @@ public class FootballerAgent : MonoBehaviour
         bool catchableAerial = ballPosition.y > 0.75f && ballPosition.y < 2.25f &&
             ballVelocity.magnitude < 13.5f && keeperToBall.magnitude < 1.85f &&
             lateralReach < 1.15f;
-        if (catchableAerial && animationDriver != null &&
-            animationDriver.TryPlayAction("Catch") &&
-            match.TryBeginGoalkeeperBallHold(this, 0.82f))
+        if (catchableAerial)
         {
+            Vector3 catchClearance = new Vector3(home ? 1f : -1f, 0.24f,
+                Mathf.Abs(ballPosition.z) < 2f ? (home ? 0.68f : -0.68f) :
+                -Mathf.Sign(ballPosition.z) * 0.55f).normalized * 7.8f;
+            match.TryPlayGoalkeeperContactAction(
+                this, "Catch", catchClearance, 0.82f, 0.80f, 1f);
             nextAITouchTime = Time.time + 1.55f;
             return;
         }
@@ -1480,12 +1482,8 @@ public class FootballerAgent : MonoBehaviour
             ? (centralSave ? "SaveLowCenter" : (towardViewRight < 0f ? "SaveLowLeft" : "SaveLowRight"))
             : (centralSave ? "SaveCenter" : (towardViewRight < 0f ? "SaveLeft" : "SaveRight"));
 
-        match.ball.velocity = Vector3.zero;
-        match.ball.angularVelocity = Vector3.zero;
-        match.ball.AddForce(clearance * 9.5f, ForceMode.VelocityChange);
-
-        bool saveAnimationStarted = animationDriver != null &&
-            animationDriver.TryPlayAction(saveAction);
+        bool saveAnimationStarted = match.TryPlayGoalkeeperContactAction(
+            this, saveAction, clearance * 9.5f, 0f, 0.75f, timeToGoal);
         if (saveAnimationStarted)
             BeginGoalkeeperDive(predictedCrossingZ, timeToGoal, lowSave);
         nextAITouchTime = Time.time + 1.0f;
