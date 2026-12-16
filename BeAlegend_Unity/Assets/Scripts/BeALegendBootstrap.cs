@@ -89,6 +89,7 @@ public class BeALegendBootstrap : MonoBehaviour
             if (ctl == null) ctl = p.AddComponent<FootballerAgent>();
             ctl.home = home;
             ctl.number = i + 1;
+            ctl.CaptureFormationPosition();
             list.Add(p.transform);
         }
         return list;
