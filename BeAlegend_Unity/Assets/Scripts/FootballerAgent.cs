@@ -427,10 +427,10 @@ public class FootballerAgent : MonoBehaviour
         goalkeeperDiveActive = false;
     }
 
-    public void ReceiveAnimationTackleContact()
+    public void ReceiveAnimationTackleContact(Vector3 contactPoint, bool hasContactFoot)
     {
         if (match != null)
-            match.ResolveSlideTackleContact(this);
+            match.ResolveSlideTackleContact(this, contactPoint, hasContactFoot);
     }
 
     void UpdateBalanceRecovery()
@@ -914,7 +914,8 @@ public class FootballerAgent : MonoBehaviour
             CancelSlideTackleMotionFromMatch();
 
         // Compatibility path for older prefabs without a working Tackle relay.
-        if (match.TryAwardFoul(this, carrier, direction, cleanWin))
+        if (match.TryAwardFoul(this, carrier, direction, cleanWin,
+            transform.position + transform.forward * 0.65f, false))
             return;
 
         if (cleanWin)
