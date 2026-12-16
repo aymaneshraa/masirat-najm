@@ -18,7 +18,7 @@ public static class BeALegendCharacterSetup
     private const string StagingOutputPath = BuildStagingFolder + "/BeALegendPlayer.prefab";
     private const string StagingControllerPath = BuildStagingFolder + "/BeALegend.controller";
     private const string StagingAvatarPath = BuildStagingFolder + "/BeALegendAvatar.asset";
-    private static readonly string[] GeneratedActionNames = { "Shoot", "Pass", "Tackle", "Dribble", "Header", "Catch", "SaveCenter", "SaveLeft", "SaveRight", "SaveLowCenter", "SaveLowLeft", "SaveLowRight", "Stumble", "Fall", "GetUp" };
+    private static readonly string[] GeneratedActionNames = { "Shoot", "Pass", "ThrowIn", "Tackle", "Dribble", "Header", "Catch", "SaveCenter", "SaveLeft", "SaveRight", "SaveLowCenter", "SaveLowLeft", "SaveLowRight", "Stumble", "Fall", "GetUp" };
     private const int GoalkeeperActionBoneCount = 14;
     private const int ExpectedBonesPerSkin = 80;
     private const int ExpectedFingerBonesPerHand = 15;
@@ -26,6 +26,7 @@ public static class BeALegendCharacterSetup
     private const float DribbleContactNormalizedTime = 0.42f;
     private const float TackleContactNormalizedTime = 0.42f;
     private const float GoalkeeperContactNormalizedTime = 0.18f;
+    private const float ThrowInContactNormalizedTime = 0.58f;
 
     private static readonly string[] RequiredAnimationNames =
     {
@@ -492,6 +493,24 @@ public static class BeALegendCharacterSetup
             }
         };
 
+        definitions.Add("ThrowIn", new[]
+        {
+            new BoneRotationSpec("Bip01_R_Thigh", 0f, -5f, -12f, -4f, 0f),
+            new BoneRotationSpec("Bip01_R_Calf", 0f, 8f, 18f, 7f, 0f),
+            new BoneRotationSpec("Bip01_R_Foot", 0f, 0f, -3f, 0f, 0f),
+            new BoneRotationSpec("Bip01_L_Thigh", 0f, 4f, 10f, 3f, 0f),
+            new BoneRotationSpec("Bip01_L_Calf", 0f, -4f, -10f, -3f, 0f),
+            new BoneRotationSpec("Bip01_L_Foot", 0f, 0f, 2f, 0f, 0f),
+            new BoneRotationSpec("Bip01_Pelvis", new Vector3[] { Vector3.zero, new Vector3(-9f, 0f, 0f), new Vector3(-15f, 0f, 0f), new Vector3(7f, 0f, 0f), Vector3.zero }),
+            new BoneRotationSpec("Bip01_Spine", new Vector3[] { Vector3.zero, new Vector3(-12f, 0f, 0f), new Vector3(-22f, 0f, 0f), new Vector3(15f, 0f, 0f), Vector3.zero }),
+            new BoneRotationSpec("Bip01_Spine1", new Vector3[] { Vector3.zero, new Vector3(-14f, 0f, 0f), new Vector3(-26f, 0f, 0f), new Vector3(17f, 0f, 0f), Vector3.zero }),
+            new BoneRotationSpec("Bip01_Spine2", new Vector3[] { Vector3.zero, new Vector3(-10f, 0f, 0f), new Vector3(-18f, 0f, 0f), new Vector3(12f, 0f, 0f), Vector3.zero }),
+            new BoneRotationSpec("Bip01_R_UpperArm", new Vector3[] { Vector3.zero, new Vector3(8f, 0f, -82f), new Vector3(20f, 0f, -112f), new Vector3(4f, 0f, -48f), Vector3.zero }),
+            new BoneRotationSpec("Bip01_R_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -82f), new Vector3(0f, 0f, -104f), new Vector3(0f, 0f, -52f), Vector3.zero }),
+            new BoneRotationSpec("Bip01_L_UpperArm", new Vector3[] { Vector3.zero, new Vector3(-8f, 0f, 82f), new Vector3(-20f, 0f, 112f), new Vector3(-4f, 0f, 48f), Vector3.zero }),
+            new BoneRotationSpec("Bip01_L_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -82f), new Vector3(0f, 0f, -104f), new Vector3(0f, 0f, -52f), Vector3.zero })
+        });
+
         if (!AssetDatabase.IsValidFolder(stagingActionFolder))
         {
             Debug.LogError("[Be A Legend] Staging action folder is missing: " + stagingActionFolder, root);
@@ -513,6 +532,7 @@ public static class BeALegendCharacterSetup
             BoneRotationSpec[] specs = definitions[actionName];
             float duration = actionName == "Shoot" ? 0.82f :
                 actionName == "Pass" ? 0.62f :
+                actionName == "ThrowIn" ? 0.94f :
                 actionName == "Header" ? 0.64f :
                 actionName == "Tackle" ? 0.78f :
                 actionName == "Dribble" ? 0.52f :
@@ -576,6 +596,15 @@ public static class BeALegendCharacterSetup
                     time = duration * BallContactNormalizedTime
                 };
                 AnimationUtility.SetAnimationEvents(clip, new[] { contactEvent });
+            }
+            else if (actionName == "ThrowIn")
+            {
+                var throwInEvent = new AnimationEvent
+                {
+                    functionName = "OnFootballThrowInContact",
+                    time = duration * ThrowInContactNormalizedTime
+                };
+                AnimationUtility.SetAnimationEvents(clip, new[] { throwInEvent });
             }
             else if (actionName == "Tackle")
             {
@@ -714,6 +743,19 @@ public static class BeALegendCharacterSetup
                     return false;
                 }
             }
+            else if (actionName == "ThrowIn")
+            {
+                AnimationEvent[] throwInEvents = AnimationUtility.GetAnimationEvents(stagedClip);
+                if (throwInEvents == null || throwInEvents.Length != 1 ||
+                    throwInEvents[0].functionName != "OnFootballThrowInContact" ||
+                    Mathf.Abs(throwInEvents[0].time - stagedClip.length * ThrowInContactNormalizedTime) > 0.02f)
+                {
+                    AssetDatabase.DeleteAsset(stagingActionFolder);
+                    generatedClips.Clear();
+                    Debug.LogError("[Be A Legend] Staged ThrowIn is missing its correctly timed throw-release AnimationEvent.", root);
+                    return false;
+                }
+            }
             else if (actionName == "Header")
             {
                 AnimationEvent[] headerEvents = AnimationUtility.GetAnimationEvents(stagedClip);
@@ -830,6 +872,7 @@ public static class BeALegendCharacterSetup
         // Football and goalkeeper actions use authored clips on the exact source Generic rig.
         AddActionState(machine, locomotion, controller, "Shoot", generatedFootballClips["Shoot"]);
         AddActionState(machine, locomotion, controller, "Pass", generatedFootballClips["Pass"]);
+        AddActionState(machine, locomotion, controller, "ThrowIn", generatedFootballClips["ThrowIn"]);
         AddActionState(machine, locomotion, controller, "Tackle", generatedFootballClips["Tackle"]);
         AddActionState(machine, locomotion, controller, "Dribble", generatedFootballClips["Dribble"]);
         AddActionState(machine, locomotion, controller, "Catch", generatedFootballClips["Catch"]);
@@ -1373,7 +1416,7 @@ public static class BeALegendCharacterSetup
             int expectedCurveCount = actionName == "Tackle" || actionName == "Catch" ||
                 actionName.StartsWith("Save", System.StringComparison.Ordinal) ||
                 actionName == "Stumble" || actionName == "Fall" || actionName == "GetUp" ||
-                actionName == "Header"
+                actionName == "Header" || actionName == "ThrowIn"
                 ? GoalkeeperActionBoneCount * 4 : 24;
             if (clip == null || clip.legacy || clip.length <= 0f ||
                 settings == null || settings.loopTime || bindings.Length != expectedCurveCount)
@@ -1402,6 +1445,17 @@ public static class BeALegendCharacterSetup
                     Mathf.Abs(tackleEvents[0].time - clip.length * TackleContactNormalizedTime) > 0.02f)
                 {
                     problem = "Generated Tackle clip has no valid slide-contact AnimationEvent: " + clipPath;
+                    return false;
+                }
+            }
+            else if (actionName == "ThrowIn")
+            {
+                AnimationEvent[] throwInEvents = AnimationUtility.GetAnimationEvents(clip);
+                if (throwInEvents == null || throwInEvents.Length != 1 ||
+                    throwInEvents[0].functionName != "OnFootballThrowInContact" ||
+                    Mathf.Abs(throwInEvents[0].time - clip.length * ThrowInContactNormalizedTime) > 0.02f)
+                {
+                    problem = "Generated ThrowIn clip has no valid throw-release AnimationEvent: " + clipPath;
                     return false;
                 }
             }
