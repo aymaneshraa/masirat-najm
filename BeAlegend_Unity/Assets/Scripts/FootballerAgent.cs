@@ -816,12 +816,19 @@ public class FootballerAgent : MonoBehaviour
             // lead and increase control response by a small bounded amount.
             float forwardSpeedExcess = Mathf.Max(0f, ballForwardSpeed - runSpeed);
             float slowdownControlBlend = Mathf.InverseLerp(0.35f, 2.0f, forwardSpeedExcess);
+            // When the player drops out of sprint pace, briefly tighten the
+            // next touch if the ball still carries forward sprint momentum.
+            // Fade this out for very fast balls so the close-control assist
+            // cannot brake a pass or clearance that should remain free.
+            float sprintToCloseControlBlend = sprintBlend * slowdownControlBlend *
+                (1f - Mathf.InverseLerp(4.6f, 5.0f, ballForwardSpeed));
             float resumeBallSpeedExcess = Mathf.Max(0f, ballForwardSpeed - runSpeed);
             float resumeContainment = moveResumeBlend *
                 Mathf.InverseLerp(0.25f, 1.5f, resumeBallSpeedExcess);
             desiredLead = Mathf.Max(0.22f,
                 desiredLead - momentumLeadReduction
                 - slowdownControlBlend * 0.10f
+                - sprintToCloseControlBlend * 0.05f
                 - resumeContainment * 0.08f);
 
             // At sprint pace, a sharp turn can otherwise leave the ball
@@ -860,6 +867,7 @@ public class FootballerAgent : MonoBehaviour
             // A modest bias contains residual sprint roll after the player
             // has already reduced pace; it does not alter the ball position.
             correctionStrength += slowdownControlBlend * 0.06f;
+            correctionStrength += sprintToCloseControlBlend * 0.04f;
             // Briefly contain residual ball roll when movement resumes after
             // releasing the stick, without applying a positional snap.
             correctionStrength += resumeContainment * 0.05f;
@@ -937,6 +945,7 @@ public class FootballerAgent : MonoBehaviour
             response += dribbleTurnBlend * 0.45f;
             response += sprintTurnContainment * 0.25f;
             response += slowdownControlBlend * 0.40f;
+            response += sprintToCloseControlBlend * 0.18f;
             response += resumeContainment * 0.35f;
             // Help the new direction take over during an immediate post-pass
             // reversal, while retaining the normal per-frame acceleration cap.
