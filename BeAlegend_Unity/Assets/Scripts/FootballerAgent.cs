@@ -1117,6 +1117,12 @@ public class FootballerAgent : MonoBehaviour
             // across repeated touches. The effect fades out before a real miss.
             float nearLaneSettleBlend = 1f - Mathf.InverseLerp(0.08f, 0.28f, correctionDistance);
             correctionStrength *= Mathf.Lerp(1f, 0.94f, nearLaneSettleBlend);
+            // During an aligned ground reception, avoid adding another strong
+            // correction when the ball is already on the intended touch lane.
+            // Opposing-direction receptions keep their normal recovery response.
+            float receptionNearLaneSettleBlend = receptionCarryBlend *
+                (1f - receptionTurnBlend) * nearLaneSettleBlend;
+            correctionStrength *= Mathf.Lerp(1f, 0.97f, receptionNearLaneSettleBlend);
             // A quick change of direction needs a little more guidance toward
             // the new lane, but keep the increase small to avoid a sharp snap.
             correctionStrength += dribbleTurnBlend * 0.10f;
