@@ -2813,9 +2813,10 @@ public class FootballerAgent : MonoBehaviour
             {
                 foreach (Transform opponent in opponents)
                 {
-                    if (opponent == null) continue;
+                    if (opponent == null || !opponent.gameObject.activeInHierarchy) continue;
                     FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
-                    if (opponentAgent != null && opponentAgent.IsSentOff) continue;
+                    if (opponentAgent != null &&
+                        (!opponentAgent.isActiveAndEnabled || opponentAgent.IsSentOff)) continue;
                     Vector3 offset = opponent.position - ballPosition;
                     offset.y = 0f;
                     nearestAttacker = Mathf.Min(nearestAttacker, offset.magnitude);
