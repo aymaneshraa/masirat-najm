@@ -795,6 +795,10 @@ public class FootballerAgent : MonoBehaviour
             // is pressed before the player's acceleration has caught up.
             float sprintTopSpeed = Mathf.Max(speed * 1.45f, speed + 0.1f);
             float sprintBlend = Mathf.InverseLerp(speed, sprintTopSpeed, planarMoveVelocity.magnitude);
+            // During a sharp change of direction at normal running pace,
+            // tighten the next touch briefly without stacking with sprint turns.
+            float normalRunTurnBlend = runBlend * dribbleTurnBlend *
+                (1f - sprintBlend);
             float runningLead = Mathf.Lerp(0.64f, 0.76f, sprintBlend);
 
             // Walking and slow jogging use a shorter touch distance so the
@@ -847,6 +851,7 @@ public class FootballerAgent : MonoBehaviour
             desiredLead = Mathf.Max(0.22f,
                 desiredLead - dribbleTurnBlend * 0.05f
                 - sprintTurnContainment * 0.07f
+                - normalRunTurnBlend * 0.035f
                 - rapidTurnBlend * dribbleTurnBlend * 0.085f
                 - closePressureBlend * 0.08f
                 - looseBallRecoveryBlend * 0.04f
@@ -872,6 +877,7 @@ public class FootballerAgent : MonoBehaviour
             // Add a restrained recovery bias when sprinting through a turn,
             // helping the ball stay in the shortened stride lane.
             correctionStrength += sprintTurnContainment * 0.05f;
+            correctionStrength += normalRunTurnBlend * 0.035f;
             // A modest bias contains residual sprint roll after the player
             // has already reduced pace; it does not alter the ball position.
             correctionStrength += slowdownControlBlend * 0.06f;
@@ -953,6 +959,7 @@ public class FootballerAgent : MonoBehaviour
             // reversal, while MoveTowards still bounds the per-frame change.
             response += dribbleTurnBlend * 0.45f;
             response += sprintTurnContainment * 0.25f;
+            response += normalRunTurnBlend * 0.16f;
             response += slowdownControlBlend * 0.40f;
             response += sprintToCloseControlBlend * 0.18f;
             response += shortDribbleToRunBlend * 0.12f;
