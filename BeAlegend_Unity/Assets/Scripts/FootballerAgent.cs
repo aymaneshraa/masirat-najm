@@ -957,9 +957,11 @@ public class FootballerAgent : MonoBehaviour
             // Once the player rebuilds pace after a turn-induced slowdown,
             // restore the normal forward carry gradually instead of keeping
             // the ball trapped in the shortened recovery stride.
+            float turnPaceRecoveryProgress = Mathf.InverseLerp(
+                0.8f, 2.4f, runSpeed);
             float turnPaceRecoveryBlend = turnExitCarryBlend *
                 (1f - slowdownControlBlend) *
-                Mathf.InverseLerp(0.8f, 2.4f, runSpeed);
+                Mathf.SmoothStep(0f, 1f, turnPaceRecoveryProgress);
             // As the player accelerates again while residual ball momentum is
             // still ahead, gently restore the normal corrective touch response.
             // Keep this separate from turn recovery and fade it for turns/sprint.
