@@ -671,9 +671,9 @@ public class MatchRuntime : MonoBehaviour
                 if (distance < 7f || distance > 32f || forward < -2f) continue;
 
                 Vector3 target = mate.position;
-                FootballerAgent movingReceiver = receiver;
-                Vector3 receiverVelocity = movingReceiver.PlanarVelocity;
-                target += Vector3.ClampMagnitude(receiverVelocity, 5f) * 0.28f;
+                Vector3 receiverForward = Vector3.ProjectOnPlane(mate.forward, Vector3.up);
+                if (receiverForward.sqrMagnitude > 0.01f)
+                    target += receiverForward.normalized * 0.65f;
                 float pressure = 0f;
                 if (opponents != null)
                 {
