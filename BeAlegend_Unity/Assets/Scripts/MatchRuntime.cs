@@ -245,7 +245,13 @@ public class MatchRuntime : MonoBehaviour
         elapsed+=Time.deltaTime;
         if(scoreText){float minutes=elapsed*matchLengthMinutes/5400f;scoreText.text=$"{homeTeamName}  {homeScore}  -  {awayScore}  {awayTeamName}     {Mathf.FloorToInt(minutes):00}:{Mathf.FloorToInt((minutes%1f)*60f):00}";}
         if(careerText){CareerSaveData career=CareerProgression.Data;careerText.text=$"CAREER  LV {career.level}   XP {career.experience}   G {career.goals}   SH {career.shots}   P {career.passes}   T {career.successfulTackles}   D {career.dribbles}";}
-        if(Input.GetKeyDown(KeyCode.Space))Shoot(); if(Input.GetKeyDown(KeyCode.X))Pass(); if(Input.GetKeyDown(KeyCode.Tab))SwitchPlayer(); if(Input.GetKeyDown(KeyCode.C))Tackle(); if(Input.GetKeyDown(KeyCode.V))Dribble();
+        if(Input.GetKeyDown(KeyCode.Space))Shoot();
+        if(Input.GetKeyDown(KeyCode.X))Pass();
+        if(Input.GetKeyDown(KeyCode.B))ThroughPass();
+        if(Input.GetKeyDown(KeyCode.N))Cross();
+        if(Input.GetKeyDown(KeyCode.Tab))SwitchPlayer();
+        if(Input.GetKeyDown(KeyCode.C))Tackle();
+        if(Input.GetKeyDown(KeyCode.V))Dribble();
         if(elapsed>=5400f)FinishMatch();
         if (ball != null)
         {
@@ -698,6 +704,16 @@ public class MatchRuntime : MonoBehaviour
         Kick(13f,1.4f,false);
     }
 
+    public void ThroughPass()
+    {
+        Kick(15.5f, 0.85f, false, true, false);
+    }
+
+    public void Cross()
+    {
+        Kick(17.5f, 5.4f, false, false, true);
+    }
+
     public bool TryKickoffPass(FootballerAgent kicker)
     {
         if (!IsKickoffPlayer(kicker) || ball == null || IsRestarting ||
@@ -1032,7 +1048,8 @@ public void Dribble()
             if (tacklerAgent == null) tackler.position -= tackleDirection * 0.08f;
         }
     }
-    void Kick(float power,float lift,bool shot)
+    void Kick(float power,float lift,bool shot,
+        bool throughBall = false, bool crossBall = false)
     {
         Transform p = Controlled;
         if (!p || !ball || restartDelay > 0f || setPieceActive || IsBallContactPending)
@@ -1107,6 +1124,18 @@ public void Dribble()
             float lateralError = (1f - quality) * (1.2f + distanceFactor * 2.0f);
             Vector3 adjustedGoal = goal + Vector3.forward * sideSign * lateralError;
             aim = (adjustedGoal - p.position).normalized;
+        }
+        else if (throughBall)
+        {
+            aim = ThroughPassDirection(p);
+            finalPower *= 1.04f;
+            finalLift = Mathf.Min(finalLift, 0.95f);
+        }
+        else if (crossBall)
+        {
+            aim = CrossDirection(p);
+            finalPower *= 1.08f;
+            finalLift = Mathf.Max(finalLift, 5.0f);
         }
         else
         {
@@ -1575,6 +1604,114 @@ public void Dribble()
             else CareerProgression.RegisterPass();
         }
     }
+    Vector3 ThroughPassDirection(Transform p)
+    {
+        Vector3 direction = PassDirection(p);
+        FootballerAgent passer = p != null ? p.GetComponent<FootballerAgent>() : null;
+        if (passer == null) return direction;
+
+        Transform[] teammates = passer.home ? home : away;
+        Transform[] opponents = passer.home ? away : home;
+        float attack = passer.home ? 1f : -1f;
+        Transform best = null;
+        float bestScore = float.MaxValue;
+        Vector3 origin = p.position;
+
+        if (teammates == null) return direction;
+        foreach (Transform mate in teammates)
+        {
+            if (mate == null || mate == p) continue;
+            FootballerAgent receiver = mate.GetComponent<FootballerAgent>();
+            if (receiver == null || receiver.IsSentOff || receiver.number == 1) continue;
+
+            Vector3 lane = mate.position - origin;
+            lane.y = 0f;
+            float distance = lane.magnitude;
+            float forward = lane.x * attack;
+            if (distance < 5f || distance > 30f || forward < 2f) continue;
+
+            // Lead the runner into open grass; do not target a teammate already
+            // standing behind the passer or tightly surrounded by defenders.
+            Vector3 leadPoint = mate.position + lane.normalized * Mathf.Clamp(distance * 0.16f, 1.5f, 4.5f);
+            leadPoint.x = Mathf.Clamp(leadPoint.x, -49f, 49f);
+            leadPoint.z = Mathf.Clamp(leadPoint.z, -31f, 31f);
+            float pressure = 0f;
+            if (opponents != null)
+            {
+                foreach (Transform opponent in opponents)
+                {
+                    if (opponent == null) continue;
+                    FootballerAgent defender = opponent.GetComponent<FootballerAgent>();
+                    if (defender != null && defender.IsSentOff) continue;
+                    Vector3 offset = opponent.position - leadPoint;
+                    offset.y = 0f;
+                    float d = offset.magnitude;
+                    if (d < 4.5f) pressure += (4.5f - d) * 1.8f;
+                }
+            }
+            float score = distance * 0.24f + pressure - Mathf.Clamp(forward, 0f, 22f) * 0.24f;
+            if (score < bestScore) { bestScore = score; best = mate; }
+        }
+        if (best == null) return direction;
+        Vector3 target = best.position + (best.position - origin).normalized *
+            Mathf.Clamp(Vector3.Distance(origin, best.position) * 0.16f, 1.5f, 4.5f);
+        target.y = origin.y;
+        return target - origin;
+    }
+
+    Vector3 CrossDirection(Transform p)
+    {
+        FootballerAgent passer = p != null ? p.GetComponent<FootballerAgent>() : null;
+        if (passer == null) return PassDirection(p);
+        float attack = passer.home ? 1f : -1f;
+        Transform[] teammates = passer.home ? home : away;
+        Transform[] opponents = passer.home ? away : home;
+        Vector3 origin = p.position;
+        Vector3 requested = new Vector3(ReadMoveInput().x, 0f, ReadMoveInput().y);
+        bool hasRequested = requested.sqrMagnitude > 0.16f;
+        if (hasRequested) requested.Normalize();
+
+        // Aim toward the central attacking corridor, adjusted by the movement
+        // stick when the player deliberately chooses the far or near post lane.
+        float targetZ = hasRequested ? Mathf.Clamp(origin.z + requested.z * 13f, -15f, 15f) :
+            Mathf.Clamp(-origin.z * 0.28f, -8f, 8f);
+        Vector3 target = new Vector3(attack * 43f, 1.2f, targetZ);
+
+        // Prefer a teammate occupying the penalty-area channel, but preserve a
+        // useful central delivery if no runner is available.
+        float bestScore = float.MaxValue;
+        if (teammates != null)
+        {
+            foreach (Transform mate in teammates)
+            {
+                if (mate == null || mate == p) continue;
+                FootballerAgent receiver = mate.GetComponent<FootballerAgent>();
+                if (receiver == null || receiver.IsSentOff || receiver.number == 1) continue;
+                Vector3 candidate = mate.position;
+                if ((candidate.x * attack) < 31f) continue;
+                float score = Mathf.Abs(candidate.x - attack * 43f) * 0.8f +
+                    Mathf.Abs(candidate.z - targetZ) * 0.65f;
+                if (opponents != null)
+                {
+                    foreach (Transform opponent in opponents)
+                    {
+                        if (opponent == null) continue;
+                        FootballerAgent defender = opponent.GetComponent<FootballerAgent>();
+                        if (defender != null && defender.IsSentOff) continue;
+                        Vector3 offset = opponent.position - candidate;
+                        offset.y = 0f;
+                        float d = offset.magnitude;
+                        if (d < 3.5f) score += (3.5f - d) * 1.4f;
+                    }
+                }
+                if (score < bestScore) { bestScore = score; target = candidate; }
+            }
+        }
+        Vector3 cross = target - origin;
+        cross.y = 0f;
+        return cross.sqrMagnitude > 0.01f ? cross.normalized : new Vector3(attack, 0f, 0f);
+    }
+
     Vector3 PassDirection(Transform p)
     {
         if (p == null) return Vector3.forward;
