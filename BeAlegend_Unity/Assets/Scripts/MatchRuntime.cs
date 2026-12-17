@@ -2133,8 +2133,9 @@ public void Dribble()
             return false;
 
         FootballerAgent targetAgent = target.GetComponent<FootballerAgent>();
-        if (targetAgent != null && (!targetAgent.isActiveAndEnabled ||
-            targetAgent.IsSentOff || !targetAgent.gameObject.activeInHierarchy))
+        if (targetAgent == null || !targetAgent.isActiveAndEnabled ||
+            targetAgent.IsSentOff || !targetAgent.gameObject.activeInHierarchy ||
+            targetAgent.home == source.home)
             return false;
 
         pendingSlideTackleOwner = source;
@@ -2178,8 +2179,9 @@ public void Dribble()
             return;
 
         FootballerAgent targetAgentAtContact = target.GetComponent<FootballerAgent>();
-        if (targetAgentAtContact != null &&
-            (!targetAgentAtContact.isActiveAndEnabled || targetAgentAtContact.IsSentOff))
+        if (targetAgentAtContact == null || !targetAgentAtContact.isActiveAndEnabled ||
+            targetAgentAtContact.IsSentOff || !targetAgentAtContact.gameObject.activeInHierarchy ||
+            targetAgentAtContact.home == source.home)
             return;
 
         Vector3 ballToTarget = target.position - ball.position;
