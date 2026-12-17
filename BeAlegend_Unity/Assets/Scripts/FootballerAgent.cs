@@ -629,7 +629,7 @@ public class FootballerAgent : MonoBehaviour
             // Keep the ball close while accelerating, then allow a modestly
             // longer lead at running pace. This reduces separation on starts
             // and direction changes without making the ball magnetically follow.
-            float desiredLead = Mathf.Lerp(0.48f, match.IsSprintHeld ? 0.76f : 0.64f, runBlend);
+            float desiredLead = Mathf.Lerp(0.40f, match.IsSprintHeld ? 0.76f : 0.64f, runBlend);
             Vector3 desiredPoint = transform.position + direction * desiredLead;
             Vector3 correction = desiredPoint - ballPosition;
             correction.y = 0f;
