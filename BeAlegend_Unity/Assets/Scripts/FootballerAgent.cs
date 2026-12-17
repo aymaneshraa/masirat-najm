@@ -158,6 +158,7 @@ public class FootballerAgent : MonoBehaviour
         // input session. Keep physical movement momentum intact, but prevent a
         // stale input timestamp or dribble turn from steering a later loose ball.
         lastUserBallControlInputAt = -10f;
+        lastGroundReceptionTime = -10f;
         userMoveInputWasActive = false;
         moveInputResumeStartedAt = -10f;
         lastUserDribbleInputDirection = Vector3.zero;
