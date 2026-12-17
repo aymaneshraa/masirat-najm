@@ -18,6 +18,7 @@ public class FootballerAgent : MonoBehaviour
     bool lastDribbleContactWasLeft;
     float nextAITouchTime;
     float nextGroundReceptionTime;
+    float lastGroundReceptionTime = -10f;
     float balanceRecoveryUntil;
     float getUpUntil;
     bool recoveryAnimationPending;
@@ -124,6 +125,11 @@ public class FootballerAgent : MonoBehaviour
         if (Time.time < nextGroundReceptionTime) return false;
         nextGroundReceptionTime = Time.time + 0.18f;
         return true;
+    }
+
+    public void NotifyGroundReceptionTouch()
+    {
+        lastGroundReceptionTime = Time.time;
     }
 
     public void CaptureFormationPosition()
@@ -758,6 +764,15 @@ public class FootballerAgent : MonoBehaviour
             targetVelocity = horizontalVelocity * coastRetention + settleVelocity;
             targetVelocity = Vector3.ClampMagnitude(targetVelocity, 1.5f);
         }
+
+        // Preserve a small portion of the just-received ball momentum while
+        // the first controlled dribble touch takes over. This short handoff
+        // avoids a visible pause between reception and carrying the ball.
+        float receptionCarryBlend = 1f - Mathf.Clamp01(
+            (Time.time - lastGroundReceptionTime) / 0.32f);
+        if (receptionCarryBlend > 0f)
+            targetVelocity = Vector3.Lerp(targetVelocity, horizontalVelocity,
+                receptionCarryBlend * 0.22f);
 
         // Increase the correction only when the ball's momentum conflicts with
         // the current input. A near-reversal needs firmer control than a gentle arc.
