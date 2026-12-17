@@ -1,0 +1,179 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+/// <summary>
+/// Lightweight broadcast-stadium dressing for Be A Legend.
+/// Geometry is combined per stand to keep draw calls low on Android devices.
+/// Pitch dimensions remain 105 x 68 metres.
+/// </summary>
+public sealed class BeALegendStadiumPresentation : MonoBehaviour
+{
+    [Header("Stadium palette")]
+    public Color standColor = new Color(0.075f, 0.105f, 0.14f);
+    public Color fasciaColor = new Color(0.025f, 0.045f, 0.065f);
+    public Color roofColor = new Color(0.12f, 0.16f, 0.19f);
+    public Color seatAccent = new Color(0.72f, 0.12f, 0.10f);
+
+    const float HalfLength = 52.5f;
+    const float HalfWidth = 34f;
+
+    public void Build()
+    {
+        BuildStand("North Stand", true, false);
+        BuildStand("South Stand", false, false);
+        BuildStand("West Stand", true, true);
+        BuildStand("East Stand", false, true);
+        BuildRoofAndFascia();
+        BuildFloodlights();
+        BuildPerimeterWalkway();
+    }
+
+    void BuildStand(string standName, bool negativeSide, bool endStand)
+    {
+        var root = new GameObject(standName);
+        root.transform.SetParent(transform, false);
+        var pieces = new List<CombineInstance>();
+        Mesh source = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+        if (source == null) source = CreateCubeMesh();
+
+        const int rows = 9;
+        for (int row = 0; row < rows; row++)
+        {
+            float rise = 0.48f + row * 0.48f;
+            float depth = 1.05f;
+            float y = 0.32f + row * 0.52f;
+            Vector3 position;
+            Vector3 scale;
+            if (!endStand)
+            {
+                float z = (negativeSide ? -1f : 1f) * (HalfWidth + 3.2f + row * 1.05f);
+                position = new Vector3(0f, y, z);
+                scale = new Vector3(101f, rise, depth);
+            }
+            else
+            {
+                float x = (negativeSide ? -1f : 1f) * (HalfLength + 3.2f + row * 1.05f);
+                position = new Vector3(x, y, 0f);
+                scale = new Vector3(depth, rise, 65f);
+            }
+
+            pieces.Add(new CombineInstance
+            {
+                mesh = source,
+                transform = root.transform.worldToLocalMatrix * Matrix4x4.TRS(position, Quaternion.identity, scale)
+            });
+        }
+
+        var combined = new Mesh { name = standName + " Combined Mesh" };
+        combined.indexFormat = IndexFormat.UInt32;
+        combined.CombineMeshes(pieces.ToArray(), true, true);
+        var filter = root.AddComponent<MeshFilter>();
+        filter.sharedMesh = combined;
+        var renderer = root.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = MakeMaterial(standColor);
+        renderer.shadowCastingMode = ShadowCastingMode.On;
+        renderer.receiveShadows = true;
+
+        AddStandAccent(root.transform, endStand, negativeSide);
+    }
+
+    void AddStandAccent(Transform parent, bool endStand, bool negativeSide)
+    {
+        var accent = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        accent.name = "Stand Accent Band";
+        accent.transform.SetParent(parent, false);
+        if (!endStand)
+        {
+            accent.transform.localPosition = new Vector3(0f, 1.05f, (negativeSide ? -1f : 1f) * 40.2f);
+            accent.transform.localScale = new Vector3(100f, 0.22f, 0.35f);
+        }
+        else
+        {
+            accent.transform.localPosition = new Vector3((negativeSide ? -1f : 1f) * 58.7f, 1.05f, 0f);
+            accent.transform.localScale = new Vector3(0.35f, 0.22f, 64f);
+        }
+        accent.GetComponent<Renderer>().sharedMaterial = MakeMaterial(seatAccent);
+        Destroy(accent.GetComponent<Collider>());
+    }
+
+    void BuildRoofAndFascia()
+    {
+        MakeBlock("North Roof", new Vector3(0f, 15.5f, -49f), new Vector3(108f, 0.8f, 12f), roofColor);
+        MakeBlock("South Roof", new Vector3(0f, 15.5f, 49f), new Vector3(108f, 0.8f, 12f), roofColor);
+        MakeBlock("West Roof", new Vector3(-67.5f, 15.5f, 0f), new Vector3(12f, 0.8f, 78f), roofColor);
+        MakeBlock("East Roof", new Vector3(67.5f, 15.5f, 0f), new Vector3(12f, 0.8f, 78f), roofColor);
+
+        MakeBlock("North Outer Fascia", new Vector3(0f, 11.8f, -56f), new Vector3(108f, 1.2f, 0.7f), fasciaColor);
+        MakeBlock("South Outer Fascia", new Vector3(0f, 11.8f, 56f), new Vector3(108f, 1.2f, 0.7f), fasciaColor);
+        MakeBlock("West Outer Fascia", new Vector3(-74f, 11.8f, 0f), new Vector3(0.7f, 1.2f, 78f), fasciaColor);
+        MakeBlock("East Outer Fascia", new Vector3(74f, 11.8f, 0f), new Vector3(0.7f, 1.2f, 78f), fasciaColor);
+    }
+
+    void BuildFloodlights()
+    {
+        Vector3[] positions =
+        {
+            new Vector3(-58f, 20f, -43f), new Vector3(58f, 20f, -43f),
+            new Vector3(-58f, 20f, 43f), new Vector3(58f, 20f, 43f)
+        };
+        for (int i = 0; i < positions.Length; i++)
+        {
+            var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pole.name = "Floodlight Mast " + (i + 1);
+            pole.transform.SetParent(transform, false);
+            pole.transform.position = positions[i] + Vector3.down * 2.5f;
+            pole.transform.localScale = new Vector3(0.22f, 17.5f, 0.22f);
+            pole.GetComponent<Renderer>().sharedMaterial = MakeMaterial(fasciaColor);
+            Destroy(pole.GetComponent<Collider>());
+
+            var lamp = new GameObject("Floodlight " + (i + 1));
+            lamp.transform.SetParent(transform, false);
+            lamp.transform.position = positions[i] + Vector3.up * 14f;
+            var light = lamp.AddComponent<Light>();
+            light.type = LightType.Spot;
+            light.color = new Color(0.82f, 0.9f, 1f);
+            light.intensity = 5f;
+            light.range = 95f;
+            light.spotAngle = 105f;
+            light.shadows = LightShadows.None;
+            lamp.transform.rotation = Quaternion.LookRotation(new Vector3(-positions[i].x, -20f, -positions[i].z).normalized);
+        }
+    }
+
+    void BuildPerimeterWalkway()
+    {
+        MakeBlock("North Concourse", new Vector3(0f, -0.03f, -39f), new Vector3(108f, 0.18f, 1.4f), fasciaColor);
+        MakeBlock("South Concourse", new Vector3(0f, -0.03f, 39f), new Vector3(108f, 0.18f, 1.4f), fasciaColor);
+        MakeBlock("West Concourse", new Vector3(-57.5f, -0.03f, 0f), new Vector3(1.4f, 0.18f, 76f), fasciaColor);
+        MakeBlock("East Concourse", new Vector3(57.5f, -0.03f, 0f), new Vector3(1.4f, 0.18f, 76f), fasciaColor);
+    }
+
+    GameObject MakeBlock(string objectName, Vector3 position, Vector3 scale, Color color)
+    {
+        var block = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        block.name = objectName;
+        block.transform.SetParent(transform, false);
+        block.transform.position = position;
+        block.transform.localScale = scale;
+        block.GetComponent<Renderer>().sharedMaterial = MakeMaterial(color);
+        Destroy(block.GetComponent<Collider>());
+        return block;
+    }
+
+    Material MakeMaterial(Color color)
+    {
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        var material = new Material(shader) { color = color };
+        return material;
+    }
+
+    Mesh CreateCubeMesh()
+    {
+        var temporary = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        Mesh mesh = Instantiate(temporary.GetComponent<MeshFilter>().sharedMesh);
+        Destroy(temporary);
+        return mesh;
+    }
+}
