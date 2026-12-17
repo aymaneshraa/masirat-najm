@@ -769,6 +769,11 @@ public class FootballerAgent : MonoBehaviour
         float velocityAlignment = horizontalVelocity.sqrMagnitude > 0.04f
             ? Vector3.Dot(horizontalVelocity.normalized, direction)
             : 1f;
+        // When another direction change follows quickly, keep the next touch
+        // a little closer to the new lane. Fade the extra containment for fast
+        // balls so a pass or clearance is not mistaken for a dribble touch.
+        float rapidTurnRecoveryBlend = rapidTurnBlend * dribbleTurnBlend *
+            (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
         // If the receiver immediately reverses the stick after a ground pass,
         // reduce the old pass momentum carried into the first dribble touch.
         // Keep most of it for aligned touches; only sharp reversals use the
@@ -885,6 +890,7 @@ public class FootballerAgent : MonoBehaviour
                 - sprintTurnContainment * 0.07f
                 - normalRunTurnBlend * 0.035f
                 - rapidTurnBlend * dribbleTurnBlend * 0.085f
+                - rapidTurnRecoveryBlend * 0.025f
                 - runToDribbleTurnBlend * 0.025f
                 - closePressureBlend * 0.08f
                 - looseBallRecoveryBlend * 0.04f
@@ -930,6 +936,7 @@ public class FootballerAgent : MonoBehaviour
             correctionStrength += receptionCarryBlend * dribbleTurnBlend * 0.06f;
             // A second quick turn gets a small extra lane-recovery bias.
             correctionStrength += rapidTurnBlend * dribbleTurnBlend * 0.09f;
+            correctionStrength += rapidTurnRecoveryBlend * 0.025f;
             // Under close defensive pressure, guide the ball into a slightly
             // tighter stride lane without changing its position directly.
             correctionStrength += closePressureBlend * 0.08f;
@@ -1011,6 +1018,7 @@ public class FootballerAgent : MonoBehaviour
             // reversal, while retaining the normal per-frame acceleration cap.
             response += receptionCarryBlend * receptionTurnBlend * 0.35f;
             response += rapidTurnBlend * dribbleTurnBlend * 0.42f;
+            response += rapidTurnRecoveryBlend * 0.12f;
             response += closePressureBlend * 0.35f;
             response += sidePressureBlend * 0.18f;
             response += looseBallRecoveryBlend * 0.45f;
