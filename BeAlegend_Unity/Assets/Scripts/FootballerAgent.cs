@@ -716,7 +716,11 @@ public class FootballerAgent : MonoBehaviour
         float recentOpponentTouchBlend = hasMoveInput
             ? match.GetRecentOpponentTouchBlend(this)
             : 0f;
+        // Reception carry and opponent-touch recovery describe different
+        // ball-control handoffs. If a fresh reception is active, let its
+        // dedicated blend own the first touch instead of stacking both assists.
         float looseBallRecoveryBlend = recentOpponentTouchBlend *
+            (1f - receptionCarryBlend) *
             (1f - Mathf.InverseLerp(3.2f, 5.0f, horizontalVelocity.magnitude));
 
         Vector3 playerToBall = ballPosition - transform.position;
