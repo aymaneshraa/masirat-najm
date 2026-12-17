@@ -2828,8 +2828,13 @@ public void Dribble()
 
         if (ball)
         {
+            // Keep the ball fully frozen throughout the post-goal pause;
+            // otherwise gravity and player collisions can move it before kickoff.
             ball.velocity = Vector3.zero;
             ball.angularVelocity = Vector3.zero;
+            ball.useGravity = false;
+            ball.detectCollisions = false;
+            ball.isKinematic = true;
             ball.position = new Vector3(0f, .35f, 0f);
         }
         restartDelay = 2.5f;
@@ -2859,6 +2864,9 @@ public void Dribble()
             ball.velocity = Vector3.zero;
             ball.angularVelocity = Vector3.zero;
             ball.position = new Vector3(0f, .35f, 0f);
+            ball.isKinematic = false;
+            ball.detectCollisions = true;
+            ball.useGravity = true;
         }
 
         // A goal ends the previous phase of play: restore every player to the
