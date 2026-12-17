@@ -635,10 +635,7 @@ public class MatchRuntime : MonoBehaviour
         }
 
         UpdateGoalkeeperBallHoldPose();
-        Vector3 releaseDirection = new Vector3(keeper.home ? 1f : -1f, 0.30f,
-            Mathf.Abs(keeper.transform.position.z) < 2f
-                ? (keeper.home ? 0.68f : -0.68f)
-                : -Mathf.Sign(keeper.transform.position.z) * 0.55f).normalized;
+        Vector3 distributionImpulse = BuildGoalkeeperDistributionImpulse(keeper);
 
         goalkeeperBallHolder = null;
         goalkeeperBallHoldActive = false;
@@ -646,7 +643,81 @@ public class MatchRuntime : MonoBehaviour
         RestoreGoalkeeperHeldBall();
         RecordBallTouch(keeper);
         MarkOffsideCandidates(keeper);
-        ball.AddForce(releaseDirection * 7.8f, ForceMode.VelocityChange);
+        ball.AddForce(distributionImpulse, ForceMode.VelocityChange);
+    }
+
+    Vector3 BuildGoalkeeperDistributionImpulse(FootballerAgent keeper)
+    {
+        float attack = keeper.home ? 1f : -1f;
+        Transform[] teammates = keeper.home ? home : away;
+        Transform[] opponents = keeper.home ? away : home;
+        Vector3 origin = ball != null ? ball.position : keeper.transform.position;
+        Transform best = null;
+        Vector3 bestTarget = Vector3.zero;
+        float bestScore = float.MaxValue;
+
+        if (teammates != null)
+        {
+            foreach (Transform mate in teammates)
+            {
+                if (mate == null || mate == keeper.transform) continue;
+                FootballerAgent receiver = mate.GetComponent<FootballerAgent>();
+                if (receiver == null || receiver.IsSentOff || receiver.number == 1) continue;
+
+                Vector3 offset = mate.position - origin;
+                offset.y = 0f;
+                float distance = offset.magnitude;
+                float forward = offset.x * attack;
+                if (distance < 7f || distance > 32f || forward < -2f) continue;
+
+                Vector3 target = mate.position;
+                FootballerAgent movingReceiver = receiver;
+                Vector3 receiverVelocity = movingReceiver.PlanarVelocity;
+                target += Vector3.ClampMagnitude(receiverVelocity, 5f) * 0.28f;
+                float pressure = 0f;
+                if (opponents != null)
+                {
+                    foreach (Transform opponent in opponents)
+                    {
+                        if (opponent == null) continue;
+                        FootballerAgent defender = opponent.GetComponent<FootballerAgent>();
+                        if (defender != null && defender.IsSentOff) continue;
+                        Vector3 defenderOffset = opponent.position - target;
+                        defenderOffset.y = 0f;
+                        float defenderDistance = defenderOffset.magnitude;
+                        if (defenderDistance < 6f)
+                            pressure += (6f - defenderDistance) * 1.35f;
+                    }
+                }
+
+                float score = distance * 0.16f + pressure -
+                    Mathf.Clamp(forward, 0f, 24f) * 0.20f;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = mate;
+                    bestTarget = target;
+                }
+            }
+        }
+
+        if (best != null)
+        {
+            Vector3 toTarget = bestTarget - origin;
+            float distance = toTarget.magnitude;
+            Vector3 direction = toTarget.normalized;
+            float power = Mathf.Lerp(6.2f, 9.0f, Mathf.InverseLerp(8f, 30f, distance));
+            // A short, controlled distribution is lower; longer outlets receive
+            // a little more lift so the ball does not skim into nearby pressure.
+            direction.y += Mathf.Lerp(0.08f, 0.24f, Mathf.InverseLerp(8f, 30f, distance));
+            return direction.normalized * power;
+        }
+
+        Vector3 safeDirection = new Vector3(attack, 0.30f,
+            Mathf.Abs(keeper.transform.position.z) < 2f
+                ? (keeper.home ? 0.68f : -0.68f)
+                : -Mathf.Sign(keeper.transform.position.z) * 0.55f).normalized;
+        return safeDirection * 7.8f;
     }
 
     void CancelGoalkeeperBallHold(bool releaseBall)
