@@ -61,9 +61,32 @@ public class FootballerAgent : MonoBehaviour
     public bool IsWaitingForBallContact => pendingBallContact;
     public bool IsSentOff => sentOff;
 
+    void CacheSendOffDefaults()
+    {
+        // Awake is not guaranteed to have run for inactive bench objects.
+        // Capture the authored state once, before SendOff disables anything.
+        if (cachedSendOffRenderers == null)
+        {
+            cachedSendOffRenderers = GetComponentsInChildren<Renderer>(true);
+            cachedRendererEnabledStates = new bool[cachedSendOffRenderers.Length];
+            for (int i = 0; i < cachedSendOffRenderers.Length; i++)
+                cachedRendererEnabledStates[i] = cachedSendOffRenderers[i] != null &&
+                    cachedSendOffRenderers[i].enabled;
+        }
+        if (cachedSendOffColliders == null)
+        {
+            cachedSendOffColliders = GetComponentsInChildren<Collider>(true);
+            cachedColliderEnabledStates = new bool[cachedSendOffColliders.Length];
+            for (int i = 0; i < cachedSendOffColliders.Length; i++)
+                cachedColliderEnabledStates[i] = cachedSendOffColliders[i] != null &&
+                    cachedSendOffColliders[i].enabled;
+        }
+    }
+
     public void SendOff()
     {
         if (sentOff) return;
+        CacheSendOffDefaults();
         sentOff = true;
 
         // A dismissal can happen while an animation-driven contact is queued.
@@ -110,18 +133,7 @@ public class FootballerAgent : MonoBehaviour
             playerAnimator.GetComponent<FootballerAnimationEventRelay>() == null)
             playerAnimator.gameObject.AddComponent<FootballerAnimationEventRelay>();
 
-        // Preserve authored visibility/collider defaults so a sent-off player
-        // can be restored accurately when this roster is used in a new match.
-        cachedSendOffRenderers = GetComponentsInChildren<Renderer>(true);
-        cachedRendererEnabledStates = new bool[cachedSendOffRenderers.Length];
-        for (int i = 0; i < cachedSendOffRenderers.Length; i++)
-            cachedRendererEnabledStates[i] = cachedSendOffRenderers[i] != null &&
-                cachedSendOffRenderers[i].enabled;
-        cachedSendOffColliders = GetComponentsInChildren<Collider>(true);
-        cachedColliderEnabledStates = new bool[cachedSendOffColliders.Length];
-        for (int i = 0; i < cachedSendOffColliders.Length; i++)
-            cachedColliderEnabledStates[i] = cachedSendOffColliders[i] != null &&
-                cachedSendOffColliders[i].enabled;
+        CacheSendOffDefaults();
     }
 
     public void ResetForNewMatch()
