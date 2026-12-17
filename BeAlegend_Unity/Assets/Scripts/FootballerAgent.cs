@@ -828,6 +828,12 @@ public class FootballerAgent : MonoBehaviour
             // lead and increase control response by a small bounded amount.
             float forwardSpeedExcess = Mathf.Max(0f, ballForwardSpeed - runSpeed);
             float slowdownControlBlend = Mathf.InverseLerp(0.35f, 2.0f, forwardSpeedExcess);
+            // When pace drops while the stick turns, contain the old forward
+            // roll for a short interval. Favor a fresh direction change, but
+            // fade the assist for fast balls that should remain free. 
+            float runToDribbleTurnBlend = slowdownControlBlend * dribbleTurnBlend *
+                Mathf.Lerp(0.35f, 1f, rapidTurnBlend) *
+                (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
             // When the player drops out of sprint pace, briefly tighten the
             // next touch if the ball still carries forward sprint momentum.
             // Fade this out for very fast balls so the close-control assist
@@ -841,7 +847,8 @@ public class FootballerAgent : MonoBehaviour
                 desiredLead - momentumLeadReduction
                 - slowdownControlBlend * 0.10f
                 - sprintToCloseControlBlend * 0.05f
-                - resumeContainment * 0.08f);
+                - resumeContainment * 0.08f
+                - runToDribbleTurnBlend * 0.04f);
 
             // As a compact dribble grows into a normal run, let the next
             // touch point move forward gradually with the player's real pace.
@@ -862,6 +869,7 @@ public class FootballerAgent : MonoBehaviour
                 - sprintTurnContainment * 0.07f
                 - normalRunTurnBlend * 0.035f
                 - rapidTurnBlend * dribbleTurnBlend * 0.085f
+                - runToDribbleTurnBlend * 0.025f
                 - closePressureBlend * 0.08f
                 - looseBallRecoveryBlend * 0.04f
                 - looseBallRecoveryBlend * dribbleTurnBlend * 0.03f);
@@ -892,6 +900,7 @@ public class FootballerAgent : MonoBehaviour
             correctionStrength += slowdownControlBlend * 0.06f;
             correctionStrength += sprintToCloseControlBlend * 0.04f;
             correctionStrength += shortDribbleToRunBlend * 0.025f;
+            correctionStrength += runToDribbleTurnBlend * 0.025f;
             // Keep the ball connected as the body straightens after a turn;
             // the small bias only restores forward carry during the handoff.
             correctionStrength += turnExitCarryBlend * 0.02f;
@@ -975,6 +984,7 @@ public class FootballerAgent : MonoBehaviour
             response += slowdownControlBlend * 0.40f;
             response += sprintToCloseControlBlend * 0.18f;
             response += shortDribbleToRunBlend * 0.12f;
+            response += runToDribbleTurnBlend * 0.12f;
             response += turnExitCarryBlend * 0.08f;
             response += resumeContainment * 0.35f;
             // Help the new direction take over during an immediate post-pass
