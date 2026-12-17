@@ -2369,7 +2369,18 @@ public void Dribble()
             nextAwayBenchIndex = (benchIndex + 1) % bench.Count;
 
         if (outgoingWasControlled)
+        {
+            // Keep the same squad slot under manual control; its occupant is
+            // now the incoming player. Validate the handoff after activation so
+            // Controlled can never silently keep an inactive outgoing object.
             controlledIndex = activeIndex;
+            FootballerAgent selectedAgent = Controlled != null
+                ? Controlled.GetComponent<FootballerAgent>() : null;
+            if (Controlled != incomingAgent.transform ||
+                !incomingAgent.isActiveAndEnabled || selectedAgent != incomingAgent ||
+                incomingAgent.IsSentOff)
+                SelectNearestHomeOutfieldPlayer();
+        }
 
         Debug.Log("[Be A Legend] " + (teamHome ? "Home" : "Away") +
             " substitution completed: #" + outgoingNumber + " off, #" +
