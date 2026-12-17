@@ -983,6 +983,17 @@ public class FootballerAgent : MonoBehaviour
                 + turnPaceRecoveryBlend * 0.025f
                 + slowReceptionAccelerationBlend * 0.025f);
 
+            // During the walk-to-run handoff, contain a small part of the
+            // growing forward lead so the ball does not jump ahead of the
+            // carrier. Fade this out at full running pace, sprint, or fast balls.
+            float walkToRunLeadContainment =
+                Mathf.InverseLerp(0.9f, 1.8f, runSpeed) *
+                (1f - Mathf.InverseLerp(2.8f, 3.8f, runSpeed)) *
+                (1f - sprintBlend) *
+                (1f - Mathf.InverseLerp(3.2f, 4.4f, horizontalVelocity.magnitude));
+            desiredLead = Mathf.Max(0.22f,
+                desiredLead - walkToRunLeadContainment * 0.025f);
+
             // At sprint pace, a sharp turn can otherwise leave the ball
             // outside the next stride while the player's momentum redirects.
             // Bring the touch point a little closer only when sprint and turn
