@@ -426,7 +426,17 @@ public class MatchRuntime : MonoBehaviour
         sprintHeld = false;
         shieldHeld = false;
 
-        ball=ballObject.GetComponent<Rigidbody>(); home=h.ToArray(); away=a.ToArray();
+        ball=ballObject.GetComponent<Rigidbody>();
+        // A previous full-time freeze must never leak into the next match.
+        if (ball != null)
+        {
+            ball.isKinematic = false;
+            ball.detectCollisions = true;
+            ball.useGravity = true;
+            ball.velocity = Vector3.zero;
+            ball.angularVelocity = Vector3.zero;
+        }
+        home=h.ToArray(); away=a.ToArray();
         homeBench.Clear(); awayBench.Clear();
         if (homeSubstitutes != null) homeBench.AddRange(homeSubstitutes);
         if (awaySubstitutes != null) awayBench.AddRange(awaySubstitutes);
@@ -3660,6 +3670,14 @@ public void Dribble()
         refereeStatusUntil = 0f;
         matchEnded=true;CareerProgression.RegisterMatch(homeScore,awayScore);
         if(scoreText)scoreText.text=$"FULL TIME   {homeScore} - {awayScore}";
-        if(ball){ball.velocity=Vector3.zero;ball.angularVelocity=Vector3.zero;}
+        if (ball != null)
+        {
+            // Freeze the match ball at full time so gravity cannot keep moving
+            // it (or pull the broadcast camera) after gameplay has stopped.
+            ball.velocity = Vector3.zero;
+            ball.angularVelocity = Vector3.zero;
+            ball.useGravity = false;
+            ball.isKinematic = true;
+        }
     }
 }
