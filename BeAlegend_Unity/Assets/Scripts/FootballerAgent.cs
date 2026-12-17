@@ -956,7 +956,7 @@ public class FootballerAgent : MonoBehaviour
                 Mathf.InverseLerp(1.0f, 3.0f, runSpeed) * (1f - sprintBlend);
             desiredLead = Mathf.Min(0.78f,
                 desiredLead + shortDribbleToRunBlend * 0.04f
-                + turnExitCarryBlend * 0.03f
+                + turnExitCarryBlend * 0.04f
                 + turnPaceRecoveryBlend * 0.025f
                 + slowReceptionAccelerationBlend * 0.025f);
 
@@ -1006,7 +1006,7 @@ public class FootballerAgent : MonoBehaviour
             correctionStrength += runToDribbleTurnBlend * 0.025f;
             // Keep the ball connected as the body straightens after a turn;
             // the small bias only restores forward carry during the handoff.
-            correctionStrength += turnExitCarryBlend * 0.02f;
+            correctionStrength += turnExitCarryBlend * 0.03f;
             correctionStrength += turnPaceRecoveryBlend * 0.015f;
             // Briefly contain residual ball roll when movement resumes after
             // releasing the stick, without applying a positional snap.
