@@ -1645,6 +1645,12 @@ public void Dribble()
             return;
 
         pendingBallContactOwner = null;
+        // A delayed dribble event or timeout fallback must not move the ball
+        // after its owner has been disabled or dismissed.
+        if (!source.isActiveAndEnabled || source.IsSentOff ||
+            !source.gameObject.activeInHierarchy)
+            return;
+
         if (timeoutFallback)
             Debug.LogWarning("[Be A Legend] Dribble applied a range-checked safety touch because its AnimationEvent did not arrive.", source);
 
@@ -3409,6 +3415,15 @@ public void Dribble()
             setPieceKind != SetPieceKind.ThrowIn || setPieceTaker != source ||
             pendingBallContactOwner != source) return;
         pendingBallContactOwner = null;
+        // If the thrower left play while the restart animation was pending,
+        // cancel the restart cleanly instead of launching from a stale transform.
+        if (!source.isActiveAndEnabled || source.IsSentOff ||
+            !source.gameObject.activeInHierarchy)
+        {
+            CompleteSetPieceLaunch();
+            return;
+        }
+
         if (timeoutFallback)
             Debug.LogWarning("[Be A Legend] Throw-in used its range-checked timing fallback because the AnimationEvent did not arrive.", source);
         ball.isKinematic = false;
