@@ -306,7 +306,7 @@ public class BeALegendBootstrap : MonoBehaviour
         MakeCube("Goal Crossbar",new Vector3(x,2.44f,0),new Vector3(.18f,.18f,7.32f),Color.white);
         MakeCube("Goal Post L",new Vector3(x,1.22f,-3.66f),new Vector3(.18f,2.44f,.18f),Color.white);
         MakeCube("Goal Post R",new Vector3(x,1.22f,3.66f),new Vector3(.18f,2.44f,.18f),Color.white);
-        var trigger=MakeCube("Goal Trigger "+side,new Vector3(x-side*.9f,1.2f,0),new Vector3(1.8f,2.4f,7.2f),new Color(1,1,1,.05f));
+        var trigger=MakeCube("Goal Trigger "+side,new Vector3(x+side*.65f,1.2f,0),new Vector3(3.1f,2.4f,7.2f),new Color(1,1,1,.05f));
         trigger.GetComponent<BoxCollider>().isTrigger=true;
         trigger.AddComponent<GoalTrigger>().homeGoal=side<0;
     }
