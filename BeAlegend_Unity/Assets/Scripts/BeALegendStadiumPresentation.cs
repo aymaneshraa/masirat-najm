@@ -76,6 +76,69 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
         renderer.receiveShadows = true;
 
         AddStandAccent(root.transform, endStand, negativeSide);
+        BuildCrowd(root.transform, source, endStand, negativeSide, standName);
+    }
+
+    void BuildCrowd(Transform parent, Mesh cubeMesh, bool endStand, bool negativeSide, string standName)
+    {
+        // Crowd is represented by three combined low-poly color groups rather than
+        // hundreds of individual GameObjects, keeping Android draw calls bounded.
+        var groups = new List<CombineInstance>[3]
+        {
+            new List<CombineInstance>(),
+            new List<CombineInstance>(),
+            new List<CombineInstance>()
+        };
+        Color[] colors =
+        {
+            new Color(0.18f, 0.28f, 0.42f),
+            new Color(0.62f, 0.16f, 0.14f),
+            new Color(0.68f, 0.66f, 0.56f)
+        };
+
+        const int rows = 8;
+        int columns = endStand ? 18 : 32;
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+            {
+                Vector3 position;
+                if (!endStand)
+                {
+                    float x = Mathf.Lerp(-47f, 47f, (column + 0.5f) / columns);
+                    float z = (negativeSide ? -1f : 1f) * (HalfWidth + 5.1f + row * 1.05f);
+                    position = new Vector3(x, 1.35f + row * 0.52f, z);
+                }
+                else
+                {
+                    float z = Mathf.Lerp(-30f, 30f, (column + 0.5f) / columns);
+                    float x = (negativeSide ? -1f : 1f) * (HalfLength + 5.1f + row * 1.05f);
+                    position = new Vector3(x, 1.35f + row * 0.52f, z);
+                }
+
+                int group = (row * 7 + column * 3 + column / 4) % colors.Length;
+                groups[group].Add(new CombineInstance
+                {
+                    mesh = cubeMesh,
+                    transform = parent.worldToLocalMatrix * Matrix4x4.TRS(
+                        position, Quaternion.identity, new Vector3(0.28f, 0.42f, 0.24f))
+                });
+            }
+        }
+
+        var crowdRoot = new GameObject(standName + " Crowd");
+        crowdRoot.transform.SetParent(parent, false);
+        for (int group = 0; group < groups.Length; group++)
+        {
+            if (groups[group].Count == 0) continue;
+            var mesh = new Mesh { name = standName + " Crowd Mesh " + group };
+            mesh.indexFormat = IndexFormat.UInt32;
+            mesh.CombineMeshes(groups[group].ToArray(), true, true);
+            var child = new GameObject("Crowd Color " + group);
+            child.transform.SetParent(crowdRoot.transform, false);
+            child.AddComponent<MeshFilter>().sharedMesh = mesh;
+            child.AddComponent<MeshRenderer>().sharedMaterial = MakeMaterial(colors[group]);
+        }
     }
 
     void AddStandAccent(Transform parent, bool endStand, bool negativeSide)
