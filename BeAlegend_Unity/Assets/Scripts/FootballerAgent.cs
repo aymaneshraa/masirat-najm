@@ -975,8 +975,9 @@ public class FootballerAgent : MonoBehaviour
             // As a compact dribble grows into a normal run, let the next
             // touch point move forward gradually with the player's real pace.
             // Exclude full sprint so this handoff does not stack with sprint lead.
+            float shortDribbleToRunPace = Mathf.InverseLerp(1.0f, 3.0f, runSpeed);
             float shortDribbleToRunBlend =
-                Mathf.InverseLerp(1.0f, 3.0f, runSpeed) * (1f - sprintBlend);
+                Mathf.SmoothStep(0f, 1f, shortDribbleToRunPace) * (1f - sprintBlend);
             desiredLead = Mathf.Min(0.78f,
                 desiredLead + shortDribbleToRunBlend * 0.04f
                 + turnExitCarryBlend * 0.04f
