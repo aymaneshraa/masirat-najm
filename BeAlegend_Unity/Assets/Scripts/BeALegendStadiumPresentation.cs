@@ -106,13 +106,13 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
                 if (!endStand)
                 {
                     float x = Mathf.Lerp(-47f, 47f, (column + 0.5f) / columns);
-                    float z = (negativeSide ? -1f : 1f) * (HalfWidth + 5.1f + row * 1.05f);
-                    position = new Vector3(x, 1.35f + row * 0.52f, z);
+                    float z = (negativeSide ? -1f : 1f) * (HalfWidth + 3.2f + row * 1.05f);
+                    position = new Vector3(x, 0.92f + row * 0.76f, z);
                 }
                 else
                 {
                     float z = Mathf.Lerp(-30f, 30f, (column + 0.5f) / columns);
-                    float x = (negativeSide ? -1f : 1f) * (HalfLength + 5.1f + row * 1.05f);
+                    float x = (negativeSide ? -1f : 1f) * (HalfLength + 3.2f + row * 1.05f);
                     position = new Vector3(x, 1.35f + row * 0.52f, z);
                 }
 
