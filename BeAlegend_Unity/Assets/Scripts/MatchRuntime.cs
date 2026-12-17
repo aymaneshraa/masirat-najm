@@ -2975,6 +2975,11 @@ public void Dribble()
         if (dismissed)
         {
             sentOffPlayers.Add(offender);
+            // A dismissed player must not remain in a previously captured
+            // offside snapshot after leaving active play.
+            offsideCandidates.Remove(offender);
+            if (offsideCandidates.Count == 0)
+                ClearOffsideState();
             offender.SendOff();
             string cardText = straightRed ? "RED CARD" : "SECOND YELLOW / RED CARD";
             ShowRefereeStatus(cardText + " - " +
