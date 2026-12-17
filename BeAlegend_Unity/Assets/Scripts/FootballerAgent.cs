@@ -812,6 +812,13 @@ public class FootballerAgent : MonoBehaviour
                 (1f - receptionTurnBlend) *
                 Mathf.InverseLerp(0.6f, 2.4f, runSpeed) *
                 (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
+            // After a slow ground reception, the first accelerating steps can
+            // move the player ahead of the ball. Restore a little lead and response
+            // only while the reception window is active and the ball remains slow.
+            float slowReceptionAccelerationBlend = receptionCarryBlend *
+                (1f - receptionTurnBlend) *
+                Mathf.InverseLerp(0.35f, 1.8f, runSpeed) *
+                (1f - Mathf.InverseLerp(1.4f, 3.0f, horizontalVelocity.magnitude));
 
             // Blend the sprint lead from actual player speed, not the sprint
             // button alone. This avoids a sudden forward target jump when sprint
@@ -896,7 +903,8 @@ public class FootballerAgent : MonoBehaviour
             desiredLead = Mathf.Min(0.78f,
                 desiredLead + shortDribbleToRunBlend * 0.04f
                 + turnExitCarryBlend * 0.03f
-                + turnPaceRecoveryBlend * 0.025f);
+                + turnPaceRecoveryBlend * 0.025f
+                + slowReceptionAccelerationBlend * 0.025f);
 
             // At sprint pace, a sharp turn can otherwise leave the ball
             // outside the next stride while the player's momentum redirects.
@@ -1022,6 +1030,9 @@ public class FootballerAgent : MonoBehaviour
         // Slightly soften the response only for an aligned first-touch handoff,
         // preventing a sudden change in ball acceleration as running resumes.
         response = Mathf.Max(6.4f, response - receptionRunHandoffBlend * 0.30f);
+        // Offset a small part of the aligned-handoff softening while the player
+        // accelerates out of a slow reception, without changing the reversal path.
+        response += slowReceptionAccelerationBlend * 0.18f;
         if (hasMoveInput)
         {
             // Slightly shorten the ball's response delay during a sharp input
