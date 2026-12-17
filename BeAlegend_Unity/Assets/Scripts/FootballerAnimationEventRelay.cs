@@ -16,7 +16,7 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
         get
         {
             CacheContactFoot();
-            return contactFoot != null;
+            return contactFoot != null || contactToe != null;
         }
     }
 
