@@ -1238,15 +1238,30 @@ public class FootballerAgent : MonoBehaviour
         bool teamHasBall = ownNearestDistance <= opponentNearestDistance + 0.75f;
         if (teamHasBall && number != 1)
         {
+            bool holdingMidfielder = number == 6 || number == 8;
+            bool attackingMidfielder = number == 10;
             float runAmount = Mathf.Clamp((ballProgress - playerProgress) * 0.16f + 2.2f, 1.4f, 4.2f);
+
+            // Keep one or two midfielders available behind the ball as safe
+            // recycling options while the wide players and forwards advance.
+            if (holdingMidfielder)
+                runAmount = Mathf.Clamp(runAmount * 0.28f, 0.35f, 1.25f);
+            else if (attackingMidfielder)
+                runAmount *= 1.18f;
+
             target.x += attack * runAmount;
 
-            // Wide players keep their channel; central players make a narrower diagonal run.
+            // Wide players preserve width; central midfielders stagger their
+            // support lanes instead of standing on the same passing line.
             float laneSign = Mathf.Sign(formationPosition.z == 0f
                 ? (number % 2 == 0 ? 1f : -1f)
                 : formationPosition.z);
-            float laneWidth = Mathf.Abs(formationPosition.z) > 7f ? 1.35f : 0.55f;
+            float laneWidth = Mathf.Abs(formationPosition.z) > 7f ? 1.35f :
+                (holdingMidfielder ? 1.05f : (attackingMidfielder ? 0.8f : 0.55f));
             target.z += laneSign * laneWidth;
+
+            if (holdingMidfielder && playerProgress > ballProgress - 2f)
+                target.x -= attack * 1.1f;
         }
 
         // In the attacking third, forwards time diagonal runs beyond the defensive line.
