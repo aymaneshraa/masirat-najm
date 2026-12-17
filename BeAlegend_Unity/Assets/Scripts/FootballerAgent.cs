@@ -105,11 +105,10 @@ public class FootballerAgent : MonoBehaviour
         formationPosition = savedFormationPosition;
         formationRotation = savedFormationRotation;
         formationCaptured = true;
-        planarMoveVelocity = Vector3.zero;
-        // A substitute may have accumulated input-direction history while it
-        // was previously active. Start its controlled session with clean
-        // dribble/turn timing, while MatchRuntime keeps the live joystick vector.
-        NotifyManualControlChanged();
+        // A substitute may have accumulated input and locomotion history while
+        // previously active. Reuse the full incoming-player reset, including the
+        // visible locomotion pose, while MatchRuntime keeps the live joystick.
+        NotifyManualControlChanged(true);
     }
 
     public bool TryGetGroundReceptionMoveDirection(out Vector3 direction)
