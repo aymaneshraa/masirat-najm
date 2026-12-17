@@ -102,7 +102,9 @@ public class FootballerAgent : MonoBehaviour
 
         slideTackleActive = false;
         goalkeeperDiveActive = false;
-        planarMoveVelocity = Vector3.zero;
+        // A dismissed player must not retain stick history or momentum from
+        // the manual-control session that was active at the moment of the card.
+        NotifyManualControlChanged(true);
         foreach (Renderer visual in GetComponentsInChildren<Renderer>(true))
             visual.enabled = false;
         foreach (Collider hitbox in GetComponentsInChildren<Collider>(true))
