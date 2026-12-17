@@ -968,6 +968,14 @@ public class FootballerAgent : MonoBehaviour
             // cannot brake a pass or clearance that should remain free.
             float sprintToCloseControlBlend = sprintBlend * slowdownControlBlend *
                 (1f - Mathf.InverseLerp(4.6f, 5.0f, ballForwardSpeed));
+            // After sprint pace has fallen back to a normal run, briefly retain
+            // a small close-control bias if the ball still carries excess speed.
+            // This is separate from active-sprint containment and fades for turns
+            // and genuinely fast balls.
+            float sprintExitRecoveryBlend = (1f - sprintBlend) * slowdownControlBlend *
+                Mathf.InverseLerp(2.0f, 3.2f, runSpeed) *
+                (1f - dribbleTurnBlend) *
+                (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
             float resumeBallSpeedExcess = Mathf.Max(0f, ballForwardSpeed - runSpeed);
             float resumeContainment = moveResumeBlend *
                 Mathf.InverseLerp(0.25f, 1.5f, resumeBallSpeedExcess);
@@ -978,6 +986,7 @@ public class FootballerAgent : MonoBehaviour
                 - walkSettleContainment * 0.045f
                 - sprintForwardContainment * 0.045f
                 - sprintToCloseControlBlend * 0.07f
+                - sprintExitRecoveryBlend * 0.022f
                 - resumeContainment * 0.08f
                 - runToDribbleTurnBlend * 0.04f);
 
@@ -1286,6 +1295,7 @@ public class FootballerAgent : MonoBehaviour
             response += normalRunTurnBlend * 0.16f;
             response += slowdownControlBlend * 0.40f;
             response += sprintToCloseControlBlend * 0.24f;
+            response += sprintExitRecoveryBlend * 0.10f;
             response += shortDribbleToRunBlend * 0.12f;
             response += runToDribbleTurnBlend * 0.12f;
             response += turnExitCarryBlend * 0.08f;
