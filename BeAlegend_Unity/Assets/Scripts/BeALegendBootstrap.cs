@@ -45,7 +45,9 @@ public class BeALegendBootstrap : MonoBehaviour
         var game = gameObject.AddComponent<MatchRuntime>();
         var homeTeam = MakeTeam(true);
         var awayTeam = MakeTeam(false);
-        game.Initialize(ball, homeTeam, awayTeam);
+        var homeBench = MakeBenchTeam(true);
+        var awayBench = MakeBenchTeam(false);
+        game.Initialize(ball, homeTeam, awayTeam, homeBench, awayBench);
 
         var cameraObject = new GameObject("Broadcast Camera");
         cameraObject.tag = "MainCamera";
@@ -54,7 +56,7 @@ public class BeALegendBootstrap : MonoBehaviour
         broadcastCamera.target = ball.transform;
         game.SetBroadcastCamera(broadcastCamera);
 
-        BuildUI(game, broadcastCamera, homeTeam, awayTeam);
+        BuildUI(game, broadcastCamera, homeTeam, awayTeam, homeBench, awayBench);
     }
 
     List<Transform> MakeTeam(bool home)
@@ -102,6 +104,53 @@ public class BeALegendBootstrap : MonoBehaviour
             ctl.isCaptain = i == (home ? 9 : 8);
             ctl.CaptureFormationPosition();
             list.Add(p.transform);
+        }
+        return list;
+    }
+
+    List<Transform> MakeBenchTeam(bool home)
+    {
+        var list = new List<Transform>();
+        Color kit = home ? new Color(.08f,.25f,.85f) : new Color(.86f,.12f,.12f);
+        for (int i = 0; i < 5; i++)
+        {
+            int shirtNumber = 12 + i;
+            GameObject prefab = Resources.Load<GameObject>("Players/BeALegendPlayer");
+            GameObject player;
+            if (prefab != null)
+            {
+                player = Instantiate(prefab);
+                player.name = (home ? "Home Substitute " : "Away Substitute ") + shirtNumber;
+                player.transform.position = new Vector3(home ? -58f : 58f, .9f, -12f + i * 6f);
+                player.transform.rotation = Quaternion.identity;
+                player.transform.localScale = Vector3.one;
+                foreach (Renderer visual in player.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (visual is SkinnedMeshRenderer) continue;
+                    if (visual.sharedMaterial == null) visual.sharedMaterial = Mat(kit);
+                }
+            }
+            else
+            {
+                player = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                player.name = (home ? "Home Substitute " : "Away Substitute ") + shirtNumber;
+                player.transform.position = new Vector3(home ? -58f : 58f, .9f, -12f + i * 6f);
+                player.transform.localScale = new Vector3(.72f, .9f, .72f);
+                player.GetComponent<Renderer>().sharedMaterial = Mat(kit);
+            }
+
+            Rigidbody body = player.GetComponent<Rigidbody>();
+            if (body == null) body = player.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            FootballerAgent agent = player.GetComponent<FootballerAgent>();
+            if (agent == null) agent = player.AddComponent<FootballerAgent>();
+            agent.home = home;
+            agent.number = shirtNumber;
+            agent.displayName = (home ? "Home Substitute " : "Away Substitute ") + shirtNumber;
+            agent.isCaptain = false;
+            agent.CaptureFormationPosition();
+            player.SetActive(false);
+            list.Add(player.transform);
         }
         return list;
     }
@@ -266,7 +315,8 @@ public class BeALegendBootstrap : MonoBehaviour
         var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=n;g.transform.position=pos;g.transform.localScale=scale;g.GetComponent<Renderer>().material=Mat(color);return g;
     }
     Material Mat(Color c){var m=new Material(Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("Standard"));m.color=c;return m;}
-    void BuildUI(MatchRuntime game, BroadcastCamera broadcastCamera, List<Transform> homeTeam, List<Transform> awayTeam)
+    void BuildUI(MatchRuntime game, BroadcastCamera broadcastCamera, List<Transform> homeTeam, List<Transform> awayTeam,
+        List<Transform> homeBench, List<Transform> awayBench)
     {
         var canvasGO=new GameObject("Match HUD",typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
         var canvas=canvasGO.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;
@@ -396,6 +446,9 @@ public class BeALegendBootstrap : MonoBehaviour
                 if (a == null) continue;
                 roster.AppendLine((a.isCaptain ? "★ " : "   ") + a.number.ToString("00") + "  " + a.displayName);
             }
+            roster.AppendLine();
+            roster.AppendLine("HOME SUBSTITUTES: " + string.Join("  ", homeBench.ConvertAll(p => p.GetComponent<FootballerAgent>().number.ToString("00"))));
+            roster.AppendLine("AWAY SUBSTITUTES: " + string.Join("  ", awayBench.ConvertAll(p => p.GetComponent<FootballerAgent>().number.ToString("00"))));
             roster.AppendLine();
             roster.AppendLine("AWAY CAPTAIN: #" + awayCaptain.ToString("00"));
             roster.AppendLine("HOME CAPTAIN: #" + homeCaptain.ToString("00"));
