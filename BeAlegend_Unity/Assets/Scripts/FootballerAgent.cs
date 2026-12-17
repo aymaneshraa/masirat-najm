@@ -711,6 +711,9 @@ public class FootballerAgent : MonoBehaviour
             float correctionDistance = correction.magnitude;
             float touchRecovery = Mathf.InverseLerp(0.25f, 0.95f, correctionDistance);
             float correctionStrength = Mathf.Lerp(1.15f, 1.32f, touchRecovery);
+            // A quick change of direction needs a little more guidance toward
+            // the new lane, but keep the increase small to avoid a sharp snap.
+            correctionStrength += dribbleTurnBlend * 0.10f;
 
             // On the first steps after stopping, ease the corrective pull so
             // the ball accelerates with the player instead of jumping ahead.
@@ -757,6 +760,10 @@ public class FootballerAgent : MonoBehaviour
             : 6.8f;
         if (hasMoveInput)
         {
+            // Slightly shorten the ball's response delay during a sharp input
+            // reversal, while MoveTowards still bounds the per-frame change.
+            response += dribbleTurnBlend * 0.45f;
+
             // Add only a small recovery response as the ball approaches the
             // outer control radius, helping consecutive touches stay connected.
             float edgeRecovery = Mathf.InverseLerp(0.75f, 1.25f, playerToBall.magnitude);
