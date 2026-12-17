@@ -1996,11 +1996,14 @@ public class FootballerAgent : MonoBehaviour
 
     void TryAIPlayBall()
     {
-        if (sentOff || match.IsOffsideCandidate(this))
+        if (sentOff || match == null || match.ball == null ||
+            match.IsOffsideCandidate(this) || match.IsControlled(this))
             return;
-        // Home is the user's team. Unselected teammates may position and support,
-        // but must not autonomously pass or shoot; the user switches to the carrier
-        // and chooses the action. Away-team players retain full match AI behavior.
+
+        // Home is the user's team. No home player may autonomously release the
+        // ball: the user selects the carrier and chooses pass or shot. Keep the
+        // explicit team guard as well as the controlled-player guard so a future
+        // control-routing change cannot turn a home player into an AI kicker.
         if (home) return;
         if (number == 1 || match.IsBallContactPending || Time.time < nextAITouchTime) return;
         Vector3 toBall = match.ball.position - transform.position;
