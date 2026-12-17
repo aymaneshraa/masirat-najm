@@ -98,6 +98,8 @@ public class BeALegendBootstrap : MonoBehaviour
             if (ctl == null) ctl = p.AddComponent<FootballerAgent>();
             ctl.home = home;
             ctl.number = i + 1;
+            ctl.displayName = (home ? "Home Player " : "Away Player ") + (i + 1).ToString("00");
+            ctl.isCaptain = i == (home ? 9 : 8);
             ctl.CaptureFormationPosition();
             list.Add(p.transform);
         }
@@ -373,10 +375,66 @@ public class BeALegendBootstrap : MonoBehaviour
         });
         refreshTeams(true); refreshTeams(false);
 
-        var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.35f,.19f), new Vector2(.65f,.27f));
+        var squadButton = CreateMenuButton(menu.transform, "SQUAD MANAGEMENT", new Vector2(.34f,.20f), new Vector2(.66f,.27f));
+        var squadPanel = new GameObject("Squad Management Panel", typeof(Image));
+        squadPanel.transform.SetParent(menu.transform, false);
+        var squadRect = squadPanel.GetComponent<RectTransform>();
+        squadRect.anchorMin = new Vector2(.14f,.08f); squadRect.anchorMax = new Vector2(.86f,.92f);
+        squadRect.offsetMin = squadRect.offsetMax = Vector2.zero;
+        squadPanel.GetComponent<Image>().color = new Color(.02f,.045f,.07f,.99f);
+        CreateMenuText(squadPanel.transform, "SQUAD MANAGEMENT",
+            new Vector2(.06f,.86f), new Vector2(.94f,.97f), 30).fontStyle = FontStyle.Bold;
+        var rosterText = CreateMenuText(squadPanel.transform, "", new Vector2(.08f,.34f), new Vector2(.92f,.84f), 19);
+        rosterText.alignment = TextAnchor.MiddleLeft;
+        int homeCaptain = 10, awayCaptain = 9;
+        Action refreshRoster = () => {
+            System.Text.StringBuilder roster = new System.Text.StringBuilder();
+            roster.AppendLine("HOME SQUAD");
+            foreach (Transform player in homeTeam) {
+                if (player == null) continue;
+                FootballerAgent a = player.GetComponent<FootballerAgent>();
+                if (a == null) continue;
+                roster.AppendLine((a.isCaptain ? "★ " : "   ") + a.number.ToString("00") + "  " + a.displayName);
+            }
+            roster.AppendLine();
+            roster.AppendLine("AWAY CAPTAIN: #" + awayCaptain.ToString("00"));
+            roster.AppendLine("HOME CAPTAIN: #" + homeCaptain.ToString("00"));
+            rosterText.text = roster.ToString();
+        };
+        Action<bool> assignCaptain = isHome => {
+            List<Transform> team = isHome ? homeTeam : awayTeam;
+            int selected = isHome ? homeCaptain : awayCaptain;
+            foreach (Transform player in team) {
+                if (player == null) continue;
+                FootballerAgent a = player.GetComponent<FootballerAgent>();
+                if (a == null) continue;
+                a.isCaptain = a.number == selected;
+            }
+            refreshRoster();
+        };
+        var nextHomeCaptain = CreateMenuButton(squadPanel.transform, "NEXT HOME CAPTAIN",
+            new Vector2(.08f,.22f), new Vector2(.46f,.32f));
+        nextHomeCaptain.onClick.AddListener(() => {
+            homeCaptain = homeCaptain >= 11 ? 2 : homeCaptain + 1;
+            assignCaptain(true);
+        });
+        var nextAwayCaptain = CreateMenuButton(squadPanel.transform, "NEXT AWAY CAPTAIN",
+            new Vector2(.54f,.22f), new Vector2(.92f,.32f));
+        nextAwayCaptain.onClick.AddListener(() => {
+            awayCaptain = awayCaptain >= 11 ? 2 : awayCaptain + 1;
+            assignCaptain(false);
+        });
+        var closeSquad = CreateMenuButton(squadPanel.transform, "BACK",
+            new Vector2(.35f,.07f), new Vector2(.65f,.17f));
+        closeSquad.onClick.AddListener(() => squadPanel.SetActive(false));
+        refreshRoster();
+        squadPanel.SetActive(false);
+        squadButton.onClick.AddListener(() => { refreshRoster(); squadPanel.SetActive(true); });
+
+        var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.35f,.115f), new Vector2(.65f,.185f));
         startButton.onClick.AddListener(() => { Time.timeScale = 1f; menu.SetActive(false); });
 
-        var settingsButton = CreateMenuButton(menu.transform, "SETTINGS", new Vector2(.35f,.085f), new Vector2(.65f,.165f));
+        var settingsButton = CreateMenuButton(menu.transform, "SETTINGS", new Vector2(.35f,.035f), new Vector2(.65f,.105f));
         var settingsPanel = new GameObject("Settings Panel", typeof(Image));
         settingsPanel.transform.SetParent(menu.transform, false);
         var settingsRect = settingsPanel.GetComponent<RectTransform>();
