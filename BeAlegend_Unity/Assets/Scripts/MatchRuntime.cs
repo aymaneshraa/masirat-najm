@@ -1778,6 +1778,8 @@ public void Dribble()
 
         Vector3 entryPosition = outgoingAgent.transform.position;
         Vector3 entryFacing = outgoingAgent.transform.forward;
+        Vector3 savedFormationPosition = outgoingAgent.FormationPosition;
+        Quaternion savedFormationRotation = outgoingAgent.FormationRotation;
         bool outgoingWasControlled = teamHome && activeIndex == controlledIndex;
 
         outgoingAgent.CancelPendingBallContactFromMatch();
@@ -1789,8 +1791,8 @@ public void Dribble()
             entryFacing.sqrMagnitude > 0.001f ? entryFacing : (teamHome ? Vector3.right : Vector3.left),
             Vector3.up);
         incomingAgent.match = this;
-        incomingAgent.SetFormationPosition(entryPosition, entryFacing);
-        incomingAgent.CaptureFormationPosition();
+        incomingAgent.SetSubstitutionEntry(entryPosition, entryFacing,
+            savedFormationPosition, savedFormationRotation);
         incomingAgent.gameObject.SetActive(true);
         activeTeam[activeIndex] = incomingAgent.transform;
 
