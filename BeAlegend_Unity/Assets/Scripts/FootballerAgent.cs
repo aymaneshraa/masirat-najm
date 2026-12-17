@@ -1057,6 +1057,11 @@ public class FootballerAgent : MonoBehaviour
             float correctionDistance = correction.magnitude;
             float touchRecovery = Mathf.InverseLerp(0.25f, 0.95f, correctionDistance);
             float correctionStrength = Mathf.Lerp(1.15f, 1.32f, touchRecovery);
+            // When the ball is already almost on the intended touch lane,
+            // soften the correction slightly to avoid tiny left-right oscillations
+            // across repeated touches. The effect fades out before a real miss.
+            float nearLaneSettleBlend = 1f - Mathf.InverseLerp(0.08f, 0.28f, correctionDistance);
+            correctionStrength *= Mathf.Lerp(1f, 0.94f, nearLaneSettleBlend);
             // A quick change of direction needs a little more guidance toward
             // the new lane, but keep the increase small to avoid a sharp snap.
             correctionStrength += dribbleTurnBlend * 0.10f;
