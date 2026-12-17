@@ -635,6 +635,16 @@ public class FootballerAgent : MonoBehaviour
         float receptionCarryBlend = 1f - Mathf.Clamp01(
             (Time.time - lastGroundReceptionTime) / 0.32f);
 
+        Vector3 currentVelocity = ballBody.velocity;
+        Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
+        // Calculate the short opponent-touch recovery before steering is blended,
+        // so every use below shares the same bounded recovery value.
+        float recentOpponentTouchBlend = hasMoveInput
+            ? match.GetRecentOpponentTouchBlend(this)
+            : 0f;
+        float looseBallRecoveryBlend = recentOpponentTouchBlend *
+            (1f - Mathf.InverseLerp(3.2f, 5.0f, horizontalVelocity.magnitude));
+
         Vector3 playerToBall = ballPosition - transform.position;
         playerToBall.y = 0f;
 
@@ -642,6 +652,7 @@ public class FootballerAgent : MonoBehaviour
         // momentum until the body has redirected. Blend toward stick input as
         // movement catches up, rather than sending the ball instantly sideways.
         float dribbleTurnBlend = 0f;
+        float rapidTurnBlend = 0f;
         Vector3 direction;
         if (hasMoveInput)
         {
@@ -654,7 +665,7 @@ public class FootballerAgent : MonoBehaviour
                 lastUserDribbleDirectionChangeAt = Time.time;
             lastUserDribbleInputDirection = inputDirection;
             hasLastUserDribbleInputDirection = true;
-            float rapidTurnBlend = 1f - Mathf.Clamp01(
+            rapidTurnBlend = 1f - Mathf.Clamp01(
                 (Time.time - lastUserDribbleDirectionChangeAt) / 0.42f);
             Vector3 movementDirection = planarMoveVelocity.sqrMagnitude > 0.1225f
                 ? planarMoveVelocity.normalized
@@ -688,17 +699,6 @@ public class FootballerAgent : MonoBehaviour
         if (direction.sqrMagnitude < 0.001f)
             return;
         direction.Normalize();
-
-        Vector3 currentVelocity = ballBody.velocity;
-        Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
-        // If a defender has just poked the ball loose, briefly widen the
-        // previous carrier's reachable touch window. Fast clearances and
-        // passes remain outside this recovery assist.
-        float recentOpponentTouchBlend = hasMoveInput
-            ? match.GetRecentOpponentTouchBlend(this)
-            : 0f;
-        float looseBallRecoveryBlend = recentOpponentTouchBlend *
-            (1f - Mathf.InverseLerp(3.2f, 5.0f, horizontalVelocity.magnitude));
 
         // Close control is a deliberate touch, not a magnetic force field:
         // the short recovery window only adds a few centimetres to the moving
@@ -832,7 +832,7 @@ public class FootballerAgent : MonoBehaviour
             desiredLead = Mathf.Max(0.22f,
                 desiredLead - dribbleTurnBlend * 0.05f
                 - sprintTurnContainment * 0.07f
-                - rapidTurnBlend * dribbleTurnBlend * 0.06f
+                - rapidTurnBlend * dribbleTurnBlend * 0.085f
                 - closePressureBlend * 0.08f
                 - looseBallRecoveryBlend * 0.04f
                 - looseBallRecoveryBlend * dribbleTurnBlend * 0.03f);
@@ -867,7 +867,7 @@ public class FootballerAgent : MonoBehaviour
             // toward the requested lane; the normal acceleration cap remains.
             correctionStrength += receptionCarryBlend * dribbleTurnBlend * 0.06f;
             // A second quick turn gets a small extra lane-recovery bias.
-            correctionStrength += rapidTurnBlend * dribbleTurnBlend * 0.05f;
+            correctionStrength += rapidTurnBlend * dribbleTurnBlend * 0.09f;
             // Under close defensive pressure, guide the ball into a slightly
             // tighter stride lane without changing its position directly.
             correctionStrength += closePressureBlend * 0.08f;
@@ -941,7 +941,7 @@ public class FootballerAgent : MonoBehaviour
             // Help the new direction take over during an immediate post-pass
             // reversal, while retaining the normal per-frame acceleration cap.
             response += receptionCarryBlend * receptionTurnBlend * 0.35f;
-            response += rapidTurnBlend * dribbleTurnBlend * 0.30f;
+            response += rapidTurnBlend * dribbleTurnBlend * 0.42f;
             response += closePressureBlend * 0.35f;
             response += sidePressureBlend * 0.18f;
             response += looseBallRecoveryBlend * 0.45f;
