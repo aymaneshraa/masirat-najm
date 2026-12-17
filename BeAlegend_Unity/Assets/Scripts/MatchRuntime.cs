@@ -83,8 +83,9 @@ public class MatchRuntime : MonoBehaviour
     public bool IsKickoffPending => kickoffPending;
     public bool IsSetPiecePending => setPieceActive;
     public bool IsOffsideCandidate(FootballerAgent player) =>
-        offsideCheckActive && player != null && player.home == offsideTeamHome &&
-        offsideCandidates.Contains(player);
+        offsideCheckActive && player != null && player.isActiveAndEnabled &&
+        player.gameObject.activeInHierarchy && !player.IsSentOff &&
+        player.home == offsideTeamHome && offsideCandidates.Contains(player);
     public string RefereeStatusText =>
         Time.time <= refereeStatusUntil ? refereeStatusText : "";
     public float SetPieceTimeRemaining => Mathf.Max(0f, setPieceReadyAt - Time.time);
@@ -2839,7 +2840,8 @@ public void Dribble()
     void MarkOffsideCandidates(FootballerAgent passer)
     {
         ClearOffsideState();
-        if (passer == null || passer.IsSentOff || ball == null)
+        if (passer == null || !passer.isActiveAndEnabled ||
+            !passer.gameObject.activeInHierarchy || passer.IsSentOff || ball == null)
             return;
         if (setPieceActive &&
             (setPieceKind == SetPieceKind.ThrowIn ||
@@ -2855,9 +2857,10 @@ public void Dribble()
         List<float> defenderProgress = new List<float>();
         foreach (Transform defender in defenders)
         {
-            if (defender == null) continue;
+            if (defender == null || !defender.gameObject.activeInHierarchy) continue;
             FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
-            if (defenderAgent != null && defenderAgent.IsSentOff) continue;
+            if (defenderAgent == null || !defenderAgent.isActiveAndEnabled ||
+                defenderAgent.IsSentOff) continue;
             defenderProgress.Add(attackSign * defender.position.x);
         }
         if (defenderProgress.Count < 2) return;
@@ -2866,9 +2869,11 @@ public void Dribble()
         float offsideLine = Mathf.Max(defenderProgress[1], attackSign * ball.position.x);
         foreach (Transform attacker in attackers)
         {
-            if (attacker == null || attacker == passer.transform) continue;
+            if (attacker == null || attacker == passer.transform ||
+                !attacker.gameObject.activeInHierarchy) continue;
             FootballerAgent attackerAgent = attacker.GetComponent<FootballerAgent>();
-            if (attackerAgent == null || attackerAgent.IsSentOff) continue;
+            if (attackerAgent == null || !attackerAgent.isActiveAndEnabled ||
+                attackerAgent.IsSentOff) continue;
             float progress = attackSign * attacker.position.x;
             if (progress > 0.05f && progress > offsideLine + 0.05f)
                 offsideCandidates.Add(attackerAgent);
