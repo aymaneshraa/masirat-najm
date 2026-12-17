@@ -947,6 +947,14 @@ public class FootballerAgent : MonoBehaviour
             float turnPaceRecoveryBlend = turnExitCarryBlend *
                 (1f - slowdownControlBlend) *
                 Mathf.InverseLerp(0.8f, 2.4f, runSpeed);
+            // As the player accelerates again while residual ball momentum is
+            // still ahead, gently restore the normal corrective touch response.
+            // Keep this separate from turn recovery and fade it for turns/sprint.
+            float slowdownResumeCarryBlend = slowdownControlBlend *
+                Mathf.InverseLerp(0.75f, 2.35f, runSpeed) *
+                (1f - sprintBlend) *
+                (1f - dribbleTurnBlend) *
+                Mathf.InverseLerp(0.55f, 0.9f, velocityAlignment);
             // When pace drops while the stick turns, contain the old forward
             // roll for a short interval. Favor a fresh direction change, but
             // fade the assist for fast balls that should remain free. 
@@ -1067,6 +1075,7 @@ public class FootballerAgent : MonoBehaviour
             // the small bias only restores forward carry during the handoff.
             correctionStrength += turnExitCarryBlend * 0.03f;
             correctionStrength += turnPaceRecoveryBlend * 0.015f;
+            correctionStrength += slowdownResumeCarryBlend * 0.012f;
             // Briefly contain residual ball roll when movement resumes after
             // releasing the stick, without applying a positional snap.
             correctionStrength += resumeContainment * 0.05f;
