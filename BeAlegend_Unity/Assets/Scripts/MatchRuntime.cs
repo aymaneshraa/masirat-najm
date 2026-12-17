@@ -934,11 +934,15 @@ public void Dribble()
         if (playerToBall.sqrMagnitude > 3.0f * 3.0f || ball.position.y > 1.35f)
             return;
 
-        // Select the opponent nearest to the ball, then verify that the player can reach the duel.
+        // Select from the actual opposing team, then verify that the player can
+        // reach a live ball-carrier duel. This also keeps the method team-safe.
+        FootballerAgent tacklerAgent = tackler.GetComponent<FootballerAgent>();
+        Transform[] opposingTeam = tacklerAgent != null && !tacklerAgent.home ? home : away;
+        if (opposingTeam == null) return;
         Transform target = null;
         float nearestBallDistance = 2.0f;
         float targetDistance = float.MaxValue;
-        foreach (Transform opponent in away)
+        foreach (Transform opponent in opposingTeam)
         {
             if (opponent == null) continue;
             FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
@@ -985,7 +989,6 @@ public void Dribble()
 
         float attack = tackler.GetComponent<FootballerAgent>() != null &&
             !tackler.GetComponent<FootballerAgent>().home ? -1f : 1f;
-        FootballerAgent tacklerAgent = tackler.GetComponent<FootballerAgent>();
         FootballerAgent targetAgent = target.GetComponent<FootballerAgent>();
         FootballerAnimationDriver tackleAnimation = tackler.GetComponent<FootballerAnimationDriver>();
 
@@ -1529,19 +1532,32 @@ public void Dribble()
         ballToTackler.y = 0f;
         float targetDistance = ballToTarget.magnitude;
         float tacklerDistance = ballToTackler.magnitude;
+        Vector3 footToBall = contactPoint - ball.position;
+        footToBall.y = 0f;
+        float footBallDistance = footToBall.magnitude;
 
-        // The player has slid toward the challenge since the button press.
-        // Re-check the live geometry so an old target cannot be hit from afar.
-        if (targetDistance > (cleanWin ? 1.85f : 2.15f) || tacklerDistance > 3.1f)
+        // Re-check the live geometry at the animation's actual contact frame.
+        // A slide cannot win a ball that has already left the carrier, and a
+        // stale animation event cannot award a remote tackle.
+        float maximumCarrierBallDistance = cleanWin ? 1.55f : 1.85f;
+        if (targetDistance > maximumCarrierBallDistance || tacklerDistance > 2.65f ||
+            (hasContactFoot && footBallDistance > 1.65f))
         {
-            Debug.Log("[Be A Legend] Slide tackle contact was cancelled because the ball or carrier left the contact window.", source);
+            Debug.Log("[Be A Legend] Slide tackle contact was cancelled because the ball, foot or carrier left the live contact window.", source);
             return;
         }
 
-        if (TryAwardFoul(source, target, direction, cleanWin, contactPoint, hasContactFoot))
+        // A clean win needs a genuinely close ball touch at the contact frame.
+        // If the carrier still has the ball within a wider poke range, downgrade
+        // the result to a loose-ball challenge rather than a guaranteed turnover.
+        bool confirmedCleanWin = cleanWin && targetDistance <= 1.28f &&
+            (!hasContactFoot || footBallDistance <= 1.12f);
+        bool confirmedPoke = poke || (cleanWin && !confirmedCleanWin);
+
+        if (TryAwardFoul(source, target, direction, confirmedCleanWin, contactPoint, hasContactFoot))
             return;
 
-        if (cleanWin)
+        if (confirmedCleanWin)
         {
             RecordBallTouch(source);
             Vector3 release = new Vector3(attack, 0f,
@@ -1559,7 +1575,7 @@ public void Dribble()
             if (source.home && IsControlled(source))
                 CareerProgression.RegisterSuccessfulTackle();
         }
-        else if (poke)
+        else if (confirmedPoke)
         {
             RecordBallTouch(source);
             Vector3 looseDirection = ball.position - target.position;
