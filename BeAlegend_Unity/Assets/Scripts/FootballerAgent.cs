@@ -730,7 +730,19 @@ public class FootballerAgent : MonoBehaviour
             // close control without turning a free pass into a controlled touch.
             float playerCoastBlend = Mathf.InverseLerp(0.25f, 2.0f, planarMoveVelocity.magnitude);
             float coastRetention = Mathf.Lerp(0.30f, 0.68f, playerCoastBlend);
-            targetVelocity = horizontalVelocity * coastRetention;
+
+            // If the ball has nearly stopped beside the player, gently guide
+            // it back into a compact resting touch lane. This only runs inside
+            // the existing stationary close-control range and fades out as
+            // ball speed rises, so it cannot pull in a moving pass.
+            Vector3 settlePoint = transform.position + direction * 0.32f;
+            Vector3 settleCorrection = settlePoint - ballPosition;
+            settleCorrection.y = 0f;
+            float slowBallBlend = 1f - Mathf.InverseLerp(0.35f, 2.2f, horizontalVelocity.magnitude);
+            Vector3 settleVelocity = Vector3.ClampMagnitude(
+                settleCorrection * (0.72f * slowBallBlend), 1.15f);
+            targetVelocity = horizontalVelocity * coastRetention + settleVelocity;
+            targetVelocity = Vector3.ClampMagnitude(targetVelocity, 1.5f);
         }
 
         // Increase the correction only when the ball's momentum conflicts with
