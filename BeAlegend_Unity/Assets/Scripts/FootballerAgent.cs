@@ -1025,9 +1025,17 @@ public class FootballerAgent : MonoBehaviour
             // Smooth the handoff from loose-ball recovery into the first
             // deliberate dribble touch without making the ball magnetic.
             correctionStrength += looseBallRecoveryBlend * dribbleTurnBlend * 0.04f;
-            // Recover side drift earlier in the lane, without changing the
-            // touch target or applying any teleport-like position correction.
+            // Recover side drift a little more decisively during a straight
+            // normal run. Fade this narrow assist during turns, sprinting, and
+            // fast-ball situations so it does not fight a deliberate touch.
+            float straightRunLateralRecoveryBlend = runBlend * (1f - sprintBlend) *
+                (1f - dribbleTurnBlend) *
+                (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
+            // The existing lane recovery remains the base response; this adds
+            // only a small, speed-gated refinement for a straight running stride.
             correctionStrength += lateralLaneRecovery * 0.12f;
+            correctionStrength += lateralLaneRecovery *
+                straightRunLateralRecoveryBlend * 0.025f;
 
             // On the first steps after stopping, ease the corrective pull so
             // the ball accelerates with the player instead of jumping ahead.
