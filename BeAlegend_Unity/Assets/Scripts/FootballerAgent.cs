@@ -620,6 +620,9 @@ public class FootballerAgent : MonoBehaviour
         {
             match.CancelPendingGoalkeeperContact(this);
             match.CancelPendingSlideTackleContact(this);
+            // A keeper may be holding the ball with its Rigidbody made
+            // kinematic. Restore normal ball physics before this agent exits.
+            match.CancelGoalkeeperBallHold(this);
         }
         slideTackleActive = false;
         slideTackleRecoveryUntil = 0f;
