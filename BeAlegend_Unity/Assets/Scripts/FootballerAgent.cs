@@ -1321,6 +1321,16 @@ public class FootballerAgent : MonoBehaviour
         // When input is released and both player and ball are already slow,
         // ease the remaining roll down slightly instead of letting the ball
         // drift away or applying a hard stop. Moving balls keep their coast.
+        if (receptionCarryBlend > 0f)
+        {
+            float carryRetention = receptionCarryBlend *
+                Mathf.Lerp(0.22f, 0.07f, receptionTurnBlend);
+            carryRetention = Mathf.Clamp01(carryRetention +
+                receptionRunHandoffBlend * 0.06f);
+            targetVelocity = Vector3.Lerp(targetVelocity, horizontalVelocity, carryRetention);
+        }
+        // Apply low-speed settling after reception momentum handoff so the two
+        // blends do not partially cancel each other when movement input is released.
         float stopPlayerSpeedFade = 1f - Mathf.SmoothStep(0f, 1f,
             Mathf.InverseLerp(0.15f, 0.85f, planarMoveVelocity.magnitude));
         float stopBallSpeedFade = 1f - Mathf.SmoothStep(0f, 1f,
@@ -1333,14 +1343,6 @@ public class FootballerAgent : MonoBehaviour
         targetVelocity = Vector3.Lerp(targetVelocity, Vector3.zero,
             stopSettleProgress * 0.12f);
 
-        if (receptionCarryBlend > 0f)
-        {
-            float carryRetention = receptionCarryBlend *
-                Mathf.Lerp(0.22f, 0.07f, receptionTurnBlend);
-            carryRetention = Mathf.Clamp01(carryRetention +
-                receptionRunHandoffBlend * 0.06f);
-            targetVelocity = Vector3.Lerp(targetVelocity, horizontalVelocity, carryRetention);
-        }
         // Preserve a trace of the existing roll between consecutive straight
         // running touches. This is deliberately small and fades during turns,
         // sprinting, and faster ball movement so it cannot soften a deliberate pass.
