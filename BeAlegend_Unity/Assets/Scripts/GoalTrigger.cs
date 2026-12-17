@@ -30,6 +30,14 @@ public class GoalTrigger : MonoBehaviour
 
         // A goal counts only after the complete ball has crossed the line
         // and fits inside the posts and beneath the crossbar.
+        Rigidbody ballBody = other.attachedRigidbody;
+        if (ballBody == null) return;
+
+        // Reject a ball that is returning from behind the goal into the
+        // sensor; a valid crossing must be moving out of the field.
+        bool movingThroughGoal = homeGoal
+            ? ballBody.velocity.x < -0.05f
+            : ballBody.velocity.x > 0.05f;
         bool completelyAcross = homeGoal
             ? center.x + extents.x < -goalLineX
             : center.x - extents.x > goalLineX;
@@ -37,7 +45,7 @@ public class GoalTrigger : MonoBehaviour
         bool belowCrossbar = center.y + extents.y <= crossbarBottomY;
         bool aboveGround = center.y - extents.y >= groundY - 0.02f;
 
-        if (!completelyAcross || !insidePosts || !belowCrossbar || !aboveGround)
+        if (!movingThroughGoal || !completelyAcross || !insidePosts || !belowCrossbar || !aboveGround)
             return;
 
         MatchRuntime match = FindAnyObjectByType<MatchRuntime>();
