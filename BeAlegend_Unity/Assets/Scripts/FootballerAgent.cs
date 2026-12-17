@@ -2365,7 +2365,13 @@ public class FootballerAgent : MonoBehaviour
             int nearbyCount = 0;
             foreach (Transform teammate in teammates)
             {
-                if (teammate == null || teammate == transform) continue;
+                if (teammate == null || teammate == transform ||
+                    !teammate.gameObject.activeInHierarchy)
+                    continue;
+                FootballerAgent teammateAgent = teammate.GetComponent<FootballerAgent>();
+                if (teammateAgent == null || !teammateAgent.isActiveAndEnabled ||
+                    teammateAgent.IsSentOff || teammateAgent.home != home)
+                    continue;
                 Vector3 awayFromMate = transform.position - teammate.position;
                 awayFromMate.y = 0f;
                 float distance = awayFromMate.magnitude;
@@ -2413,9 +2419,12 @@ public class FootballerAgent : MonoBehaviour
         {
             foreach (Transform defender in opponents)
             {
-                if (defender == null) continue;
+                if (defender == null || !defender.gameObject.activeInHierarchy)
+                    continue;
                 FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
-                if (defenderAgent != null && defenderAgent.IsSentOff) continue;
+                if (defenderAgent == null || !defenderAgent.isActiveAndEnabled ||
+                    defenderAgent.IsSentOff || defenderAgent.home == home)
+                    continue;
                 float defenderProgress = defender.position.x * attack;
                 if (defenderProgress > highestDefenderProgress)
                 {
