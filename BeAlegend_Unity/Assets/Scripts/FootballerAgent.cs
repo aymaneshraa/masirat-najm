@@ -1966,6 +1966,22 @@ public class FootballerAgent : MonoBehaviour
             animationDriver.SetLocomotion(0f, false);
     }
 
+    public void StopTransientMovementAtMatchEnd()
+    {
+        CancelSlideTackleFromMatch();
+        goalkeeperDiveActive = false;
+        goalkeeperDiveStartPosition = Vector3.zero;
+        goalkeeperDiveTargetPosition = Vector3.zero;
+        goalkeeperDiveStartTime = 0f;
+        goalkeeperDiveDuration = 0f;
+        balanceRecoveryUntil = 0f;
+        getUpUntil = 0f;
+        recoveryAnimationPending = false;
+        planarMoveVelocity = Vector3.zero;
+        if (animationDriver != null)
+            animationDriver.SetLocomotion(0f, false);
+    }
+
     void UpdateSlideTackle()
     {
         if (!slideTackleActive)
