@@ -1111,6 +1111,18 @@ public class FootballerAgent : MonoBehaviour
                 settleCorrection * (0.72f * slowBallBlend), 1.15f);
             targetVelocity = horizontalVelocity * coastRetention + settleVelocity;
             targetVelocity = Vector3.ClampMagnitude(targetVelocity, 1.5f);
+
+            // After the stick is released, gently reduce sideways drift in the
+            // resting touch lane. Keep this subtle and speed-gated so a rolling
+            // ball still coasts naturally instead of being pulled to the feet.
+            float idleLaneSettleBlend =
+                (1f - Mathf.InverseLerp(0.35f, 1.35f, horizontalVelocity.magnitude)) *
+                (1f - Mathf.InverseLerp(0.15f, 1.4f, planarMoveVelocity.magnitude)) *
+                (1f - Mathf.InverseLerp(0.35f, 0.92f, playerToBall.magnitude));
+            Vector3 idleForwardVelocity = direction *
+                Vector3.Dot(targetVelocity, direction);
+            targetVelocity = Vector3.Lerp(
+                targetVelocity, idleForwardVelocity, idleLaneSettleBlend * 0.035f);
         }
 
         // Preserve a small portion of the just-received ball momentum while
