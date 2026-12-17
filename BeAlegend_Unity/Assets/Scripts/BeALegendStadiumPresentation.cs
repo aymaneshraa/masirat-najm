@@ -177,8 +177,10 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
             for (int i = 0; i < verticalCount; i++)
             {
                 float z = Mathf.Lerp(-halfWidth, halfWidth, i / (float)(verticalCount - 1));
-                CreateStadiumLine("Goal Net Vertical", new Vector3(goalX, 0.08f, z),
-                    new Vector3(backX, 0.08f, z), new Vector3(backX, height, z));
+                CreateStadiumLine("Goal Net Floor String", new Vector3(goalX, 0.08f, z),
+                    new Vector3(backX, 0.08f, z));
+                CreateStadiumLine("Goal Net Back Vertical", new Vector3(backX, 0.08f, z),
+                    new Vector3(backX, height, z));
                 CreateStadiumLine("Goal Net Roof String", new Vector3(goalX, height, z),
                     new Vector3(backX, height, z));
             }
