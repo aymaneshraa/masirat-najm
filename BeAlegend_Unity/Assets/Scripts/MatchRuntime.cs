@@ -2750,7 +2750,9 @@ public void Dribble()
     }
     public bool IsNearestTeammate(FootballerAgent p)
     {
-        if (p == null || ball == null || p.number == 1) return false;
+        if (p == null || ball == null || !p.isActiveAndEnabled ||
+            !p.gameObject.activeInHierarchy || p.IsSentOff || p.number == 1)
+            return false;
         Transform[] team = p.home ? home : away;
         if (team == null) return false;
 
@@ -2765,10 +2767,12 @@ public void Dribble()
         // outfield player from being selected to contest a loose ball.
         foreach (Transform other in team)
         {
-            if (other == null || other == p.transform) continue;
+            if (other == null || other == p.transform ||
+                !other.gameObject.activeInHierarchy) continue;
             FootballerAgent otherAgent = other.GetComponent<FootballerAgent>();
-            if (otherAgent == null || otherAgent.IsSentOff || otherAgent.number == 1)
-                continue;
+            if (otherAgent == null || !otherAgent.isActiveAndEnabled ||
+                otherAgent.home != p.home || otherAgent.IsSentOff ||
+                otherAgent.number == 1) continue;
 
             Vector3 otherPosition = other.position;
             float dx = otherPosition.x - ballPosition.x;
