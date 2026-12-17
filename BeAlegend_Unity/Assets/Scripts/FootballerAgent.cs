@@ -1338,8 +1338,7 @@ public class FootballerAgent : MonoBehaviour
         float stopSettleBlend = hasMoveInput
             ? 0f
             : stopPlayerSpeedFade * stopBallSpeedFade;
-        float stopSettleProgress = Mathf.SmoothStep(0f, 1f,
-            Mathf.Clamp01(stopSettleBlend));
+        float stopSettleProgress = Mathf.Clamp01(stopSettleBlend);
         targetVelocity = Vector3.Lerp(targetVelocity, Vector3.zero,
             stopSettleProgress * 0.12f);
 
