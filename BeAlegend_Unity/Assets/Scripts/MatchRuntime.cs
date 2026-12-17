@@ -1299,7 +1299,7 @@ public class MatchRuntime : MonoBehaviour
             {
                 if (candidate == null || candidate == kicker) continue;
                 FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-                if (agent == null || agent.IsSentOff || agent.number == 1) continue;
+                if (!IsEligibleRestartPlayer(agent) || agent.number == 1) continue;
                 float distance = Vector3.Distance(candidate.position, kicker.position);
                 if (distance < nearest)
                 {
