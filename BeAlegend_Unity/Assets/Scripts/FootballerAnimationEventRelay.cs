@@ -6,7 +6,9 @@ using UnityEngine;
 public sealed class FootballerAnimationEventRelay : MonoBehaviour
 {
     const string ContactFootBoneName = "Bip01_R_Foot";
+    static readonly string[] ContactFootNames = { "RightFoot", "mixamorig:RightFoot", "mixamorig_RightFoot", "Bip01 R Foot", "Bip01_R_Toe0" };
     Transform contactFoot;
+    Animator cachedAnimator;
 
     public bool HasContactFoot
     {
@@ -22,7 +24,7 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
         get
         {
             CacheContactFoot();
-            return contactFoot != null ? contactFoot.position : transform.position;
+            return contactFoot != null ? contactFoot.position + contactFoot.forward * 0.08f : transform.position + transform.forward * 0.32f + Vector3.down * 0.55f;
         }
     }
 
@@ -40,13 +42,30 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
         if (hierarchyRoot == null)
             return;
 
+        if (cachedAnimator == null)
+            cachedAnimator = hierarchyRoot.GetComponentInChildren<Animator>(true);
+        if (cachedAnimator != null && cachedAnimator.isHuman)
+        {
+            contactFoot = cachedAnimator.GetBoneTransform(HumanBodyBones.RightFoot);
+            if (contactFoot != null) return;
+        }
+
         Transform[] hierarchy = hierarchyRoot.GetComponentsInChildren<Transform>(true);
         foreach (Transform candidate in hierarchy)
         {
-            if (candidate != null && candidate.name == ContactFootBoneName)
+            if (candidate == null) continue;
+            if (candidate.name == ContactFootBoneName)
             {
                 contactFoot = candidate;
                 return;
+            }
+            for (int i = 0; i < ContactFootNames.Length; i++)
+            {
+                if (string.Equals(candidate.name, ContactFootNames[i], System.StringComparison.OrdinalIgnoreCase))
+                {
+                    contactFoot = candidate;
+                    return;
+                }
             }
         }
     }
