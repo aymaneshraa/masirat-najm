@@ -670,6 +670,12 @@ public class FootballerAgent : MonoBehaviour
             // the first touch a little earlier, while retaining body momentum.
             inputInfluence = Mathf.Min(0.96f,
                 inputInfluence + receptionCarryBlend * dribbleTurnBlend * 0.18f);
+            // After a light defensive poke, hand steering back to the new
+            // dribble direction a little earlier once the player regains reach.
+            // Keep this blend tied to an actual turn and the short recovery
+            // window so straight carries and fast loose balls remain untouched.
+            inputInfluence = Mathf.Min(0.98f,
+                inputInfluence + looseBallRecoveryBlend * dribbleTurnBlend * 0.10f);
             direction = Vector3.Slerp(movementDirection, inputDirection, inputInfluence);
         }
         else
@@ -828,7 +834,8 @@ public class FootballerAgent : MonoBehaviour
                 - sprintTurnContainment * 0.07f
                 - rapidTurnBlend * dribbleTurnBlend * 0.06f
                 - closePressureBlend * 0.08f
-                - looseBallRecoveryBlend * 0.04f);
+                - looseBallRecoveryBlend * 0.04f
+                - looseBallRecoveryBlend * dribbleTurnBlend * 0.03f);
             Vector3 desiredPoint = transform.position + direction * desiredLead;
             // Nudge the next touch a few centimetres away from a defender
             // pressing directly from the side. The blend fades with distance
@@ -866,6 +873,9 @@ public class FootballerAgent : MonoBehaviour
             correctionStrength += closePressureBlend * 0.08f;
             correctionStrength += sidePressureBlend * 0.04f;
             correctionStrength += looseBallRecoveryBlend * 0.06f;
+            // Smooth the handoff from loose-ball recovery into the first
+            // deliberate dribble touch without making the ball magnetic.
+            correctionStrength += looseBallRecoveryBlend * dribbleTurnBlend * 0.04f;
             // Recover side drift earlier in the lane, without changing the
             // touch target or applying any teleport-like position correction.
             correctionStrength += lateralLaneRecovery * 0.12f;
@@ -935,6 +945,7 @@ public class FootballerAgent : MonoBehaviour
             response += closePressureBlend * 0.35f;
             response += sidePressureBlend * 0.18f;
             response += looseBallRecoveryBlend * 0.45f;
+            response += looseBallRecoveryBlend * dribbleTurnBlend * 0.20f;
             response += lateralLaneRecovery * 0.30f;
 
             // Add only a small recovery response as the ball approaches the
