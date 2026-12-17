@@ -116,6 +116,23 @@ public class MatchRuntime : MonoBehaviour
     public void RecordBallTouch(FootballerAgent player, bool deliberatePlay = true)
     {
         if (player == null) return;
+        bool possessionSideChanged = player.home != lastTouchHome;
+        if (possessionSideChanged)
+        {
+            // End the former side's close-control input history when the ball
+            // is touched by an opponent; leave body momentum and ball physics alone.
+            Transform[] previousTeam = lastTouchHome ? home : away;
+            if (previousTeam != null)
+            {
+                foreach (Transform formerPlayer in previousTeam)
+                {
+                    if (formerPlayer == null) continue;
+                    FootballerAgent formerAgent = formerPlayer.GetComponent<FootballerAgent>();
+                    if (formerAgent != null)
+                        formerAgent.NotifyOpponentBallTouch();
+                }
+            }
+        }
         lastTouchHome = player.home;
         lastBallTouchAt = Time.time;
 
