@@ -3099,6 +3099,7 @@ public void Dribble()
         if (ball == null) return false;
         Transform[] ownTeam = teamHome ? home : away;
         Transform[] opponents = teamHome ? away : home;
+        Vector2 ballPosition = new Vector2(ball.position.x, ball.position.z);
         float ownDistance = float.MaxValue;
         float opponentDistance = float.MaxValue;
         if (ownTeam != null)
@@ -3107,11 +3108,13 @@ public void Dribble()
             {
                 if (member == null || !member.gameObject.activeInHierarchy) continue;
                 FootballerAgent agent = member.GetComponent<FootballerAgent>();
-                // Advantage belongs to the team with an active participant near
-                // the ball; substitutes and disabled player components do not count.
-                if (agent == null || !agent.isActiveAndEnabled || agent.IsSentOff)
+                // Advantage belongs to an active participant actually registered
+                // on the awarded side; ball height must not distort ground proximity.
+                if (agent == null || !agent.isActiveAndEnabled || agent.IsSentOff ||
+                    agent.home != teamHome)
                     continue;
-                ownDistance = Mathf.Min(ownDistance, Vector3.Distance(member.position, ball.position));
+                Vector2 playerPosition = new Vector2(member.position.x, member.position.z);
+                ownDistance = Mathf.Min(ownDistance, Vector2.Distance(playerPosition, ballPosition));
             }
         }
         if (opponents != null)
@@ -3120,9 +3123,11 @@ public void Dribble()
             {
                 if (member == null || !member.gameObject.activeInHierarchy) continue;
                 FootballerAgent agent = member.GetComponent<FootballerAgent>();
-                if (agent == null || !agent.isActiveAndEnabled || agent.IsSentOff)
+                if (agent == null || !agent.isActiveAndEnabled || agent.IsSentOff ||
+                    agent.home == teamHome)
                     continue;
-                opponentDistance = Mathf.Min(opponentDistance, Vector3.Distance(member.position, ball.position));
+                Vector2 playerPosition = new Vector2(member.position.x, member.position.z);
+                opponentDistance = Mathf.Min(opponentDistance, Vector2.Distance(playerPosition, ballPosition));
             }
         }
         return ownDistance < 2.9f && ownDistance <= opponentDistance + 0.65f;
