@@ -724,8 +724,13 @@ public class FootballerAgent : MonoBehaviour
         }
         else
         {
-            // Releasing the stick must settle the ball, not accelerate it toward an artificial target.
-            targetVelocity = Vector3.zero;
+            // Releasing the stick while carrying the ball should ease the
+            // existing roll down over a few frames, not apply an abrupt stop.
+            // Retention fades as the player's own momentum settles, preserving
+            // close control without turning a free pass into a controlled touch.
+            float playerCoastBlend = Mathf.InverseLerp(0.25f, 2.0f, planarMoveVelocity.magnitude);
+            float coastRetention = Mathf.Lerp(0.30f, 0.68f, playerCoastBlend);
+            targetVelocity = horizontalVelocity * coastRetention;
         }
 
         // Increase the correction only when the ball's momentum conflicts with
@@ -737,7 +742,7 @@ public class FootballerAgent : MonoBehaviour
         float turnCorrection = Mathf.Clamp01((0.65f - velocityAlignment) / 1.0f);
         float response = hasMoveInput
             ? Mathf.Lerp(7.0f, 10.8f, turnCorrection)
-            : 9.6f;
+            : 6.8f;
         if (hasMoveInput)
         {
             // Add only a small recovery response as the ball approaches the
