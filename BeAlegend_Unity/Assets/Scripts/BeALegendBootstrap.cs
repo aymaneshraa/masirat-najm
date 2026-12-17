@@ -278,5 +278,70 @@ public class BeALegendBootstrap : MonoBehaviour
         var careerRect=careerGO.GetComponent<RectTransform>();careerRect.anchorMin=new Vector2(.015f,.91f);careerRect.anchorMax=new Vector2(.34f,.985f);careerRect.offsetMin=careerRect.offsetMax=Vector2.zero;
         var careerLabel=careerGO.GetComponent<Text>();careerLabel.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");careerLabel.alignment=TextAnchor.MiddleLeft;careerLabel.fontSize=20;careerLabel.color=Color.white;careerLabel.horizontalOverflow=HorizontalWrapMode.Wrap;game.careerText=careerLabel;
         var controls=new GameObject("Touch Controls").AddComponent<TouchMatchControls>();controls.game=game;controls.transform.SetParent(canvas.transform,false);
+
+        // Main menu and pause overlay are built at runtime so the project remains
+        // playable without requiring a hand-authored scene or prefab hierarchy.
+        var menu = new GameObject("Main Menu Overlay", typeof(Image));
+        menu.transform.SetParent(canvas.transform, false);
+        var menuRect = menu.GetComponent<RectTransform>();
+        menuRect.anchorMin = Vector2.zero; menuRect.anchorMax = Vector2.one;
+        menuRect.offsetMin = menuRect.offsetMax = Vector2.zero;
+        menu.GetComponent<Image>().color = new Color(.015f, .035f, .06f, .94f);
+
+        var titleObject = new GameObject("Game Title", typeof(Text));
+        titleObject.transform.SetParent(menu.transform, false);
+        var titleRect = titleObject.GetComponent<RectTransform>();
+        titleRect.anchorMin = new Vector2(.12f, .60f); titleRect.anchorMax = new Vector2(.88f, .86f);
+        titleRect.offsetMin = titleRect.offsetMax = Vector2.zero;
+        var title = titleObject.GetComponent<Text>();
+        title.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        title.text = "BE A LEGEND"; title.fontSize = 64; title.fontStyle = FontStyle.Bold;
+        title.alignment = TextAnchor.MiddleCenter; title.color = Color.white;
+
+        var subtitleObject = new GameObject("Game Subtitle", typeof(Text));
+        subtitleObject.transform.SetParent(menu.transform, false);
+        var subtitleRect = subtitleObject.GetComponent<RectTransform>();
+        subtitleRect.anchorMin = new Vector2(.15f, .49f); subtitleRect.anchorMax = new Vector2(.85f, .61f);
+        subtitleRect.offsetMin = subtitleRect.offsetMax = Vector2.zero;
+        var subtitle = subtitleObject.GetComponent<Text>();
+        subtitle.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        subtitle.text = "THE ROAD TO FOOTBALL LEGEND"; subtitle.fontSize = 24;
+        subtitle.alignment = TextAnchor.MiddleCenter; subtitle.color = new Color(.72f,.82f,.92f);
+
+        var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.35f,.31f), new Vector2(.65f,.43f));
+        startButton.onClick.AddListener(() => menu.SetActive(false));
+
+        var pauseButton = CreateMenuButton(canvas.transform, "PAUSE", new Vector2(.88f,.91f), new Vector2(.985f,.985f));
+        pauseButton.onClick.AddListener(() => {
+            bool paused = Time.timeScale > 0f;
+            Time.timeScale = paused ? 0f : 1f;
+            menu.SetActive(paused);
+            if (paused) subtitle.text = "MATCH PAUSED";
+            else subtitle.text = "THE ROAD TO FOOTBALL LEGEND";
+        });
+
+        // The game world is ready behind the title screen; simulation begins
+        // only after the player presses Kick Off.
+        Time.timeScale = 0f;
+    }
+
+    Button CreateMenuButton(Transform parent, string caption, Vector2 anchorMin, Vector2 anchorMax)
+    {
+        var buttonObject = new GameObject(caption + " Button", typeof(Image), typeof(Button));
+        buttonObject.transform.SetParent(parent, false);
+        var rect = buttonObject.GetComponent<RectTransform>();
+        rect.anchorMin = anchorMin; rect.anchorMax = anchorMax;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        buttonObject.GetComponent<Image>().color = new Color(.08f,.42f,.72f,.96f);
+        var labelObject = new GameObject("Label", typeof(Text));
+        labelObject.transform.SetParent(buttonObject.transform, false);
+        var labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.anchorMin = Vector2.zero; labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = labelRect.offsetMax = Vector2.zero;
+        var label = labelObject.GetComponent<Text>();
+        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        label.text = caption; label.fontSize = 26; label.fontStyle = FontStyle.Bold;
+        label.alignment = TextAnchor.MiddleCenter; label.color = Color.white;
+        return buttonObject.GetComponent<Button>();
     }
 }
