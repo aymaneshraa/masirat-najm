@@ -656,9 +656,17 @@ public class FootballerAgent : MonoBehaviour
         if (playerToBall.sqrMagnitude > controlRange * controlRange) return;
         float forwardBallDistance = Vector3.Dot(playerToBall, direction);
         float lateralLimit = hasMoveInput ? 0.95f : 0.70f;
+        float lateralBallOffset = Vector3.Dot(
+            playerToBall, Vector3.Cross(Vector3.up, direction));
         if (forwardBallDistance < -0.10f ||
-            Mathf.Abs(Vector3.Dot(playerToBall, Vector3.Cross(Vector3.up, direction))) > lateralLimit)
+            Mathf.Abs(lateralBallOffset) > lateralLimit)
             return;
+
+        // As the ball drifts toward either side of the moving control lane,
+        // blend in a small recovery factor before it reaches the lane boundary.
+        float lateralLaneRecovery = hasMoveInput
+            ? Mathf.InverseLerp(0.35f, lateralLimit, Mathf.Abs(lateralBallOffset))
+            : 0f;
 
         Vector3 currentVelocity = ballBody.velocity;
         Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
@@ -714,6 +722,9 @@ public class FootballerAgent : MonoBehaviour
             // A quick change of direction needs a little more guidance toward
             // the new lane, but keep the increase small to avoid a sharp snap.
             correctionStrength += dribbleTurnBlend * 0.10f;
+            // Recover side drift earlier in the lane, without changing the
+            // touch target or applying any teleport-like position correction.
+            correctionStrength += lateralLaneRecovery * 0.12f;
 
             // On the first steps after stopping, ease the corrective pull so
             // the ball accelerates with the player instead of jumping ahead.
@@ -763,6 +774,7 @@ public class FootballerAgent : MonoBehaviour
             // Slightly shorten the ball's response delay during a sharp input
             // reversal, while MoveTowards still bounds the per-frame change.
             response += dribbleTurnBlend * 0.45f;
+            response += lateralLaneRecovery * 0.30f;
 
             // Add only a small recovery response as the ball approaches the
             // outer control radius, helping consecutive touches stay connected.
