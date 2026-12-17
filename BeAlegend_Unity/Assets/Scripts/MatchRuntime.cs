@@ -1304,7 +1304,9 @@ public void Dribble()
         if (TryWhistleOffsideInvolvement(source))
             return false;
 
-        if (Vector3.Distance(source.transform.position, ball.position) > 2.15f ||
+        Vector3 initialBallOffset = ball.position - source.transform.position;
+        initialBallOffset.y = 0f;
+        if (initialBallOffset.sqrMagnitude > 1.75f * 1.75f ||
             ball.position.y > 1.2f)
             return false;
 
@@ -1362,9 +1364,22 @@ public void Dribble()
 
         Vector3 playerToBall = ball.position - source.transform.position;
         playerToBall.y = 0f;
-        if (playerToBall.magnitude > 2.15f || ball.position.y > 1.35f)
+        Vector3 intendedDirection = targetVelocity;
+        intendedDirection.y = 0f;
+        if (playerToBall.magnitude > 1.75f || ball.position.y > 1.2f ||
+            intendedDirection.sqrMagnitude < 0.01f)
         {
             Debug.LogWarning("[Be A Legend] Dribble touch was cancelled because the player or ball left the close-control window.", source);
+            return false;
+        }
+
+        intendedDirection.Normalize();
+        float ballAhead = Vector3.Dot(playerToBall, intendedDirection);
+        float ballLateral = Mathf.Abs(Vector3.Dot(
+            playerToBall, Vector3.Cross(Vector3.up, intendedDirection)));
+        if (ballAhead < -0.25f || ballLateral > 1.15f)
+        {
+            Debug.LogWarning("[Be A Legend] Dribble touch was cancelled because the ball was outside the player's touch lane.", source);
             return false;
         }
 
