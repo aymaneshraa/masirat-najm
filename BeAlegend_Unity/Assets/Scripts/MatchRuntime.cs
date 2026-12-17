@@ -3597,10 +3597,27 @@ public void Dribble()
     void FinishMatch()
     {
         if(matchEnded)return;
-        FootballerAgent pendingTackler = pendingSlideTackleOwner;
-        CancelPendingSlideTackleContact(pendingTackler);
-        if (pendingTackler != null)
-            pendingTackler.CancelSlideTackleFromMatch();
+        CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+        // Stop player-owned root movement and recovery timers before the match
+        // update loop ends; this includes keepers already moving through a dive.
+        if (home != null)
+        {
+            for (int i = 0; i < home.Length; i++)
+            {
+                FootballerAgent agent = home[i] != null ? home[i].GetComponent<FootballerAgent>() : null;
+                if (agent != null)
+                    agent.StopTransientMovementAtMatchEnd();
+            }
+        }
+        if (away != null)
+        {
+            for (int i = 0; i < away.Length; i++)
+            {
+                FootballerAgent agent = away[i] != null ? away[i].GetComponent<FootballerAgent>() : null;
+                if (agent != null)
+                    agent.StopTransientMovementAtMatchEnd();
+            }
+        }
         FootballerAgent pendingContactOwner = pendingBallContactOwner;
         if (pendingGoalkeeperContact)
         {
