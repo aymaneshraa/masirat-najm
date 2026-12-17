@@ -521,48 +521,46 @@ public class FootballerAgent : MonoBehaviour
         Vector3 ballPosition = ballBody.position;
         if (ballPosition.y > 1.15f) return;
 
-        bool hasMoveInput = move.sqrMagnitude >= .0025f;
+        bool hasMoveInput = move.sqrMagnitude >= 0.0025f;
         Vector3 playerToBall = ballPosition - transform.position;
         playerToBall.y = 0f;
 
-        // Keep a nearby ball under control even after the user releases the stick.
-        // Do not pull a distant or airborne ball back across the pitch.
-        float controlRange = hasMoveInput ? 2.0f : 1.65f;
+        // Close control is deliberately local: never magnetize a loose ball from distance.
+        float controlRange = hasMoveInput ? 1.75f : 1.35f;
         if (playerToBall.sqrMagnitude > controlRange * controlRange) return;
 
-        Vector3 direction = hasMoveInput
-            ? move.normalized
-            : Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
-        if (direction.sqrMagnitude < .001f)
+        Vector3 direction = hasMoveInput ? move.normalized : transform.forward;
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.001f)
             direction = home ? Vector3.right : Vector3.left;
-
-        float desiredLead = hasMoveInput
-            ? (match.IsSprintHeld ? 1.02f : 0.84f)
-            : 0.78f;
-        Vector3 desiredPoint = transform.position + direction * desiredLead;
-        Vector3 correction = desiredPoint - ballPosition;
-        correction.y = 0f;
-
-        // The ball follows the player's actual movement instead of receiving
-        // a repeated forward kick. With no input, the spring term gently settles it.
-        float playerVelocityWeight = match.IsSprintHeld && hasMoveInput ? 0.86f : 0.78f;
-        float correctionStrength = hasMoveInput ? 2.15f : 3.1f;
-        Vector3 targetVelocity = planarMoveVelocity * playerVelocityWeight +
-            correction * correctionStrength;
-        float maximumControlSpeed = match.IsSprintHeld && hasMoveInput ? 6.2f : 4.8f;
-        targetVelocity = Vector3.ClampMagnitude(targetVelocity, maximumControlSpeed);
+        direction.Normalize();
 
         Vector3 currentVelocity = ballBody.velocity;
         Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
-        if (horizontalVelocity.magnitude > 9.5f) return;
+        Vector3 targetVelocity;
 
-        float response = hasMoveInput ? 5.5f : 8.5f;
-        Vector3 controlledVelocity = Vector3.Lerp(
-            horizontalVelocity, targetVelocity,
-            Mathf.Clamp01(Time.deltaTime * response));
+        if (hasMoveInput)
+        {
+            float desiredLead = match.IsSprintHeld ? 0.96f : 0.78f;
+            Vector3 desiredPoint = transform.position + direction * desiredLead;
+            Vector3 correction = desiredPoint - ballPosition;
+            correction.y = 0f;
+            float playerVelocityWeight = match.IsSprintHeld ? 0.82f : 0.72f;
+            float correctionStrength = 1.65f;
+            targetVelocity = planarMoveVelocity * playerVelocityWeight + correction * correctionStrength;
+            targetVelocity = Vector3.ClampMagnitude(targetVelocity, match.IsSprintHeld ? 5.4f : 4.1f);
+        }
+        else
+        {
+            // Releasing the stick must settle the ball, not accelerate it toward an artificial target.
+            targetVelocity = Vector3.zero;
+        }
+
+        float response = hasMoveInput ? 7.0f : 11.0f;
+        Vector3 controlledVelocity = Vector3.MoveTowards(
+            horizontalVelocity, targetVelocity, response * Time.deltaTime);
         match.RecordPossessionTouch(this);
-        ballBody.velocity = new Vector3(
-            controlledVelocity.x, currentVelocity.y, controlledVelocity.z);
+        ballBody.velocity = new Vector3(controlledVelocity.x, currentVelocity.y, controlledVelocity.z);
     }
 
     void ApplyBallShield()
