@@ -19,6 +19,7 @@ public class TouchMatchControls : MonoBehaviour
         Rect tackle = new Rect(Screen.width - s * .39f, Screen.height - s * .60f, s * .12f, s * .12f);
         Rect dribble = new Rect(Screen.width - s * .19f, Screen.height - s * .60f, s * .12f, s * .12f);
         Rect shield = new Rect(Screen.width - s * .39f, Screen.height - s * .78f, s * .12f, s * .12f);
+        Rect substitute = new Rect(Screen.width - s * .22f, s * .035f, s * .18f, s * .075f);
         if (buttonStyle == null)
         {
             buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(s * .032f), fontStyle = FontStyle.Bold };
@@ -63,6 +64,11 @@ public class TouchMatchControls : MonoBehaviour
                 Screen.width * 0.56f, 34f), game.RefereeStatusText, labelStyle);
             GUI.color = Color.white;
         }
+        int nextSubNumber = game.NextHomeSubstituteNumber;
+        GUI.enabled = nextSubNumber >= 0;
+        if (GUI.Button(substitute, nextSubNumber >= 0 ? "SUB #" + nextSubNumber : "NO SUBS", buttonStyle))
+            game.SubstituteControlledPlayer();
+        GUI.enabled = true;
         if (GUI.Button(shoot, "SHOOT", buttonStyle)) game.Shoot();
         if (GUI.Button(pass, "PASS", buttonStyle)) game.Pass();
         if (GUI.Button(change, "SWITCH", buttonStyle)) game.SwitchPlayer();
