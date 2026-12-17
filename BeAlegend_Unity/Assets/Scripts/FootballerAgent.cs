@@ -888,10 +888,14 @@ public class FootballerAgent : MonoBehaviour
             // the new straight run, briefly restore a little forward lead.
             // Fade this handoff outside normal running and while the turn
             // itself is still sharp, so it cannot stack with turn containment.
+            float turnExitAlignment = Mathf.SmoothStep(0f, 1f,
+                Mathf.InverseLerp(0.35f, 0.85f, velocityAlignment));
+            float turnExitSharpnessFade = 1f - Mathf.SmoothStep(0f, 1f,
+                Mathf.Clamp01(dribbleTurnBlend * 1.5f));
+            float turnExitSpeedFade = 1f - Mathf.SmoothStep(0f, 1f,
+                Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
             float turnExitCarryBlend = rapidTurnBlend * runBlend * (1f - sprintBlend) *
-                Mathf.InverseLerp(0.35f, 0.85f, velocityAlignment) *
-                (1f - Mathf.Clamp01(dribbleTurnBlend * 1.5f)) *
-                (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
+                turnExitAlignment * turnExitSharpnessFade * turnExitSpeedFade;
             // Gentle steering changes during a normal run need a small,
             // progressive lead adjustment before a full turn is registered.
             // Keep this separate from sharp-turn containment and fade it for sprint.
