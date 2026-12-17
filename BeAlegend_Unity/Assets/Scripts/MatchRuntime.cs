@@ -372,6 +372,40 @@ public class MatchRuntime : MonoBehaviour
         goalkeeperBallHolder = null;
         goalkeeperBallHoldUntil = 0f;
 
+        // Reset referee and phase state so the next match cannot inherit
+        // cards, offside candidates, advantage, restart timing or kickoff ownership.
+        yellowCards.Clear();
+        sentOffPlayers.Clear();
+        ClearOffsideState();
+        advantageActive = false;
+        advantageTeamTouched = false;
+        advantageOpponentTouched = false;
+        advantageExpiresAt = 0f;
+        advantageFoulPosition = Vector3.zero;
+        lastTouchHome = true;
+        lastBallTouchAt = -10f;
+        refereeStatusText = null;
+        refereeStatusUntil = 0f;
+        setPieceKind = SetPieceKind.None;
+        setPieceActive = false;
+        setPieceTeamHome = false;
+        setPieceIsIndirectFreeKick = false;
+        setPieceReadyAt = 0f;
+        setPieceTaker = null;
+        setPieceSideSign = 0;
+        setPieceGoalSign = 0;
+        kickoffTeamHome = true;
+        kickoffPending = false;
+        kickoffTaker = null;
+        restartDelay = 0f;
+        elapsed = 0f;
+        matchEnded = false;
+        homeScore = 0;
+        awayScore = 0;
+        sprintStamina = 100f;
+        nextTackleTime = 0f;
+        nextDribbleTime = 0f;
+
         // A reused MatchRuntime must not carry virtual input from its previous match.
         mobileMove = Vector2.zero;
         sprintHeld = false;
