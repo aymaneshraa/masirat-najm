@@ -339,6 +339,11 @@ public class MatchRuntime : MonoBehaviour
     public void Initialize(GameObject ballObject, List<Transform> h, List<Transform> a,
         List<Transform> homeSubstitutes = null, List<Transform> awaySubstitutes = null)
     {
+        // A reused MatchRuntime must not carry virtual input from its previous match.
+        mobileMove = Vector2.zero;
+        sprintHeld = false;
+        shieldHeld = false;
+
         ball=ballObject.GetComponent<Rigidbody>(); home=h.ToArray(); away=a.ToArray();
         homeBench.Clear(); awayBench.Clear();
         if (homeSubstitutes != null) homeBench.AddRange(homeSubstitutes);
