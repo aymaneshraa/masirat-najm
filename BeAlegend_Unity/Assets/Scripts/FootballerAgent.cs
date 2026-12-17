@@ -324,9 +324,9 @@ public class FootballerAgent : MonoBehaviour
             match.ResolveAnimationGoalkeeperContact(this, false);
     }
 
-    public void ReceiveAnimationDribbleContact()
+    public void ReceiveAnimationDribbleContact(Vector3 contactPoint, bool hasContactFoot)
     {
-        DeliverPendingDribbleContact(false);
+        DeliverPendingDribbleContact(false, contactPoint, hasContactFoot);
     }
 
     public void ReceiveAnimationThrowInContact()
@@ -400,7 +400,7 @@ public class FootballerAgent : MonoBehaviour
         ClearPendingBallContact(false);
     }
 
-    void DeliverPendingDribbleContact(bool timeoutFallback)
+    void DeliverPendingDribbleContact(bool timeoutFallback, Vector3 contactPoint = default, bool hasContactFoot = false)
     {
         if (!pendingBallContact || !pendingBallIsDribble) return;
 
@@ -419,7 +419,7 @@ public class FootballerAgent : MonoBehaviour
         float blend = pendingDribbleBlend;
         bool registerCareerStat = pendingBallShouldRegisterCareerStat;
         match.ResolveAnimationDribbleContact(
-            this, targetVelocity, blend, registerCareerStat, timeoutFallback);
+            this, targetVelocity, blend, registerCareerStat, timeoutFallback, contactPoint, hasContactFoot);
         ClearPendingBallContact(false);
     }
 
