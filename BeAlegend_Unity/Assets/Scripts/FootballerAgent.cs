@@ -1113,6 +1113,14 @@ public class FootballerAgent : MonoBehaviour
             targetVelocity = directionalCarry + correction * correctionStrength;
             targetVelocity = Vector3.ClampMagnitude(targetVelocity, maxBallSpeed);
 
+            // During a straight run-to-walk slowdown, preserve a trace of the
+            // ball's current roll across consecutive touches. This handoff is
+            // tightly gated above and stays small so it cannot override input.
+            float slowdownTouchMomentumHandoff = slowdownMomentumHandoffBlend *
+                Mathf.InverseLerp(0.35f, 0.85f, velocityAlignment);
+            targetVelocity = Vector3.Lerp(
+                targetVelocity, horizontalVelocity, slowdownTouchMomentumHandoff * 0.025f);
+
             // On the first steps after a stationary release, soften only a
             // small part of the new touch velocity toward the ball's current
             // roll. This avoids a sudden first-touch surge without delaying
