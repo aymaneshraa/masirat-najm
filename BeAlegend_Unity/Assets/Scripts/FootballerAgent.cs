@@ -1301,10 +1301,14 @@ public class FootballerAgent : MonoBehaviour
             // After the stick is released, gently reduce sideways drift in the
             // resting touch lane. Keep this subtle and speed-gated so a rolling
             // ball still coasts naturally instead of being pulled to the feet.
-            float idleLaneSettleBlend =
-                (1f - Mathf.InverseLerp(0.35f, 1.35f, horizontalVelocity.magnitude)) *
-                (1f - Mathf.InverseLerp(0.15f, 1.4f, planarMoveVelocity.magnitude)) *
-                (1f - Mathf.InverseLerp(0.35f, 0.92f, playerToBall.magnitude));
+            float idleBallSpeedFade = 1f - Mathf.SmoothStep(0f, 1f,
+                Mathf.InverseLerp(0.35f, 1.35f, horizontalVelocity.magnitude));
+            float idlePlayerSpeedFade = 1f - Mathf.SmoothStep(0f, 1f,
+                Mathf.InverseLerp(0.15f, 1.4f, planarMoveVelocity.magnitude));
+            float idleLaneDistanceFade = 1f - Mathf.SmoothStep(0f, 1f,
+                Mathf.InverseLerp(0.35f, 0.92f, playerToBall.magnitude));
+            float idleLaneSettleBlend = idleBallSpeedFade *
+                idlePlayerSpeedFade * idleLaneDistanceFade;
             Vector3 idleForwardVelocity = direction *
                 Vector3.Dot(targetVelocity, direction);
             targetVelocity = Vector3.Lerp(
