@@ -1340,7 +1340,9 @@ public void Dribble()
         Vector3 targetVelocity,
         float blend,
         bool registerCareerStat,
-        bool timeoutFallback)
+        bool timeoutFallback,
+        Vector3 contactPoint,
+        bool hasContactFoot)
     {
         if (source == null || ball == null || restartDelay > 0f || matchEnded ||
             pendingBallContactOwner != source)
@@ -1350,14 +1352,16 @@ public void Dribble()
         if (timeoutFallback)
             Debug.LogWarning("[Be A Legend] Dribble applied a range-checked safety touch because its AnimationEvent did not arrive.", source);
 
-        ApplyDribbleTouch(source, targetVelocity, blend, registerCareerStat);
+        ApplyDribbleTouch(source, targetVelocity, blend, registerCareerStat, contactPoint, hasContactFoot);
     }
 
     bool ApplyDribbleTouch(
         FootballerAgent source,
         Vector3 targetVelocity,
         float blend,
-        bool registerCareerStat)
+        bool registerCareerStat,
+        Vector3 contactPoint = default,
+        bool hasContactFoot = false)
     {
         if (source == null || ball == null || restartDelay > 0f || matchEnded)
             return false;
@@ -1371,6 +1375,19 @@ public void Dribble()
         {
             Debug.LogWarning("[Be A Legend] Dribble touch was cancelled because the player or ball left the close-control window.", source);
             return false;
+        }
+
+        // When the authored AnimationEvent supplies a real rig foot position,
+        // require the ball to be near that foot at the actual contact frame.
+        // Timeout/immediate fallbacks keep the existing root-distance safety check.
+        if (hasContactFoot)
+        {
+            Vector3 footToBall = ball.position - contactPoint;
+            if (footToBall.magnitude > 1.25f)
+            {
+                Debug.LogWarning("[Be A Legend] Dribble touch was cancelled because the ball was outside the animated foot-contact window.", source);
+                return false;
+            }
         }
 
         intendedDirection.Normalize();
