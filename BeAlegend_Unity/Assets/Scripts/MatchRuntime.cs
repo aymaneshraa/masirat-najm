@@ -2814,7 +2814,11 @@ public void Dribble()
                 if (player == null) continue;
 
                 FootballerAgent celebrant = player.GetComponent<FootballerAgent>();
-                if (celebrant != null && celebrant.IsSentOff) continue;
+                // A goal celebration is a gameplay animation event too: never
+                // trigger it on a disabled, inactive, or dismissed participant.
+                if (celebrant == null || !celebrant.isActiveAndEnabled ||
+                    !celebrant.gameObject.activeInHierarchy || celebrant.IsSentOff)
+                    continue;
                 FootballerAnimationDriver animation = player.GetComponent<FootballerAnimationDriver>();
                 if (animation == null)
                     animation = player.GetComponentInChildren<FootballerAnimationDriver>(true);
