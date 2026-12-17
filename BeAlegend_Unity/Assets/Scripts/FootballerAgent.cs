@@ -182,7 +182,14 @@ public class FootballerAgent : MonoBehaviour
         // switch. Reset only that player's planar velocity when explicitly
         // requested; the outgoing player keeps its physical momentum.
         if (resetMovementMomentum)
+        {
             planarMoveVelocity = Vector3.zero;
+            // Clear the outgoing AI locomotion pose immediately as well, so a
+            // neutral stick does not leave the incoming player visibly running
+            // for an extra animation update after the handoff.
+            if (animationDriver != null)
+                animationDriver.SetLocomotion(0f, false);
+        }
     }
 
     public void CaptureFormationPosition()
