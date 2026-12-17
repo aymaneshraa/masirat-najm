@@ -672,8 +672,10 @@ public class FootballerAgent : MonoBehaviour
         if (hasMoveInput && !userMoveInputWasActive)
             moveInputResumeStartedAt = Time.time;
         userMoveInputWasActive = hasMoveInput;
+        float moveResumeProgress = Mathf.Clamp01(
+            (Time.time - moveInputResumeStartedAt) / 0.24f);
         float moveResumeBlend = hasMoveInput
-            ? 1f - Mathf.Clamp01((Time.time - moveInputResumeStartedAt) / 0.24f)
+            ? 1f - Mathf.SmoothStep(0f, 1f, moveResumeProgress)
             : 0f;
         float receptionCarryBlend = 1f - Mathf.Clamp01(
             (Time.time - lastGroundReceptionTime) / 0.32f);
