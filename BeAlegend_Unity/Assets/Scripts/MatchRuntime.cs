@@ -171,23 +171,35 @@ public class MatchRuntime : MonoBehaviour
         // The influence grows with alignment and stays modest when movement is
         // still catching up with the new facing; pass speed is never increased.
         Vector3 touchDirection = incomingDirection;
+        float movementAlignment = -1f;
+        float receiverSpeedBlend = 0f;
         if (receiver.TryGetGroundReceptionMoveDirection(out Vector3 moveDirection))
         {
-            float movementAlignment = Vector3.Dot(incomingDirection, moveDirection);
+            movementAlignment = Vector3.Dot(incomingDirection, moveDirection);
+            receiverSpeedBlend = Mathf.InverseLerp(1.5f, 6.5f,
+                receiver.GroundReceptionMovementSpeed);
             if (movementAlignment > -0.20f)
             {
-                float movementInfluence = Mathf.Lerp(0.08f, 0.18f,
-                    Mathf.InverseLerp(-0.20f, 0.80f, movementAlignment));
+                // A fast receiver moving with the pass can guide the first touch
+                // a little more naturally, but opposing movement never pulls
+                // the ball sharply across the body.
+                float alignmentBlend = Mathf.InverseLerp(-0.20f, 0.80f, movementAlignment);
+                float movementInfluence = Mathf.Lerp(0.08f, 0.18f, alignmentBlend) *
+                    Mathf.Lerp(0.85f, 1.15f, receiverSpeedBlend);
+                movementInfluence = Mathf.Clamp(movementInfluence, 0.06f, 0.22f);
                 touchDirection = Vector3.Slerp(incomingDirection, moveDirection,
                     movementInfluence).normalized;
             }
         }
 
         // Softer receptions still take pace off ordinary passes, but preserve
-        // more momentum on harder deliveries so the first touch does not kill
-        // the ball unnaturally. The retention changes smoothly with pass speed.
+        // more momentum on harder deliveries. A fast receiver moving with the
+        // pass keeps a small extra share of its pace instead of losing control.
         float speedRetention = Mathf.Lerp(0.82f, 0.90f,
             Mathf.InverseLerp(2.2f, 12.0f, speed));
+        float alignedRunBonus = receiverSpeedBlend *
+            Mathf.Clamp01(Mathf.InverseLerp(0.10f, 0.85f, movementAlignment)) * 0.015f;
+        speedRetention = Mathf.Min(0.915f, speedRetention + alignedRunBonus);
         float cushionedSpeed = speed * speedRetention;
         Vector3 cushioned = touchDirection * cushionedSpeed;
         ball.velocity = new Vector3(cushioned.x, incoming.y, cushioned.z);
