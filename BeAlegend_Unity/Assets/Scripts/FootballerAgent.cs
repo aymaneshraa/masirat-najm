@@ -1471,7 +1471,20 @@ public class FootballerAgent : MonoBehaviour
             if (distance > reachableDistance) continue;
 
             float forwardPosition = (teammate.position.x - ballPosition.x) * attack;
-            float score = distance - Mathf.Clamp(forwardPosition, -4f, 8f) * 0.12f;
+
+            // Prefer a receiver who can meet the ball with a little space,
+            // rather than sending every teammate into the same crowded drop zone.
+            float nearestOpponentAtDrop = GetNearestOpponentDistance(
+                home ? match.away : match.home, landingPoint);
+            float spacePenalty = Mathf.Clamp(2.4f - nearestOpponentAtDrop, 0f, 2.4f) * 0.32f;
+            float rolePenalty = 0f;
+            if (number == 9 || number == 10)
+                rolePenalty = -0.28f;
+            else if (number == 6)
+                rolePenalty = 0.18f;
+
+            float score = distance - Mathf.Clamp(forwardPosition, -4f, 8f) * 0.12f +
+                spacePenalty + rolePenalty;
             if (score < bestScore)
             {
                 bestScore = score;
