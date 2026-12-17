@@ -651,8 +651,14 @@ public class FootballerAgent : MonoBehaviour
         {
             float turnDot = Vector3.Dot(planarMoveVelocity.normalized, desiredVelocity.normalized);
             // Brake before a sharp reversal so the player plants and turns instead
-            // of instantly sliding sideways at full speed.
-            turnBrake = Mathf.Lerp(0.48f, 1f, Mathf.InverseLerp(-0.65f, 0.75f, turnDot));
+            // of instantly sliding sideways at full speed. Immediately after an
+            // opponent touch, slightly raise only the minimum braking response:
+            // this helps the carrier shed stale opposite momentum sooner without
+            // snapping the body direction or changing normal-turn acceleration.
+            float recoveryTurnBlend = match.GetRecentOpponentTouchBlend(this);
+            float minimumTurnBrake = Mathf.Lerp(0.48f, 0.58f, recoveryTurnBlend);
+            turnBrake = Mathf.Lerp(minimumTurnBrake, 1f,
+                Mathf.InverseLerp(-0.65f, 0.75f, turnDot));
         }
         bool hasMoveInput = move.sqrMagnitude >= 0.0025f;
         if (!hasMoveInput)
