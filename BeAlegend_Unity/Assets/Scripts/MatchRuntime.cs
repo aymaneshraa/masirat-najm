@@ -2325,6 +2325,10 @@ public void Dribble()
         int start = controlledIndex >= 0 && controlledIndex < home.Length
             ? controlledIndex
             : -1;
+        Transform previousPlayer = Controlled;
+        FootballerAgent previousAgent = previousPlayer != null
+            ? previousPlayer.GetComponent<FootballerAgent>()
+            : null;
 
         for (int step = 1; step <= home.Length; step++)
         {
@@ -2337,7 +2341,15 @@ public void Dribble()
             if (agent != null && (agent.number == 1 || agent.IsSentOff))
                 continue;
 
+            // Clear per-player stick/dribble history on both sides of the
+            // handoff. Keep the shared mobile stick value intact so a held
+            // joystick can immediately drive the newly selected player.
+            if (previousAgent != null)
+                previousAgent.NotifyManualControlChanged();
             controlledIndex = candidateIndex;
+            if (agent != null)
+                agent.NotifyManualControlChanged();
+
             Debug.Log("[Be A Legend] Manual control switched to Home #" +
                 (agent != null ? agent.number.ToString() : (candidateIndex + 1).ToString()) +
                 " — manual squad cycle.", candidate);
