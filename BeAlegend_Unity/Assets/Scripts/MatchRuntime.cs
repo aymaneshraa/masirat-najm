@@ -2338,6 +2338,10 @@ public void Dribble()
         Quaternion savedFormationRotation = outgoingAgent.FormationRotation;
         bool outgoingWasControlled = teamHome && activeIndex == controlledIndex;
 
+        // Retire the outgoing player's input history before deactivation. This
+        // also covers substitutions of a non-controlled teammate, so a later
+        // re-entry cannot revive an old dribble session.
+        outgoingAgent.NotifyManualControlChanged();
         outgoingAgent.CancelPendingBallContactFromMatch();
         outgoingAgent.match = null;
         outgoingAgent.gameObject.SetActive(false);
