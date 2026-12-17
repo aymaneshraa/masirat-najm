@@ -1180,8 +1180,14 @@ public class FootballerAgent : MonoBehaviour
             correctionStrength += runToDribbleTurnBlend * 0.025f;
             // Keep the ball connected as the body straightens after a turn;
             // the small bias only restores forward carry during the handoff.
-            correctionStrength += turnExitCarryBlend * 0.03f;
-            correctionStrength += turnPaceRecoveryContribution * 0.015f;
+            // Near-lane settling already reduces the base correction.
+            // Scale the turn-exit bonuses down in that same small-error zone
+            // so directional recovery and distance recovery do not stack.
+            float turnExitNearLaneFade = 1f - nearLaneSettleBlend * 0.5f;
+            correctionStrength += turnExitCarryBlend *
+                turnExitNearLaneFade * 0.03f;
+            correctionStrength += turnPaceRecoveryContribution *
+                turnExitNearLaneFade * 0.015f;
             // Briefly contain residual ball roll when movement resumes after
             // releasing the stick, without applying a positional snap.
             // Give the first post-reception turn a restrained extra guide
