@@ -339,14 +339,17 @@ public class BeALegendBootstrap : MonoBehaviour
             homeFormation = (homeFormation + 1) % formationNames.Length;
             homeFormationLabel.text = "HOME FORMATION: " + formationNames[homeFormation];
             ApplyTeamFormation(homeTeam, homeFormation, true);
+            game.RefreshKickoffFormationPositions();
         });
         awayFormationButton.onClick.AddListener(() => {
             awayFormation = (awayFormation + 1) % formationNames.Length;
             awayFormationLabel.text = "AWAY FORMATION: " + formationNames[awayFormation];
             ApplyTeamFormation(awayTeam, awayFormation, false);
+            game.RefreshKickoffFormationPositions();
         });
         ApplyTeamFormation(homeTeam, homeFormation, true);
         ApplyTeamFormation(awayTeam, awayFormation, false);
+        game.RefreshKickoffFormationPositions();
         Action<bool> refreshTeams = isHome => {
             if (isHome) {
                 homeTeamLabel.text = "HOME: " + teamNames[homeChoice];
