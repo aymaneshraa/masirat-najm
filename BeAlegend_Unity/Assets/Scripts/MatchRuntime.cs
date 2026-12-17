@@ -2463,6 +2463,9 @@ public void Dribble()
     }
     void ResetForKickoff()
     {
+        // A new phase of play must never inherit held virtual movement from
+        // the previous phase, including after a goal or half restart.
+        ClearVirtualMovementInput();
         ClearOffsideState();
         advantageActive = false;
         advantageTeamTouched = false;
@@ -2504,10 +2507,6 @@ public void Dribble()
                 if (agent != null) agent.ResetToFormation();
             }
         }
-
-        mobileMove = Vector2.zero;
-        sprintHeld = false;
-        shieldHeld = false;
 
         PositionKickoffPlayers();
         SelectNearestHomeOutfieldPlayer();
@@ -2965,9 +2964,7 @@ public void Dribble()
         setPieceSideSign = sideSign;
         setPieceGoalSign = goalSign;
         setPieceReadyAt = Time.time + 3f;
-        mobileMove = Vector2.zero;
-        sprintHeld = false;
-        shieldHeld = false;
+        ClearVirtualMovementInput();
 
         ball.velocity = Vector3.zero;
         ball.angularVelocity = Vector3.zero;
