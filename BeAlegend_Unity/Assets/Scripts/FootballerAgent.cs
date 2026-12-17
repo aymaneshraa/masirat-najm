@@ -533,22 +533,25 @@ public class FootballerAgent : MonoBehaviour
     // Called by FootballerAnimationEventRelay on the Animator's GameObject.
     public void ReceiveAnimationBallContact(Vector3 contactPoint, bool hasContactFoot)
     {
+        if (sentOff) return;
         DeliverPendingBallContact(false, contactPoint, hasContactFoot);
     }
 
     public void ReceiveAnimationHeaderContact()
     {
+        if (sentOff) return;
         DeliverPendingHeaderContact(false);
     }
 
     public void ReceiveAnimationGoalkeeperContact()
     {
-        if (match != null)
-            match.ResolveAnimationGoalkeeperContact(this, false);
+        if (sentOff || match == null) return;
+        match.ResolveAnimationGoalkeeperContact(this, false);
     }
 
     public void ReceiveAnimationDribbleContact(Vector3 contactPoint, bool hasContactFoot)
     {
+        if (sentOff) return;
         DeliverPendingDribbleContact(false, contactPoint, hasContactFoot);
     }
 
@@ -574,6 +577,7 @@ public class FootballerAgent : MonoBehaviour
 
     public void ReceiveAnimationThrowInContact()
     {
+        if (sentOff) return;
         DeliverPendingThrowInContact(false);
     }
 
@@ -769,8 +773,8 @@ public class FootballerAgent : MonoBehaviour
 
     public void ReceiveAnimationTackleContact(Vector3 contactPoint, bool hasContactFoot)
     {
-        if (match != null)
-            match.ResolveSlideTackleContact(this, contactPoint, hasContactFoot);
+        if (sentOff || match == null) return;
+        match.ResolveSlideTackleContact(this, contactPoint, hasContactFoot);
     }
 
     void UpdateBalanceRecovery()
