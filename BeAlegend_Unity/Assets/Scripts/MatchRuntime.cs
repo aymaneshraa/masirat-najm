@@ -2462,7 +2462,9 @@ public void Dribble()
             if (agent == null || !agent.isActiveAndEnabled ||
                 !agent.home || agent.number == 1 || agent.IsSentOff) continue;
 
-            float distance = Vector3.Distance(candidate.position, ball.position);
+            Vector2 candidateGroundPosition = new Vector2(candidate.position.x, candidate.position.z);
+            Vector2 ballGroundPosition = new Vector2(ball.position.x, ball.position.z);
+            float distance = (candidateGroundPosition - ballGroundPosition).sqrMagnitude;
             if (distance < nearest)
             {
                 nearest = distance;
