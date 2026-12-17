@@ -173,6 +173,7 @@ public class MatchRuntime : MonoBehaviour
         Vector3 touchDirection = incomingDirection;
         float movementAlignment = -1f;
         float receiverSpeedBlend = 0f;
+        float midTurnReceptionBlend = 0f;
         if (receiver.TryGetGroundReceptionMoveDirection(out Vector3 moveDirection))
         {
             movementAlignment = Vector3.Dot(incomingDirection, moveDirection);
@@ -195,6 +196,13 @@ public class MatchRuntime : MonoBehaviour
             // smoothed locomotion velocity. Let the first touch anticipate
             // that new direction slightly, without overriding the pass line.
             float facingMoveAlignment = Vector3.Dot(moveDirection, facing);
+            // A receiver midway through a turn has a noticeable gap between
+            // body facing and carried momentum. On a firm pass, add a very
+            // small extra cushion only while that mismatch and pass-line
+            // conflict are both present.
+            midTurnReceptionBlend =
+                Mathf.Clamp01(Mathf.InverseLerp(0.85f, 0.20f, facingMoveAlignment)) *
+                Mathf.Clamp01(Mathf.InverseLerp(0.55f, -0.20f, movementAlignment));
             float turnIntentBlend = receiverSpeedBlend *
                 Mathf.Clamp01(Mathf.InverseLerp(0.95f, 0.45f, facingMoveAlignment)) *
                 Mathf.Clamp01(Mathf.InverseLerp(-0.20f, 0.65f,
@@ -225,8 +233,13 @@ public class MatchRuntime : MonoBehaviour
         // firm pass away cleanly. Apply a tiny extra cushion at very low
         // movement speed; it fades as the first steps develop.
         float stationaryStartCushion = (1.0f - receiverSpeedBlend) * 0.018f;
+        // Firm deliveries are harder to settle during a direction change;
+        // cap this additional mid-turn cushion at 0.8% of pass speed.
+        float firmPassTurnCushion = Mathf.InverseLerp(7.0f, 12.0f, speed) *
+            receiverSpeedBlend * midTurnReceptionBlend * 0.008f;
         speedRetention = Mathf.Clamp(speedRetention + alignedRunBonus -
-            turningRunCushion - crossRunCushion - stationaryStartCushion,
+            turningRunCushion - crossRunCushion - stationaryStartCushion -
+            firmPassTurnCushion,
             0.78f, 0.915f);
         float cushionedSpeed = speed * speedRetention;
         Vector3 cushioned = touchDirection * cushionedSpeed;
