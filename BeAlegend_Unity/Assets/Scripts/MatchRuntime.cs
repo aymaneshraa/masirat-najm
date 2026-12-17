@@ -3104,8 +3104,16 @@ public void Dribble()
         Vector3 contactPoint,
         bool hasContactFoot)
     {
-        if (tackler == null || carrier == null || ball == null ||
-            setPieceActive || matchEnded)
+        // A delayed tackle callback must not award a foul or card after
+        // either participant has left active play.
+        if (tackler == null || !tackler.isActiveAndEnabled ||
+            !tackler.gameObject.activeInHierarchy || tackler.IsSentOff ||
+            carrier == null || !carrier.gameObject.activeInHierarchy ||
+            ball == null || setPieceActive || matchEnded)
+            return false;
+        FootballerAgent fouledPlayer = carrier.GetComponent<FootballerAgent>();
+        if (fouledPlayer == null || !fouledPlayer.isActiveAndEnabled ||
+            fouledPlayer.IsSentOff)
             return false;
 
         Vector3 carrierToTackler = tackler.transform.position - carrier.position;
@@ -3143,7 +3151,6 @@ public void Dribble()
         foulPosition.x = Mathf.Clamp(foulPosition.x, -49.8f, 49.8f);
         foulPosition.z = Mathf.Clamp(foulPosition.z, -32.8f, 32.8f);
         int attackSign = tackler.home ? -1 : 1;
-        FootballerAgent fouledPlayer = carrier.GetComponent<FootballerAgent>();
         bool dogso = IsDenialOfObviousGoalScoringOpportunity(tackler, carrier);
         bool excessiveForce = bodyDistance <= 0.48f && behindDot < -0.78f;
         bool directRed = dogso || excessiveForce;
