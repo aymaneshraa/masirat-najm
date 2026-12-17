@@ -128,6 +128,30 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
         return true;
     }
 
+    public void ResetForNewMatch()
+    {
+        lastActionTime = -10f;
+        lastActionHash = 0;
+        idleVariationTimer = 0f;
+        nextIdleVariationIsTwo = true;
+
+        if (animator == null || animator.runtimeAnimatorController == null)
+            return;
+
+        // A new match must not inherit queued kick, tackle, dive or celebration
+        // triggers from the previous match. Reset every known action trigger.
+        foreach (int triggerHash in actionTriggers.Values)
+            animator.ResetTrigger(triggerHash);
+
+        if (!initialized || animator.runtimeAnimatorController != cachedController)
+            CacheAnimatorParameters();
+
+        if (!initialized) return;
+        if (hasSpeed) animator.SetFloat(speedHash, 0f);
+        if (hasSprint) animator.SetBool(sprintHash, false);
+        if (hasMoving) animator.SetBool(movingHash, false);
+    }
+
     public void SetLocomotion(float normalizedSpeed, bool sprinting)
     {
         if (!IsAnimatorReady()) return;
