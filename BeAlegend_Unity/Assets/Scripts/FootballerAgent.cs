@@ -111,6 +111,9 @@ public class FootballerAgent : MonoBehaviour
         return true;
     }
 
+    public float GroundReceptionMovementSpeed =>
+        Vector3.ProjectOnPlane(planarMoveVelocity, Vector3.up).magnitude;
+
     public bool CanApplyGroundReceptionTouch()
     {
         if (Time.time < nextGroundReceptionTime) return false;
