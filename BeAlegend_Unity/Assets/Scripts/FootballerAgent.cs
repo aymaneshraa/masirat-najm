@@ -965,6 +965,11 @@ public class FootballerAgent : MonoBehaviour
             float turnPaceRecoveryBlend = turnExitCarryBlend *
                 (1f - slowdownControlBlend) *
                 Mathf.SmoothStep(0f, 1f, turnPaceRecoveryProgress);
+            // Pace recovery is nested inside the broader turn-exit handoff.
+            // Reduce its separate contribution as that parent blend rises,
+            // preventing the same exit phase from being counted twice.
+            float turnPaceRecoveryContribution = turnPaceRecoveryBlend *
+                (1f - turnExitCarryBlend * 0.5f);
             // As the player accelerates again while residual ball momentum is
             // still ahead, gently restore the normal corrective touch response.
             // Keep this separate from turn recovery and fade it for turns/sprint.
@@ -1016,7 +1021,7 @@ public class FootballerAgent : MonoBehaviour
             desiredLead = Mathf.Min(0.78f,
                 desiredLead + shortDribbleToRunBlend * 0.04f
                 + turnExitCarryBlend * 0.04f
-                + turnPaceRecoveryBlend * 0.025f
+                + turnPaceRecoveryContribution * 0.025f
                 + slowReceptionAccelerationBlend * 0.025f);
 
             // During the walk-to-run handoff, contain a small part of the
@@ -1159,7 +1164,7 @@ public class FootballerAgent : MonoBehaviour
             // Keep the ball connected as the body straightens after a turn;
             // the small bias only restores forward carry during the handoff.
             correctionStrength += turnExitCarryBlend * 0.03f;
-            correctionStrength += turnPaceRecoveryBlend * 0.015f;
+            correctionStrength += turnPaceRecoveryContribution * 0.015f;
             // Briefly contain residual ball roll when movement resumes after
             // releasing the stick, without applying a positional snap.
             // Give the first post-reception turn a restrained extra guide
@@ -1325,7 +1330,7 @@ public class FootballerAgent : MonoBehaviour
             response += shortDribbleToRunBlend * 0.12f;
             response += runToDribbleTurnBlend * 0.12f;
             response += turnExitCarryBlend * 0.08f;
-            response += turnPaceRecoveryBlend * 0.06f;
+            response += turnPaceRecoveryContribution * 0.06f;
             response += gentleRunSteerBlend * 0.035f;
             response += resumeContainment * 0.35f;
             // Help the new direction take over during an immediate post-pass
