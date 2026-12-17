@@ -3600,7 +3600,13 @@ public void Dribble()
         CancelPendingSlideTackleContact(pendingSlideTackleOwner);
         FootballerAgent pendingContactOwner = pendingBallContactOwner;
         if (pendingGoalkeeperContact)
+        {
             CancelPendingGoalkeeperContact(pendingContactOwner);
+            // Clear the keeper's local animation queue synchronously as well;
+            // its Update will stop running once the match has ended.
+            if (pendingContactOwner != null)
+                pendingContactOwner.CancelPendingBallContactFromMatch();
+        }
         else if (pendingContactOwner != null)
         {
             // Full time stops MatchRuntime.Update immediately, so do not leave
