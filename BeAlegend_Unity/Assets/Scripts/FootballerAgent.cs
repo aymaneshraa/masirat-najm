@@ -115,6 +115,11 @@ public class FootballerAgent : MonoBehaviour
 
     public void ResetForNewMatch()
     {
+        // Initialize may run before this component's Start callback. Capture the
+        // authored spawn/bench transform before ResetToFormation can use defaults.
+        if (!formationCaptured)
+            CaptureFormationPosition();
+
         sentOff = false;
         if (cachedSendOffRenderers != null && cachedRendererEnabledStates != null)
         {
