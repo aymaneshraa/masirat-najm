@@ -372,6 +372,13 @@ public class FootballerAgent : MonoBehaviour
     void Update()
     {
         if (sentOff || match == null || match.ball == null) return;
+        if (match.IsMatchEnded)
+        {
+            planarMoveVelocity = Vector3.zero;
+            if (animationDriver != null)
+                animationDriver.SetLocomotion(0f, false);
+            return;
+        }
 
         if (pendingBallContact && match.IsRestarting)
             ClearPendingBallContact();
