@@ -906,7 +906,9 @@ public class MatchRuntime : MonoBehaviour
 
     void UpdateGoalkeeperBallHoldPose()
     {
-        if (goalkeeperBallHolder == null || ball == null)
+        // Keep this low-level pose update safe even when called outside
+        // the normal LateUpdate/release lifecycle checks.
+        if (!IsEligibleGoalkeeperBallHolder(goalkeeperBallHolder) || ball == null)
             return;
 
         // The ball is held in front of the keeper's chest. Team direction is
