@@ -1808,7 +1808,12 @@ public class FootballerAgent : MonoBehaviour
                             if (teammate == null) continue;
                             FootballerAgent teammateAgent =
                                 teammate.GetComponent<FootballerAgent>();
-                            if (teammateAgent == null || teammateAgent.IsSentOff ||
+                            // Only active members of this side may claim the
+                            // screening role; inactive bench entries must not win
+                            // the distance comparison and suppress an active player.
+                            if (teammateAgent == null || !teammateAgent.isActiveAndEnabled ||
+                                !teammate.gameObject.activeInHierarchy ||
+                                teammateAgent.IsSentOff || teammateAgent.home != home ||
                                 teammateAgent.number == 1 ||
                                 match.IsNearestTeammate(teammateAgent))
                                 continue;
