@@ -2385,7 +2385,7 @@ public void Dribble()
                 previousAgent.NotifyManualControlChanged();
             controlledIndex = candidateIndex;
             if (agent != null)
-                agent.NotifyManualControlChanged();
+                agent.NotifyManualControlChanged(true);
 
             Debug.Log("[Be A Legend] Manual control switched to Home #" +
                 (agent != null ? agent.number.ToString() : (candidateIndex + 1).ToString()) +
