@@ -2729,7 +2729,8 @@ public void Dribble()
 
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
             if (agent == null || !candidate.gameObject.activeInHierarchy ||
-                !agent.isActiveAndEnabled || agent.number == 1 || agent.IsSentOff)
+                !agent.isActiveAndEnabled || !agent.home ||
+                agent.number == 1 || agent.IsSentOff)
                 continue;
 
             // Clear per-player stick/dribble history on both sides of the
