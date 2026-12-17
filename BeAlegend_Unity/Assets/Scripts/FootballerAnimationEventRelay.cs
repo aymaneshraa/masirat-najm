@@ -99,7 +99,7 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
     {
         FootballerAgent agent = GetComponentInParent<FootballerAgent>();
         if (agent != null)
-            agent.ReceiveAnimationDribbleContact();
+            agent.ReceiveAnimationDribbleContact(ContactPoint, HasContactFoot);
     }
 
     public void OnFootballKeeperContact()
