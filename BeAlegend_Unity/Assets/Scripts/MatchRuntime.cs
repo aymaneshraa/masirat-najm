@@ -1418,7 +1418,7 @@ public class MatchRuntime : MonoBehaviour
 public void Dribble()
     {
         Transform player = Controlled;
-        if (player == null || ball == null || restartDelay > 0f || kickoffPending || setPieceActive ||
+        if (matchEnded || player == null || ball == null || restartDelay > 0f || kickoffPending || setPieceActive ||
             IsBallContactPending || Time.time < nextDribbleTime) return;
         if (ball.position.y > 1.2f) return;
 
@@ -1451,7 +1451,7 @@ public void Dribble()
     public void Tackle()
     {
         Transform tackler = Controlled;
-        if (Time.time < nextTackleTime || tackler == null || ball == null ||
+        if (matchEnded || Time.time < nextTackleTime || tackler == null || ball == null ||
             away == null || restartDelay > 0f || kickoffPending || setPieceActive || IsBallContactPending)
             return;
 
@@ -1581,7 +1581,7 @@ public void Dribble()
         bool throughBall = false, bool crossBall = false)
     {
         Transform p = Controlled;
-        if (!p || !ball || restartDelay > 0f || setPieceActive || IsBallContactPending)
+        if (!p || !ball || matchEnded || restartDelay > 0f || setPieceActive || IsBallContactPending)
             return;
 
         // Input actions must belong to a live, eligible player; a stale
@@ -2826,7 +2826,7 @@ public void Dribble()
 
     public void SwitchPlayer()
     {
-        if (kickoffPending || setPieceActive)
+        if (matchEnded || kickoffPending || setPieceActive)
             return;
 
         // A switch button is an explicit manual request: cycle predictably
