@@ -781,7 +781,10 @@ public class MatchRuntime : MonoBehaviour
         float holdDuration = pendingGoalkeeperHoldDuration;
         ClearPendingGoalkeeperContactState();
 
-        if (IsRestarting || ball == null || !keeper.isActiveAndEnabled)
+        // The pending owner may have been dismissed or deactivated while
+        // the keeper animation was waiting for its contact frame.
+        if (IsRestarting || ball == null || !keeper.isActiveAndEnabled ||
+            keeper.IsSentOff || !keeper.gameObject.activeInHierarchy)
             return;
 
         if (isCatch)
@@ -819,7 +822,9 @@ public class MatchRuntime : MonoBehaviour
         Vector3 clearanceImpulse,
         float holdDuration)
     {
-        if (keeper == null || ball == null || IsRestarting)
+        if (keeper == null || ball == null || IsRestarting ||
+            !keeper.isActiveAndEnabled || keeper.IsSentOff ||
+            !keeper.gameObject.activeInHierarchy)
             return;
 
         if (isCatch && TryBeginGoalkeeperBallHold(keeper, holdDuration))
