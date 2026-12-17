@@ -945,7 +945,7 @@ public class FootballerAgent : MonoBehaviour
                 - gentleRunSteerBlend * 0.018f
                 - slowdownControlBlend * 0.10f
                 - sprintForwardContainment * 0.045f
-                - sprintToCloseControlBlend * 0.05f
+                - sprintToCloseControlBlend * 0.07f
                 - resumeContainment * 0.08f
                 - runToDribbleTurnBlend * 0.04f);
 
@@ -1000,7 +1000,7 @@ public class FootballerAgent : MonoBehaviour
             // A modest bias contains residual sprint roll after the player
             // has already reduced pace; it does not alter the ball position.
             correctionStrength += slowdownControlBlend * 0.06f;
-            correctionStrength += sprintToCloseControlBlend * 0.04f;
+            correctionStrength += sprintToCloseControlBlend * 0.055f;
             correctionStrength += shortDribbleToRunBlend * 0.025f;
             correctionStrength += gentleRunSteerBlend * 0.012f;
             correctionStrength += runToDribbleTurnBlend * 0.025f;
@@ -1110,7 +1110,7 @@ public class FootballerAgent : MonoBehaviour
             response += sprintTurnContainment * 0.25f;
             response += normalRunTurnBlend * 0.16f;
             response += slowdownControlBlend * 0.40f;
-            response += sprintToCloseControlBlend * 0.18f;
+            response += sprintToCloseControlBlend * 0.24f;
             response += shortDribbleToRunBlend * 0.12f;
             response += runToDribbleTurnBlend * 0.12f;
             response += turnExitCarryBlend * 0.08f;
