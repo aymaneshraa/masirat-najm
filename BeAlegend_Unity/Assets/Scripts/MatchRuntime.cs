@@ -1644,8 +1644,10 @@ public void Dribble()
         float contactTimeout,
         bool registerCareerStat)
     {
-        if (ball == null || source == null || restartDelay > 0f || matchEnded ||
-            IsBallContactPending || source.IsWaitingForBallContact)
+        if (ball == null || source == null || !source.isActiveAndEnabled ||
+            !source.gameObject.activeInHierarchy || source.IsSentOff ||
+            restartDelay > 0f || matchEnded || IsBallContactPending ||
+            source.IsWaitingForBallContact)
             return false;
         if (TryWhistleOffsideInvolvement(source))
             return false;
@@ -1715,7 +1717,10 @@ public void Dribble()
         Vector3 contactPoint = default,
         bool hasContactFoot = false)
     {
-        if (source == null || ball == null || restartDelay > 0f || matchEnded)
+        // Final dribble-touch boundary: reject stale callers before changing ball physics.
+        if (source == null || !source.isActiveAndEnabled ||
+            !source.gameObject.activeInHierarchy || source.IsSentOff ||
+            ball == null || restartDelay > 0f || matchEnded)
             return false;
 
         Vector3 playerToBall = ball.position - source.transform.position;
