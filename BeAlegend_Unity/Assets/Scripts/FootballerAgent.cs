@@ -626,10 +626,16 @@ public class FootballerAgent : MonoBehaviour
             float runSpeed = Mathf.Min(planarMoveVelocity.magnitude, maxBallSpeed);
             float runBlend = Mathf.Clamp01(runSpeed / Mathf.Max(maxBallSpeed, 0.1f));
 
+            // Blend the sprint lead from actual player speed, not the sprint
+            // button alone. This avoids a sudden forward target jump when sprint
+            // is pressed before the player's acceleration has caught up.
+            float sprintTopSpeed = Mathf.Max(speed * 1.45f, speed + 0.1f);
+            float sprintBlend = Mathf.InverseLerp(speed, sprintTopSpeed, planarMoveVelocity.magnitude);
+            float runningLead = Mathf.Lerp(0.64f, 0.76f, sprintBlend);
+
             // Keep the ball close while accelerating, then allow a modestly
-            // longer lead at running pace. This reduces separation on starts
-            // and direction changes without making the ball magnetically follow.
-            float desiredLead = Mathf.Lerp(0.40f, match.IsSprintHeld ? 0.76f : 0.64f, runBlend);
+            // longer lead at running pace without a discontinuity on sprint toggle.
+            float desiredLead = Mathf.Lerp(0.40f, runningLead, runBlend);
             Vector3 desiredPoint = transform.position + direction * desiredLead;
             Vector3 correction = desiredPoint - ballPosition;
             correction.y = 0f;
