@@ -805,6 +805,13 @@ public class FootballerAgent : MonoBehaviour
             float maxBallSpeed = match.IsSprintHeld ? 5.0f : 3.9f;
             float runSpeed = Mathf.Min(planarMoveVelocity.magnitude, maxBallSpeed);
             float runBlend = Mathf.Clamp01(runSpeed / Mathf.Max(maxBallSpeed, 0.1f));
+            // Smooth the handoff from a controlled ground reception into a
+            // normal run when the receiver is already moving with the pass.
+            // Opposing-direction first touches retain their stronger correction.
+            float receptionRunHandoffBlend = receptionCarryBlend *
+                (1f - receptionTurnBlend) *
+                Mathf.InverseLerp(0.6f, 2.4f, runSpeed) *
+                (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
 
             // Blend the sprint lead from actual player speed, not the sprint
             // button alone. This avoids a sudden forward target jump when sprint
@@ -1000,6 +1007,8 @@ public class FootballerAgent : MonoBehaviour
         {
             float carryRetention = receptionCarryBlend *
                 Mathf.Lerp(0.22f, 0.07f, receptionTurnBlend);
+            carryRetention = Mathf.Clamp01(carryRetention +
+                receptionRunHandoffBlend * 0.06f);
             targetVelocity = Vector3.Lerp(targetVelocity, horizontalVelocity, carryRetention);
         }
 
@@ -1010,6 +1019,9 @@ public class FootballerAgent : MonoBehaviour
         float response = hasMoveInput
             ? Mathf.Lerp(7.0f, 10.8f, turnCorrection)
             : 6.8f;
+        // Slightly soften the response only for an aligned first-touch handoff,
+        // preventing a sudden change in ball acceleration as running resumes.
+        response = Mathf.Max(6.4f, response - receptionRunHandoffBlend * 0.30f);
         if (hasMoveInput)
         {
             // Slightly shorten the ball's response delay during a sharp input
