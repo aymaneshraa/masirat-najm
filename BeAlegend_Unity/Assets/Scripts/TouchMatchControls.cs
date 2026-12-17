@@ -52,6 +52,36 @@ public class TouchMatchControls : MonoBehaviour
         mobileButtonTouches.Clear();
     }
 
+    bool IsMovementInputLocked()
+    {
+        return game != null &&
+            (game.IsSetPiecePending || game.IsKickoffPending || game.IsRestarting);
+    }
+
+    void ClearMovementButtonTouches()
+    {
+        List<int> movementFingers = null;
+        foreach (KeyValuePair<int, MobileButton> pair in mobileButtonTouches)
+        {
+            if (pair.Value != MobileButton.Run && pair.Value != MobileButton.Shield)
+                continue;
+            if (movementFingers == null) movementFingers = new List<int>();
+            movementFingers.Add(pair.Key);
+        }
+        if (movementFingers != null)
+            for (int i = 0; i < movementFingers.Count; i++)
+                mobileButtonTouches.Remove(movementFingers[i]);
+
+        joystickFinger = -1;
+        joystickEligibleFingers.Clear();
+        if (game != null)
+        {
+            game.SetMobileMove(Vector2.zero);
+            game.SetSprint(false);
+            game.SetShield(false);
+        }
+    }
+
     void OnDisable()
     {
         ClearHeldControls();
@@ -152,6 +182,9 @@ public class TouchMatchControls : MonoBehaviour
             MobileButton button = FindMobileButton(guiPosition);
             if (button == MobileButton.None)
                 continue;
+            if (IsMovementInputLocked() &&
+                (button == MobileButton.Run || button == MobileButton.Shield))
+                continue;
 
             bool buttonAlreadyHeld = false;
             foreach (MobileButton heldButton in mobileButtonTouches.Values)
@@ -194,6 +227,9 @@ public class TouchMatchControls : MonoBehaviour
         if (staleFingers != null)
             for (int i = 0; i < staleFingers.Count; i++) mobileButtonTouches.Remove(staleFingers[i]);
 
+        if (IsMovementInputLocked())
+            ClearMovementButtonTouches();
+
         bool shield = false, sprint = false;
         foreach (MobileButton button in mobileButtonTouches.Values)
         {
@@ -208,6 +244,11 @@ public class TouchMatchControls : MonoBehaviour
     {
         if (game == null || controlsSuspended)
             return;
+        if (IsMovementInputLocked())
+        {
+            ClearMovementButtonTouches();
+            return;
+        }
         if (!Application.isMobilePlatform)
         {
             game.SetMobileMove(Vector2.zero);
@@ -357,8 +398,9 @@ public class TouchMatchControls : MonoBehaviour
             if (GUI.Button(change, "SWITCH", buttonStyle)) game.SwitchPlayer();
             if (GUI.Button(tackle, "TACKLE", buttonStyle)) game.Tackle();
             if (GUI.Button(dribble, "SKILL", buttonStyle)) game.Dribble();
-            bool shieldHeld = GUI.RepeatButton(shield, "SHIELD", buttonStyle);
-            bool sprintHeld = GUI.RepeatButton(run, "RUN", buttonStyle);
+            bool movementInputLocked = IsMovementInputLocked();
+            bool shieldHeld = !movementInputLocked && GUI.RepeatButton(shield, "SHIELD", buttonStyle);
+            bool sprintHeld = !movementInputLocked && GUI.RepeatButton(run, "RUN", buttonStyle);
             // Shield has priority when both virtual buttons are held simultaneously.
             game.SetShield(shieldHeld);
             game.SetSprint(sprintHeld && !shieldHeld);
