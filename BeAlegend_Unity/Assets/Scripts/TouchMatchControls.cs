@@ -54,27 +54,45 @@ public class TouchMatchControls : MonoBehaviour
         }
         Vector2 move = Vector2.zero;
         bool joystickTouchFound = false;
+
+        // Resolve the current owner first, independent of touch-array ordering.
         for (int i = 0; i < Input.touchCount; i++)
         {
             Touch t = Input.GetTouch(i);
-            Vector2 pos = new Vector2(t.position.x, Screen.height - t.position.y);
-            if (t.phase == TouchPhase.Began && joystickFinger == -1 && stick.Contains(pos))
-                joystickFinger = t.fingerId;
+            if (t.fingerId != joystickFinger)
+                continue;
 
-            if (t.fingerId == joystickFinger)
+            joystickTouchFound = true;
+            if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled)
+                joystickFinger = -1;
+            else
             {
-                joystickTouchFound = true;
-                if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled)
-                    joystickFinger = -1;
-                else
-                    move = Vector2.ClampMagnitude((pos - (Vector2)stick.center) / (s * .105f), 1);
+                Vector2 pos = new Vector2(t.position.x, Screen.height - t.position.y);
+                move = Vector2.ClampMagnitude((pos - (Vector2)stick.center) / (s * .105f), 1);
             }
+            break;
         }
 
-        // Some Android interruptions can remove a touch without delivering
-        // an Ended/Canceled phase; release its finger slot so the next touch works.
+        // A touch may vanish without an Ended/Canceled event after an interruption.
         if (joystickFinger != -1 && !joystickTouchFound)
             joystickFinger = -1;
+
+        // Acquire a new joystick finger only after releasing the previous owner.
+        // This also makes same-frame multi-touch handoffs independent of array order.
+        if (joystickFinger == -1)
+        {
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                Touch t = Input.GetTouch(i);
+                Vector2 pos = new Vector2(t.position.x, Screen.height - t.position.y);
+                if (t.phase != TouchPhase.Began || !stick.Contains(pos))
+                    continue;
+
+                joystickFinger = t.fingerId;
+                move = Vector2.ClampMagnitude((pos - (Vector2)stick.center) / (s * .105f), 1);
+                break;
+            }
+        }
 
         game.SetMobileMove(move);
         GUI.color = new Color(1, 1, 1, .22f); GUI.Box(stick, "");
