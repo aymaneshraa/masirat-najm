@@ -6,14 +6,31 @@ public class TouchMatchControls : MonoBehaviour
     int joystickFinger = -1;
     GUIStyle buttonStyle, labelStyle;
 
-    void OnDisable()
+    void ClearHeldControls()
     {
-        // Clear held mobile controls when the HUD or scene is disabled mid-touch.
+        // Release virtual controls if a touch is interrupted by a scene or app transition.
         joystickFinger = -1;
         if (game == null) return;
         game.SetMobileMove(Vector2.zero);
         game.SetSprint(false);
         game.SetShield(false);
+    }
+
+    void OnDisable()
+    {
+        ClearHeldControls();
+    }
+
+    void OnApplicationFocus(bool hasFocus)
+    {
+        if (!hasFocus)
+            ClearHeldControls();
+    }
+
+    void OnApplicationPause(bool paused)
+    {
+        if (paused)
+            ClearHeldControls();
     }
 
     void OnGUI()
