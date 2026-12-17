@@ -1321,8 +1321,10 @@ public class FootballerAgent : MonoBehaviour
             ? (1f - Mathf.InverseLerp(0.15f, 0.85f, planarMoveVelocity.magnitude)) *
               (1f - Mathf.InverseLerp(0.25f, 1.4f, horizontalVelocity.magnitude))
             : 0f;
+        float stopSettleProgress = Mathf.SmoothStep(0f, 1f,
+            Mathf.Clamp01(stopSettleBlend));
         targetVelocity = Vector3.Lerp(targetVelocity, Vector3.zero,
-            Mathf.Clamp01(stopSettleBlend * 0.12f));
+            stopSettleProgress * 0.12f);
 
         if (receptionCarryBlend > 0f)
         {
