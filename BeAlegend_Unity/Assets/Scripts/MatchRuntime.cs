@@ -2409,15 +2409,30 @@ public void Dribble()
         FootballerAgent incomingAgent = null;
         for (int i = 0; i < bench.Count; i++)
         {
-            FootballerAgent candidate = bench[i] != null
-                ? bench[i].GetComponent<FootballerAgent>() : null;
-            if (candidate != null && candidate.number == incomingNumber &&
-                bench[i].gameObject.activeSelf && !candidate.IsSentOff)
+            Transform benchPlayer = bench[i];
+            FootballerAgent candidate = benchPlayer != null
+                ? benchPlayer.GetComponent<FootballerAgent>() : null;
+            if (candidate == null || candidate.number != incomingNumber ||
+                !benchPlayer.gameObject.activeSelf || candidate.IsSentOff)
+                continue;
+
+            // A player already present in the active array is not a valid
+            // substitute candidate, even if a stale bench reference remains.
+            bool alreadyOnPitch = false;
+            for (int active = 0; active < activeTeam.Length; active++)
             {
-                benchIndex = i;
-                incomingAgent = candidate;
-                break;
+                if (activeTeam[active] == benchPlayer)
+                {
+                    alreadyOnPitch = true;
+                    break;
+                }
             }
+            if (alreadyOnPitch)
+                continue;
+
+            benchIndex = i;
+            incomingAgent = candidate;
+            break;
         }
 
         if (activeIndex < 0 || outgoingAgent == null || outgoingAgent.number == 1 ||
@@ -2451,6 +2466,12 @@ public void Dribble()
             savedFormationPosition, savedFormationRotation);
         incomingAgent.gameObject.SetActive(true);
         activeTeam[activeIndex] = incomingAgent.transform;
+
+        // Swap roster references atomically: the incoming player leaves the
+        // bench list and the outgoing player takes that exact bench slot.
+        // Without this swap, a later substitution could select an active
+        // player still referenced by the bench and duplicate them on the pitch.
+        bench[benchIndex] = outgoingAgent.transform;
 
         // Offside candidates are captured as player instances at the moment of
         // the pass. A substituted-out player must not remain in that snapshot;
