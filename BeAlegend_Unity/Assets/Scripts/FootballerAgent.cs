@@ -1021,8 +1021,19 @@ public class FootballerAgent : MonoBehaviour
                 Mathf.InverseLerp(0.8f, 2.2f, ballForwardSpeed) *
                 Mathf.InverseLerp(0.55f, 0.90f, velocityAlignment) *
                 (1f - dribbleTurnBlend);
+            // During the middle of normal-run acceleration, preserve a tiny
+            // amount of the ball's already-aligned travel lane between touches.
+            // Fade it at low pace, steady top pace, sharp turns, sprint, and fast roll.
+            float runAccelerationLaneBlend = runBlend * (1f - sprintBlend) *
+                Mathf.InverseLerp(0.75f, 1.9f, runSpeed) *
+                (1f - Mathf.InverseLerp(2.8f, 3.7f, runSpeed)) *
+                Mathf.InverseLerp(0.68f, 0.92f, velocityAlignment) *
+                (1f - dribbleTurnBlend) *
+                (1f - Mathf.InverseLerp(3.4f, 4.2f, horizontalVelocity.magnitude));
+            float touchLaneBlend = paceChangeLaneBlend * 0.035f +
+                runAccelerationLaneBlend * 0.018f;
             Vector3 touchLaneDirection = Vector3.Slerp(
-                direction, currentBallDirection, paceChangeLaneBlend * 0.035f);
+                direction, currentBallDirection, touchLaneBlend);
             Vector3 desiredPoint = transform.position + touchLaneDirection * desiredLead;
             // Nudge the next touch a few centimetres away from a defender
             // pressing directly from the side. The blend fades with distance
