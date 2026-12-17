@@ -831,6 +831,14 @@ public class FootballerAgent : MonoBehaviour
                 - sprintToCloseControlBlend * 0.05f
                 - resumeContainment * 0.08f);
 
+            // As a compact dribble grows into a normal run, let the next
+            // touch point move forward gradually with the player's real pace.
+            // Exclude full sprint so this handoff does not stack with sprint lead.
+            float shortDribbleToRunBlend =
+                Mathf.InverseLerp(1.0f, 3.0f, runSpeed) * (1f - sprintBlend);
+            desiredLead = Mathf.Min(0.78f,
+                desiredLead + shortDribbleToRunBlend * 0.04f);
+
             // At sprint pace, a sharp turn can otherwise leave the ball
             // outside the next stride while the player's momentum redirects.
             // Bring the touch point a little closer only when sprint and turn
@@ -868,6 +876,7 @@ public class FootballerAgent : MonoBehaviour
             // has already reduced pace; it does not alter the ball position.
             correctionStrength += slowdownControlBlend * 0.06f;
             correctionStrength += sprintToCloseControlBlend * 0.04f;
+            correctionStrength += shortDribbleToRunBlend * 0.025f;
             // Briefly contain residual ball roll when movement resumes after
             // releasing the stick, without applying a positional snap.
             correctionStrength += resumeContainment * 0.05f;
@@ -946,6 +955,7 @@ public class FootballerAgent : MonoBehaviour
             response += sprintTurnContainment * 0.25f;
             response += slowdownControlBlend * 0.40f;
             response += sprintToCloseControlBlend * 0.18f;
+            response += shortDribbleToRunBlend * 0.12f;
             response += resumeContainment * 0.35f;
             // Help the new direction take over during an immediate post-pass
             // reversal, while retaining the normal per-frame acceleration cap.
