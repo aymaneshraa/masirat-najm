@@ -87,6 +87,21 @@ public class FootballerAgent : MonoBehaviour
         formationCaptured = true;
     }
 
+    public void SetFormationPosition(Vector3 position, Vector3 facing)
+    {
+        position.y = 0.9f;
+        formationPosition = position;
+        if (facing.sqrMagnitude > 0.001f)
+            formationRotation = Quaternion.LookRotation(facing.normalized, Vector3.up);
+        formationCaptured = true;
+        if (!sentOff)
+        {
+            transform.position = formationPosition;
+            transform.rotation = formationRotation;
+            planarMoveVelocity = Vector3.zero;
+        }
+    }
+
     void Start()
     {
         if (!formationCaptured)
