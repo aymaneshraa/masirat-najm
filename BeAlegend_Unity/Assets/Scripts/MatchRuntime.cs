@@ -356,6 +356,12 @@ public class MatchRuntime : MonoBehaviour
     public void Initialize(GameObject ballObject, List<Transform> h, List<Transform> a,
         List<Transform> homeSubstitutes = null, List<Transform> awaySubstitutes = null)
     {
+        // Clean up any previous match while its original Rigidbody is still
+        // assigned; otherwise a held ball could remain kinematic on reuse.
+        CancelGoalkeeperBallHold(false);
+        goalkeeperBallHolder = null;
+        goalkeeperBallHoldUntil = 0f;
+
         // A reused MatchRuntime must not carry virtual input from its previous match.
         mobileMove = Vector2.zero;
         sprintHeld = false;
