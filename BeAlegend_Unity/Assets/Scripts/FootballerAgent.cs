@@ -161,11 +161,19 @@ public class FootballerAgent : MonoBehaviour
 
         ClearPendingBallContact(false);
         slideTackleActive = false;
+        slideTackleStartPosition = Vector3.zero;
+        slideTackleDirection = Vector3.zero;
+        slideTackleStartTime = 0f;
+        slideTackleDuration = 0f;
+        slideTackleDistance = 0f;
+        slideTackleRecoveryDuration = 0f;
         slideTackleRecoveryUntil = 0f;
         balanceRecoveryUntil = 0f;
         getUpUntil = 0f;
         recoveryAnimationPending = false;
         goalkeeperDiveActive = false;
+        goalkeeperDiveStartPosition = Vector3.zero;
+        goalkeeperDiveTargetPosition = Vector3.zero;
         goalkeeperDiveStartTime = 0f;
         goalkeeperDiveDuration = 0f;
         nextAITouchTime = 0f;
@@ -175,6 +183,8 @@ public class FootballerAgent : MonoBehaviour
         hasLastDribbleContactFoot = false;
         lastDribbleContactWasLeft = false;
         NotifyManualControlChanged(true);
+        if (animationDriver != null)
+            animationDriver.ResetForNewMatch();
         ResetToFormation();
     }
 
