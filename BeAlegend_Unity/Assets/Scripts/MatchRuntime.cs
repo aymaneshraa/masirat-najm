@@ -1053,7 +1053,9 @@ public class MatchRuntime : MonoBehaviour
         }
 
         FootballerAgent keeper = goalkeeperBallHolder;
-        if (ball != null && keeper != null)
+        // Preserve the ball's last valid position when the holder has left play;
+        // never snap it back to an inactive keeper during cancellation.
+        if (ball != null && IsEligibleGoalkeeperBallHolder(keeper))
             UpdateGoalkeeperBallHoldPose();
 
         goalkeeperBallHolder = null;
