@@ -418,10 +418,38 @@ public class MatchRuntime : MonoBehaviour
         nextHomeBenchIndex = 0; nextAwayBenchIndex = 0;
         previousBallPosition = ball != null ? ball.position : Vector3.zero;
         hasPreviousBallPosition = ball != null;
-        foreach(Transform p in home)p.GetComponent<FootballerAgent>().match=this;
-        foreach(Transform p in away)p.GetComponent<FootballerAgent>().match=this;
-        foreach (Transform p in homeBench) if (p != null) p.GetComponent<FootballerAgent>().match = this;
-        foreach (Transform p in awayBench) if (p != null) p.GetComponent<FootballerAgent>().match = this;
+        foreach (Transform p in home)
+        {
+            if (p == null) continue;
+            FootballerAgent agent = p.GetComponent<FootballerAgent>();
+            if (agent == null) continue;
+            agent.match = this;
+            agent.ResetForNewMatch();
+        }
+        foreach (Transform p in away)
+        {
+            if (p == null) continue;
+            FootballerAgent agent = p.GetComponent<FootballerAgent>();
+            if (agent == null) continue;
+            agent.match = this;
+            agent.ResetForNewMatch();
+        }
+        foreach (Transform p in homeBench)
+        {
+            if (p == null) continue;
+            FootballerAgent agent = p.GetComponent<FootballerAgent>();
+            if (agent == null) continue;
+            agent.match = this;
+            agent.ResetForNewMatch();
+        }
+        foreach (Transform p in awayBench)
+        {
+            if (p == null) continue;
+            FootballerAgent agent = p.GetComponent<FootballerAgent>();
+            if (agent == null) continue;
+            agent.match = this;
+            agent.ResetForNewMatch();
+        }
         PositionKickoffPlayers();
         SelectNearestHomeOutfieldPlayer();
         CreateControlledPlayerIndicator();
