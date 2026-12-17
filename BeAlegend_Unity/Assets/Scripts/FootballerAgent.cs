@@ -906,6 +906,13 @@ public class FootballerAgent : MonoBehaviour
             // lead and increase control response by a small bounded amount.
             float forwardSpeedExcess = Mathf.Max(0f, ballForwardSpeed - runSpeed);
             float slowdownControlBlend = Mathf.InverseLerp(0.35f, 2.0f, forwardSpeedExcess);
+            // During a straight sprint, shorten the lead slightly when the
+            // ball is already rolling quickly ahead of the carrier. Fade this
+            // containment for sharp turns and genuinely fast free balls.
+            float sprintForwardContainment = sprintBlend *
+                Mathf.InverseLerp(2.5f, 4.4f, ballForwardSpeed) *
+                (1f - dribbleTurnBlend) *
+                (1f - Mathf.InverseLerp(4.6f, 5.0f, horizontalVelocity.magnitude));
             // During a straight, gentle deceleration, retain a trace of the
             // ball's existing roll so the touch does not feel abruptly stopped.
             // Turning and faster balls fade this handoff out automatically.
@@ -937,6 +944,7 @@ public class FootballerAgent : MonoBehaviour
                 desiredLead - momentumLeadReduction
                 - gentleRunSteerBlend * 0.018f
                 - slowdownControlBlend * 0.10f
+                - sprintForwardContainment * 0.045f
                 - sprintToCloseControlBlend * 0.05f
                 - resumeContainment * 0.08f
                 - runToDribbleTurnBlend * 0.04f);
