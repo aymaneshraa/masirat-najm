@@ -1332,7 +1332,10 @@ public class FootballerAgent : MonoBehaviour
             float edgeRecoveryProgress = Mathf.InverseLerp(
                 0.75f, 1.25f, playerToBall.magnitude);
             float edgeRecovery = Mathf.SmoothStep(0f, 1f, edgeRecoveryProgress);
-            response += edgeRecovery * 0.6f;
+            // Lane and edge recovery can peak together. Remove a small shared
+            // portion so their overlapping response does not over-correct a touch.
+            float recoveryOverlap = lateralLaneRecovery * edgeRecovery;
+            response += edgeRecovery * 0.6f - recoveryOverlap * 0.12f;
         }
         Vector3 controlledVelocity = Vector3.MoveTowards(
             horizontalVelocity, targetVelocity, response * Time.deltaTime);
