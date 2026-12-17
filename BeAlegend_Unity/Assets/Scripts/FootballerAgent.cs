@@ -925,8 +925,9 @@ public class FootballerAgent : MonoBehaviour
             // As the carrier settles from a run into a walk, bring the next
             // touch point slightly closer only when the ball still rolls ahead.
             // This reduces separation without forcing an abrupt stop or affecting turns.
+            float walkSettlePaceBlend = Mathf.InverseLerp(0.65f, 1.35f, runSpeed);
             float walkSettleContainment = slowdownControlBlend *
-                (1f - Mathf.InverseLerp(0.65f, 1.35f, runSpeed)) *
+                (1f - Mathf.SmoothStep(0f, 1f, walkSettlePaceBlend)) *
                 (1f - dribbleTurnBlend) *
                 (1f - Mathf.InverseLerp(3.2f, 4.4f, ballForwardSpeed));
             // During a straight sprint, shorten the lead slightly when the
