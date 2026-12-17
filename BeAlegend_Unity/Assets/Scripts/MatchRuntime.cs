@@ -163,9 +163,19 @@ public class MatchRuntime : MonoBehaviour
         if (!receiver.CanApplyGroundReceptionTouch())
             return false;
 
-        // Retain the pass direction and most of its pace: this is a light
-        // first-touch cushion, not a stop, teleport, or magnetic possession pull.
-        Vector3 cushioned = horizontalIncoming * 0.82f;
+        // Retain most of the pass direction, but let a receiver who is
+        // already moving shape a small part of the first touch into open space.
+        // The blend is deliberately limited and never increases the pass speed.
+        Vector3 touchDirection = incomingDirection;
+        if (receiver.TryGetGroundReceptionMoveDirection(out Vector3 moveDirection))
+        {
+            float movementAlignment = Vector3.Dot(incomingDirection, moveDirection);
+            if (movementAlignment > -0.20f)
+                touchDirection = Vector3.Slerp(incomingDirection, moveDirection, 0.20f).normalized;
+        }
+
+        float cushionedSpeed = speed * 0.82f;
+        Vector3 cushioned = touchDirection * cushionedSpeed;
         ball.velocity = new Vector3(cushioned.x, incoming.y, cushioned.z);
         RecordBallTouch(receiver, false);
         return true;
