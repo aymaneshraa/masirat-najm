@@ -2063,9 +2063,7 @@ public class FootballerAgent : MonoBehaviour
         float nearestBody = 2.25f;
         foreach (Transform opponent in opponents)
         {
-            if (opponent == null) continue;
-            FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
-            if (opponentAgent != null && opponentAgent.IsSentOff) continue;
+            if (!IsActiveOpponent(opponent)) continue;
             Vector3 bodyOffset = opponent.position - transform.position;
             bodyOffset.y = 0f;
             float bodyDistance = bodyOffset.magnitude;
@@ -2160,6 +2158,15 @@ public class FootballerAgent : MonoBehaviour
 
         nextAITouchTime = Time.time + 0.95f;
     }
+    bool IsActiveOpponent(Transform candidate)
+    {
+        if (candidate == null || !candidate.gameObject.activeInHierarchy)
+            return false;
+        FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+        return agent != null && agent.isActiveAndEnabled &&
+            !agent.IsSentOff && agent.home != home;
+    }
+
     bool IsOpponentInPossession(Vector3 ballPos)
     {
         Transform[] opponents = home ? match.away : match.home;
@@ -2167,9 +2174,7 @@ public class FootballerAgent : MonoBehaviour
         float nearestOpponent = float.MaxValue;
         foreach (Transform opponent in opponents)
         {
-            if (opponent == null) continue;
-            FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
-            if (opponentAgent != null && opponentAgent.IsSentOff) continue;
+            if (!IsActiveOpponent(opponent)) continue;
             Vector3 offset = opponent.position - ballPos;
             offset.y = 0f;
             nearestOpponent = Mathf.Min(nearestOpponent, offset.magnitude);
@@ -2192,9 +2197,7 @@ public class FootballerAgent : MonoBehaviour
         {
             foreach (Transform opponent in opponents)
             {
-                if (opponent == null) continue;
-                FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
-                if (opponentAgent != null && opponentAgent.IsSentOff) continue;
+                if (!IsActiveOpponent(opponent)) continue;
                 Vector3 offset = opponent.position - ballPos;
                 offset.y = 0f;
                 float distance = offset.magnitude;
@@ -2226,9 +2229,9 @@ public class FootballerAgent : MonoBehaviour
         {
             foreach (Transform opponent in opponents)
             {
-                if (opponent == null) continue;
+                if (!IsActiveOpponent(opponent)) continue;
                 FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
-                if (opponentAgent != null && (opponentAgent.IsSentOff || opponentAgent.number == 1)) continue;
+                if (opponentAgent.number == 1) continue;
 
                 // Prioritize opponents who are advanced and near our defensive lane.
                 float opponentProgress = opponent.position.x * -attack;
@@ -2246,8 +2249,9 @@ public class FootballerAgent : MonoBehaviour
                     {
                         if (teammate == null || teammate == transform) continue;
                         FootballerAgent teammateAgent = teammate.GetComponent<FootballerAgent>();
-                        if (teammateAgent == null || teammateAgent.IsSentOff ||
-                            teammateAgent.number == 1) continue;
+                        if (teammateAgent == null || !teammateAgent.isActiveAndEnabled ||
+                            !teammate.gameObject.activeInHierarchy || teammateAgent.IsSentOff ||
+                            teammateAgent.home != home || teammateAgent.number == 1) continue;
                         float teammateDistance = Vector3.Distance(teammate.position, opponent.position);
                         if (teammateDistance + 1.25f < distanceToCandidate)
                             closerMarkingTeammates++;
