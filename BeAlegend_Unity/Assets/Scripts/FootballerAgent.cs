@@ -677,8 +677,10 @@ public class FootballerAgent : MonoBehaviour
         float moveResumeBlend = hasMoveInput
             ? 1f - Mathf.SmoothStep(0f, 1f, moveResumeProgress)
             : 0f;
-        float receptionCarryBlend = 1f - Mathf.Clamp01(
+        float receptionCarryProgress = Mathf.Clamp01(
             (Time.time - lastGroundReceptionTime) / 0.32f);
+        float receptionCarryBlend = 1f -
+            Mathf.SmoothStep(0f, 1f, receptionCarryProgress);
 
         Vector3 currentVelocity = ballBody.velocity;
         Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
