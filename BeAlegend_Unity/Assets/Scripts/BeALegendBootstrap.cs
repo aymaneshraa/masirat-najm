@@ -26,7 +26,8 @@ public class BeALegendBootstrap : MonoBehaviour
         light.type = LightType.Directional; light.intensity = 1.15f;
         light.transform.rotation = Quaternion.Euler(48,-32,0);
 
-        MakeCube("Pitch", new Vector3(0,-.15f,0), new Vector3(105,.3f,68), new Color(.08f,.34f,.15f));
+        MakeCube("Pitch Base", new Vector3(0,-.15f,0), new Vector3(105,.3f,68), new Color(.08f,.34f,.15f));
+        BuildPitchSurface();
         BuildMarkings();
         BuildGoal(-1); BuildGoal(1);
 
@@ -111,7 +112,93 @@ public class BeALegendBootstrap : MonoBehaviour
         BoxLine(-52.5f,-20.16f,16.5f,40); BoxLine(52.5f,-20.16f,16.5f,40);
         BoxLine(-52.5f,-9.16f,5.5f,18.32f); BoxLine(52.5f,-9.16f,5.5f,18.32f);
         BuildCornerArcs();
+        BuildPenaltySpotsAndD();
+        BuildCornerFlags();
     }
+    void BuildPitchSurface()
+    {
+        // Alternating grass bands are thin mesh primitives just above the pitch base.
+        Color[] greens =
+        {
+            new Color(0.075f, 0.31f, 0.13f),
+            new Color(0.09f, 0.36f, 0.16f)
+        };
+        const int bands = 14;
+        float bandWidth = 68f / bands;
+        for (int i = 0; i < bands; i++)
+        {
+            var strip = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            strip.name = "Mowed Grass Band " + (i + 1);
+            strip.transform.position = new Vector3(0f, 0.008f, -34f + bandWidth * (i + 0.5f));
+            strip.transform.localScale = new Vector3(104.8f, 0.012f, bandWidth + 0.015f);
+            strip.GetComponent<Renderer>().sharedMaterial = Mat(greens[i % 2]);
+            Destroy(strip.GetComponent<Collider>());
+        }
+    }
+
+    void BuildPenaltySpotsAndD()
+    {
+        MakeFlatDisc("Center Spot", new Vector3(0f, 0.035f, 0f), 0.16f);
+        MakeFlatDisc("Penalty Spot Home", new Vector3(-41.5f, 0.035f, 0f), 0.14f);
+        MakeFlatDisc("Penalty Spot Away", new Vector3(41.5f, 0.035f, 0f), 0.14f);
+        BuildPenaltyArc(-1);
+        BuildPenaltyArc(1);
+    }
+
+    void BuildPenaltyArc(int side)
+    {
+        var arcObject = new GameObject("Penalty D Arc " + side);
+        var line = arcObject.AddComponent<LineRenderer>();
+        line.useWorldSpace = true;
+        line.positionCount = 33;
+        line.startWidth = 0.11f;
+        line.endWidth = 0.11f;
+        line.material = Mat(Color.white);
+        // The D is the outside portion of a 9.15m radius circle around the spot.
+        float centerX = side * 41.5f;
+        for (int i = 0; i <= 32; i++)
+        {
+            float angle = Mathf.Lerp(-0.92f, 0.92f, i / 32f);
+            float x = centerX + side * 9.15f * Mathf.Cos(angle);
+            float z = 9.15f * Mathf.Sin(angle);
+            line.SetPosition(i, new Vector3(x, 0.04f, z));
+        }
+    }
+
+    void BuildCornerFlags()
+    {
+        for (int xSide = -1; xSide <= 1; xSide += 2)
+        {
+            for (int zSide = -1; zSide <= 1; zSide += 2)
+            {
+                Vector3 basePoint = new Vector3(xSide * 52.5f, 0f, zSide * 34f);
+                var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                pole.name = "Corner Flag Pole";
+                pole.transform.position = basePoint + Vector3.up * 0.85f;
+                pole.transform.localScale = new Vector3(0.035f, 0.85f, 0.035f);
+                pole.GetComponent<Renderer>().sharedMaterial = Mat(Color.white);
+                Destroy(pole.GetComponent<Collider>());
+
+                var flag = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                flag.name = "Corner Flag Cloth";
+                flag.transform.position = basePoint + new Vector3(xSide * 0.22f, 1.48f, 0f);
+                flag.transform.localScale = new Vector3(0.44f, 0.25f, 0.035f);
+                flag.GetComponent<Renderer>().sharedMaterial = Mat(new Color(0.9f, 0.12f, 0.08f));
+                Destroy(flag.GetComponent<Collider>());
+            }
+        }
+    }
+
+    void MakeFlatDisc(string objectName, Vector3 position, float radius)
+    {
+        var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        disc.name = objectName;
+        disc.transform.position = position;
+        disc.transform.localScale = new Vector3(radius * 2f, 0.006f, radius * 2f);
+        disc.GetComponent<Renderer>().sharedMaterial = Mat(Color.white);
+        Destroy(disc.GetComponent<Collider>());
+    }
+
     void BuildCornerArcs()
     {
         const int segments = 16;
@@ -145,6 +232,7 @@ public class BeALegendBootstrap : MonoBehaviour
         float sign=x<0?1:-1;
         Line("Penalty box side",new Vector3(x+sign*dx,.03f,z),new Vector3(x+sign*dx,.03f,z+dz));
         Line("Penalty box end",new Vector3(x,.03f,z+dz),new Vector3(x+sign*dx,.03f,z+dz));
+        Line("Penalty box goal-line edge",new Vector3(x,.03f,z),new Vector3(x+sign*dx,.03f,z));
     }
     void Circle(Vector3 center,float r)
     {
