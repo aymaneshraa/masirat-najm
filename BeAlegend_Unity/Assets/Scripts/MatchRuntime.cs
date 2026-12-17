@@ -1259,7 +1259,7 @@ public void Dribble()
 
         Vector3 playerToBall = ball.position - source.transform.position;
         playerToBall.y = 0f;
-        if (playerToBall.magnitude > 1.95f || ball.position.y > 1.35f)
+        if (playerToBall.magnitude > 2.15f || ball.position.y > 1.35f)
         {
             Debug.LogWarning("[Be A Legend] Dribble touch was cancelled because the player or ball left the close-control window.", source);
             return false;
@@ -1400,25 +1400,30 @@ public void Dribble()
                     return;
             }
 
-            float footDistance = Vector3.Distance(contactPoint, ball.position);
-            if (footDistance > MaximumFootContactDistance)
+            Vector3 footToBall = ball.position - contactPoint;
+            float footHorizontalDistance = new Vector2(footToBall.x, footToBall.z).magnitude;
+            float footVerticalDistance = Mathf.Abs(footToBall.y);
+            if (footHorizontalDistance > MaximumFootContactDistance || footVerticalDistance > 1.15f)
             {
                 float safeFallbackDistance = MaximumAnimatedBallActionDistance + 0.25f;
-                float playerDistance = Vector3.Distance(source.transform.position, ball.position);
-                if (playerDistance > safeFallbackDistance)
+                Vector3 playerToBall = ball.position - source.transform.position;
+                float playerHorizontalDistance = new Vector2(playerToBall.x, playerToBall.z).magnitude;
+                if (playerHorizontalDistance > safeFallbackDistance || footVerticalDistance > 1.65f)
                 {
-                    Debug.LogWarning("[Be A Legend] Animation contact was rejected: right-foot distance was " +
-                        footDistance.ToString("F2") + "m and player-to-ball distance was " +
-                        playerDistance.ToString("F2") + "m.", source);
+                    Debug.LogWarning("[Be A Legend] Animation contact was rejected: foot horizontal distance was " +
+                        footHorizontalDistance.ToString("F2") + "m, vertical separation was " +
+                        footVerticalDistance.ToString("F2") + "m, and player horizontal distance was " +
+                        playerHorizontalDistance.ToString("F2") + "m.", source);
                     return;
                 }
 
-                // Preserve gameplay if the visual kick reaches its contact frame
-                // but the foot misses the strict contact window. This is a timed,
-                // range-checked fallback, not an immediate button-press impulse.
+                // Measure foot contact on the pitch plane. A full 3D distance
+                // over-penalizes the normal vertical offset between the shoe and
+                // a ground ball, while separate vertical bounds still reject
+                // implausible high/low contacts.
                 Debug.LogWarning("[Be A Legend] " + (shot ? "Shoot" : "Pass") +
-                    " used the safe timed fallback: right-foot distance at the contact frame was " +
-                    footDistance.ToString("F2") + "m (limit " +
+                    " used the range-checked contact fallback: foot horizontal distance was " +
+                    footHorizontalDistance.ToString("F2") + "m (limit " +
                     MaximumFootContactDistance.ToString("F2") + "m).", source);
             }
         }
