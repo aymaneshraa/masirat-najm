@@ -662,8 +662,15 @@ public class FootballerAgent : MonoBehaviour
             Vector3 correction = desiredPoint - ballPosition;
             correction.y = 0f;
 
+            // The second and third carry touches gently recover a ball that is
+            // drifting toward the edge of the close-control lane. Keep the
+            // correction modest when the ball is already near its target point.
+            float correctionDistance = correction.magnitude;
+            float touchRecovery = Mathf.InverseLerp(0.25f, 0.95f, correctionDistance);
+            float correctionStrength = Mathf.Lerp(1.15f, 1.32f, touchRecovery);
+
             Vector3 directionalCarry = direction * runSpeed;
-            targetVelocity = directionalCarry + correction * 1.15f;
+            targetVelocity = directionalCarry + correction * correctionStrength;
             targetVelocity = Vector3.ClampMagnitude(targetVelocity, maxBallSpeed);
         }
         else
@@ -682,6 +689,13 @@ public class FootballerAgent : MonoBehaviour
         float response = hasMoveInput
             ? Mathf.Lerp(7.0f, 10.8f, turnCorrection)
             : 9.6f;
+        if (hasMoveInput)
+        {
+            // Add only a small recovery response as the ball approaches the
+            // outer control radius, helping consecutive touches stay connected.
+            float edgeRecovery = Mathf.InverseLerp(0.75f, 1.25f, playerToBall.magnitude);
+            response += edgeRecovery * 0.6f;
+        }
         Vector3 controlledVelocity = Vector3.MoveTowards(
             horizontalVelocity, targetVelocity, response * Time.deltaTime);
         if (hasMoveInput)
