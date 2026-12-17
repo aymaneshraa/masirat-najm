@@ -166,17 +166,23 @@ public class FootballerAgent : MonoBehaviour
         lastUserDribbleDirectionChangeAt = -10f;
     }
 
-    public void NotifyManualControlChanged()
+    public void NotifyManualControlChanged(bool resetMovementMomentum = false)
     {
         // Input history belongs to a specific controlled-player session. Clear
-        // it on both sides of a switch so a newly selected player starts with
-        // fresh stick/dribble history and the former carrier cannot reuse it.
+        // it on both sides of a switch so neither player reuses stale stick data.
         lastUserBallControlInputAt = -10f;
+        lastGroundReceptionTime = -10f;
         userMoveInputWasActive = false;
         moveInputResumeStartedAt = -10f;
         lastUserDribbleInputDirection = Vector3.zero;
         hasLastUserDribbleInputDirection = false;
         lastUserDribbleDirectionChangeAt = -10f;
+
+        // The incoming player may have retained AI locomotion from before the
+        // switch. Reset only that player's planar velocity when explicitly
+        // requested; the outgoing player keeps its physical momentum.
+        if (resetMovementMomentum)
+            planarMoveVelocity = Vector3.zero;
     }
 
     public void CaptureFormationPosition()
