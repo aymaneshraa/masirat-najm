@@ -19,6 +19,8 @@ public class FootballerAgent : MonoBehaviour
     float nextAITouchTime;
     float nextGroundReceptionTime;
     float lastGroundReceptionTime = -10f;
+    bool userMoveInputWasActive;
+    float moveInputResumeStartedAt = -10f;
     float balanceRecoveryUntil;
     float getUpUntil;
     bool recoveryAnimationPending;
@@ -621,6 +623,12 @@ public class FootballerAgent : MonoBehaviour
         if (ballPosition.y > 1.15f) return;
 
         bool hasMoveInput = move.sqrMagnitude >= 0.0025f;
+        if (hasMoveInput && !userMoveInputWasActive)
+            moveInputResumeStartedAt = Time.time;
+        userMoveInputWasActive = hasMoveInput;
+        float moveResumeBlend = hasMoveInput
+            ? 1f - Mathf.Clamp01((Time.time - moveInputResumeStartedAt) / 0.24f)
+            : 0f;
         float receptionCarryBlend = 1f - Mathf.Clamp01(
             (Time.time - lastGroundReceptionTime) / 0.32f);
 
@@ -724,8 +732,13 @@ public class FootballerAgent : MonoBehaviour
             // lead and increase control response by a small bounded amount.
             float forwardSpeedExcess = Mathf.Max(0f, ballForwardSpeed - runSpeed);
             float slowdownControlBlend = Mathf.InverseLerp(0.35f, 2.0f, forwardSpeedExcess);
+            float resumeBallSpeedExcess = Mathf.Max(0f, ballForwardSpeed - runSpeed);
+            float resumeContainment = moveResumeBlend *
+                Mathf.InverseLerp(0.25f, 1.5f, resumeBallSpeedExcess);
             desiredLead = Mathf.Max(0.22f,
-                desiredLead - momentumLeadReduction - slowdownControlBlend * 0.10f);
+                desiredLead - momentumLeadReduction
+                - slowdownControlBlend * 0.10f
+                - resumeContainment * 0.08f);
 
             // At sprint pace, a sharp turn can otherwise leave the ball
             // outside the next stride while the player's momentum redirects.
@@ -754,6 +767,9 @@ public class FootballerAgent : MonoBehaviour
             // A modest bias contains residual sprint roll after the player
             // has already reduced pace; it does not alter the ball position.
             correctionStrength += slowdownControlBlend * 0.06f;
+            // Briefly contain residual ball roll when movement resumes after
+            // releasing the stick, without applying a positional snap.
+            correctionStrength += resumeContainment * 0.05f;
             // Give the first post-reception turn a restrained extra guide
             // toward the requested lane; the normal acceleration cap remains.
             correctionStrength += receptionCarryBlend * dribbleTurnBlend * 0.06f;
@@ -818,6 +834,7 @@ public class FootballerAgent : MonoBehaviour
             response += dribbleTurnBlend * 0.45f;
             response += sprintTurnContainment * 0.25f;
             response += slowdownControlBlend * 0.40f;
+            response += resumeContainment * 0.35f;
             response += lateralLaneRecovery * 0.30f;
 
             // Add only a small recovery response as the ball approaches the
