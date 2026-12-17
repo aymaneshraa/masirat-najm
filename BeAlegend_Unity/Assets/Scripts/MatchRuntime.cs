@@ -915,6 +915,14 @@ public class MatchRuntime : MonoBehaviour
         return safeDirection * 7.8f;
     }
 
+    public void CancelGoalkeeperBallHold(FootballerAgent keeper)
+    {
+        // Only the current holder may cancel its own hold; never release or
+        // disturb a different keeper's possession during unrelated cleanup.
+        if (keeper != null && goalkeeperBallHolder == keeper)
+            CancelGoalkeeperBallHold(false);
+    }
+
     void CancelGoalkeeperBallHold(bool releaseBall)
     {
         if (!goalkeeperBallHoldActive)
@@ -2343,8 +2351,10 @@ public void Dribble()
         // re-entry cannot revive an old dribble session.
         outgoingAgent.NotifyManualControlChanged();
         outgoingAgent.CancelPendingBallContactFromMatch();
-        outgoingAgent.match = null;
+        // Keep the MatchRuntime reference until OnDisable has canceled every
+        // owner-bound contact and restored a goalkeeper-held ball's physics.
         outgoingAgent.gameObject.SetActive(false);
+        outgoingAgent.match = null;
 
         incomingAgent.transform.position = entryPosition;
         incomingAgent.transform.rotation = Quaternion.LookRotation(
