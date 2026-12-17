@@ -1066,8 +1066,14 @@ public class FootballerAgent : MonoBehaviour
             correctionStrength += normalRunTurnBlend * 0.050f;
             // A modest bias contains residual sprint roll after the player
             // has already reduced pace; it does not alter the ball position.
-            correctionStrength += slowdownControlBlend * 0.06f;
-            correctionStrength += sprintToCloseControlBlend * 0.055f;
+            // Treat slowdown-related assists as one shared, bounded budget.
+            // Several recovery conditions can overlap across consecutive touches;
+            // cap their combined contribution so they cannot stack into a hard snap.
+            float slowdownAssistBudget = slowdownControlBlend * 0.06f +
+                sprintToCloseControlBlend * 0.055f +
+                slowdownResumeCarryBlend * 0.012f +
+                resumeContainment * 0.05f;
+            correctionStrength += Mathf.Min(slowdownAssistBudget, 0.075f);
             correctionStrength += shortDribbleToRunBlend * 0.025f;
             correctionStrength += gentleRunSteerBlend * 0.012f;
             correctionStrength += runToDribbleTurnBlend * 0.025f;
@@ -1075,10 +1081,8 @@ public class FootballerAgent : MonoBehaviour
             // the small bias only restores forward carry during the handoff.
             correctionStrength += turnExitCarryBlend * 0.03f;
             correctionStrength += turnPaceRecoveryBlend * 0.015f;
-            correctionStrength += slowdownResumeCarryBlend * 0.012f;
             // Briefly contain residual ball roll when movement resumes after
             // releasing the stick, without applying a positional snap.
-            correctionStrength += resumeContainment * 0.05f;
             // Give the first post-reception turn a restrained extra guide
             // toward the requested lane; the normal acceleration cap remains.
             correctionStrength += receptionCarryBlend * dribbleTurnBlend * 0.06f;
