@@ -11,6 +11,8 @@ public class FootballerAgent : MonoBehaviour
     Vector3 formationPosition;
     Quaternion formationRotation;
     bool formationCaptured;
+    public Vector3 FormationPosition => formationPosition;
+    public Quaternion FormationRotation => formationRotation;
     Vector3 planarMoveVelocity;
     float nextAITouchTime;
     float balanceRecoveryUntil;
@@ -82,6 +84,19 @@ public class FootballerAgent : MonoBehaviour
             playerAnimator.GetComponent<FootballerAnimationEventRelay>() == null)
             playerAnimator.gameObject.AddComponent<FootballerAnimationEventRelay>();
     }
+    public void SetSubstitutionEntry(Vector3 entryPosition, Vector3 entryFacing,
+        Vector3 savedFormationPosition, Quaternion savedFormationRotation)
+    {
+        entryPosition.y = 0.9f;
+        transform.position = entryPosition;
+        if (entryFacing.sqrMagnitude > 0.001f)
+            transform.rotation = Quaternion.LookRotation(entryFacing.normalized, Vector3.up);
+        formationPosition = savedFormationPosition;
+        formationRotation = savedFormationRotation;
+        formationCaptured = true;
+        planarMoveVelocity = Vector3.zero;
+    }
+
     public void CaptureFormationPosition()
     {
         formationPosition = transform.position;
