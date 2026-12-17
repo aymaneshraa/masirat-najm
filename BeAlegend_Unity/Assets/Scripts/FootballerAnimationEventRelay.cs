@@ -7,8 +7,11 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
 {
     const string ContactFootBoneName = "Bip01_R_Foot";
     static readonly string[] ContactFootNames = { "RightFoot", "mixamorig:RightFoot", "mixamorig_RightFoot", "Bip01 R Foot", "Bip01_R_Toe0" };
+    static readonly string[] LeftContactFootNames = { "LeftFoot", "mixamorig:LeftFoot", "mixamorig_LeftFoot", "Bip01 L Foot", "Bip01_L_Foot" };
     Transform contactFoot;
     Transform contactToe;
+    Transform leftContactFoot;
+    Transform leftContactToe;
     Animator cachedAnimator;
 
     public bool HasContactFoot
@@ -40,7 +43,7 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
 
     void CacheContactFoot()
     {
-        if (contactFoot != null)
+        if (contactFoot != null && leftContactFoot != null)
             return;
 
         Transform hierarchyRoot = transform.root;
@@ -53,7 +56,10 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
         {
             contactFoot = cachedAnimator.GetBoneTransform(HumanBodyBones.RightFoot);
             contactToe = cachedAnimator.GetBoneTransform(HumanBodyBones.RightToes);
-            if (contactFoot != null || contactToe != null) return;
+            leftContactFoot = cachedAnimator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            leftContactToe = cachedAnimator.GetBoneTransform(HumanBodyBones.LeftToes);
+            if ((contactFoot != null || contactToe != null) &&
+                (leftContactFoot != null || leftContactToe != null)) return;
         }
 
         Transform[] hierarchy = hierarchyRoot.GetComponentsInChildren<Transform>(true);
@@ -65,6 +71,19 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
                 contactFoot = candidate;
                 continue;
             }
+            for (int i = 0; i < LeftContactFootNames.Length; i++)
+            {
+                if (string.Equals(candidate.name, LeftContactFootNames[i], System.StringComparison.OrdinalIgnoreCase))
+                {
+                    leftContactFoot = candidate;
+                    break;
+                }
+            }
+            if (candidate.name.IndexOf("Toe", System.StringComparison.OrdinalIgnoreCase) >= 0 &&
+                (candidate.name.IndexOf("Left", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 candidate.name.IndexOf("L_", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 candidate.name.IndexOf("L ", System.StringComparison.OrdinalIgnoreCase) >= 0))
+                leftContactToe = candidate;
             if (candidate.name.IndexOf("Toe", System.StringComparison.OrdinalIgnoreCase) >= 0 &&
                 (candidate.name.IndexOf("Right", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
                  candidate.name.IndexOf("R_", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -95,11 +114,30 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
             agent.ReceiveAnimationHeaderContact();
     }
 
+    Vector3 LeftContactPoint
+    {
+        get
+        {
+            if (leftContactToe != null)
+                return leftContactToe.position + leftContactToe.forward * 0.06f;
+            return leftContactFoot != null
+                ? leftContactFoot.position + leftContactFoot.forward * 0.18f
+                : ContactPoint;
+        }
+    }
+
+    bool HasDribbleContactFoot => HasContactFoot ||
+        leftContactFoot != null || leftContactToe != null;
+
     public void OnFootballDribbleContact()
     {
+        CacheContactFoot();
         FootballerAgent agent = GetComponentInParent<FootballerAgent>();
-        if (agent != null)
-            agent.ReceiveAnimationDribbleContact(ContactPoint, HasContactFoot);
+        if (agent == null) return;
+        Vector3 dribblePoint = leftContactFoot != null || leftContactToe != null
+            ? agent.SelectDribbleContactPoint(ContactPoint, LeftContactPoint)
+            : ContactPoint;
+        agent.ReceiveAnimationDribbleContact(dribblePoint, HasDribbleContactFoot);
     }
 
     public void OnFootballKeeperContact()
