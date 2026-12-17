@@ -2135,6 +2135,22 @@ public void Dribble()
             return;
         }
 
+        // Automatic nearest-player selection is only a fallback. Preserve a
+        // valid manual choice across kickoffs and routine refreshes; explicit
+        // SwitchPlayer remains the only normal way to change control.
+        if (!excludeCurrent && controlledIndex >= 0 &&
+            controlledIndex < home.Length)
+        {
+            Transform current = home[controlledIndex];
+            FootballerAgent currentAgent = current != null
+                ? current.GetComponent<FootballerAgent>()
+                : null;
+            if (current != null &&
+                (currentAgent == null ||
+                 (currentAgent.number != 1 && !currentAgent.IsSentOff)))
+                return;
+        }
+
         int best = -1;
         float nearest = float.MaxValue;
         for (int i = 0; i < home.Length; i++)
