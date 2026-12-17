@@ -2168,9 +2168,10 @@ public void Dribble()
         {
             if (excludeCurrent && i == controlledIndex) continue;
             Transform candidate = home[i];
-            if (candidate == null) continue;
+            if (candidate == null || !candidate.gameObject.activeInHierarchy) continue;
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-            if (agent != null && (agent.number == 1 || agent.IsSentOff)) continue;
+            if (agent == null || !agent.isActiveAndEnabled ||
+                agent.number == 1 || agent.IsSentOff) continue;
 
             float distance = Vector3.Distance(candidate.position, ball.position);
             if (distance < nearest)
@@ -2184,10 +2185,11 @@ public void Dribble()
         {
             for (int i = 0; i < home.Length; i++)
             {
-                if (home[i] == null) continue;
-                FootballerAgent fallbackAgent = home[i].GetComponent<FootballerAgent>();
-                if (fallbackAgent != null &&
-                    (fallbackAgent.IsSentOff || fallbackAgent.number == 1)) continue;
+                Transform fallback = home[i];
+                if (fallback == null || !fallback.gameObject.activeInHierarchy) continue;
+                FootballerAgent fallbackAgent = fallback.GetComponent<FootballerAgent>();
+                if (fallbackAgent == null || !fallbackAgent.isActiveAndEnabled ||
+                    fallbackAgent.IsSentOff || fallbackAgent.number == 1) continue;
                 best = i;
                 break;
             }
@@ -2198,8 +2200,14 @@ public void Dribble()
             controlledIndex = best;
             FootballerAgent selected = home[best].GetComponent<FootballerAgent>();
             Debug.Log("[Be A Legend] Manual control assigned to Home #" +
-                (selected != null ? selected.number.ToString() : (best + 1).ToString()) +
-                " — nearest outfield player to the ball.", home[best]);
+                selected.number.ToString() +
+                " — nearest available outfield player to the ball.", home[best]);
+        }
+        else
+        {
+            // Never leave a stale index pointing at a dismissed or inactive player.
+            controlledIndex = -1;
+            ClearVirtualMovementInput();
         }
     }
 
