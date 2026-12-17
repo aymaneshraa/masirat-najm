@@ -615,8 +615,17 @@ public class FootballerAgent : MonoBehaviour
             return;
         }
         Vector2 axis = match.ReadMoveInput();
-        Vector3 move = new Vector3(axis.x, 0, axis.y);
-        if (move.sqrMagnitude > 1) move.Normalize();
+        // Filter tiny stick noise, then progressively restore the usable range.
+        // This soft deadzone prevents a barely touched mobile stick from
+        // immediately steering the player and close-control ball touches.
+        float rawInputMagnitude = Mathf.Clamp01(axis.magnitude);
+        const float inputDeadzone = 0.10f;
+        float inputStrength = rawInputMagnitude > inputDeadzone
+            ? Mathf.InverseLerp(inputDeadzone, 1f, rawInputMagnitude)
+            : 0f;
+        Vector3 move = rawInputMagnitude > 0.0001f
+            ? new Vector3(axis.x, 0f, axis.y) / rawInputMagnitude * inputStrength
+            : Vector3.zero;
         float movementScale = match.IsShieldHeld ? 0.68f : (match.IsSprintHeld ? 1.45f : 1f);
         Vector3 desiredVelocity = move * speed * movementScale;
         float turnBrake = 1f;
