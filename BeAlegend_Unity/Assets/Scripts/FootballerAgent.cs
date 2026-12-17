@@ -589,14 +589,18 @@ public class FootballerAgent : MonoBehaviour
 
         if (hasMoveInput)
         {
-            float desiredLead = match.IsSprintHeld ? 0.96f : 0.78f;
+            // Use the current input direction rather than carrying the player's
+            // previous sprint velocity into the ball after a sharp turn.
+            float maxBallSpeed = match.IsSprintHeld ? 5.0f : 3.9f;
+            float desiredLead = match.IsSprintHeld ? 0.84f : 0.68f;
             Vector3 desiredPoint = transform.position + direction * desiredLead;
             Vector3 correction = desiredPoint - ballPosition;
             correction.y = 0f;
-            float playerVelocityWeight = match.IsSprintHeld ? 0.82f : 0.72f;
-            float correctionStrength = 1.65f;
-            targetVelocity = planarMoveVelocity * playerVelocityWeight + correction * correctionStrength;
-            targetVelocity = Vector3.ClampMagnitude(targetVelocity, match.IsSprintHeld ? 5.4f : 4.1f);
+
+            float runSpeed = Mathf.Min(planarMoveVelocity.magnitude, maxBallSpeed);
+            Vector3 directionalCarry = direction * runSpeed;
+            targetVelocity = directionalCarry + correction * 1.15f;
+            targetVelocity = Vector3.ClampMagnitude(targetVelocity, maxBallSpeed);
         }
         else
         {
