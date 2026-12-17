@@ -130,9 +130,11 @@ public class MatchRuntime : MonoBehaviour
             {
                 foreach (Transform formerPlayer in previousTeam)
                 {
-                    if (formerPlayer == null) continue;
+                    if (formerPlayer == null || !formerPlayer.gameObject.activeInHierarchy)
+                        continue;
                     FootballerAgent formerAgent = formerPlayer.GetComponent<FootballerAgent>();
-                    if (formerAgent != null)
+                    if (formerAgent != null && formerAgent.isActiveAndEnabled &&
+                        !formerAgent.IsSentOff)
                         formerAgent.NotifyOpponentBallTouch();
                 }
             }
@@ -319,7 +321,9 @@ public class MatchRuntime : MonoBehaviour
     // ball after an opponent's poke without treating it as automatic possession.
     public float GetRecentOpponentTouchBlend(FootballerAgent player)
     {
-        if (player == null || player.IsSentOff || player.home == lastTouchHome)
+        if (player == null || !player.isActiveAndEnabled ||
+            !player.gameObject.activeInHierarchy || player.IsSentOff ||
+            player.home == lastTouchHome)
             return 0f;
         return 1f - Mathf.Clamp01((Time.time - lastBallTouchAt) / 0.48f);
     }
