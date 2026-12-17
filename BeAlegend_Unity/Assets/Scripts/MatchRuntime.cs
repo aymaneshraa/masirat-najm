@@ -1589,6 +1589,14 @@ public void Dribble()
         float bestScore = float.MaxValue;
         Vector3 origin = p.position;
 
+        // A deliberate movement direction also acts as a pass-direction request.
+        // Match the same world X/Z mapping used by FootballerAgent.MoveUser.
+        Vector2 moveInput = ReadMoveInput();
+        Vector3 requestedDirection = new Vector3(moveInput.x, 0f, moveInput.y);
+        bool hasRequestedDirection = requestedDirection.sqrMagnitude >= 0.16f;
+        if (hasRequestedDirection)
+            requestedDirection.Normalize();
+
         foreach (Transform mate in teammates)
         {
             if (mate == null || mate == p) continue;
@@ -1637,7 +1645,18 @@ public void Dribble()
             // Prefer useful forward options, but do not force a risky long pass.
             float forwardBonus = Mathf.Clamp(forwardProgress, 0f, 12f) * 0.32f;
             float distancePenalty = distance * 0.42f;
-            float score = distancePenalty + receiverPressure + passingLanePressure - forwardBonus;
+            float directionPenalty = 0f;
+            if (hasRequestedDirection)
+            {
+                float directionAlignment = Vector3.Dot(
+                    passVector.normalized, requestedDirection);
+                // Keep a broad cone so slight stick imprecision does not remove
+                // all receivers, while strongly preferring the requested lane.
+                directionPenalty = (1f - Mathf.Clamp01(
+                    (directionAlignment + 0.15f) / 1.15f)) * 8f;
+            }
+            float score = distancePenalty + receiverPressure +
+                passingLanePressure + directionPenalty - forwardBonus;
             if (score < bestScore)
             {
                 bestScore = score;
@@ -1652,7 +1671,12 @@ public void Dribble()
             return direction.sqrMagnitude > 0.01f ? direction.normalized : new Vector3(attack, 0f, 0f);
         }
 
-        // No safe teammate found: retain a simple forward outlet rather than aim at a marked player.
+        // If the user explicitly aimed the pass but no teammate occupies that lane,
+        // send the ball into the requested space instead of overriding the input.
+        if (hasRequestedDirection)
+            return requestedDirection;
+
+        // No safe teammate or directional request: retain a simple forward outlet.
         return new Vector3(attack, 0f, 0f);
     }
     void SelectNearestHomeOutfieldPlayer(bool excludeCurrent = false)
