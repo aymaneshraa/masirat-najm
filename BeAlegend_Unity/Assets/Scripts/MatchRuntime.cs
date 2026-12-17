@@ -108,7 +108,14 @@ public class MatchRuntime : MonoBehaviour
     }
     public bool IsSetPieceTaker(FootballerAgent player) =>
         setPieceActive && IsEligibleRestartPlayer(player) && setPieceTaker == player;
-    public void SetBroadcastCamera(BroadcastCamera camera) { broadcastCamera = camera; }
+    public void SetBroadcastCamera(BroadcastCamera camera)
+    {
+        broadcastCamera = camera;
+        // Bind the current match ball immediately, including when a new
+        // camera is attached after Initialize has already run.
+        if (broadcastCamera != null && ball != null)
+            broadcastCamera.ReturnToBallView(ball.transform);
+    }
 
     public void RefreshKickoffFormationPositions()
     {
@@ -439,6 +446,10 @@ public class MatchRuntime : MonoBehaviour
             // even when MatchRuntime reuses a ball left elsewhere last match.
             ball.position = new Vector3(0f, .35f, 0f);
         }
+        // A reused MatchRuntime may receive a different ball instance; never
+        // leave the broadcast camera following the previous match's ball.
+        if (broadcastCamera != null && ball != null)
+            broadcastCamera.ReturnToBallView(ball.transform);
         home=h.ToArray(); away=a.ToArray();
         homeBench.Clear(); awayBench.Clear();
         if (homeSubstitutes != null) homeBench.AddRange(homeSubstitutes);
