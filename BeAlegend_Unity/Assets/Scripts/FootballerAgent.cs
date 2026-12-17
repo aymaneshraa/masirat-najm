@@ -730,6 +730,13 @@ public class FootballerAgent : MonoBehaviour
             // window so straight carries and fast loose balls remain untouched.
             inputInfluence = Mathf.Min(0.98f,
                 inputInfluence + looseBallRecoveryBlend * dribbleTurnBlend * 0.10f);
+            // After a quick stick-direction change, let the next controlled
+            // touch follow the requested lane a fraction earlier. Fade the
+            // assist for fast-moving balls and keep it too small to snap direction.
+            float rapidTurnSteeringRecovery = rapidTurnBlend * dribbleTurnBlend *
+                (1f - Mathf.InverseLerp(3.6f, 4.6f, horizontalVelocity.magnitude));
+            inputInfluence = Mathf.Min(0.99f,
+                inputInfluence + rapidTurnSteeringRecovery * 0.035f);
             direction = Vector3.Slerp(movementDirection, inputDirection, inputInfluence);
         }
         else
