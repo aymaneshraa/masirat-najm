@@ -107,7 +107,8 @@ public class MatchRuntime : MonoBehaviour
         }
     }
     public bool IsSetPieceTaker(FootballerAgent player) =>
-        setPieceActive && IsEligibleRestartPlayer(player) && setPieceTaker == player;
+        setPieceActive && IsEligibleRestartPlayer(player) &&
+        player.home == setPieceTeamHome && setPieceTaker == player;
     public void SetBroadcastCamera(BroadcastCamera camera)
     {
         broadcastCamera = camera;
@@ -1639,7 +1640,7 @@ public void Dribble()
         if (ball == null || source == null || !source.isActiveAndEnabled ||
             !source.gameObject.activeInHierarchy || source.IsSentOff ||
             restartDelay > 0f || matchEnded ||
-            (setPieceActive && source != setPieceTaker) ||
+            (setPieceActive && (source != setPieceTaker || source.home != setPieceTeamHome)) ||
             IsBallContactPending || source.IsWaitingForBallContact)
             return;
         if (TryWhistleOffsideInvolvement(source, 3.85f))
@@ -1954,7 +1955,7 @@ public void Dribble()
     {
         if (source == null || ball == null || restartDelay > 0f || matchEnded ||
             pendingBallContactOwner != source ||
-            (setPieceActive && source != setPieceTaker))
+            (setPieceActive && (source != setPieceTaker || source.home != setPieceTeamHome)))
             return;
 
         // Release the single-owner lock before applying or rejecting the contact.
