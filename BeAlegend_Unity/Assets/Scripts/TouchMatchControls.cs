@@ -33,6 +33,11 @@ public class TouchMatchControls : MonoBehaviour
             ClearHeldControls();
     }
 
+    void OnApplicationQuit()
+    {
+        ClearHeldControls();
+    }
+
     void OnGUI()
     {
         if (!game) return;
