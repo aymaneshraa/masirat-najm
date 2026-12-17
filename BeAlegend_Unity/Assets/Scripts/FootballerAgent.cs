@@ -689,6 +689,15 @@ public class FootballerAgent : MonoBehaviour
             float lowPaceBlend = Mathf.InverseLerp(0.55f, 2.2f, runSpeed);
             float lowPaceLead = Mathf.Lerp(0.28f, 0.40f, lowPaceBlend);
             float desiredLead = Mathf.Lerp(lowPaceLead, runningLead, runBlend);
+
+            // When the ball is already rolling forward with the player, shorten
+            // the next target step slightly. This prevents consecutive carry
+            // corrections from repeatedly pushing an already-paced ball too far
+            // ahead; backward or sideways ball motion does not reduce the lead.
+            float ballForwardSpeed = Mathf.Max(0f, Vector3.Dot(horizontalVelocity, direction));
+            float momentumLeadReduction = Mathf.Clamp(ballForwardSpeed * 0.025f, 0f, 0.12f);
+            desiredLead = Mathf.Max(0.22f, desiredLead - momentumLeadReduction);
+
             // Tighten the touch point slightly during consecutive sharp turns,
             // keeping the ball inside the player's stride in crowded spaces.
             desiredLead = Mathf.Max(0.22f, desiredLead - dribbleTurnBlend * 0.05f);
