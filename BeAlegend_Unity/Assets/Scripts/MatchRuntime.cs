@@ -2392,6 +2392,7 @@ public void Dribble()
         if (activeTeam == null || bench == null) return false;
 
         int activeIndex = -1;
+        int outgoingNumberMatches = 0;
         FootballerAgent outgoingAgent = null;
         for (int i = 0; i < activeTeam.Length; i++)
         {
@@ -2401,11 +2402,16 @@ public void Dribble()
             {
                 activeIndex = i;
                 outgoingAgent = candidate;
-                break;
+                outgoingNumberMatches++;
             }
         }
+        // Shirt numbers are identifiers in the substitution UI. Refuse an
+        // ambiguous outgoing number instead of silently replacing the first match.
+        if (outgoingNumberMatches != 1)
+            return false;
 
         int benchIndex = -1;
+        int incomingNumberMatches = 0;
         FootballerAgent incomingAgent = null;
         for (int i = 0; i < bench.Count; i++)
         {
@@ -2430,9 +2436,22 @@ public void Dribble()
             if (alreadyOnPitch)
                 continue;
 
+            incomingNumberMatches++;
             benchIndex = i;
             incomingAgent = candidate;
-            break;
+        }
+
+        // A jersey number must identify exactly one eligible reserve. Also
+        // reject a number already worn by another active teammate.
+        if (incomingNumberMatches != 1 || incomingAgent == null)
+            return false;
+        for (int i = 0; i < activeTeam.Length; i++)
+        {
+            if (i == activeIndex || activeTeam[i] == null)
+                continue;
+            FootballerAgent activeAgent = activeTeam[i].GetComponent<FootballerAgent>();
+            if (activeAgent != null && activeAgent.number == incomingNumber)
+                return false;
         }
 
         if (activeIndex < 0 || outgoingAgent == null || outgoingAgent.number == 1 ||
