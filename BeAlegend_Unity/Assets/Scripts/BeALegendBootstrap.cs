@@ -43,7 +43,9 @@ public class BeALegendBootstrap : MonoBehaviour
         ball.AddComponent<BallMarker>();
 
         var game = gameObject.AddComponent<MatchRuntime>();
-        game.Initialize(ball, MakeTeam(true), MakeTeam(false));
+        var homeTeam = MakeTeam(true);
+        var awayTeam = MakeTeam(false);
+        game.Initialize(ball, homeTeam, awayTeam);
 
         var cameraObject = new GameObject("Broadcast Camera");
         cameraObject.tag = "MainCamera";
@@ -52,7 +54,7 @@ public class BeALegendBootstrap : MonoBehaviour
         broadcastCamera.target = ball.transform;
         game.SetBroadcastCamera(broadcastCamera);
 
-        BuildUI(game, broadcastCamera);
+        BuildUI(game, broadcastCamera, homeTeam, awayTeam);
     }
 
     List<Transform> MakeTeam(bool home)
@@ -262,7 +264,7 @@ public class BeALegendBootstrap : MonoBehaviour
         var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=n;g.transform.position=pos;g.transform.localScale=scale;g.GetComponent<Renderer>().material=Mat(color);return g;
     }
     Material Mat(Color c){var m=new Material(Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("Standard"));m.color=c;return m;}
-    void BuildUI(MatchRuntime game, BroadcastCamera broadcastCamera)
+    void BuildUI(MatchRuntime game, BroadcastCamera broadcastCamera, List<Transform> homeTeam, List<Transform> awayTeam)
     {
         var canvasGO=new GameObject("Match HUD",typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
         var canvas=canvasGO.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;
@@ -309,7 +311,43 @@ public class BeALegendBootstrap : MonoBehaviour
         subtitle.text = "THE ROAD TO FOOTBALL LEGEND"; subtitle.fontSize = 24;
         subtitle.alignment = TextAnchor.MiddleCenter; subtitle.color = new Color(.72f,.82f,.92f);
 
-        var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.35f,.34f), new Vector2(.65f,.45f));
+        string[] teamNames = { "BLUE CITY", "RED UNITED", "GREEN ROVERS", "GOLD ATHLETIC", "BLACK FC" };
+        Color[] teamColors = {
+            new Color(.08f,.25f,.85f), new Color(.86f,.12f,.12f),
+            new Color(.08f,.48f,.22f), new Color(.82f,.56f,.08f),
+            new Color(.12f,.12f,.16f)
+        };
+        int homeChoice = 0, awayChoice = 1;
+        var homeTeamLabel = CreateMenuText(menu.transform, "HOME: " + teamNames[homeChoice],
+            new Vector2(.12f,.49f), new Vector2(.48f,.57f), 22);
+        var awayTeamLabel = CreateMenuText(menu.transform, "AWAY: " + teamNames[awayChoice],
+            new Vector2(.52f,.49f), new Vector2(.88f,.57f), 22);
+        var homeCycle = CreateMenuButton(menu.transform, "CHANGE HOME", new Vector2(.15f,.42f), new Vector2(.43f,.49f));
+        var awayCycle = CreateMenuButton(menu.transform, "CHANGE AWAY", new Vector2(.57f,.42f), new Vector2(.85f,.49f));
+        Action<bool> refreshTeams = isHome => {
+            if (isHome) {
+                homeTeamLabel.text = "HOME: " + teamNames[homeChoice];
+                ApplyTeamKit(homeTeam, teamColors[homeChoice]);
+                game.homeTeamName = teamNames[homeChoice];
+            } else {
+                awayTeamLabel.text = "AWAY: " + teamNames[awayChoice];
+                ApplyTeamKit(awayTeam, teamColors[awayChoice]);
+                game.awayTeamName = teamNames[awayChoice];
+            }
+        };
+        homeCycle.onClick.AddListener(() => {
+            homeChoice = (homeChoice + 1) % teamNames.Length;
+            if (homeChoice == awayChoice) homeChoice = (homeChoice + 1) % teamNames.Length;
+            refreshTeams(true);
+        });
+        awayCycle.onClick.AddListener(() => {
+            awayChoice = (awayChoice + 1) % teamNames.Length;
+            if (awayChoice == homeChoice) awayChoice = (awayChoice + 1) % teamNames.Length;
+            refreshTeams(false);
+        });
+        refreshTeams(true); refreshTeams(false);
+
+        var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.35f,.32f), new Vector2(.65f,.41f));
         startButton.onClick.AddListener(() => { Time.timeScale = 1f; menu.SetActive(false); });
 
         var settingsButton = CreateMenuButton(menu.transform, "SETTINGS", new Vector2(.35f,.20f), new Vector2(.65f,.30f));
@@ -346,6 +384,21 @@ public class BeALegendBootstrap : MonoBehaviour
         // The game world is ready behind the title screen; simulation begins
         // only after the player presses Kick Off.
         Time.timeScale = 0f;
+    }
+
+    void ApplyTeamKit(List<Transform> players, Color kitColor)
+    {
+        if (players == null) return;
+        foreach (Transform player in players)
+        {
+            if (player == null) continue;
+            foreach (Renderer visual in player.GetComponentsInChildren<Renderer>(true))
+            {
+                if (visual is SkinnedMeshRenderer) continue;
+                if (visual.sharedMaterial == null) continue;
+                visual.material.color = kitColor;
+            }
+        }
     }
 
     Text CreateMenuText(Transform parent, string caption, Vector2 anchorMin, Vector2 anchorMax, int fontSize)
