@@ -203,13 +203,24 @@ public class FootballerAgent : MonoBehaviour
         // an earlier appearance. Retire those states before the player re-enters.
         ClearPendingBallContact(false);
         slideTackleActive = false;
+        slideTackleStartPosition = Vector3.zero;
+        slideTackleDirection = Vector3.zero;
+        slideTackleStartTime = 0f;
+        slideTackleDuration = 0f;
+        slideTackleDistance = 0f;
+        slideTackleRecoveryDuration = 0f;
         slideTackleRecoveryUntil = 0f;
         balanceRecoveryUntil = 0f;
         getUpUntil = 0f;
         recoveryAnimationPending = false;
         goalkeeperDiveActive = false;
+        goalkeeperDiveStartPosition = Vector3.zero;
+        goalkeeperDiveTargetPosition = Vector3.zero;
+        goalkeeperDiveStartTime = 0f;
+        goalkeeperDiveDuration = 0f;
         nextAITouchTime = Time.time + 0.12f;
         nextGroundReceptionTime = 0f;
+        lastGroundReceptionTime = -10f;
         ballActionControlSuppressedUntil = -10f;
         hasLastDribbleContactFoot = false;
         lastDribbleContactWasLeft = false;
@@ -217,6 +228,14 @@ public class FootballerAgent : MonoBehaviour
         // Reuse the full incoming-player reset, including planar momentum and
         // visible locomotion pose, while MatchRuntime keeps the live joystick.
         NotifyManualControlChanged(true);
+    }
+
+    public void ResetSubstitutionAnimationState()
+    {
+        if (animationDriver == null)
+            animationDriver = GetComponent<FootballerAnimationDriver>();
+        if (animationDriver != null)
+            animationDriver.ResetForNewMatch();
     }
 
     public bool TryGetGroundReceptionMoveDirection(out Vector3 direction)
