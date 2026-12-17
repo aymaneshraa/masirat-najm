@@ -338,11 +338,16 @@ public class MatchRuntime : MonoBehaviour
         if (player == null) return 0;
         return yellowCards.TryGetValue(player, out int count) ? count : 0;
     }
+    bool IsEligibleRestartPlayer(FootballerAgent player)
+    {
+        return player != null && player.isActiveAndEnabled &&
+            player.gameObject.activeInHierarchy && !player.IsSentOff;
+    }
+
     public bool IsKickoffPlayer(FootballerAgent player)
     {
-        return kickoffPending && player != null &&
-            player.home == kickoffTeamHome && player == kickoffTaker &&
-            !player.IsSentOff;
+        return kickoffPending && IsEligibleRestartPlayer(player) &&
+            player.home == kickoffTeamHome && player == kickoffTaker;
     }
     public bool IsBallContactPending => pendingBallContactOwner != null ||
         pendingSlideTackleOwner != null || goalkeeperBallHoldActive;
@@ -1105,7 +1110,7 @@ public class MatchRuntime : MonoBehaviour
         if (team != null && team.Length > 8 && team[8] != null)
         {
             FootballerAgent preferredReceiver = team[8].GetComponent<FootballerAgent>();
-            if (preferredReceiver != null && !preferredReceiver.IsSentOff &&
+            if (IsEligibleRestartPlayer(preferredReceiver) &&
                 preferredReceiver.number != 1 && preferredReceiver != kicker)
                 receiver = team[8];
         }
@@ -1116,7 +1121,7 @@ public class MatchRuntime : MonoBehaviour
             {
                 if (candidate == null || candidate == kicker.transform) continue;
                 FootballerAgent candidateAgent = candidate.GetComponent<FootballerAgent>();
-                if (candidateAgent == null || candidateAgent.IsSentOff || candidateAgent.number == 1)
+                if (!IsEligibleRestartPlayer(candidateAgent) || candidateAgent.number == 1)
                     continue;
                 float distance = Vector3.Distance(candidate.position, kicker.transform.position);
                 if (distance < nearest)
@@ -1179,7 +1184,7 @@ public class MatchRuntime : MonoBehaviour
         // who has been sent off. Select the closest active outfielder instead.
         FootballerAgent preferred = kickingTeam.Length > 9 && kickingTeam[9] != null
             ? kickingTeam[9].GetComponent<FootballerAgent>() : null;
-        if (preferred != null && !preferred.IsSentOff && preferred.number != 1)
+        if (IsEligibleRestartPlayer(preferred) && preferred.number != 1)
             kickoffTaker = preferred;
         else
         {
@@ -1188,7 +1193,7 @@ public class MatchRuntime : MonoBehaviour
             {
                 if (candidate == null) continue;
                 FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-                if (agent == null || agent.IsSentOff || agent.number == 1) continue;
+                if (!IsEligibleRestartPlayer(agent) || agent.number == 1) continue;
                 float distance = Vector3.Distance(candidate.position, Vector3.zero);
                 if (distance < nearest)
                 {
@@ -1214,7 +1219,7 @@ public class MatchRuntime : MonoBehaviour
         if (kickingTeam.Length > 8 && kickingTeam[8] != null)
         {
             FootballerAgent preferredReceiver = kickingTeam[8].GetComponent<FootballerAgent>();
-            if (preferredReceiver != null && !preferredReceiver.IsSentOff &&
+            if (IsEligibleRestartPlayer(preferredReceiver) &&
                 preferredReceiver.number != 1 && preferredReceiver != kickoffTaker)
                 receiver = kickingTeam[8];
         }
@@ -1256,7 +1261,8 @@ public class MatchRuntime : MonoBehaviour
             Transform player = team[i];
             if (player == null) continue;
             FootballerAgent agent = player.GetComponent<FootballerAgent>();
-            if (agent != null && (agent.IsSentOff || IsKickoffPlayer(agent))) continue;
+            if (!player.gameObject.activeInHierarchy ||
+                (agent != null && (agent.IsSentOff || IsKickoffPlayer(agent)))) continue;
 
             Vector3 position = player.position;
             float ownHalfSign = isHome ? -1f : 1f;
@@ -3298,7 +3304,7 @@ public void Dribble()
             Transform candidate = team[i];
             if (candidate == null) continue;
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-            if (agent == null || agent.IsSentOff) continue;
+            if (!IsEligibleRestartPlayer(agent)) continue;
             if (goalkeeper)
             {
                 if (agent.number == 1) return agent;
