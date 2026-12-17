@@ -866,6 +866,12 @@ public class FootballerAgent : MonoBehaviour
             // lead and increase control response by a small bounded amount.
             float forwardSpeedExcess = Mathf.Max(0f, ballForwardSpeed - runSpeed);
             float slowdownControlBlend = Mathf.InverseLerp(0.35f, 2.0f, forwardSpeedExcess);
+            // During a straight, gentle deceleration, retain a trace of the
+            // ball's existing roll so the touch does not feel abruptly stopped.
+            // Turning and faster balls fade this handoff out automatically.
+            float slowdownMomentumHandoffBlend = slowdownControlBlend *
+                (1f - dribbleTurnBlend) *
+                (1f - Mathf.InverseLerp(3.0f, 4.6f, horizontalVelocity.magnitude));
             // Once the player rebuilds pace after a turn-induced slowdown,
             // restore the normal forward carry gradually instead of keeping
             // the ball trapped in the shortened recovery stride.
@@ -1018,6 +1024,11 @@ public class FootballerAgent : MonoBehaviour
             carryRetention = Mathf.Clamp01(carryRetention +
                 receptionRunHandoffBlend * 0.06f);
             targetVelocity = Vector3.Lerp(targetVelocity, horizontalVelocity, carryRetention);
+        // Preserve only a tiny part of forward roll while easing out of pace;
+        // the bounded blend avoids a dead stop without letting the ball run away.
+        if (slowdownMomentumHandoffBlend > 0f)
+            targetVelocity = Vector3.Lerp(targetVelocity, horizontalVelocity,
+                slowdownMomentumHandoffBlend * 0.045f);
         }
 
         // Increase the correction only when the ball's momentum conflicts with
