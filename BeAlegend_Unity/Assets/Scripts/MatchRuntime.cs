@@ -1571,9 +1571,13 @@ public void Dribble()
         bool registerCareerStat,
         float contactTimeout)
     {
-        if (ball == null || restartDelay > 0f || matchEnded ||
+        // This is the final execution boundary for pass/shot actions.
+        // Reject missing or inactive owners before touching animation or ball state.
+        if (ball == null || source == null || !source.isActiveAndEnabled ||
+            !source.gameObject.activeInHierarchy || source.IsSentOff ||
+            restartDelay > 0f || matchEnded ||
             (setPieceActive && source != setPieceTaker) ||
-            IsBallContactPending || (source != null && source.IsWaitingForBallContact))
+            IsBallContactPending || source.IsWaitingForBallContact)
             return;
         if (TryWhistleOffsideInvolvement(source, 3.85f))
             return;
