@@ -133,7 +133,7 @@ public class MatchRuntime : MonoBehaviour
     {
         if (receiver == null || ball == null || restartDelay > 0f ||
             matchEnded || setPieceActive || IsBallContactPending ||
-            ball.position.y > 0.48f || !receiver.CanApplyGroundReceptionTouch())
+            ball.position.y > 0.48f)
             return false;
 
         Vector3 incoming = ball.velocity;
@@ -158,6 +158,9 @@ public class MatchRuntime : MonoBehaviour
         Vector3 facing = Vector3.ProjectOnPlane(receiver.transform.forward, Vector3.up).normalized;
         if (facing.sqrMagnitude < 0.001f ||
             Vector3.Dot(facing, -incomingDirection) < -0.20f)
+            return false;
+
+        if (!receiver.CanApplyGroundReceptionTouch())
             return false;
 
         // Retain the pass direction and most of its pace: this is a light
