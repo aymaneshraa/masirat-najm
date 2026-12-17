@@ -591,10 +591,26 @@ public class FootballerAgent : MonoBehaviour
         Vector3 playerToBall = ballPosition - transform.position;
         playerToBall.y = 0f;
 
-        // With no stick input, use the player's facing as a narrow settling
-        // reference. This lets a nearby controlled ball lose residual roll
-        // after the player stops, without pulling a loose ball in from the side.
-        Vector3 direction = hasMoveInput ? move.normalized : transform.forward;
+        // During a turn, keep the touch lane aligned with the player's real
+        // momentum until the body has redirected. Blend toward stick input as
+        // movement catches up, rather than sending the ball instantly sideways.
+        Vector3 direction;
+        if (hasMoveInput)
+        {
+            Vector3 inputDirection = move.normalized;
+            Vector3 movementDirection = planarMoveVelocity.sqrMagnitude > 0.1225f
+                ? planarMoveVelocity.normalized
+                : inputDirection;
+            float movementAlignment = Vector3.Dot(movementDirection, inputDirection);
+            float inputInfluence = Mathf.InverseLerp(-0.35f, 0.85f, movementAlignment);
+            direction = Vector3.Slerp(movementDirection, inputDirection, inputInfluence);
+        }
+        else
+        {
+            // With no stick input, use the player's facing as a narrow settling
+            // reference so a nearby controlled ball can lose residual roll.
+            direction = transform.forward;
+        }
         direction.y = 0f;
         if (direction.sqrMagnitude < 0.001f)
             return;
