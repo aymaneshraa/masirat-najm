@@ -1239,8 +1239,12 @@ public class FootballerAgent : MonoBehaviour
             // unchanged, while the ball avoids a sudden corrective surge.
             correctionStrength *= Mathf.Lerp(0.92f, 1.0f, 1f - moveResumeBlend);
 
+            // Keep the accumulated touch assists from adding an excessive
+            // correction impulse when several small recovery blends overlap.
+            // The cap affects only the correction component, not player carry.
+            float boundedCorrectionStrength = Mathf.Min(correctionStrength, 1.55f);
             Vector3 directionalCarry = direction * runSpeed;
-            targetVelocity = directionalCarry + correction * correctionStrength;
+            targetVelocity = directionalCarry + correction * boundedCorrectionStrength;
             targetVelocity = Vector3.ClampMagnitude(targetVelocity, maxBallSpeed);
 
             // During a straight run-to-walk slowdown, preserve a trace of the
