@@ -1700,8 +1700,14 @@ public class FootballerAgent : MonoBehaviour
         Vector3 keeperToBall = ballPosition - transform.position;
         keeperToBall.y = 0f;
         float lateralReach = Mathf.Abs(predictedCrossingZ - transform.position.z);
-        float reactionReach = 1.45f + Mathf.Clamp(timeToGoal, 0f, 0.8f) * 2.0f;
-        if (keeperToBall.magnitude > 4.1f || lateralReach > reactionReach + 0.9f)
+        float shotSpeed = ballVelocity.magnitude;
+        // A keeper should not teleport into an unreachable save. The available
+        // lateral reach grows with flight time, with only a small allowance for
+        // very fast shots that need an earlier explosive movement.
+        float reactionReach = 1.05f +
+            Mathf.Clamp(timeToGoal, 0f, 0.9f) * 2.15f +
+            Mathf.Clamp((shotSpeed - 10f) * 0.035f, 0f, 0.25f);
+        if (keeperToBall.magnitude > 3.8f || lateralReach > reactionReach + 0.55f)
             return;
 
         // A clean catch requires both a reachable chest-height ball and a
@@ -1740,8 +1746,12 @@ public class FootballerAgent : MonoBehaviour
             ? (centralSave ? "SaveLowCenter" : (towardViewRight < 0f ? "SaveLowLeft" : "SaveLowRight"))
             : (centralSave ? "SaveCenter" : (towardViewRight < 0f ? "SaveLeft" : "SaveRight"));
 
+        // Faster shots are parried with more authority; slower efforts are
+        // redirected with less power to avoid unrealistic rebounds.
+        float parryPower = Mathf.Lerp(7.6f, 10.5f,
+            Mathf.InverseLerp(5f, 24f, shotSpeed));
         bool saveAnimationStarted = match.TryPlayGoalkeeperContactAction(
-            this, saveAction, clearance * 9.5f, 0f, 0.75f, timeToGoal);
+            this, saveAction, clearance * parryPower, 0f, 0.75f, timeToGoal);
         if (saveAnimationStarted)
             BeginGoalkeeperDive(predictedCrossingZ, timeToGoal, lowSave);
         nextAITouchTime = Time.time + 1.0f;
