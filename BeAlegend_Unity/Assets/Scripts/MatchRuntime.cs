@@ -199,7 +199,13 @@ public class MatchRuntime : MonoBehaviour
             Mathf.InverseLerp(2.2f, 12.0f, speed));
         float alignedRunBonus = receiverSpeedBlend *
             Mathf.Clamp01(Mathf.InverseLerp(0.10f, 0.85f, movementAlignment)) * 0.015f;
-        speedRetention = Mathf.Min(0.915f, speedRetention + alignedRunBonus);
+        // If the receiver is still carrying strong momentum across or against
+        // the pass, take a touch more pace off so the ball stays playable while
+        // the player redirects after contact.
+        float turningRunCushion = receiverSpeedBlend *
+            Mathf.Clamp01(Mathf.InverseLerp(0.15f, -0.65f, movementAlignment)) * 0.020f;
+        speedRetention = Mathf.Clamp(speedRetention + alignedRunBonus -
+            turningRunCushion, 0.80f, 0.915f);
         float cushionedSpeed = speed * speedRetention;
         Vector3 cushioned = touchDirection * cushionedSpeed;
         ball.velocity = new Vector3(cushioned.x, incoming.y, cushioned.z);
