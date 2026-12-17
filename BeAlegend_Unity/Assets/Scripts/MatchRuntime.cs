@@ -2356,6 +2356,13 @@ public void Dribble()
         incomingAgent.gameObject.SetActive(true);
         activeTeam[activeIndex] = incomingAgent.transform;
 
+        // Offside candidates are captured as player instances at the moment of
+        // the pass. A substituted-out player must not remain in that snapshot;
+        // the incoming teammate must not inherit the outgoing player's flag.
+        offsideCandidates.Remove(outgoingAgent);
+        if (offsideCandidates.Count == 0)
+            ClearOffsideState();
+
         if (teamHome)
             nextHomeBenchIndex = (benchIndex + 1) % bench.Count;
         else
