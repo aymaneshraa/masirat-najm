@@ -621,6 +621,8 @@ public class FootballerAgent : MonoBehaviour
         if (ballPosition.y > 1.15f) return;
 
         bool hasMoveInput = move.sqrMagnitude >= 0.0025f;
+        float receptionCarryBlend = 1f - Mathf.Clamp01(
+            (Time.time - lastGroundReceptionTime) / 0.32f);
 
         Vector3 playerToBall = ballPosition - transform.position;
         playerToBall.y = 0f;
@@ -643,6 +645,10 @@ public class FootballerAgent : MonoBehaviour
             // new stick direction before the player's full body momentum turns.
             // The small floor avoids a delayed, wide dribble arc without snapping.
             float inputInfluence = Mathf.Lerp(0.18f, 1.0f, alignmentInfluence);
+            // Immediately after reception, let a new stick direction shape
+            // the first touch a little earlier, while retaining body momentum.
+            inputInfluence = Mathf.Min(0.96f,
+                inputInfluence + receptionCarryBlend * dribbleTurnBlend * 0.18f);
             direction = Vector3.Slerp(movementDirection, inputDirection, inputInfluence);
         }
         else
@@ -661,7 +667,9 @@ public class FootballerAgent : MonoBehaviour
         float controlRange = hasMoveInput ? 1.25f : 0.92f;
         if (playerToBall.sqrMagnitude > controlRange * controlRange) return;
         float forwardBallDistance = Vector3.Dot(playerToBall, direction);
-        float lateralLimit = hasMoveInput ? 0.95f : 0.70f;
+        float lateralLimit = hasMoveInput
+            ? 0.95f + receptionCarryBlend * dribbleTurnBlend * 0.08f
+            : 0.70f;
         float lateralBallOffset = Vector3.Dot(
             playerToBall, Vector3.Cross(Vector3.up, direction));
         if (forwardBallDistance < -0.10f ||
@@ -728,6 +736,9 @@ public class FootballerAgent : MonoBehaviour
             // A quick change of direction needs a little more guidance toward
             // the new lane, but keep the increase small to avoid a sharp snap.
             correctionStrength += dribbleTurnBlend * 0.10f;
+            // Give the first post-reception turn a restrained extra guide
+            // toward the requested lane; the normal acceleration cap remains.
+            correctionStrength += receptionCarryBlend * dribbleTurnBlend * 0.06f;
             // Recover side drift earlier in the lane, without changing the
             // touch target or applying any teleport-like position correction.
             correctionStrength += lateralLaneRecovery * 0.12f;
@@ -768,8 +779,6 @@ public class FootballerAgent : MonoBehaviour
         // Preserve a small portion of the just-received ball momentum while
         // the first controlled dribble touch takes over. This short handoff
         // avoids a visible pause between reception and carrying the ball.
-        float receptionCarryBlend = 1f - Mathf.Clamp01(
-            (Time.time - lastGroundReceptionTime) / 0.32f);
         if (receptionCarryBlend > 0f)
             targetVelocity = Vector3.Lerp(targetVelocity, horizontalVelocity,
                 receptionCarryBlend * 0.22f);
