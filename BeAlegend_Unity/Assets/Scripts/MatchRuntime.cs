@@ -2958,9 +2958,12 @@ public void Dribble()
         {
             foreach (Transform member in ownTeam)
             {
-                if (member == null) continue;
+                if (member == null || !member.gameObject.activeInHierarchy) continue;
                 FootballerAgent agent = member.GetComponent<FootballerAgent>();
-                if (agent != null && agent.IsSentOff) continue;
+                // Advantage belongs to the team with an active participant near
+                // the ball; substitutes and disabled player components do not count.
+                if (agent == null || !agent.isActiveAndEnabled || agent.IsSentOff)
+                    continue;
                 ownDistance = Mathf.Min(ownDistance, Vector3.Distance(member.position, ball.position));
             }
         }
@@ -2968,9 +2971,10 @@ public void Dribble()
         {
             foreach (Transform member in opponents)
             {
-                if (member == null) continue;
+                if (member == null || !member.gameObject.activeInHierarchy) continue;
                 FootballerAgent agent = member.GetComponent<FootballerAgent>();
-                if (agent != null && agent.IsSentOff) continue;
+                if (agent == null || !agent.isActiveAndEnabled || agent.IsSentOff)
+                    continue;
                 opponentDistance = Mathf.Min(opponentDistance, Vector3.Distance(member.position, ball.position));
             }
         }
