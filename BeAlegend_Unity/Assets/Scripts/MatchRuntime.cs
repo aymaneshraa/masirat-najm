@@ -378,8 +378,24 @@ public class MatchRuntime : MonoBehaviour
         shieldHeld = !matchEnded && value;
         if (shieldHeld) sprintHeld = false;
     }
-    public bool IsControlled(FootballerAgent p) => p != null && home != null && controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
-    Transform Controlled => home != null && controlledIndex >= 0 && controlledIndex < home.Length ? home[controlledIndex] : null;
+    bool IsEligibleManualControlPlayer(Transform candidate)
+    {
+        if (candidate == null || !candidate.gameObject.activeInHierarchy)
+            return false;
+        FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+        return agent != null && agent.isActiveAndEnabled && agent.home &&
+            agent.number != 1 && !agent.IsSentOff && agent.match == this;
+    }
+
+    public bool IsControlled(FootballerAgent p) =>
+        p != null && IsEligibleManualControlPlayer(p.transform) &&
+        home != null && controlledIndex >= 0 && controlledIndex < home.Length &&
+        home[controlledIndex] == p.transform;
+
+    Transform Controlled =>
+        home != null && controlledIndex >= 0 && controlledIndex < home.Length &&
+        IsEligibleManualControlPlayer(home[controlledIndex])
+            ? home[controlledIndex] : null;
     void DetachPreviousMatchPlayer(Transform player, HashSet<Transform> nextRoster)
     {
         if (player == null || nextRoster == null || nextRoster.Contains(player))
@@ -544,6 +560,15 @@ public class MatchRuntime : MonoBehaviour
     void Update()
     {
         if(matchEnded)return;
+
+        // Recover control if a selected player is disabled, dismissed, moved
+        // out of the home roster, or otherwise removed without the normal
+        // substitution/card callback. Do not leave the match with a stale index.
+        if (home != null && home.Length > 0 && ball != null &&
+            !IsEligibleManualControlPlayer(
+                controlledIndex >= 0 && controlledIndex < home.Length
+                    ? home[controlledIndex] : null))
+            SelectNearestHomeOutfieldPlayer();
 
         if (advantageActive)
             UpdateAdvantage();
