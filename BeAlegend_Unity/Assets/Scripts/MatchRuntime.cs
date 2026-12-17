@@ -717,12 +717,13 @@ public class MatchRuntime : MonoBehaviour
 
     public bool IsGoalkeeperBallHeldBy(FootballerAgent keeper)
     {
-        return goalkeeperBallHoldActive && keeper != null && goalkeeperBallHolder == keeper;
+        return goalkeeperBallHoldActive && IsEligibleGoalkeeperBallHolder(keeper) &&
+            goalkeeperBallHolder == keeper;
     }
 
     public bool IsGoalkeeperContactPending(FootballerAgent keeper)
     {
-        return pendingGoalkeeperContact && keeper != null &&
+        return pendingGoalkeeperContact && IsEligibleGoalkeeperBallHolder(keeper) &&
             pendingBallContactOwner == keeper;
     }
 
