@@ -708,7 +708,10 @@ public class FootballerAgent : MonoBehaviour
         // defender magnet or an automatic shield action.
         Transform[] nearbyOpponents = home ? match.away : match.home;
         float nearestOpponentDistance = float.MaxValue;
-        if (nearbyOpponents != null)
+        float nearestSideOpponentDistance = float.MaxValue;
+        float nearestSideOpponentSign = 0f;
+        Vector3 touchSideAxis = Vector3.Cross(Vector3.up, direction);
+        if (nearbyOpponents != null && hasMoveInput)
         {
             foreach (Transform opponent in nearbyOpponents)
             {
@@ -719,10 +722,27 @@ public class FootballerAgent : MonoBehaviour
                 opponentOffset.y = 0f;
                 nearestOpponentDistance = Mathf.Min(
                     nearestOpponentDistance, opponentOffset.magnitude);
+
+                // Side pressure is considered only when the defender is near
+                // the carrier's lateral lane, not when closing from far ahead
+                // or trailing well behind.
+                float alongTouchLane = Vector3.Dot(opponentOffset, direction);
+                float acrossTouchLane = Vector3.Dot(opponentOffset, touchSideAxis);
+                float sideDistance = Mathf.Abs(acrossTouchLane);
+                if (Mathf.Abs(alongTouchLane) <= 1.8f &&
+                    sideDistance < nearestSideOpponentDistance &&
+                    opponentOffset.sqrMagnitude <= 3.2f * 3.2f)
+                {
+                    nearestSideOpponentDistance = sideDistance;
+                    nearestSideOpponentSign = Mathf.Sign(acrossTouchLane);
+                }
             }
         }
         float closePressureBlend = hasMoveInput
             ? 1f - Mathf.InverseLerp(1.35f, 3.8f, nearestOpponentDistance)
+            : 0f;
+        float sidePressureBlend = hasMoveInput && nearestSideOpponentSign != 0f
+            ? 1f - Mathf.InverseLerp(0.85f, 2.35f, nearestSideOpponentDistance)
             : 0f;
 
         Vector3 currentVelocity = ballBody.velocity;
@@ -796,6 +816,11 @@ public class FootballerAgent : MonoBehaviour
                 - rapidTurnBlend * dribbleTurnBlend * 0.06f
                 - closePressureBlend * 0.08f);
             Vector3 desiredPoint = transform.position + direction * desiredLead;
+            // Nudge the next touch a few centimetres away from a defender
+            // pressing directly from the side. The blend fades with distance
+            // and never changes the player's movement or locks the ball.
+            desiredPoint -= touchSideAxis *
+                (nearestSideOpponentSign * sidePressureBlend * 0.07f);
             Vector3 correction = desiredPoint - ballPosition;
             correction.y = 0f;
 
@@ -825,6 +850,7 @@ public class FootballerAgent : MonoBehaviour
             // Under close defensive pressure, guide the ball into a slightly
             // tighter stride lane without changing its position directly.
             correctionStrength += closePressureBlend * 0.08f;
+            correctionStrength += sidePressureBlend * 0.04f;
             // Recover side drift earlier in the lane, without changing the
             // touch target or applying any teleport-like position correction.
             correctionStrength += lateralLaneRecovery * 0.12f;
@@ -892,6 +918,7 @@ public class FootballerAgent : MonoBehaviour
             response += receptionCarryBlend * receptionTurnBlend * 0.35f;
             response += rapidTurnBlend * dribbleTurnBlend * 0.30f;
             response += closePressureBlend * 0.35f;
+            response += sidePressureBlend * 0.18f;
             response += lateralLaneRecovery * 0.30f;
 
             // Add only a small recovery response as the ball approaches the
