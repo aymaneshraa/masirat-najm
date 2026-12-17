@@ -7,6 +7,9 @@ public class TouchMatchControls : MonoBehaviour
     int joystickFinger = -1;
     readonly HashSet<int> joystickEligibleFingers = new HashSet<int>();
     GUIStyle buttonStyle, labelStyle;
+    bool hasApplicationFocus = true;
+    bool applicationPaused;
+    bool controlsSuspended;
 
     void ClearHeldControls()
     {
@@ -25,16 +28,23 @@ public class TouchMatchControls : MonoBehaviour
         ClearHeldControls();
     }
 
+    void RefreshApplicationInputState()
+    {
+        controlsSuspended = !hasApplicationFocus || applicationPaused;
+        if (controlsSuspended)
+            ClearHeldControls();
+    }
+
     void OnApplicationFocus(bool hasFocus)
     {
-        if (!hasFocus)
-            ClearHeldControls();
+        hasApplicationFocus = hasFocus;
+        RefreshApplicationInputState();
     }
 
     void OnApplicationPause(bool paused)
     {
-        if (paused)
-            ClearHeldControls();
+        applicationPaused = paused;
+        RefreshApplicationInputState();
     }
 
     void OnApplicationQuit()
@@ -75,7 +85,7 @@ public class TouchMatchControls : MonoBehaviour
 
     void Update()
     {
-        if (game == null || !Application.isMobilePlatform)
+        if (game == null || controlsSuspended || !Application.isMobilePlatform)
             return;
 
         // Release ended fingers before processing new presses in this frame.
@@ -163,7 +173,7 @@ public class TouchMatchControls : MonoBehaviour
 
     void OnGUI()
     {
-        if (!game) return;
+        if (!game || controlsSuspended) return;
         float s = Mathf.Min(Screen.width, Screen.height);
         float d = s * .35f;
         Rect stick = new Rect(18, Screen.height - d - 18, d, d);
