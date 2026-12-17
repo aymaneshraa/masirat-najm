@@ -2631,7 +2631,7 @@ public void Dribble()
 
     public bool SubstituteControlledPlayer()
     {
-        if (kickoffPending || setPieceActive || IsRestarting || IsBallContactPending ||
+        if (matchEnded || kickoffPending || setPieceActive || IsRestarting || IsBallContactPending ||
             home == null || controlledIndex < 0 || controlledIndex >= home.Length)
             return false;
 
@@ -2658,7 +2658,7 @@ public void Dribble()
 
     public bool SubstitutePlayer(bool teamHome, int outgoingNumber, int incomingNumber)
     {
-        if (kickoffPending || setPieceActive || IsRestarting || IsBallContactPending)
+        if (matchEnded || kickoffPending || setPieceActive || IsRestarting || IsBallContactPending)
             return false;
 
         Transform[] activeTeam = teamHome ? home : away;
