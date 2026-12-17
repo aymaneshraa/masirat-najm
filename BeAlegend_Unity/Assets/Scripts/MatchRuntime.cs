@@ -572,6 +572,10 @@ public class MatchRuntime : MonoBehaviour
 
     void LateUpdate()
     {
+        // Full time freezes post-movement collision corrections and UI tracking;
+        // otherwise this loop can still reposition players after their agents stop.
+        if (matchEnded) return;
+
         if (!setPieceActive)
             ResolvePlayerBodyContacts();
         UpdateControlledPlayerIndicator();
