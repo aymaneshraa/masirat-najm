@@ -1257,7 +1257,7 @@ public class MatchRuntime : MonoBehaviour
         // who has been sent off. Select the closest active outfielder instead.
         FootballerAgent preferred = kickingTeam.Length > 9 && kickingTeam[9] != null
             ? kickingTeam[9].GetComponent<FootballerAgent>() : null;
-        if (IsEligibleRestartPlayer(preferred) && preferred.number != 1)
+        if (IsEligibleRestartPlayer(preferred) && preferred.home == kickoffTeamHome && preferred.number != 1)
             kickoffTaker = preferred;
         else
         {
@@ -1266,7 +1266,7 @@ public class MatchRuntime : MonoBehaviour
             {
                 if (candidate == null) continue;
                 FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-                if (!IsEligibleRestartPlayer(agent) || agent.number == 1) continue;
+                if (!IsEligibleRestartPlayer(agent) || agent.home != kickoffTeamHome || agent.number == 1) continue;
                 Vector2 candidateGroundPosition = new Vector2(candidate.position.x, candidate.position.z);
                 float distance = candidateGroundPosition.sqrMagnitude;
                 if (distance < nearest)
@@ -1294,6 +1294,7 @@ public class MatchRuntime : MonoBehaviour
         {
             FootballerAgent preferredReceiver = kickingTeam[8].GetComponent<FootballerAgent>();
             if (IsEligibleRestartPlayer(preferredReceiver) &&
+                preferredReceiver.home == kickoffTeamHome &&
                 preferredReceiver.number != 1 && preferredReceiver != kickoffTaker)
                 receiver = kickingTeam[8];
         }
