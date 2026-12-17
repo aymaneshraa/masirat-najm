@@ -129,6 +129,45 @@ public class MatchRuntime : MonoBehaviour
         }
     }
 
+    public bool TryCushionGroundReception(FootballerAgent receiver)
+    {
+        if (receiver == null || ball == null || restartDelay > 0f ||
+            matchEnded || setPieceActive || IsBallContactPending ||
+            ball.position.y > 0.48f || !receiver.CanApplyGroundReceptionTouch())
+            return false;
+
+        Vector3 incoming = ball.velocity;
+        Vector3 horizontalIncoming = new Vector3(incoming.x, 0f, incoming.z);
+        float speed = horizontalIncoming.magnitude;
+        if (speed < 2.2f || speed > 12.0f)
+            return false;
+
+        Vector3 ballToReceiver = receiver.transform.position - ball.position;
+        ballToReceiver.y = 0f;
+        if (ballToReceiver.sqrMagnitude > 1.15f * 1.15f ||
+            ballToReceiver.sqrMagnitude < 0.0001f)
+            return false;
+
+        Vector3 incomingDirection = horizontalIncoming / speed;
+        Vector3 towardReceiver = ballToReceiver.normalized;
+        // Only cushion a ball that is actually travelling toward the player,
+        // and avoid a rear/side collision being mistaken for a controlled receive.
+        if (Vector3.Dot(incomingDirection, towardReceiver) < 0.30f)
+            return false;
+
+        Vector3 facing = Vector3.ProjectOnPlane(receiver.transform.forward, Vector3.up).normalized;
+        if (facing.sqrMagnitude < 0.001f ||
+            Vector3.Dot(facing, -incomingDirection) < -0.20f)
+            return false;
+
+        // Retain the pass direction and most of its pace: this is a light
+        // first-touch cushion, not a stop, teleport, or magnetic possession pull.
+        Vector3 cushioned = horizontalIncoming * 0.82f;
+        ball.velocity = new Vector3(cushioned.x, incoming.y, cushioned.z);
+        RecordBallTouch(receiver, false);
+        return true;
+    }
+
     public void RecordPossessionTouch(FootballerAgent player)
     {
         // A close-control touch is not a pass or deliberate play to a teammate.
