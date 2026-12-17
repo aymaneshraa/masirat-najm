@@ -1463,16 +1463,23 @@ public void Dribble()
         // Select from the actual opposing team, then verify that the player can
         // reach a live ball-carrier duel. This also keeps the method team-safe.
         FootballerAgent tacklerAgent = tackler.GetComponent<FootballerAgent>();
-        Transform[] opposingTeam = tacklerAgent != null && !tacklerAgent.home ? home : away;
+        if (tacklerAgent == null || !tacklerAgent.isActiveAndEnabled ||
+            !tackler.gameObject.activeInHierarchy || !tacklerAgent.home ||
+            tacklerAgent.IsSentOff)
+            return;
+
+        Transform[] opposingTeam = away;
         if (opposingTeam == null) return;
         Transform target = null;
         float nearestBallDistance = 2.0f;
         float targetDistance = float.MaxValue;
         foreach (Transform opponent in opposingTeam)
         {
-            if (opponent == null) continue;
+            if (opponent == null || !opponent.gameObject.activeInHierarchy) continue;
             FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
-            if (opponentAgent != null && opponentAgent.IsSentOff) continue;
+            if (opponentAgent == null || !opponentAgent.isActiveAndEnabled ||
+                opponentAgent.home || opponentAgent.IsSentOff)
+                continue;
             Vector3 opponentToBall = ball.position - opponent.position;
             opponentToBall.y = 0f;
             float ballDistance = opponentToBall.magnitude;
