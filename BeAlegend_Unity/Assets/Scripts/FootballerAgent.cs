@@ -701,9 +701,13 @@ public class FootballerAgent : MonoBehaviour
         }
         else if (IsOpponentInPossession(ballPos))
         {
-            // Only the closest defender presses; teammates protect the central lane
-            // and goal-side space instead of chasing the same ball carrier.
-            if (match.IsNearestTeammate(this))
+            // The nearest defender presses only inside a local engagement radius.
+            // At long range the team holds its defensive shape instead of sending
+            // one player on a full-pitch chase.
+            float engagementDistance = Vector3.Distance(
+                new Vector2(transform.position.x, transform.position.z),
+                new Vector2(ballPos.x, ballPos.z));
+            if (match.IsNearestTeammate(this) && engagementDistance <= 22f)
             {
                 target = GetPressingTarget(ballPos, attack);
                 pressingOpponent = true;
@@ -713,10 +717,22 @@ public class FootballerAgent : MonoBehaviour
                 target = GetDefensiveCoverTarget(ballPos, attack);
             }
         }
-        else if (match.IsNearestTeammate(this))
+        else
         {
-            // Loose balls are contested by the closest outfield player.
-            target = ballPos + new Vector3(-attack * 1.05f, 0f, Mathf.Sign(transform.position.z - ballPos.z) * 0.8f);
+            float looseBallDistance = Vector3.Distance(
+                new Vector2(transform.position.x, transform.position.z),
+                new Vector2(ballPos.x, ballPos.z));
+            if (match.IsNearestTeammate(this) && looseBallDistance <= 26f)
+            {
+                // Only the nearest outfielder contests a reachable loose ball.
+                target = ballPos + new Vector3(-attack * 1.05f, 0f,
+                    Mathf.Sign(transform.position.z - ballPos.z) * 0.8f);
+            }
+            else
+            {
+                // When the ball is too far away, retain the tactical support lane.
+                target = GetOffBallSupportPosition(ballPos, attack);
+            }
         }
         else
         {
