@@ -58,6 +58,9 @@ public class FootballerAgent : MonoBehaviour
     float goalkeeperDiveDuration;
     FootballerAnimationDriver animationDriver;
 
+    bool CanQueuePendingBallContact => match != null && !match.IsRestarting &&
+        isActiveAndEnabled && !sentOff && gameObject.activeInHierarchy && !pendingBallContact;
+
     public bool IsWaitingForBallContact => pendingBallContact;
     public bool IsSentOff => sentOff;
 
@@ -456,7 +459,7 @@ public class FootballerAgent : MonoBehaviour
 
     public bool QueuePendingBallContact(Vector3 impulse, bool shot, bool registerCareerStat, float timeout)
     {
-        if (match == null || match.IsRestarting || pendingBallContact ||
+        if (!CanQueuePendingBallContact ||
             timeout <= 0f || impulse.sqrMagnitude < 0.0001f)
             return false;
 
@@ -474,7 +477,7 @@ public class FootballerAgent : MonoBehaviour
 
     public bool QueuePendingThrowInContact(Vector3 impulse, float timeout)
     {
-        if (match == null || match.IsRestarting || pendingBallContact ||
+        if (!CanQueuePendingBallContact ||
             timeout <= 0f || impulse.sqrMagnitude < 0.0001f)
             return false;
 
@@ -492,7 +495,7 @@ public class FootballerAgent : MonoBehaviour
 
     public bool QueuePendingHeaderContact(Vector3 impulse, float timeout)
     {
-        if (match == null || match.IsRestarting || pendingBallContact ||
+        if (!CanQueuePendingBallContact ||
             timeout <= 0f || impulse.sqrMagnitude < 0.0001f)
             return false;
 
@@ -514,7 +517,7 @@ public class FootballerAgent : MonoBehaviour
         bool registerCareerStat,
         float timeout)
     {
-        if (match == null || match.IsRestarting || pendingBallContact ||
+        if (!CanQueuePendingBallContact ||
             timeout <= 0f || targetVelocity.sqrMagnitude < 0.0001f)
             return false;
 
