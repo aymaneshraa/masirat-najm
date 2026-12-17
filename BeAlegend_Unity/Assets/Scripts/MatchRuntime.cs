@@ -2639,8 +2639,11 @@ public void Dribble()
                 return false;
         }
 
-        if (activeIndex < 0 || outgoingAgent == null || outgoingAgent.number == 1 ||
-            outgoingAgent.IsSentOff || outgoingAgent.IsWaitingForBallContact ||
+        if (activeIndex < 0 || outgoingAgent == null ||
+            !outgoingAgent.isActiveAndEnabled ||
+            !outgoingAgent.gameObject.activeInHierarchy ||
+            outgoingAgent.number == 1 || outgoingAgent.IsSentOff ||
+            outgoingAgent.IsWaitingForBallContact ||
             benchIndex < 0 || incomingAgent == null || incomingAgent.number == 1 ||
             incomingAgent.home != teamHome || outgoingAgent.home != teamHome)
             return false;
