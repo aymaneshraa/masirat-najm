@@ -150,12 +150,22 @@ public class MatchRuntime : MonoBehaviour
 
         Vector3 incomingDirection = horizontalIncoming / speed;
         Vector3 towardReceiver = ballToReceiver.normalized;
-        // Only cushion a ball that is actually travelling toward the player,
-        // and avoid a rear/side collision being mistaken for a controlled receive.
-        if (Vector3.Dot(incomingDirection, towardReceiver) < 0.30f)
-            return false;
-
         Vector3 facing = Vector3.ProjectOnPlane(receiver.transform.forward, Vector3.up).normalized;
+        // Identify a genuine close reception arriving beside or slightly behind
+        // the receiver's body. Keep the original approach gate strict for front
+        // contacts, but allow a modestly wider angle for these close foot-side
+        // arrivals so they are cushioned rather than treated as a hard collision.
+        Vector3 receiverToBall = -ballToReceiver;
+        Vector3 receiverRight = Vector3.Cross(Vector3.up, facing).normalized;
+        float lateralBallOffset = Mathf.Abs(Vector3.Dot(receiverToBall, receiverRight));
+        float rearBallOffset = Mathf.Max(0f, -Vector3.Dot(receiverToBall, facing));
+        float sideOrRearArrival = Mathf.Clamp01(Mathf.Max(
+            Mathf.InverseLerp(0.18f, 0.48f, lateralBallOffset),
+            Mathf.InverseLerp(0.08f, 0.38f, rearBallOffset)));
+        float approachDot = Vector3.Dot(incomingDirection, towardReceiver);
+        float minimumApproachDot = Mathf.Lerp(0.30f, 0.20f, sideOrRearArrival);
+        if (approachDot < minimumApproachDot)
+            return false;
         // A receiver may still be finishing a turn when the pass arrives.
         // Reject only a clearly incompatible body orientation, not a brief
         // mismatch between the new facing and the incoming pass.
@@ -237,9 +247,14 @@ public class MatchRuntime : MonoBehaviour
         // cap this additional mid-turn cushion at 0.8% of pass speed.
         float firmPassTurnCushion = Mathf.InverseLerp(7.0f, 12.0f, speed) *
             receiverSpeedBlend * midTurnReceptionBlend * 0.008f;
+        // When the ball reaches the outside/inside foot lane or slips just
+        // behind the body, remove a little extra pace to keep the next touch
+        // within reach. The offset blend is zero for clean central receptions.
+        float footSideReceptionCushion = sideOrRearArrival *
+            Mathf.Lerp(0.008f, 0.016f, Mathf.InverseLerp(4.0f, 12.0f, speed));
         speedRetention = Mathf.Clamp(speedRetention + alignedRunBonus -
             turningRunCushion - crossRunCushion - stationaryStartCushion -
-            firmPassTurnCushion,
+            firmPassTurnCushion - footSideReceptionCushion,
             0.78f, 0.915f);
         float cushionedSpeed = speed * speedRetention;
         Vector3 cushioned = touchDirection * cushionedSpeed;
