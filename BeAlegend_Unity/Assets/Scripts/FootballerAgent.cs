@@ -19,6 +19,7 @@ public class FootballerAgent : MonoBehaviour
     float nextAITouchTime;
     float nextGroundReceptionTime;
     float lastGroundReceptionTime = -10f;
+    float ballActionControlSuppressedUntil = -10f;
     bool userMoveInputWasActive;
     float moveInputResumeStartedAt = -10f;
     Vector3 lastUserDribbleInputDirection;
@@ -135,6 +136,15 @@ public class FootballerAgent : MonoBehaviour
     public void NotifyGroundReceptionTouch()
     {
         lastGroundReceptionTime = Time.time;
+    }
+
+    public void NotifyBallActionReleased()
+    {
+        // A released pass or shot must leave the dribble controller briefly,
+        // so its previous steering blend cannot pull the ball back toward the carrier.
+        ballActionControlSuppressedUntil = Time.time + 0.18f;
+        userMoveInputWasActive = false;
+        hasLastUserDribbleInputDirection = false;
     }
 
     public void CaptureFormationPosition()
@@ -619,6 +629,7 @@ public class FootballerAgent : MonoBehaviour
     void UpdateUserBallControl(Vector3 move)
     {
         if (match == null || match.ball == null || pendingBallContact) return;
+        if (Time.time < ballActionControlSuppressedUntil) return;
         if (match.IsShieldHeld) { ApplyBallShield(); return; }
 
         Rigidbody ballBody = match.ball;
