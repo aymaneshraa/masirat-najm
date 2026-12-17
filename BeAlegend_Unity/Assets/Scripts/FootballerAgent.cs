@@ -1017,6 +1017,16 @@ public class FootballerAgent : MonoBehaviour
         // Preserve a small portion of the just-received ball momentum while
         // the first controlled dribble touch takes over. This short handoff
         // avoids a visible pause between reception and carrying the ball.
+        // When input is released and both player and ball are already slow,
+        // ease the remaining roll down slightly instead of letting the ball
+        // drift away or applying a hard stop. Moving balls keep their coast.
+        float stopSettleBlend = !hasMoveInput
+            ? (1f - Mathf.InverseLerp(0.15f, 0.85f, planarMoveVelocity.magnitude)) *
+              (1f - Mathf.InverseLerp(0.25f, 1.4f, horizontalVelocity.magnitude))
+            : 0f;
+        targetVelocity = Vector3.Lerp(targetVelocity, Vector3.zero,
+            Mathf.Clamp01(stopSettleBlend * 0.12f));
+
         if (receptionCarryBlend > 0f)
         {
             float carryRetention = receptionCarryBlend *
