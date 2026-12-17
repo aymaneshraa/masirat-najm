@@ -53,17 +53,29 @@ public class TouchMatchControls : MonoBehaviour
             labelStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(s * .025f) };
         }
         Vector2 move = Vector2.zero;
+        bool joystickTouchFound = false;
         for (int i = 0; i < Input.touchCount; i++)
         {
             Touch t = Input.GetTouch(i);
             Vector2 pos = new Vector2(t.position.x, Screen.height - t.position.y);
-            if (t.phase == TouchPhase.Began && joystickFinger == -1 && stick.Contains(pos)) joystickFinger = t.fingerId;
+            if (t.phase == TouchPhase.Began && joystickFinger == -1 && stick.Contains(pos))
+                joystickFinger = t.fingerId;
+
             if (t.fingerId == joystickFinger)
             {
-                if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) joystickFinger = -1;
-                else move = Vector2.ClampMagnitude((pos - (Vector2)stick.center) / (s * .105f), 1);
+                joystickTouchFound = true;
+                if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled)
+                    joystickFinger = -1;
+                else
+                    move = Vector2.ClampMagnitude((pos - (Vector2)stick.center) / (s * .105f), 1);
             }
         }
+
+        // Some Android interruptions can remove a touch without delivering
+        // an Ended/Canceled phase; release its finger slot so the next touch works.
+        if (joystickFinger != -1 && !joystickTouchFound)
+            joystickFinger = -1;
+
         game.SetMobileMove(move);
         GUI.color = new Color(1, 1, 1, .22f); GUI.Box(stick, "");
         GUI.color = Color.white;
