@@ -65,7 +65,18 @@ public class FootballerAgent : MonoBehaviour
     {
         if (sentOff) return;
         sentOff = true;
-        pendingBallContact = false;
+
+        // A dismissal can happen while an animation-driven contact is queued.
+        // Release every match-owned reference before hiding this player so the
+        // match cannot remain locked waiting for an event that will never arrive.
+        ClearPendingBallContact();
+        if (match != null)
+        {
+            match.CancelPendingGoalkeeperContact(this);
+            match.CancelPendingSlideTackleContact(this);
+            match.CancelGoalkeeperBallHold(this);
+        }
+
         slideTackleActive = false;
         goalkeeperDiveActive = false;
         planarMoveVelocity = Vector3.zero;
