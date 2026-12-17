@@ -1092,8 +1092,11 @@ public class FootballerAgent : MonoBehaviour
             // After the body has redirected, keep a very small settling bias
             // toward the current run direction while the recent-turn window fades.
             // This prevents the previous ball lane from reappearing between touches.
+            float straightRunLaneSettleProgress = Mathf.SmoothStep(0f, 1f,
+                Mathf.InverseLerp(0.8f, 2.4f, runSpeed));
             float turnSettleLaneRecovery = rapidTurnBlend * runBlend *
-                (1f - sprintBlend) * (1f - dribbleTurnBlend) * 0.012f;
+                (1f - sprintBlend) * (1f - dribbleTurnBlend) *
+                straightRunLaneSettleProgress * 0.012f;
             touchLaneDirection = Vector3.Slerp(
                 touchLaneDirection, direction, turnSettleLaneRecovery);
             // As the body finishes straightening, retain a trace of the ball's
