@@ -27,6 +27,10 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
         BuildRoofAndFascia();
         BuildFloodlights();
         BuildPerimeterWalkway();
+        BuildGoalNets();
+        BuildAdvertisingBoards();
+        BuildTechnicalAreas();
+        BuildStadiumSupports();
     }
 
     void BuildStand(string standName, bool negativeSide, bool endStand)
@@ -113,7 +117,7 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
                 {
                     float z = Mathf.Lerp(-30f, 30f, (column + 0.5f) / columns);
                     float x = (negativeSide ? -1f : 1f) * (HalfLength + 3.2f + row * 1.05f);
-                    position = new Vector3(x, 1.35f + row * 0.52f, z);
+                    position = new Vector3(x, 0.92f + row * 0.76f, z);
                 }
 
                 int group = (row * 7 + column * 3 + column / 4) % colors.Length;
@@ -158,6 +162,114 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
         }
         accent.GetComponent<Renderer>().sharedMaterial = MakeMaterial(seatAccent);
         Destroy(accent.GetComponent<Collider>());
+    }
+
+    void BuildGoalNets()
+    {
+        // White net strings behind both goals, aligned with regulation goal dimensions.
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float backX = side * 55.8f;
+            float goalX = side * 52.5f;
+            float halfWidth = 3.66f;
+            float height = 2.44f;
+            int verticalCount = 13;
+            for (int i = 0; i < verticalCount; i++)
+            {
+                float z = Mathf.Lerp(-halfWidth, halfWidth, i / (float)(verticalCount - 1));
+                CreateStadiumLine("Goal Net Vertical", new Vector3(goalX, 0.08f, z),
+                    new Vector3(backX, 0.08f, z), new Vector3(backX, height, z));
+                CreateStadiumLine("Goal Net Roof String", new Vector3(goalX, height, z),
+                    new Vector3(backX, height, z));
+            }
+            for (int row = 0; row <= 5; row++)
+            {
+                float y = Mathf.Lerp(0.08f, height, row / 5f);
+                CreateStadiumLine("Goal Net Back String", new Vector3(backX, y, -halfWidth),
+                    new Vector3(backX, y, halfWidth));
+                CreateStadiumLine("Goal Net Side String", new Vector3(goalX, y, -halfWidth),
+                    new Vector3(backX, y, -halfWidth));
+                CreateStadiumLine("Goal Net Side String", new Vector3(goalX, y, halfWidth),
+                    new Vector3(backX, y, halfWidth));
+            }
+        }
+    }
+
+    void BuildAdvertisingBoards()
+    {
+        Color board = new Color(0.025f, 0.32f, 0.42f);
+        Color trim = new Color(0.08f, 0.78f, 0.82f);
+        MakeBlock("North LED Advertising", new Vector3(0f, 0.62f, -35.8f),
+            new Vector3(99f, 1.05f, 0.42f), board);
+        MakeBlock("South LED Advertising", new Vector3(0f, 0.62f, 35.8f),
+            new Vector3(99f, 1.05f, 0.42f), board);
+        MakeBlock("West LED Advertising", new Vector3(-53.9f, 0.62f, 0f),
+            new Vector3(0.42f, 1.05f, 62f), board);
+        MakeBlock("East LED Advertising", new Vector3(53.9f, 0.62f, 0f),
+            new Vector3(0.42f, 1.05f, 62f), board);
+        MakeBlock("North LED Accent", new Vector3(0f, 1.17f, -35.8f),
+            new Vector3(99f, 0.08f, 0.44f), trim);
+        MakeBlock("South LED Accent", new Vector3(0f, 1.17f, 35.8f),
+            new Vector3(99f, 0.08f, 0.44f), trim);
+    }
+
+    void BuildTechnicalAreas()
+    {
+        Color benchColor = new Color(0.035f, 0.07f, 0.10f);
+        Color seatColor = new Color(0.78f, 0.80f, 0.82f);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float z = side * 42.2f;
+            MakeBlock("Technical Area Floor", new Vector3(0f, 0.04f, z),
+                new Vector3(22f, 0.12f, 3.2f), fasciaColor);
+            MakeBlock("Substitute Bench Back", new Vector3(0f, 1.55f, z + side * 1.25f),
+                new Vector3(18f, 2.5f, 0.25f), benchColor);
+            MakeBlock("Substitute Bench Roof", new Vector3(0f, 2.85f, z),
+                new Vector3(19f, 0.18f, 3.0f), roofColor);
+            for (int seat = 0; seat < 10; seat++)
+            {
+                float x = -8.1f + seat * 1.8f;
+                MakeBlock("Substitute Seat", new Vector3(x, 0.72f, z),
+                    new Vector3(1.25f, 0.18f, 0.72f), seatColor);
+            }
+        }
+
+        MakeBlock("Players Tunnel Floor", new Vector3(0f, 0.05f, -38.8f),
+            new Vector3(5.5f, 0.12f, 5.2f), fasciaColor);
+        MakeBlock("Players Tunnel Left", new Vector3(-2.6f, 1.5f, -39.2f),
+            new Vector3(0.22f, 3f, 4.4f), roofColor);
+        MakeBlock("Players Tunnel Right", new Vector3(2.6f, 1.5f, -39.2f),
+            new Vector3(0.22f, 3f, 4.4f), roofColor);
+        MakeBlock("Players Tunnel Roof", new Vector3(0f, 3f, -39.2f),
+            new Vector3(5.4f, 0.22f, 4.4f), roofColor);
+    }
+
+    void BuildStadiumSupports()
+    {
+        for (int side = -1; side <= 1; side += 2)
+        {
+            for (int end = -1; end <= 1; end += 2)
+            {
+                MakeBlock("Roof Support", new Vector3(end * 69f, 7.8f, side * 43f),
+                    new Vector3(0.65f, 15.6f, 0.65f), fasciaColor);
+            }
+        }
+    }
+
+    void CreateStadiumLine(string objectName, Vector3 start, Vector3 end)
+    {
+        var lineObject = new GameObject(objectName);
+        lineObject.transform.SetParent(transform, false);
+        var line = lineObject.AddComponent<LineRenderer>();
+        line.useWorldSpace = true;
+        line.positionCount = 2;
+        line.SetPosition(0, start);
+        line.SetPosition(1, end);
+        line.startWidth = 0.025f;
+        line.endWidth = 0.025f;
+        line.material = MakeMaterial(new Color(0.88f, 0.91f, 0.92f));
+        line.shadowCastingMode = ShadowCastingMode.Off;
+        line.receiveShadows = false;
     }
 
     void BuildRoofAndFascia()
