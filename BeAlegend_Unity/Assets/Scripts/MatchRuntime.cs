@@ -2003,8 +2003,15 @@ public void Dribble()
         float attack,
         float timeout)
     {
-        if (source == null || target == null || ball == null || IsRestarting ||
+        if (source == null || !source.isActiveAndEnabled || source.IsSentOff ||
+            !source.gameObject.activeInHierarchy || target == null ||
+            !target.gameObject.activeInHierarchy || ball == null || IsRestarting ||
             IsBallContactPending || timeout <= 0f || direction.sqrMagnitude < 0.001f)
+            return false;
+
+        FootballerAgent targetAgent = target.GetComponent<FootballerAgent>();
+        if (targetAgent != null && (!targetAgent.isActiveAndEnabled ||
+            targetAgent.IsSentOff || !targetAgent.gameObject.activeInHierarchy))
             return false;
 
         pendingSlideTackleOwner = source;
