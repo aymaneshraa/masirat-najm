@@ -1304,6 +1304,17 @@ public class FootballerAgent : MonoBehaviour
         float goalX = attack * 52.5f;
         float distanceToGoal = Mathf.Abs(goalX - ballPos.x);
         float desiredForward = Mathf.Clamp(distanceToGoal * 0.28f, 3.5f, 8.5f);
+        bool centralForward = Mathf.Abs(formationPosition.z) <= 8f &&
+            number != 6 && number != 8 && number != 10;
+        bool wideRunner = Mathf.Abs(formationPosition.z) > 8f;
+
+        // The central striker attacks the goal line more directly, while wide
+        // runners arrive a fraction later to leave a lane for a cut-back.
+        if (centralForward)
+            desiredForward = Mathf.Min(desiredForward + 1.35f, 9.5f);
+        else if (wideRunner)
+            desiredForward = Mathf.Max(3.0f, desiredForward - 0.9f);
+
         float runX = ballPos.x + attack * desiredForward;
 
         // Time the run against the second-last defender and the ball position.
@@ -1348,9 +1359,24 @@ public class FootballerAgent : MonoBehaviour
         float laneSign = Mathf.Sign(formationPosition.z == 0f
             ? (number % 2 == 0 ? 1f : -1f)
             : formationPosition.z);
-        float laneOffset = Mathf.Abs(formationPosition.z) > 8f
-            ? Mathf.Clamp(formationPosition.z * 0.72f, -15f, 15f)
-            : laneSign * (number % 3 == 0 ? 3.2f : 1.4f);
+        float laneOffset;
+        if (centralForward)
+        {
+            // Keep the main striker between the posts, adjusting slightly toward
+            // the ball so a low cross or cut-back has a central target.
+            laneOffset = Mathf.Clamp(ballPos.z * 0.18f, -2.4f, 2.4f);
+        }
+        else if (wideRunner)
+        {
+            // Wingers narrow their starting lane on arrival instead of occupying
+            // the same central channel as the striker.
+            laneOffset = Mathf.Clamp(formationPosition.z * 0.52f, -11f, 11f);
+        }
+        else
+        {
+            // Midfield support stays just outside the main finishing lane.
+            laneOffset = laneSign * (number % 3 == 0 ? 4.0f : 2.2f);
+        }
         float runZ = Mathf.Lerp(transform.position.z, laneOffset, 0.42f);
 
         // If a defender occupies the running lane, bend the run toward the clearer side.
