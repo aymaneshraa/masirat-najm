@@ -491,6 +491,17 @@ public class MatchRuntime : MonoBehaviour
             }
         }
 
+        if (!pendingGoalkeeperContact && pendingBallContactOwner != null)
+        {
+            FootballerAgent contactOwner = pendingBallContactOwner;
+            if (IsRestarting || !contactOwner.isActiveAndEnabled ||
+                contactOwner.IsSentOff || !contactOwner.gameObject.activeInHierarchy)
+            {
+                pendingBallContactOwner = null;
+                contactOwner.CancelPendingBallContactFromMatch();
+            }
+        }
+
         if (pendingSlideTackleOwner != null)
         {
             FootballerAgent tackler = pendingSlideTackleOwner;
