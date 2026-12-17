@@ -2763,12 +2763,20 @@ public void Dribble()
             playerPosition.z - ballPosition.z);
         float myDistanceSquared = playerToBall.sqrMagnitude;
 
+        // The queried agent must be an actual member of its declared team;
+        // stale or foreign references must never win the nearest-player test.
+        bool playerBelongsToTeam = false;
+
         // Goalkeepers hold their own tactical lane and must not prevent an
         // outfield player from being selected to contest a loose ball.
         foreach (Transform other in team)
         {
-            if (other == null || other == p.transform ||
-                !other.gameObject.activeInHierarchy) continue;
+            if (other == p.transform)
+            {
+                playerBelongsToTeam = true;
+                continue;
+            }
+            if (other == null || !other.gameObject.activeInHierarchy) continue;
             FootballerAgent otherAgent = other.GetComponent<FootballerAgent>();
             if (otherAgent == null || !otherAgent.isActiveAndEnabled ||
                 otherAgent.home != p.home || otherAgent.IsSentOff ||
@@ -2781,7 +2789,7 @@ public void Dribble()
             if (otherDistanceSquared + 0.10f < myDistanceSquared)
                 return false;
         }
-        return true;
+        return playerBelongsToTeam;
     }
     public void Goal(bool homeScored)
     {
