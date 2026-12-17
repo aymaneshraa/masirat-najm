@@ -8,8 +8,8 @@ public class MatchRuntime : MonoBehaviour
     readonly List<Transform> homeBench = new List<Transform>();
     readonly List<Transform> awayBench = new List<Transform>();
     int nextHomeBenchIndex, nextAwayBenchIndex;
-    public int NextHomeSubstituteNumber => FindNextAvailableBenchNumber(homeBench, nextHomeBenchIndex);
-    public int NextAwaySubstituteNumber => FindNextAvailableBenchNumber(awayBench, nextAwayBenchIndex);
+    public int NextHomeSubstituteNumber => FindNextAvailableBenchNumber(homeBench, nextHomeBenchIndex, true);
+    public int NextAwaySubstituteNumber => FindNextAvailableBenchNumber(awayBench, nextAwayBenchIndex, false);
     public int homeScore, awayScore; public float matchLengthMinutes = 90f;
     public string homeTeamName = "HOME", awayTeamName = "AWAY";
     FootballerAgent pendingBallContactOwner;
@@ -2522,16 +2522,19 @@ public void Dribble()
         }
     }
 
-    int FindNextAvailableBenchNumber(List<Transform> bench, int startIndex)
+    int FindNextAvailableBenchNumber(List<Transform> bench, int startIndex, bool expectedHome)
     {
         if (bench == null || bench.Count == 0) return -1;
         for (int step = 0; step < bench.Count; step++)
         {
             int index = (startIndex + step) % bench.Count;
             Transform candidate = bench[index];
-            if (candidate == null || !candidate.gameObject.activeSelf) continue;
+            if (candidate == null || !candidate.gameObject.activeInHierarchy) continue;
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-            if (agent != null && !agent.IsSentOff) return agent.number;
+            if (agent == null || !agent.isActiveAndEnabled ||
+                agent.home != expectedHome || agent.number == 1 || agent.IsSentOff)
+                continue;
+            return agent.number;
         }
         return -1;
     }
@@ -2600,7 +2603,8 @@ public void Dribble()
             FootballerAgent candidate = benchPlayer != null
                 ? benchPlayer.GetComponent<FootballerAgent>() : null;
             if (candidate == null || candidate.number != incomingNumber ||
-                !benchPlayer.gameObject.activeSelf || candidate.IsSentOff)
+                !benchPlayer.gameObject.activeInHierarchy || !candidate.isActiveAndEnabled ||
+                candidate.home != teamHome || candidate.number == 1 || candidate.IsSentOff)
                 continue;
 
             // A player already present in the active array is not a valid
