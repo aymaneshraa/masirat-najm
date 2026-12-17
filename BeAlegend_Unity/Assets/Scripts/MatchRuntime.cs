@@ -832,6 +832,8 @@ public class MatchRuntime : MonoBehaviour
         UpdateGoalkeeperBallHoldPose();
         Vector3 distributionImpulse = BuildGoalkeeperDistributionImpulse(keeper);
 
+        // End ownership before restoring dynamic physics and applying the
+        // distribution impulse, so later frames cannot reposition this ball.
         goalkeeperBallHolder = null;
         goalkeeperBallHoldActive = false;
         goalkeeperBallHoldUntil = 0f;
@@ -926,7 +928,13 @@ public class MatchRuntime : MonoBehaviour
     void CancelGoalkeeperBallHold(bool releaseBall)
     {
         if (!goalkeeperBallHoldActive)
+        {
+            // Normalize a partially-cleared hold as well; stale holder
+            // references must never survive after the active flag is false.
+            goalkeeperBallHolder = null;
+            goalkeeperBallHoldUntil = 0f;
             return;
+        }
 
         FootballerAgent keeper = goalkeeperBallHolder;
         if (ball != null && keeper != null)
