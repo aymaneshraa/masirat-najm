@@ -190,6 +190,18 @@ public class MatchRuntime : MonoBehaviour
                 touchDirection = Vector3.Slerp(incomingDirection, moveDirection,
                     movementInfluence).normalized;
             }
+
+            // When the receiver has just turned, body facing can lead the
+            // smoothed locomotion velocity. Let the first touch anticipate
+            // that new direction slightly, without overriding the pass line.
+            float facingMoveAlignment = Vector3.Dot(moveDirection, facing);
+            float turnIntentBlend = receiverSpeedBlend *
+                Mathf.Clamp01(Mathf.InverseLerp(0.95f, 0.45f, facingMoveAlignment)) *
+                Mathf.Clamp01(Mathf.InverseLerp(-0.20f, 0.65f,
+                    Vector3.Dot(incomingDirection, facing))) * 0.06f;
+            if (turnIntentBlend > 0.001f)
+                touchDirection = Vector3.Slerp(touchDirection, facing,
+                    turnIntentBlend).normalized;
         }
 
         // Softer receptions still take pace off ordinary passes, but preserve
