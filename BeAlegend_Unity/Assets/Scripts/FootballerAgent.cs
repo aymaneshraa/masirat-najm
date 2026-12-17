@@ -736,9 +736,33 @@ public class FootballerAgent : MonoBehaviour
             // kinematic. Restore normal ball physics before this agent exits.
             match.CancelGoalkeeperBallHold(this);
         }
+        // A player leaving the active hierarchy must not keep physical or
+        // animation state that can resume when the object is enabled again.
         slideTackleActive = false;
+        slideTackleStartPosition = Vector3.zero;
+        slideTackleDirection = Vector3.zero;
+        slideTackleStartTime = 0f;
+        slideTackleDuration = 0f;
+        slideTackleDistance = 0f;
+        slideTackleRecoveryDuration = 0f;
         slideTackleRecoveryUntil = 0f;
+        balanceRecoveryUntil = 0f;
+        getUpUntil = 0f;
+        recoveryAnimationPending = false;
         goalkeeperDiveActive = false;
+        goalkeeperDiveStartPosition = Vector3.zero;
+        goalkeeperDiveTargetPosition = Vector3.zero;
+        goalkeeperDiveStartTime = 0f;
+        goalkeeperDiveDuration = 0f;
+        nextAITouchTime = 0f;
+        nextGroundReceptionTime = 0f;
+        lastGroundReceptionTime = -10f;
+        ballActionControlSuppressedUntil = -10f;
+        hasLastDribbleContactFoot = false;
+        lastDribbleContactWasLeft = false;
+        NotifyManualControlChanged(true);
+        if (animationDriver != null)
+            animationDriver.ResetForNewMatch();
     }
 
     public void ReceiveAnimationTackleContact(Vector3 contactPoint, bool hasContactFoot)
