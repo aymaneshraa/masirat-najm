@@ -807,6 +807,12 @@ public class FootballerAgent : MonoBehaviour
                 Mathf.InverseLerp(0.35f, 0.85f, velocityAlignment) *
                 (1f - Mathf.Clamp01(dribbleTurnBlend * 1.5f)) *
                 (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
+            // Once the player rebuilds pace after a turn-induced slowdown,
+            // restore the normal forward carry gradually instead of keeping
+            // the ball trapped in the shortened recovery stride.
+            float turnPaceRecoveryBlend = turnExitCarryBlend *
+                (1f - slowdownControlBlend) *
+                Mathf.InverseLerp(0.8f, 2.4f, runSpeed);
             float runningLead = Mathf.Lerp(0.64f, 0.76f, sprintBlend);
 
             // Walking and slow jogging use a shorter touch distance so the
@@ -857,7 +863,8 @@ public class FootballerAgent : MonoBehaviour
                 Mathf.InverseLerp(1.0f, 3.0f, runSpeed) * (1f - sprintBlend);
             desiredLead = Mathf.Min(0.78f,
                 desiredLead + shortDribbleToRunBlend * 0.04f
-                + turnExitCarryBlend * 0.03f);
+                + turnExitCarryBlend * 0.03f
+                + turnPaceRecoveryBlend * 0.025f);
 
             // At sprint pace, a sharp turn can otherwise leave the ball
             // outside the next stride while the player's momentum redirects.
@@ -904,6 +911,7 @@ public class FootballerAgent : MonoBehaviour
             // Keep the ball connected as the body straightens after a turn;
             // the small bias only restores forward carry during the handoff.
             correctionStrength += turnExitCarryBlend * 0.02f;
+            correctionStrength += turnPaceRecoveryBlend * 0.015f;
             // Briefly contain residual ball roll when movement resumes after
             // releasing the stick, without applying a positional snap.
             correctionStrength += resumeContainment * 0.05f;
@@ -986,6 +994,7 @@ public class FootballerAgent : MonoBehaviour
             response += shortDribbleToRunBlend * 0.12f;
             response += runToDribbleTurnBlend * 0.12f;
             response += turnExitCarryBlend * 0.08f;
+            response += turnPaceRecoveryBlend * 0.06f;
             response += resumeContainment * 0.35f;
             // Help the new direction take over during an immediate post-pass
             // reversal, while retaining the normal per-frame acceleration cap.
