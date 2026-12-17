@@ -286,6 +286,7 @@ public class MatchRuntime : MonoBehaviour
         float cushionedVerticalSpeed = incoming.y *
             (1.0f - upwardBounceBlend * 0.42f);
         ball.velocity = new Vector3(cushioned.x, cushionedVerticalSpeed, cushioned.z);
+        receiver.NotifyGroundReceptionTouch();
         RecordBallTouch(receiver, false);
         return true;
     }
