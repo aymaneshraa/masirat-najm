@@ -1034,6 +1034,10 @@ public class FootballerAgent : MonoBehaviour
             // Restore the normal touch response as real movement speed builds.
             float restartBlend = Mathf.InverseLerp(0.35f, 1.8f, runSpeed);
             correctionStrength *= Mathf.Lerp(0.62f, 1.0f, restartBlend);
+            // Ease only the corrective touch during the first moments after
+            // movement resumes from a full stop. Player carry speed remains
+            // unchanged, while the ball avoids a sudden corrective surge.
+            correctionStrength *= Mathf.Lerp(0.92f, 1.0f, 1f - moveResumeBlend);
 
             Vector3 directionalCarry = direction * runSpeed;
             targetVelocity = directionalCarry + correction * correctionStrength;
@@ -1099,6 +1103,9 @@ public class FootballerAgent : MonoBehaviour
         // Slightly soften the response only for an aligned first-touch handoff,
         // preventing a sudden change in ball acceleration as running resumes.
         response = Mathf.Max(6.4f, response - receptionRunHandoffBlend * 0.30f);
+        // Keep the first resumed touch fractionally softer, then restore the
+        // normal acceleration response over the existing resume window.
+        response = Mathf.Max(6.4f, response - moveResumeBlend * 0.22f);
         // Offset a small part of the aligned-handoff softening while the player
         // accelerates out of a slow reception, without changing the reversal path.
         response += slowReceptionAccelerationBlend * 0.18f;
