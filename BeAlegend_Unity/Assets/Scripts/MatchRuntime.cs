@@ -3338,6 +3338,9 @@ public void Dribble()
         // On very close free kicks the defensive line stays on the pitch-side
         // goal line instead of being pushed beyond the end line.
         wallCenter.x = Mathf.Clamp(wallCenter.x, -52.25f, 52.25f);
+        // Keep the entire four-player wall inside the touchlines so edge
+        // clamping cannot collapse two different slots onto the same point.
+        wallCenter.z = Mathf.Clamp(wallCenter.z, -31.35f, 31.35f);
         wallCenter.y = 0.9f;
         float[] offsets = { -1.65f, -0.55f, 0.55f, 1.65f };
         HashSet<Transform> chosenPlayers = new HashSet<Transform>();
@@ -3370,8 +3373,7 @@ public void Dribble()
             chosenPlayers.Add(wallPlayer);
             wallPlayer.position = wallCenter + lateral * offsets[wallIndex];
             wallPlayer.position = new Vector3(
-                wallPlayer.position.x, 0.9f,
-                Mathf.Clamp(wallPlayer.position.z, -33f, 33f));
+                wallPlayer.position.x, 0.9f, wallPlayer.position.z);
             wallPlayer.rotation = Quaternion.LookRotation(-goalDirection, Vector3.up);
         }
     }
