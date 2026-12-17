@@ -1410,6 +1410,8 @@ public void Dribble()
             return;
         if (TryWhistleOffsideInvolvement(source, 3.85f))
             return;
+        if (source != null)
+            source.NotifyBallActionReleased();
 
         FootballerAnimationDriver animation = source != null
             ? source.GetComponent<FootballerAnimationDriver>()
