@@ -968,7 +968,7 @@ public class FootballerAgent : MonoBehaviour
             desiredLead = Mathf.Max(0.22f,
                 desiredLead - dribbleTurnBlend * 0.05f
                 - sprintTurnContainment * 0.07f
-                - normalRunTurnBlend * 0.035f
+                - normalRunTurnBlend * 0.047f
                 - rapidTurnBlend * dribbleTurnBlend * 0.085f
                 - rapidTurnRecoveryBlend * 0.025f
                 - runToDribbleTurnBlend * 0.025f
@@ -996,7 +996,7 @@ public class FootballerAgent : MonoBehaviour
             // Add a restrained recovery bias when sprinting through a turn,
             // helping the ball stay in the shortened stride lane.
             correctionStrength += sprintTurnContainment * 0.05f;
-            correctionStrength += normalRunTurnBlend * 0.035f;
+            correctionStrength += normalRunTurnBlend * 0.050f;
             // A modest bias contains residual sprint roll after the player
             // has already reduced pace; it does not alter the ball position.
             correctionStrength += slowdownControlBlend * 0.06f;
