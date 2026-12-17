@@ -2791,6 +2791,14 @@ public void Dribble()
         ClearOffsideState();
         CancelPendingSlideTackleContact(pendingSlideTackleOwner);
         CancelPendingGoalkeeperContact(pendingBallContactOwner);
+        if (pendingBallContactOwner != null)
+        {
+            // A queued animation event must not kick the reset ball during
+            // the goal celebration or leak into the next kickoff.
+            FootballerAgent pendingContactOwner = pendingBallContactOwner;
+            pendingBallContactOwner = null;
+            pendingContactOwner.CancelPendingBallContactFromMatch();
+        }
 
         if (homeScored) homeScore++;
         else awayScore++;
