@@ -2486,9 +2486,12 @@ public class FootballerAgent : MonoBehaviour
                 float nearestDefender = 30f;
                 foreach (Transform defender in opponents)
                 {
-                    if (defender == null) continue;
+                    if (defender == null || !defender.gameObject.activeInHierarchy)
+                        continue;
                     FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
-                    if (defenderAgent != null && defenderAgent.IsSentOff) continue;
+                    if (defenderAgent == null || !defenderAgent.isActiveAndEnabled ||
+                        defenderAgent.IsSentOff || defenderAgent.home == home)
+                        continue;
                     Vector3 offset = defender.position - candidate;
                     offset.y = 0f;
                     nearestDefender = Mathf.Min(nearestDefender, offset.magnitude);
