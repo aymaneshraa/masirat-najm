@@ -1094,8 +1094,12 @@ public class FootballerAgent : MonoBehaviour
             // This prevents the previous ball lane from reappearing between touches.
             float straightRunLaneSettleProgress = Mathf.SmoothStep(0f, 1f,
                 Mathf.InverseLerp(0.8f, 2.4f, runSpeed));
+            // Fade the post-turn lane settle smoothly as sprint takes over,
+            // avoiding a linear handoff competing with the faster stride.
+            float sprintLaneSettleFade = 1f - Mathf.SmoothStep(0f, 1f,
+                Mathf.InverseLerp(0.25f, 0.8f, sprintBlend));
             float turnSettleLaneRecovery = rapidTurnBlend * runBlend *
-                (1f - sprintBlend) * (1f - dribbleTurnBlend) *
+                sprintLaneSettleFade * (1f - dribbleTurnBlend) *
                 straightRunLaneSettleProgress * 0.012f;
             touchLaneDirection = Vector3.Slerp(
                 touchLaneDirection, direction, turnSettleLaneRecovery);
