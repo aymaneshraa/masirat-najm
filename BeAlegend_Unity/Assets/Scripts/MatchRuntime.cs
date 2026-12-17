@@ -156,22 +156,31 @@ public class MatchRuntime : MonoBehaviour
             return false;
 
         Vector3 facing = Vector3.ProjectOnPlane(receiver.transform.forward, Vector3.up).normalized;
+        // A receiver may still be finishing a turn when the pass arrives.
+        // Reject only a clearly incompatible body orientation, not a brief
+        // mismatch between the new facing and the incoming pass.
         if (facing.sqrMagnitude < 0.001f ||
-            Vector3.Dot(facing, -incomingDirection) < -0.20f)
+            Vector3.Dot(facing, -incomingDirection) < -0.35f)
             return false;
 
         if (!receiver.CanApplyGroundReceptionTouch())
             return false;
 
-        // Retain most of the pass direction, but let a receiver who is
-        // already moving shape a small part of the first touch into open space.
-        // The blend is deliberately limited and never increases the pass speed.
+        // Retain most of the pass direction, while allowing a receiver who is
+        // changing direction to shape the first touch slightly toward open space.
+        // The influence grows with alignment and stays modest when movement is
+        // still catching up with the new facing; pass speed is never increased.
         Vector3 touchDirection = incomingDirection;
         if (receiver.TryGetGroundReceptionMoveDirection(out Vector3 moveDirection))
         {
             float movementAlignment = Vector3.Dot(incomingDirection, moveDirection);
             if (movementAlignment > -0.20f)
-                touchDirection = Vector3.Slerp(incomingDirection, moveDirection, 0.20f).normalized;
+            {
+                float movementInfluence = Mathf.Lerp(0.08f, 0.18f,
+                    Mathf.InverseLerp(-0.20f, 0.80f, movementAlignment));
+                touchDirection = Vector3.Slerp(incomingDirection, moveDirection,
+                    movementInfluence).normalized;
+            }
         }
 
         float cushionedSpeed = speed * 0.82f;
