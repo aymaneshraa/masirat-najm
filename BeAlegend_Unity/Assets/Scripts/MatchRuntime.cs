@@ -376,6 +376,38 @@ public class MatchRuntime : MonoBehaviour
     public void SetShield(bool value) { shieldHeld = value; if (value) sprintHeld = false; }
     public bool IsControlled(FootballerAgent p) => p != null && home != null && controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
     Transform Controlled => home != null && controlledIndex >= 0 && controlledIndex < home.Length ? home[controlledIndex] : null;
+    void DetachPreviousMatchPlayer(Transform player, HashSet<Transform> nextRoster)
+    {
+        if (player == null || nextRoster == null || nextRoster.Contains(player))
+            return;
+
+        FootballerAgent agent = player.GetComponent<FootballerAgent>();
+        if (agent == null || agent.match != this)
+            return;
+
+        // The old player is no longer owned by this MatchRuntime. Retire any
+        // player-local asynchronous action and input history before detaching.
+        agent.CancelPendingBallContactFromMatch();
+        CancelPendingGoalkeeperContact(agent);
+        CancelPendingSlideTackleContact(agent);
+        agent.NotifyManualControlChanged(true);
+        agent.match = null;
+    }
+
+    void DetachPreviousMatchRoster(HashSet<Transform> nextRoster)
+    {
+        if (home != null)
+            foreach (Transform player in home)
+                DetachPreviousMatchPlayer(player, nextRoster);
+        if (away != null)
+            foreach (Transform player in away)
+                DetachPreviousMatchPlayer(player, nextRoster);
+        foreach (Transform player in homeBench)
+            DetachPreviousMatchPlayer(player, nextRoster);
+        foreach (Transform player in awayBench)
+            DetachPreviousMatchPlayer(player, nextRoster);
+    }
+
     public void Initialize(GameObject ballObject, List<Transform> h, List<Transform> a,
         List<Transform> homeSubstitutes = null, List<Transform> awaySubstitutes = null)
     {
@@ -433,6 +465,15 @@ public class MatchRuntime : MonoBehaviour
         mobileMove = Vector2.zero;
         sprintHeld = false;
         shieldHeld = false;
+
+        // Preserve players reused by the next match, but detach every player
+        // that belonged only to the previous active teams or their benches.
+        HashSet<Transform> nextRoster = new HashSet<Transform>();
+        if (h != null) foreach (Transform player in h) if (player != null) nextRoster.Add(player);
+        if (a != null) foreach (Transform player in a) if (player != null) nextRoster.Add(player);
+        if (homeSubstitutes != null) foreach (Transform player in homeSubstitutes) if (player != null) nextRoster.Add(player);
+        if (awaySubstitutes != null) foreach (Transform player in awaySubstitutes) if (player != null) nextRoster.Add(player);
+        DetachPreviousMatchRoster(nextRoster);
 
         ball=ballObject.GetComponent<Rigidbody>();
         // A previous full-time freeze must never leak into the next match.
