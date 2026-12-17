@@ -561,14 +561,17 @@ public class FootballerAgent : MonoBehaviour
         if (ballPosition.y > 1.15f) return;
 
         bool hasMoveInput = move.sqrMagnitude >= 0.0025f;
+        if (!hasMoveInput) return;
+
         Vector3 playerToBall = ballPosition - transform.position;
         playerToBall.y = 0f;
 
-        // Close control is deliberately local: never magnetize a loose ball from distance.
-        float controlRange = hasMoveInput ? 1.75f : 1.35f;
+        // Only deliberate movement input may apply close-control corrections.
+        // Standing near a rolling ball must not brake or pull it toward the player.
+        const float controlRange = 1.45f;
         if (playerToBall.sqrMagnitude > controlRange * controlRange) return;
 
-        Vector3 direction = hasMoveInput ? move.normalized : transform.forward;
+        Vector3 direction = move.normalized;
         direction.y = 0f;
         if (direction.sqrMagnitude < 0.001f)
             direction = home ? Vector3.right : Vector3.left;
