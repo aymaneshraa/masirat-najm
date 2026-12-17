@@ -116,7 +116,10 @@ public class MatchRuntime : MonoBehaviour
     }
     public void RecordBallTouch(FootballerAgent player, bool deliberatePlay = true)
     {
-        if (player == null) return;
+        // This central entry point may be reached by delayed gameplay callbacks;
+        // only an active, enabled, non-dismissed participant can change touch state.
+        if (player == null || !player.isActiveAndEnabled ||
+            !player.gameObject.activeInHierarchy || player.IsSentOff) return;
         bool possessionSideChanged = player.home != lastTouchHome;
         if (possessionSideChanged)
         {
@@ -151,9 +154,10 @@ public class MatchRuntime : MonoBehaviour
 
     public bool TryCushionGroundReception(FootballerAgent receiver)
     {
-        if (receiver == null || ball == null || restartDelay > 0f ||
-            matchEnded || setPieceActive || IsBallContactPending ||
-            ball.position.y > 0.48f)
+        if (receiver == null || !receiver.isActiveAndEnabled ||
+            !receiver.gameObject.activeInHierarchy || receiver.IsSentOff ||
+            ball == null || restartDelay > 0f || matchEnded || setPieceActive ||
+            IsBallContactPending || ball.position.y > 0.48f)
             return false;
 
         Vector3 incoming = ball.velocity;
