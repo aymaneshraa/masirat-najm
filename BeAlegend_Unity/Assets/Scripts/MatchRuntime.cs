@@ -734,7 +734,11 @@ public class MatchRuntime : MonoBehaviour
         float timeout,
         float timeToGoal)
     {
-        if (keeper == null || keeper.number != 1 || ball == null || IsRestarting ||
+        // Reject stale goalkeeper requests before animation lookup or the
+        // immediate compatibility fallback can affect the ball.
+        if (keeper == null || !keeper.isActiveAndEnabled ||
+            !keeper.gameObject.activeInHierarchy || keeper.IsSentOff ||
+            keeper.number != 1 || ball == null || IsRestarting ||
             IsBallContactPending || string.IsNullOrEmpty(action) || timeout <= 0f)
             return false;
 
