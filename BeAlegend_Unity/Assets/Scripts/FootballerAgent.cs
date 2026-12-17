@@ -899,6 +899,14 @@ public class FootballerAgent : MonoBehaviour
             // corrections from repeatedly pushing an already-paced ball too far
             // ahead; backward or sideways ball motion does not reduce the lead.
             float ballForwardSpeed = Mathf.Max(0f, Vector3.Dot(horizontalVelocity, direction));
+            // If the ball falls noticeably behind the normal running touch point,
+            // add a tiny recovery bias for a straight, non-sprint stride only.
+            // The blend fades for turns and fast balls to avoid sticky close control.
+            float straightRunLeadDeficit = Mathf.InverseLerp(
+                0.10f, 0.38f, desiredLead - forwardBallDistance);
+            float straightRunLeadRecoveryBlend = runBlend * (1f - sprintBlend) *
+                (1f - dribbleTurnBlend) * straightRunLeadDeficit *
+                (1f - Mathf.InverseLerp(3.8f, 4.8f, horizontalVelocity.magnitude));
             float momentumLeadReduction = Mathf.Clamp(ballForwardSpeed * 0.025f, 0f, 0.12f);
             // When the player eases from sprint to a walk, the ball can retain
             // more forward speed than the new stride can comfortably contain.
@@ -1036,6 +1044,9 @@ public class FootballerAgent : MonoBehaviour
             correctionStrength += lateralLaneRecovery * 0.12f;
             correctionStrength += lateralLaneRecovery *
                 straightRunLateralRecoveryBlend * 0.025f;
+            // Close a small forward stride gap without pulling a ball that is
+            // already at the intended lead or carrying fast momentum.
+            correctionStrength += straightRunLeadRecoveryBlend * 0.025f;
 
             // On the first steps after stopping, ease the corrective pull so
             // the ball accelerates with the player instead of jumping ahead.
