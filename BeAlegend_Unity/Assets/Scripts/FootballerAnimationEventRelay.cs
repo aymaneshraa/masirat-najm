@@ -140,9 +140,12 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
 
     public void OnFootballDribbleContact()
     {
-        CacheContactFoot();
         FootballerAgent agent = GetEligibleAgent();
         if (agent == null) return;
+
+        // Resolve the player first: a dismissed player's late event must not
+        // trigger hierarchy scans or update cached foot references.
+        CacheContactFoot();
         Vector3 dribblePoint = leftContactFoot != null || leftContactToe != null
             ? agent.SelectDribbleContactPoint(ContactPoint, LeftContactPoint)
             : ContactPoint;
