@@ -566,16 +566,22 @@ public class FootballerAgent : MonoBehaviour
         Vector3 playerToBall = ballPosition - transform.position;
         playerToBall.y = 0f;
 
-        // Only deliberate movement input may apply close-control corrections.
-        // Standing near a rolling ball must not brake or pull it toward the player.
-        const float controlRange = 1.45f;
-        if (playerToBall.sqrMagnitude > controlRange * controlRange) return;
-
         Vector3 direction = move.normalized;
         direction.y = 0f;
         if (direction.sqrMagnitude < 0.001f)
-            direction = home ? Vector3.right : Vector3.left;
+            return;
         direction.Normalize();
+
+        // Close control is a deliberate touch, not a magnetic force field:
+        // only influence a nearby ball that is in front of the player's current
+        // movement direction. A ball already behind or wide of the run is left
+        // to normal Rigidbody physics until the player reaches it naturally.
+        const float controlRange = 1.25f;
+        if (playerToBall.sqrMagnitude > controlRange * controlRange) return;
+        float forwardBallDistance = Vector3.Dot(playerToBall, direction);
+        if (forwardBallDistance < -0.10f ||
+            Mathf.Abs(Vector3.Dot(playerToBall, Vector3.Cross(Vector3.up, direction))) > 0.95f)
+            return;
 
         Vector3 currentVelocity = ballBody.velocity;
         Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
