@@ -2884,7 +2884,9 @@ public void Dribble()
             {
                 if (player == null) continue;
                 FootballerAgent agent = player.GetComponent<FootballerAgent>();
-                if (agent != null && agent.isActiveAndEnabled) agent.ResetToFormation();
+                if (player.gameObject.activeInHierarchy &&
+                    agent != null && agent.isActiveAndEnabled && !agent.IsSentOff)
+                    agent.ResetToFormation();
             }
         }
         if (away != null)
@@ -2893,7 +2895,9 @@ public void Dribble()
             {
                 if (player == null) continue;
                 FootballerAgent agent = player.GetComponent<FootballerAgent>();
-                if (agent != null && agent.isActiveAndEnabled) agent.ResetToFormation();
+                if (player.gameObject.activeInHierarchy &&
+                    agent != null && agent.isActiveAndEnabled && !agent.IsSentOff)
+                    agent.ResetToFormation();
             }
         }
 
