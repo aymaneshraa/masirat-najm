@@ -3359,7 +3359,9 @@ public void Dribble()
                 if (!IsEligibleRestartPlayer(candidate) || candidate.home != defendingHome ||
                     candidate.number == 1)
                     continue;
-                float distance = (defender.position - wallCenter).sqrMagnitude;
+                Vector2 defenderGroundPosition = new Vector2(defender.position.x, defender.position.z);
+                Vector2 wallGroundPosition = new Vector2(wallCenter.x, wallCenter.z);
+                float distance = (defenderGroundPosition - wallGroundPosition).sqrMagnitude;
                 if (distance < bestDistance)
                 {
                     bestDistance = distance;
