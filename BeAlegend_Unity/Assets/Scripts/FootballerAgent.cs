@@ -21,6 +21,9 @@ public class FootballerAgent : MonoBehaviour
     float lastGroundReceptionTime = -10f;
     bool userMoveInputWasActive;
     float moveInputResumeStartedAt = -10f;
+    Vector3 lastUserDribbleInputDirection;
+    bool hasLastUserDribbleInputDirection;
+    float lastUserDribbleDirectionChangeAt = -10f;
     float balanceRecoveryUntil;
     float getUpUntil;
     bool recoveryAnimationPending;
@@ -643,6 +646,16 @@ public class FootballerAgent : MonoBehaviour
         if (hasMoveInput)
         {
             Vector3 inputDirection = move.normalized;
+            // Track distinct stick-direction changes. If the player reverses
+            // again shortly after the previous turn, briefly tighten the carry
+            // lane so the ball does not keep following the abandoned arc.
+            if (hasLastUserDribbleInputDirection &&
+                Vector3.Dot(lastUserDribbleInputDirection, inputDirection) < 0.72f)
+                lastUserDribbleDirectionChangeAt = Time.time;
+            lastUserDribbleInputDirection = inputDirection;
+            hasLastUserDribbleInputDirection = true;
+            float rapidTurnBlend = 1f - Mathf.Clamp01(
+                (Time.time - lastUserDribbleDirectionChangeAt) / 0.42f);
             Vector3 movementDirection = planarMoveVelocity.sqrMagnitude > 0.1225f
                 ? planarMoveVelocity.normalized
                 : inputDirection;
@@ -757,7 +770,8 @@ public class FootballerAgent : MonoBehaviour
             float sprintTurnContainment = sprintBlend * dribbleTurnBlend;
             desiredLead = Mathf.Max(0.22f,
                 desiredLead - dribbleTurnBlend * 0.05f
-                - sprintTurnContainment * 0.07f);
+                - sprintTurnContainment * 0.07f
+                - rapidTurnBlend * dribbleTurnBlend * 0.06f);
             Vector3 desiredPoint = transform.position + direction * desiredLead;
             Vector3 correction = desiredPoint - ballPosition;
             correction.y = 0f;
@@ -783,6 +797,8 @@ public class FootballerAgent : MonoBehaviour
             // Give the first post-reception turn a restrained extra guide
             // toward the requested lane; the normal acceleration cap remains.
             correctionStrength += receptionCarryBlend * dribbleTurnBlend * 0.06f;
+            // A second quick turn gets a small extra lane-recovery bias.
+            correctionStrength += rapidTurnBlend * dribbleTurnBlend * 0.05f;
             // Recover side drift earlier in the lane, without changing the
             // touch target or applying any teleport-like position correction.
             correctionStrength += lateralLaneRecovery * 0.12f;
@@ -848,6 +864,7 @@ public class FootballerAgent : MonoBehaviour
             // Help the new direction take over during an immediate post-pass
             // reversal, while retaining the normal per-frame acceleration cap.
             response += receptionCarryBlend * receptionTurnBlend * 0.35f;
+            response += rapidTurnBlend * dribbleTurnBlend * 0.30f;
             response += lateralLaneRecovery * 0.30f;
 
             // Add only a small recovery response as the ball approaches the
