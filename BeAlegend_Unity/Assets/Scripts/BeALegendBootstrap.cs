@@ -37,7 +37,7 @@ public class BeALegendBootstrap : MonoBehaviour
         var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         ball.name="Match Ball"; ball.transform.position=new Vector3(0,.35f,0); ball.transform.localScale=Vector3.one*.35f;
         ball.GetComponent<Renderer>().material=Mat(Color.white);
-        var rb=ball.AddComponent<Rigidbody>(); rb.mass=.43f; rb.drag=.08f; rb.angularDrag=.05f;
+        var rb=ball.AddComponent<Rigidbody>(); rb.mass=.43f; rb.drag=.52f; rb.angularDrag=.38f;
         rb.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
         ball.AddComponent<BallMarker>();
 
