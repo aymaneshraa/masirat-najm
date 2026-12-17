@@ -1704,16 +1704,32 @@ public void Dribble()
     }
     public bool IsNearestTeammate(FootballerAgent p)
     {
-        if (p == null || ball == null) return false;
+        if (p == null || ball == null || p.number == 1) return false;
         Transform[] team = p.home ? home : away;
         if (team == null) return false;
-        float mine = Vector3.Distance(p.transform.position, ball.position);
+
+        Vector3 ballPosition = ball.position;
+        Vector3 playerPosition = p.transform.position;
+        Vector2 playerToBall = new Vector2(
+            playerPosition.x - ballPosition.x,
+            playerPosition.z - ballPosition.z);
+        float myDistanceSquared = playerToBall.sqrMagnitude;
+
+        // Goalkeepers hold their own tactical lane and must not prevent an
+        // outfield player from being selected to contest a loose ball.
         foreach (Transform other in team)
         {
             if (other == null || other == p.transform) continue;
             FootballerAgent otherAgent = other.GetComponent<FootballerAgent>();
-            if (otherAgent != null && otherAgent.IsSentOff) continue;
-            if (Vector3.Distance(other.position, ball.position) + .05f < mine) return false;
+            if (otherAgent == null || otherAgent.IsSentOff || otherAgent.number == 1)
+                continue;
+
+            Vector3 otherPosition = other.position;
+            float dx = otherPosition.x - ballPosition.x;
+            float dz = otherPosition.z - ballPosition.z;
+            float otherDistanceSquared = dx * dx + dz * dz;
+            if (otherDistanceSquared + 0.10f < myDistanceSquared)
+                return false;
         }
         return true;
     }
