@@ -1492,6 +1492,21 @@ public void Dribble()
         Vector3 controlledVelocity = Vector3.Lerp(
             horizontalVelocity, new Vector3(targetVelocity.x, 0f, targetVelocity.z),
             Mathf.Clamp01(blend));
+
+        // Preserve a small part of the receiver's existing run only when it
+        // agrees with the dribble direction. This bridges reception into the
+        // first carry touch without dragging the ball through a sharp turn.
+        Vector3 receiverMovement = source.CurrentPlanarMovementVelocity;
+        float receiverSpeed = receiverMovement.magnitude;
+        if (receiverSpeed > 1.0f)
+        {
+            float movementAlignment = Vector3.Dot(
+                receiverMovement.normalized, intendedDirection);
+            float carryBlend = Mathf.InverseLerp(1.0f, 6.0f, receiverSpeed) *
+                Mathf.Clamp01(Mathf.InverseLerp(0.10f, 0.85f, movementAlignment)) * 0.12f;
+            controlledVelocity += receiverMovement * carryBlend;
+        }
+
         controlledVelocity = Vector3.ClampMagnitude(controlledVelocity, 4.1f);
         ball.velocity = new Vector3(controlledVelocity.x, currentVelocity.y, controlledVelocity.z);
 
