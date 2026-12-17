@@ -2436,7 +2436,8 @@ public void Dribble()
                 : null;
             if (current != null && current.gameObject.activeInHierarchy &&
                 currentAgent != null && currentAgent.isActiveAndEnabled &&
-                currentAgent.number != 1 && !currentAgent.IsSentOff)
+                currentAgent.home && currentAgent.number != 1 &&
+                !currentAgent.IsSentOff)
                 return;
         }
 
@@ -2449,7 +2450,7 @@ public void Dribble()
             if (candidate == null || !candidate.gameObject.activeInHierarchy) continue;
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
             if (agent == null || !agent.isActiveAndEnabled ||
-                agent.number == 1 || agent.IsSentOff) continue;
+                !agent.home || agent.number == 1 || agent.IsSentOff) continue;
 
             float distance = Vector3.Distance(candidate.position, ball.position);
             if (distance < nearest)
@@ -2467,7 +2468,8 @@ public void Dribble()
                 if (fallback == null || !fallback.gameObject.activeInHierarchy) continue;
                 FootballerAgent fallbackAgent = fallback.GetComponent<FootballerAgent>();
                 if (fallbackAgent == null || !fallbackAgent.isActiveAndEnabled ||
-                    fallbackAgent.IsSentOff || fallbackAgent.number == 1) continue;
+                    !fallbackAgent.home || fallbackAgent.IsSentOff ||
+                    fallbackAgent.number == 1) continue;
                 best = i;
                 break;
             }
