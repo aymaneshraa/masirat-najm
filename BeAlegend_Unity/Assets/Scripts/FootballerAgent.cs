@@ -1099,9 +1099,14 @@ public class FootballerAgent : MonoBehaviour
             // As the body finishes straightening, retain a trace of the ball's
             // aligned travel lane so the next carry touch does not snap abruptly.
             // This is lane-only and deliberately much smaller than the turn recovery.
+            // The settle recovery already biases this lane toward player
+            // input. Reduce the separate ball-lane carry when both tail effects overlap.
+            float turnExitLaneCarryOverlap = Mathf.Clamp01(
+                turnSettleLaneRecovery / 0.012f);
             float turnExitLaneCarryBlend =
                 Mathf.SmoothStep(0f, 1f, turnExitCarryBlend) *
-                (1f - rapidTurnBlend * 0.85f) * 0.012f;
+                (1f - rapidTurnBlend * 0.85f) *
+                (1f - turnExitLaneCarryOverlap * 0.5f) * 0.012f;
             touchLaneDirection = Vector3.Slerp(
                 touchLaneDirection, currentBallDirection, turnExitLaneCarryBlend);
             Vector3 desiredPoint = transform.position + touchLaneDirection * desiredLead;
