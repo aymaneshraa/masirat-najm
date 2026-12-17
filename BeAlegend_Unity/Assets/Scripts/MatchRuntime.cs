@@ -183,7 +183,12 @@ public class MatchRuntime : MonoBehaviour
             }
         }
 
-        float cushionedSpeed = speed * 0.82f;
+        // Softer receptions still take pace off ordinary passes, but preserve
+        // more momentum on harder deliveries so the first touch does not kill
+        // the ball unnaturally. The retention changes smoothly with pass speed.
+        float speedRetention = Mathf.Lerp(0.82f, 0.90f,
+            Mathf.InverseLerp(2.2f, 12.0f, speed));
+        float cushionedSpeed = speed * speedRetention;
         Vector3 cushioned = touchDirection * cushionedSpeed;
         ball.velocity = new Vector3(cushioned.x, incoming.y, cushioned.z);
         RecordBallTouch(receiver, false);
