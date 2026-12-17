@@ -15,6 +15,7 @@ public class FootballerAgent : MonoBehaviour
     public Quaternion FormationRotation => formationRotation;
     Vector3 planarMoveVelocity;
     float nextAITouchTime;
+    float nextGroundReceptionTime;
     float balanceRecoveryUntil;
     float getUpUntil;
     bool recoveryAnimationPending;
@@ -95,6 +96,13 @@ public class FootballerAgent : MonoBehaviour
         formationRotation = savedFormationRotation;
         formationCaptured = true;
         planarMoveVelocity = Vector3.zero;
+    }
+
+    public bool CanApplyGroundReceptionTouch()
+    {
+        if (Time.time < nextGroundReceptionTime) return false;
+        nextGroundReceptionTime = Time.time + 0.18f;
+        return true;
     }
 
     public void CaptureFormationPosition()
@@ -474,7 +482,12 @@ public class FootballerAgent : MonoBehaviour
         if (match == null || match.ball == null || match.IsSetPiecePending)
             return;
         if (collision.rigidbody == match.ball)
-            match.RecordBallTouch(this, false);
+        {
+            // A genuine low, incoming ball contact may be cushioned once;
+            // otherwise preserve the ordinary deflection/touch bookkeeping.
+            if (!match.TryCushionGroundReception(this))
+                match.RecordBallTouch(this, false);
+        }
     }
 
     void OnDisable()
