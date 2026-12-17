@@ -1149,12 +1149,34 @@ public class FootballerAgent : MonoBehaviour
                 if (opponentAgent != null && (opponentAgent.IsSentOff || opponentAgent.number == 1)) continue;
 
                 // Prioritize opponents who are advanced and near our defensive lane.
-                float opponentProgress = (opponent.position.x * -attack);
+                float opponentProgress = opponent.position.x * -attack;
                 float laneDistance = Mathf.Abs(opponent.position.z - formationPosition.z);
                 float distanceToBall = Vector3.Distance(opponent.position, ballPos);
-                float score = Vector3.Distance(transform.position, opponent.position) +
-                    laneDistance * 0.38f - Mathf.Clamp(opponentProgress, -10f, 35f) * 0.12f +
-                    Mathf.Clamp(distanceToBall - 4f, 0f, 18f) * 0.12f;
+                float distanceToCandidate = Vector3.Distance(transform.position, opponent.position);
+
+                // Avoid assigning the same attacker to several defenders.
+                // A teammate who is clearly closer owns the primary mark; this
+                // defender then evaluates the next available threat in its lane.
+                int closerMarkingTeammates = 0;
+                if (teammates != null)
+                {
+                    foreach (Transform teammate in teammates)
+                    {
+                        if (teammate == null || teammate == transform) continue;
+                        FootballerAgent teammateAgent = teammate.GetComponent<FootballerAgent>();
+                        if (teammateAgent == null || teammateAgent.IsSentOff ||
+                            teammateAgent.number == 1) continue;
+                        float teammateDistance = Vector3.Distance(teammate.position, opponent.position);
+                        if (teammateDistance + 1.25f < distanceToCandidate)
+                            closerMarkingTeammates++;
+                    }
+                }
+
+                float assignmentPenalty = closerMarkingTeammates * 5.5f;
+                float threatBonus = Mathf.Clamp(opponentProgress, -10f, 35f) * 0.12f;
+                float score = distanceToCandidate + laneDistance * 0.38f -
+                    threatBonus + Mathf.Clamp(distanceToBall - 4f, 0f, 18f) * 0.12f +
+                    assignmentPenalty;
                 if (score < bestScore)
                 {
                     bestScore = score;
@@ -1168,8 +1190,8 @@ public class FootballerAgent : MonoBehaviour
         {
             // Stay between the marked attacker and our goal, leaving a small buffer
             // rather than standing directly on top of the opponent.
-            target = markedOpponent.position + new Vector3(-attack * 2.4f, 0f,
-                Mathf.Clamp(transform.position.z - markedOpponent.position.z, -1.1f, 1.1f));
+            target = markedOpponent.position + new Vector3(-attack * 2.8f, 0f,
+                Mathf.Clamp(transform.position.z - markedOpponent.position.z, -1.45f, 1.45f));
         }
         else
         {
