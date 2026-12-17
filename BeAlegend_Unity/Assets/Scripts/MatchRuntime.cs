@@ -373,7 +373,11 @@ public class MatchRuntime : MonoBehaviour
     const float MaximumAnimatedBallActionDistance = 1.85f;
     LineRenderer controlledPlayerRing;
     TextMesh controlledPlayerLabel;
-    public void SetShield(bool value) { shieldHeld = value; if (value) sprintHeld = false; }
+    public void SetShield(bool value)
+    {
+        shieldHeld = !matchEnded && value;
+        if (shieldHeld) sprintHeld = false;
+    }
     public bool IsControlled(FootballerAgent p) => p != null && home != null && controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
     Transform Controlled => home != null && controlledIndex >= 0 && controlledIndex < home.Length ? home[controlledIndex] : null;
     void DetachPreviousMatchPlayer(Transform player, HashSet<Transform> nextRoster)
@@ -1171,7 +1175,17 @@ public class MatchRuntime : MonoBehaviour
     }
 
     public Vector2 ReadMoveInput(){Vector2 keyboard=new Vector2(Input.GetAxisRaw("Horizontal"),Input.GetAxisRaw("Vertical"));return mobileMove.sqrMagnitude>.001f?mobileMove:Vector2.ClampMagnitude(keyboard,1f);}
-    public void SetMobileMove(Vector2 v){mobileMove=Vector2.ClampMagnitude(v,1f);} public void SetSprint(bool v){sprintHeld=v;}
+    public void SetMobileMove(Vector2 v)
+    {
+        // UI joystick callbacks can arrive after the full-time screen appears.
+        // Never let them repopulate virtual movement for a finished match.
+        mobileMove = matchEnded ? Vector2.zero : Vector2.ClampMagnitude(v, 1f);
+    }
+
+    public void SetSprint(bool v)
+    {
+        sprintHeld = !matchEnded && v;
+    }
     public void Shoot()
     {
         if (setPieceActive)
