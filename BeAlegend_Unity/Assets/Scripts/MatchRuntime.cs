@@ -1349,6 +1349,10 @@ public class MatchRuntime : MonoBehaviour
                     Mathf.Clamp01(Mathf.Abs(position.x) / 28f));
                 position.x = ownHalfSign * depth;
             }
+            // Kickoff placement must restore active players to the pitch
+            // surface and keep them inside the touchlines after stoppages.
+            position.y = 0.9f;
+            position.z = Mathf.Clamp(position.z, -33f, 33f);
             player.position = position;
             player.rotation = Quaternion.LookRotation(
                 new Vector3(isHome ? 1f : -1f, 0f, 0f), Vector3.up);
