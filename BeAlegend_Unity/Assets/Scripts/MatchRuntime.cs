@@ -3597,7 +3597,10 @@ public void Dribble()
     void FinishMatch()
     {
         if(matchEnded)return;
-        CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+        FootballerAgent pendingTackler = pendingSlideTackleOwner;
+        CancelPendingSlideTackleContact(pendingTackler);
+        if (pendingTackler != null)
+            pendingTackler.CancelSlideTackleFromMatch();
         FootballerAgent pendingContactOwner = pendingBallContactOwner;
         if (pendingGoalkeeperContact)
         {
