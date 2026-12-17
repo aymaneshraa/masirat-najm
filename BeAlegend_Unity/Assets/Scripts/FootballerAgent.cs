@@ -950,16 +950,22 @@ public class FootballerAgent : MonoBehaviour
         direction.Normalize();
 
         float strength = Mathf.Clamp01(severity);
-        // Small physical displacement plus decaying movement velocity gives
-        // the duel visible weight without launching players or breaking pitch bounds.
-        transform.position += direction * (0.16f + 0.24f * strength);
-        planarMoveVelocity = direction * (0.65f + 1.1f * strength);
-        balanceRecoveryUntil = Time.time + Mathf.Lerp(0.18f, 0.62f, strength);
+        bool controlledShield = match.IsControlled(this) && match.IsShieldHeld;
+        float impactStrength = strength * (controlledShield ? 0.72f : 1f);
+
+        // Keep the impact grounded: a short body displacement is combined with
+        // part of the player's existing momentum instead of replacing it outright.
+        // Shielding softens, but never removes, the effect of a physical challenge.
+        transform.position += direction * (0.06f + 0.13f * impactStrength);
+        Vector3 impactVelocity = direction * (0.55f + 1.05f * impactStrength);
+        planarMoveVelocity = Vector3.ClampMagnitude(
+            planarMoveVelocity * 0.32f + impactVelocity, 2.25f);
+        balanceRecoveryUntil = Time.time + Mathf.Lerp(0.16f, 0.50f, impactStrength);
         recoveryAnimationPending = true;
         getUpUntil = 0f;
 
         if (animationDriver != null)
-            animationDriver.TryPlayAction(strength >= 0.58f ? "Fall" : "Stumble");
+            animationDriver.TryPlayAction(impactStrength >= 0.68f ? "Fall" : "Stumble");
         ClampPitch();
     }
 
