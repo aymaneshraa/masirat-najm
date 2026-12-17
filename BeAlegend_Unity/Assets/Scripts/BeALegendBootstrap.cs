@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using System.Collections.Generic;
+using System;
 
 public class BeALegendBootstrap : MonoBehaviour
 {
@@ -51,7 +52,7 @@ public class BeALegendBootstrap : MonoBehaviour
         broadcastCamera.target = ball.transform;
         game.SetBroadcastCamera(broadcastCamera);
 
-        BuildUI(game);
+        BuildUI(game, broadcastCamera);
     }
 
     List<Transform> MakeTeam(bool home)
@@ -261,7 +262,7 @@ public class BeALegendBootstrap : MonoBehaviour
         var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=n;g.transform.position=pos;g.transform.localScale=scale;g.GetComponent<Renderer>().material=Mat(color);return g;
     }
     Material Mat(Color c){var m=new Material(Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("Standard"));m.color=c;return m;}
-    void BuildUI(MatchRuntime game)
+    void BuildUI(MatchRuntime game, BroadcastCamera broadcastCamera)
     {
         var canvasGO=new GameObject("Match HUD",typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
         var canvas=canvasGO.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;
@@ -308,8 +309,30 @@ public class BeALegendBootstrap : MonoBehaviour
         subtitle.text = "THE ROAD TO FOOTBALL LEGEND"; subtitle.fontSize = 24;
         subtitle.alignment = TextAnchor.MiddleCenter; subtitle.color = new Color(.72f,.82f,.92f);
 
-        var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.35f,.31f), new Vector2(.65f,.43f));
+        var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.35f,.34f), new Vector2(.65f,.45f));
         startButton.onClick.AddListener(() => { Time.timeScale = 1f; menu.SetActive(false); });
+
+        var settingsButton = CreateMenuButton(menu.transform, "SETTINGS", new Vector2(.35f,.20f), new Vector2(.65f,.30f));
+        var settingsPanel = new GameObject("Settings Panel", typeof(Image));
+        settingsPanel.transform.SetParent(menu.transform, false);
+        var settingsRect = settingsPanel.GetComponent<RectTransform>();
+        settingsRect.anchorMin = new Vector2(.18f,.10f); settingsRect.anchorMax = new Vector2(.82f,.90f);
+        settingsRect.offsetMin = settingsRect.offsetMax = Vector2.zero;
+        settingsPanel.GetComponent<Image>().color = new Color(.025f,.055f,.085f,.98f);
+        settingsPanel.SetActive(false);
+
+        var settingsTitle = CreateMenuText(settingsPanel.transform, "MATCH SETTINGS",
+            new Vector2(.08f,.82f), new Vector2(.92f,.96f), 34);
+        settingsTitle.fontStyle = FontStyle.Bold;
+        CreateSettingSlider(settingsPanel.transform, "MASTER VOLUME", .08f, .66f, AudioListener.volume,
+            value => AudioListener.volume = value, value => "MASTER VOLUME  " + Mathf.RoundToInt(value * 100f) + "%");
+        CreateSettingSlider(settingsPanel.transform, "CAMERA HEIGHT", .08f, .47f, broadcastCamera.height,
+            value => broadcastCamera.height = value, value => "CAMERA HEIGHT  " + value.ToString("0.0") + "m", 12f, 35f);
+        CreateSettingSlider(settingsPanel.transform, "CAMERA SIDELINE", .08f, .28f, broadcastCamera.sidelineOffset,
+            value => broadcastCamera.sidelineOffset = value, value => "CAMERA SIDELINE  " + value.ToString("0.0") + "m", -70f, -30f);
+        var closeSettings = CreateMenuButton(settingsPanel.transform, "BACK", new Vector2(.35f,.06f), new Vector2(.65f,.18f));
+        closeSettings.onClick.AddListener(() => settingsPanel.SetActive(false));
+        settingsButton.onClick.AddListener(() => settingsPanel.SetActive(true));
 
         var pauseButton = CreateMenuButton(canvas.transform, "PAUSE", new Vector2(.88f,.91f), new Vector2(.985f,.985f));
         pauseButton.onClick.AddListener(() => {
@@ -323,6 +346,47 @@ public class BeALegendBootstrap : MonoBehaviour
         // The game world is ready behind the title screen; simulation begins
         // only after the player presses Kick Off.
         Time.timeScale = 0f;
+    }
+
+    Text CreateMenuText(Transform parent, string caption, Vector2 anchorMin, Vector2 anchorMax, int fontSize)
+    {
+        var textObject = new GameObject(caption, typeof(Text));
+        textObject.transform.SetParent(parent, false);
+        var rect = textObject.GetComponent<RectTransform>();
+        rect.anchorMin = anchorMin; rect.anchorMax = anchorMax;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        var label = textObject.GetComponent<Text>();
+        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        label.text = caption; label.fontSize = fontSize;
+        label.alignment = TextAnchor.MiddleCenter; label.color = Color.white;
+        return label;
+    }
+
+    void CreateSettingSlider(Transform parent, string caption, float left, float y, float initialValue,
+        Action<float> onChanged, Func<float, string> format, float minValue = 0f, float maxValue = 1f)
+    {
+        var label = CreateMenuText(parent, format(initialValue),
+            new Vector2(left, y + .055f), new Vector2(1f - left, y + .15f), 20);
+        var sliderObject = new GameObject(caption + " Slider", typeof(RectTransform), typeof(Image), typeof(Slider));
+        sliderObject.transform.SetParent(parent, false);
+        var rect = sliderObject.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(left + .04f, y); rect.anchorMax = new Vector2(1f - left - .04f, y + .045f);
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        var background = sliderObject.GetComponent<Image>();
+        background.color = new Color(.18f,.24f,.30f,1f);
+        var fillObject = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+        fillObject.transform.SetParent(sliderObject.transform, false);
+        var fillRect = fillObject.GetComponent<RectTransform>();
+        fillRect.anchorMin = Vector2.zero; fillRect.anchorMax = Vector2.one;
+        fillRect.offsetMin = fillRect.offsetMax = Vector2.zero;
+        fillObject.GetComponent<Image>().color = new Color(.12f,.58f,.88f,1f);
+        var slider = sliderObject.GetComponent<Slider>();
+        slider.minValue = minValue; slider.maxValue = maxValue;
+        slider.wholeNumbers = false; slider.direction = Slider.Direction.LeftToRight;
+        slider.fillRect = fillRect; slider.targetGraphic = background;
+        slider.value = Mathf.Clamp(initialValue, minValue, maxValue);
+        slider.onValueChanged.AddListener(value => { onChanged(value); label.text = format(value); });
+        onChanged(slider.value);
     }
 
     Button CreateMenuButton(Transform parent, string caption, Vector2 anchorMin, Vector2 anchorMax)
