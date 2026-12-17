@@ -157,6 +157,78 @@ public class TouchMatchControls : MonoBehaviour
         }
         game.SetShield(shield);
         game.SetSprint(sprint && !shield);
+        UpdateJoystickInput();
+    }
+
+    void UpdateJoystickInput()
+    {
+        if (game == null || controlsSuspended)
+            return;
+        if (!Application.isMobilePlatform)
+        {
+            game.SetMobileMove(Vector2.zero);
+            return;
+        }
+
+        float s = Mathf.Min(Screen.width, Screen.height);
+        float d = s * .35f;
+        Rect stick = new Rect(18, Screen.height - d - 18, d, d);
+
+        // Only fingers that began inside the stick may ever own it.
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            Touch touch = Input.GetTouch(i);
+            Vector2 touchPosition = new Vector2(touch.position.x, Screen.height - touch.position.y);
+            if (touch.phase == TouchPhase.Began && stick.Contains(touchPosition))
+                joystickEligibleFingers.Add(touch.fingerId);
+            else if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+                joystickEligibleFingers.Remove(touch.fingerId);
+        }
+        joystickEligibleFingers.RemoveWhere(fingerId => !IsTouchActive(fingerId));
+
+        Vector2 move = Vector2.zero;
+        bool joystickTouchFound = false;
+
+        // Resolve the owner before considering a waiting finger.
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            Touch touch = Input.GetTouch(i);
+            if (touch.fingerId != joystickFinger)
+                continue;
+
+            joystickTouchFound = true;
+            if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+                joystickFinger = -1;
+            else
+            {
+                Vector2 position = new Vector2(touch.position.x, Screen.height - touch.position.y);
+                move = Vector2.ClampMagnitude((position - (Vector2)stick.center) / (s * .105f), 1f);
+            }
+            break;
+        }
+
+        // Missing touch IDs are treated as a release, never as held movement.
+        if (joystickFinger != -1 && !joystickTouchFound)
+            joystickFinger = -1;
+
+        // Hand off only to a finger that originally began inside the stick.
+        if (joystickFinger == -1)
+        {
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                Touch touch = Input.GetTouch(i);
+                Vector2 position = new Vector2(touch.position.x, Screen.height - touch.position.y);
+                if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled ||
+                    !joystickEligibleFingers.Contains(touch.fingerId) || !stick.Contains(position))
+                    continue;
+
+                joystickFinger = touch.fingerId;
+                move = Vector2.ClampMagnitude((position - (Vector2)stick.center) / (s * .105f), 1f);
+                break;
+            }
+        }
+
+        game.SetMobileMove(move);
     }
 
     bool IsTouchActive(int fingerId)
@@ -190,66 +262,6 @@ public class TouchMatchControls : MonoBehaviour
             buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(s * .032f), fontStyle = FontStyle.Bold };
             labelStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(s * .025f) };
         }
-        // Only fingers that began inside the stick may ever own it. A finger
-        // pressing PASS/SHOOT must not steal movement if it later slides left.
-        for (int i = 0; i < Input.touchCount; i++)
-        {
-            Touch touch = Input.GetTouch(i);
-            Vector2 touchPosition = new Vector2(touch.position.x, Screen.height - touch.position.y);
-            if (touch.phase == TouchPhase.Began && stick.Contains(touchPosition))
-                joystickEligibleFingers.Add(touch.fingerId);
-            else if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
-                joystickEligibleFingers.Remove(touch.fingerId);
-        }
-        joystickEligibleFingers.RemoveWhere(fingerId => !IsTouchActive(fingerId));
-
-        Vector2 move = Vector2.zero;
-        bool joystickTouchFound = false;
-
-        // Resolve the current owner first, independent of touch-array ordering.
-        for (int i = 0; i < Input.touchCount; i++)
-        {
-            Touch t = Input.GetTouch(i);
-            if (t.fingerId != joystickFinger)
-                continue;
-
-            joystickTouchFound = true;
-            if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled)
-                joystickFinger = -1;
-            else
-            {
-                Vector2 pos = new Vector2(t.position.x, Screen.height - t.position.y);
-                move = Vector2.ClampMagnitude((pos - (Vector2)stick.center) / (s * .105f), 1);
-            }
-            break;
-        }
-
-        // A touch may vanish without an Ended/Canceled event after an interruption.
-        if (joystickFinger != -1 && !joystickTouchFound)
-            joystickFinger = -1;
-
-        // Acquire a new joystick finger only after releasing the previous owner.
-        // This also makes same-frame multi-touch handoffs independent of array order.
-        if (joystickFinger == -1)
-        {
-            for (int i = 0; i < Input.touchCount; i++)
-            {
-                Touch t = Input.GetTouch(i);
-                Vector2 pos = new Vector2(t.position.x, Screen.height - t.position.y);
-                // A second finger may have begun on the stick while another
-                // finger owned it. Accept that still-held touch after ownership
-                // is released, rather than requiring a new Began event.
-                if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled ||
-                    !joystickEligibleFingers.Contains(t.fingerId) || !stick.Contains(pos))
-                    continue;
-
-                joystickFinger = t.fingerId;
-                move = Vector2.ClampMagnitude((pos - (Vector2)stick.center) / (s * .105f), 1);
-                break;
-            }
-        }
-
-        game.SetMobileMove(move);
         GUI.color = new Color(1, 1, 1, .22f); GUI.Box(stick, "");
         GUI.color = Color.white;
         GUI.Label(new Rect(stick.x, stick.yMax - 24, stick.width, 24), "MOVE", labelStyle);
