@@ -1291,6 +1291,40 @@ public class FootballerAgent : MonoBehaviour
         float desiredForward = Mathf.Clamp(distanceToGoal * 0.28f, 3.5f, 8.5f);
         float runX = ballPos.x + attack * desiredForward;
 
+        // Time the run against the second-last defender and the ball position.
+        // This keeps support runners from automatically sprinting beyond the
+        // offside line while still allowing a run beyond the defensive line
+        // when the ball has already been played past it.
+        float highestDefenderProgress = float.MinValue;
+        float secondHighestDefenderProgress = float.MinValue;
+        if (opponents != null)
+        {
+            foreach (Transform defender in opponents)
+            {
+                if (defender == null) continue;
+                FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
+                if (defenderAgent != null && defenderAgent.IsSentOff) continue;
+                float defenderProgress = defender.position.x * attack;
+                if (defenderProgress > highestDefenderProgress)
+                {
+                    secondHighestDefenderProgress = highestDefenderProgress;
+                    highestDefenderProgress = defenderProgress;
+                }
+                else if (defenderProgress > secondHighestDefenderProgress)
+                {
+                    secondHighestDefenderProgress = defenderProgress;
+                }
+            }
+        }
+
+        if (secondHighestDefenderProgress > float.MinValue * 0.5f)
+        {
+            float onsideLimit = Mathf.Max(ballPos.x * attack, secondHighestDefenderProgress) - 0.75f;
+            float runProgress = runX * attack;
+            if (runProgress > onsideLimit)
+                runX = onsideLimit * attack;
+        }
+
         // Avoid entering the six-yard area too early; leave room for a cut-back or pass.
         float safeGoalLimit = goalX - attack * 7.5f;
         if ((runX - safeGoalLimit) * attack > 0f)
