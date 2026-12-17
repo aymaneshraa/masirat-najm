@@ -435,6 +435,9 @@ public class MatchRuntime : MonoBehaviour
             ball.useGravity = true;
             ball.velocity = Vector3.zero;
             ball.angularVelocity = Vector3.zero;
+            // Every newly initialized match starts from the center spot,
+            // even when MatchRuntime reuses a ball left elsewhere last match.
+            ball.position = new Vector3(0f, .35f, 0f);
         }
         home=h.ToArray(); away=a.ToArray();
         homeBench.Clear(); awayBench.Clear();
