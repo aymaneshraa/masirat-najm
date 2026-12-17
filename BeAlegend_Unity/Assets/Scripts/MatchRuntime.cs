@@ -3622,6 +3622,11 @@ public void Dribble()
         advantageExpiresAt = 0f;
         advantageFoulPosition = Vector3.zero;
         ClearVirtualMovementInput();
+        restartDelay = 0f;
+        nextTackleTime = 0f;
+        nextDribbleTime = 0f;
+        refereeStatusText = null;
+        refereeStatusUntil = 0f;
         matchEnded=true;CareerProgression.RegisterMatch(homeScore,awayScore);
         if(scoreText)scoreText.text=$"FULL TIME   {homeScore} - {awayScore}";
         if(ball){ball.velocity=Vector3.zero;ball.angularVelocity=Vector3.zero;}
