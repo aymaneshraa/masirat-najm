@@ -72,6 +72,13 @@ public class FootballerAgent : MonoBehaviour
     {
         animationDriver = GetComponent<FootballerAnimationDriver>();
         if (animationDriver == null) animationDriver = gameObject.AddComponent<FootballerAnimationDriver>();
+
+        // AnimationEvents are dispatched on the Animator's own GameObject.
+        // Ensure the relay exists there even when the Animator is nested in the rig.
+        Animator playerAnimator = GetComponentInChildren<Animator>(true);
+        if (playerAnimator != null &&
+            playerAnimator.GetComponent<FootballerAnimationEventRelay>() == null)
+            playerAnimator.gameObject.AddComponent<FootballerAnimationEventRelay>();
     }
     public void CaptureFormationPosition()
     {
