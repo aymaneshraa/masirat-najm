@@ -633,16 +633,14 @@ public class MatchRuntime : MonoBehaviour
             Transform a = i < home.Length ? home[i] : away[i - home.Length];
             if (a == null || !a.gameObject.activeInHierarchy) continue;
             FootballerAgent agentA = a.GetComponent<FootballerAgent>();
-            if (agentA != null &&
-                (!agentA.isActiveAndEnabled || agentA.IsSentOff)) continue;
+            if (agentA == null || !agentA.isActiveAndEnabled || agentA.IsSentOff) continue;
 
             for (int j = i + 1; j < total; j++)
             {
                 Transform b = j < home.Length ? home[j] : away[j - home.Length];
                 if (b == null || !b.gameObject.activeInHierarchy) continue;
                 FootballerAgent agentB = b.GetComponent<FootballerAgent>();
-                if (agentB != null &&
-                    (!agentB.isActiveAndEnabled || agentB.IsSentOff)) continue;
+                if (agentB == null || !agentB.isActiveAndEnabled || agentB.IsSentOff) continue;
 
                 Vector3 offset = a.position - b.position;
                 offset.y = 0f;
