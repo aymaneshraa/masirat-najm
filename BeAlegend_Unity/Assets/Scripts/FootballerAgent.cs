@@ -48,6 +48,10 @@ public class FootballerAgent : MonoBehaviour
     float slideTackleRecoveryUntil;
     bool goalkeeperDiveActive;
     bool sentOff;
+    Renderer[] cachedSendOffRenderers;
+    bool[] cachedRendererEnabledStates;
+    Collider[] cachedSendOffColliders;
+    bool[] cachedColliderEnabledStates;
     Vector3 goalkeeperDiveStartPosition;
     Vector3 goalkeeperDiveTargetPosition;
     float goalkeeperDiveStartTime;
@@ -94,7 +98,58 @@ public class FootballerAgent : MonoBehaviour
         if (playerAnimator != null &&
             playerAnimator.GetComponent<FootballerAnimationEventRelay>() == null)
             playerAnimator.gameObject.AddComponent<FootballerAnimationEventRelay>();
+
+        // Preserve authored visibility/collider defaults so a sent-off player
+        // can be restored accurately when this roster is used in a new match.
+        cachedSendOffRenderers = GetComponentsInChildren<Renderer>(true);
+        cachedRendererEnabledStates = new bool[cachedSendOffRenderers.Length];
+        for (int i = 0; i < cachedSendOffRenderers.Length; i++)
+            cachedRendererEnabledStates[i] = cachedSendOffRenderers[i] != null &&
+                cachedSendOffRenderers[i].enabled;
+        cachedSendOffColliders = GetComponentsInChildren<Collider>(true);
+        cachedColliderEnabledStates = new bool[cachedSendOffColliders.Length];
+        for (int i = 0; i < cachedSendOffColliders.Length; i++)
+            cachedColliderEnabledStates[i] = cachedSendOffColliders[i] != null &&
+                cachedSendOffColliders[i].enabled;
     }
+
+    public void ResetForNewMatch()
+    {
+        sentOff = false;
+        if (cachedSendOffRenderers != null && cachedRendererEnabledStates != null)
+        {
+            int count = Mathf.Min(cachedSendOffRenderers.Length, cachedRendererEnabledStates.Length);
+            for (int i = 0; i < count; i++)
+                if (cachedSendOffRenderers[i] != null)
+                    cachedSendOffRenderers[i].enabled = cachedRendererEnabledStates[i];
+        }
+        if (cachedSendOffColliders != null && cachedColliderEnabledStates != null)
+        {
+            int count = Mathf.Min(cachedSendOffColliders.Length, cachedColliderEnabledStates.Length);
+            for (int i = 0; i < count; i++)
+                if (cachedSendOffColliders[i] != null)
+                    cachedSendOffColliders[i].enabled = cachedColliderEnabledStates[i];
+        }
+
+        ClearPendingBallContact(false);
+        slideTackleActive = false;
+        slideTackleRecoveryUntil = 0f;
+        balanceRecoveryUntil = 0f;
+        getUpUntil = 0f;
+        recoveryAnimationPending = false;
+        goalkeeperDiveActive = false;
+        goalkeeperDiveStartTime = 0f;
+        goalkeeperDiveDuration = 0f;
+        nextAITouchTime = 0f;
+        nextGroundReceptionTime = 0f;
+        lastGroundReceptionTime = -10f;
+        ballActionControlSuppressedUntil = -10f;
+        hasLastDribbleContactFoot = false;
+        lastDribbleContactWasLeft = false;
+        NotifyManualControlChanged(true);
+        ResetToFormation();
+    }
+
     public void SetSubstitutionEntry(Vector3 entryPosition, Vector3 entryFacing,
         Vector3 savedFormationPosition, Quaternion savedFormationRotation)
     {
