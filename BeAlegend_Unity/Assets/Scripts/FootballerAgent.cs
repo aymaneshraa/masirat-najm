@@ -621,7 +621,16 @@ public class FootballerAgent : MonoBehaviour
             targetVelocity = Vector3.zero;
         }
 
-        float response = hasMoveInput ? 7.0f : 11.0f;
+        // When the ball still carries momentum from the previous direction,
+        // brake that sideways/backward drift a little faster during a turn.
+        // MoveTowards keeps the change gradual; it never snaps the ball velocity.
+        float velocityAlignment = horizontalVelocity.sqrMagnitude > 0.04f
+            ? Vector3.Dot(horizontalVelocity.normalized, direction)
+            : 1f;
+        float turnCorrection = Mathf.Clamp01((0.65f - velocityAlignment) / 1.0f);
+        float response = hasMoveInput
+            ? Mathf.Lerp(7.0f, 9.2f, turnCorrection)
+            : 11.0f;
         Vector3 controlledVelocity = Vector3.MoveTowards(
             horizontalVelocity, targetVelocity, response * Time.deltaTime);
         match.RecordPossessionTouch(this);
