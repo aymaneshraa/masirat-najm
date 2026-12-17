@@ -613,9 +613,14 @@ public class FootballerAgent : MonoBehaviour
 
     void OnDisable()
     {
+        // Retire every match-owned asynchronous contact before this agent leaves
+        // the active hierarchy; do not wait for MatchRuntime's next Update tick.
         ClearPendingBallContact();
         if (match != null)
+        {
+            match.CancelPendingGoalkeeperContact(this);
             match.CancelPendingSlideTackleContact(this);
+        }
         slideTackleActive = false;
         slideTackleRecoveryUntil = 0f;
         goalkeeperDiveActive = false;
