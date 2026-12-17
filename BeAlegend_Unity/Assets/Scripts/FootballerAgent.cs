@@ -2500,13 +2500,17 @@ public class FootballerAgent : MonoBehaviour
     float GetNearestTeamBallDistance(Transform[] team, Vector3 ballPos)
     {
         if (team == null || team.Length == 0) return float.MaxValue;
+        bool expectedHome = team == match.home;
         float nearest = float.MaxValue;
         foreach (Transform player in team)
         {
-            if (player == null) continue;
+            if (player == null || !player.gameObject.activeInHierarchy) continue;
             FootballerAgent agent = player.GetComponent<FootballerAgent>();
-            if (agent != null && agent.IsSentOff) continue;
-            float distance = Vector3.Distance(player.position, ballPos);
+            if (agent == null || !agent.isActiveAndEnabled || agent.IsSentOff ||
+                agent.home != expectedHome) continue;
+            Vector3 offset = player.position - ballPos;
+            offset.y = 0f;
+            float distance = offset.magnitude;
             if (distance < nearest) nearest = distance;
         }
         return nearest;
@@ -2674,9 +2678,7 @@ public class FootballerAgent : MonoBehaviour
         float nearest = float.MaxValue;
         foreach (Transform opponent in opponents)
         {
-            if (opponent == null) continue;
-            FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
-            if (opponentAgent != null && opponentAgent.IsSentOff) continue;
+            if (!IsActiveOpponent(opponent)) continue;
             Vector3 offset = opponent.position - position;
             offset.y = 0f;
             nearest = Mathf.Min(nearest, offset.magnitude);
@@ -2697,9 +2699,7 @@ public class FootballerAgent : MonoBehaviour
 
         foreach (Transform defender in opponents)
         {
-            if (defender == null) continue;
-            FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
-            if (defenderAgent != null && defenderAgent.IsSentOff) continue;
+            if (!IsActiveOpponent(defender)) continue;
             Vector3 offset = defender.position - origin;
             offset.y = 0f;
             float alongShot = Vector3.Dot(offset, direction);
@@ -3012,7 +3012,11 @@ public class FootballerAgent : MonoBehaviour
         if (players == null) return;
         foreach (Transform other in players)
         {
-            if (other == null || other == transform) continue;
+            if (other == null || other == transform ||
+                !other.gameObject.activeInHierarchy) continue;
+            FootballerAgent otherAgent = other.GetComponent<FootballerAgent>();
+            if (otherAgent == null || !otherAgent.isActiveAndEnabled ||
+                otherAgent.IsSentOff) continue;
             Vector3 offset = transform.position - other.position;
             offset.y = 0f;
             float distance = offset.magnitude;
