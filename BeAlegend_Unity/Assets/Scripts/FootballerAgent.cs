@@ -676,6 +676,12 @@ public class FootballerAgent : MonoBehaviour
             float touchRecovery = Mathf.InverseLerp(0.25f, 0.95f, correctionDistance);
             float correctionStrength = Mathf.Lerp(1.15f, 1.32f, touchRecovery);
 
+            // On the first steps after stopping, ease the corrective pull so
+            // the ball accelerates with the player instead of jumping ahead.
+            // Restore the normal touch response as real movement speed builds.
+            float restartBlend = Mathf.InverseLerp(0.35f, 1.8f, runSpeed);
+            correctionStrength *= Mathf.Lerp(0.78f, 1.0f, restartBlend);
+
             Vector3 directionalCarry = direction * runSpeed;
             targetVelocity = directionalCarry + correction * correctionStrength;
             targetVelocity = Vector3.ClampMagnitude(targetVelocity, maxBallSpeed);
