@@ -209,8 +209,13 @@ public class MatchRuntime : MonoBehaviour
         // around perpendicular movement; aligned runs keep their existing bonus.
         float crossRunCushion = receiverSpeedBlend *
             Mathf.Clamp01(1.0f - Mathf.Abs(movementAlignment)) * 0.025f;
+        // A standing receiver has not yet built the stride needed to carry a
+        // firm pass away cleanly. Apply a tiny extra cushion at very low
+        // movement speed; it fades as the first steps develop.
+        float stationaryStartCushion = (1.0f - receiverSpeedBlend) * 0.018f;
         speedRetention = Mathf.Clamp(speedRetention + alignedRunBonus -
-            turningRunCushion - crossRunCushion, 0.78f, 0.915f);
+            turningRunCushion - crossRunCushion - stationaryStartCushion,
+            0.78f, 0.915f);
         float cushionedSpeed = speed * speedRetention;
         Vector3 cushioned = touchDirection * cushionedSpeed;
         ball.velocity = new Vector3(cushioned.x, incoming.y, cushioned.z);
