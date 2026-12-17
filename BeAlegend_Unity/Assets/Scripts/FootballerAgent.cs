@@ -152,6 +152,19 @@ public class FootballerAgent : MonoBehaviour
         hasLastUserDribbleInputDirection = false;
     }
 
+    public void NotifyOpponentBallTouch()
+    {
+        // A touch by the opposing side ends this player's previous close-control
+        // input session. Keep physical movement momentum intact, but prevent a
+        // stale input timestamp or dribble turn from steering a later loose ball.
+        lastUserBallControlInputAt = -10f;
+        userMoveInputWasActive = false;
+        moveInputResumeStartedAt = -10f;
+        lastUserDribbleInputDirection = Vector3.zero;
+        hasLastUserDribbleInputDirection = false;
+        lastUserDribbleDirectionChangeAt = -10f;
+    }
+
     public void NotifyManualControlChanged()
     {
         // Input history belongs to a specific controlled-player session. Clear
