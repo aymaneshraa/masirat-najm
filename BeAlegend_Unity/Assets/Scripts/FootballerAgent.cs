@@ -1025,7 +1025,7 @@ public class FootballerAgent : MonoBehaviour
             // the ball accelerates with the player instead of jumping ahead.
             // Restore the normal touch response as real movement speed builds.
             float restartBlend = Mathf.InverseLerp(0.35f, 1.8f, runSpeed);
-            correctionStrength *= Mathf.Lerp(0.78f, 1.0f, restartBlend);
+            correctionStrength *= Mathf.Lerp(0.62f, 1.0f, restartBlend);
 
             Vector3 directionalCarry = direction * runSpeed;
             targetVelocity = directionalCarry + correction * correctionStrength;
