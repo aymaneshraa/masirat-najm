@@ -1467,9 +1467,11 @@ public void Dribble()
         if (hasContactFoot)
         {
             Vector3 footToBall = ball.position - contactPoint;
-            if (footToBall.magnitude > 1.25f)
+            // Dribble contacts need tighter timing than generic kick contacts:
+            // reject a visibly late foot event instead of applying a remote touch.
+            if (footToBall.magnitude > 1.05f)
             {
-                Debug.LogWarning("[Be A Legend] Dribble touch was cancelled because the ball was outside the animated foot-contact window.", source);
+                Debug.LogWarning("[Be A Legend] Dribble touch was cancelled because the ball was outside the tightened animated foot-contact window.", source);
                 return false;
             }
         }
