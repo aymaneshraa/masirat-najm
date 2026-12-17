@@ -1635,9 +1635,9 @@ public void Dribble()
         // event; distant requests retain the existing gameplay impulse fallback.
         if (sourceInActionRange && animation != null && hasContactFoot)
         {
-            source.PrepareForBallAction(impulse);
             if (source.QueuePendingBallContact(impulse, shot, registerCareerStat, contactTimeout))
             {
+                source.PrepareForBallAction(impulse);
                 if (animation.TryPlayAction(action))
                 {
                     pendingBallContactOwner = source;
@@ -1857,10 +1857,10 @@ public void Dribble()
             return;
         }
 
-        source.PrepareForBallAction(impulse);
         if (!source.QueuePendingHeaderContact(impulse, contactTimeout))
             return;
 
+        source.PrepareForBallAction(impulse);
         if (animation.TryPlayAction("Header"))
         {
             pendingBallContactOwner = source;
@@ -3507,9 +3507,9 @@ public void Dribble()
         if (animation == null) animation = taker.GetComponentInChildren<FootballerAnimationDriver>(true);
         if (animation != null)
         {
-            taker.PrepareForBallAction(impulse);
             if (taker.QueuePendingThrowInContact(impulse, 1.2f))
             {
+                taker.PrepareForBallAction(impulse);
                 if (animation.TryPlayAction("ThrowIn"))
                 {
                     pendingBallContactOwner = taker;
