@@ -493,9 +493,20 @@ public class MatchRuntime : MonoBehaviour
 
         if (pendingSlideTackleOwner != null)
         {
-            if (IsRestarting || !pendingSlideTackleOwner.isActiveAndEnabled)
+            FootballerAgent tackler = pendingSlideTackleOwner;
+            FootballerAgent targetAgent = pendingSlideTackleTarget != null
+                ? pendingSlideTackleTarget.GetComponent<FootballerAgent>() : null;
+            bool invalidTackler = !tackler.isActiveAndEnabled ||
+                tackler.IsSentOff || !tackler.gameObject.activeInHierarchy;
+            bool invalidTarget = pendingSlideTackleTarget == null ||
+                !pendingSlideTackleTarget.gameObject.activeInHierarchy ||
+                (targetAgent != null &&
+                    (!targetAgent.isActiveAndEnabled || targetAgent.IsSentOff ||
+                     !targetAgent.gameObject.activeInHierarchy));
+
+            if (IsRestarting || invalidTackler || invalidTarget)
             {
-                CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+                CancelPendingSlideTackleContact(tackler);
             }
             else if (Time.time >= pendingSlideTackleExpiresAt)
             {
