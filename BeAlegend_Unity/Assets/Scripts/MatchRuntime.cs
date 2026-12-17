@@ -1797,6 +1797,10 @@ public void Dribble()
     {
         if (ball == null || restartDelay > 0f || matchEnded || IsBallContactPending)
             return;
+        // A null source is retained for non-player scripted headers; real players must still be eligible.
+        if (source != null && (!source.isActiveAndEnabled ||
+            !source.gameObject.activeInHierarchy || source.IsSentOff))
+            return;
         if (TryWhistleOffsideInvolvement(source))
             return;
 
