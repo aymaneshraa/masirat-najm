@@ -324,6 +324,29 @@ public class BeALegendBootstrap : MonoBehaviour
             new Vector2(.52f,.49f), new Vector2(.88f,.57f), 22);
         var homeCycle = CreateMenuButton(menu.transform, "CHANGE HOME", new Vector2(.15f,.42f), new Vector2(.43f,.49f));
         var awayCycle = CreateMenuButton(menu.transform, "CHANGE AWAY", new Vector2(.57f,.42f), new Vector2(.85f,.49f));
+
+        string[] formationNames = { "4-3-3", "4-4-2", "4-2-3-1" };
+        int homeFormation = 0, awayFormation = 0;
+        var homeFormationLabel = CreateMenuText(menu.transform, "HOME FORMATION: " + formationNames[homeFormation],
+            new Vector2(.08f,.345f), new Vector2(.48f,.405f), 19);
+        var awayFormationLabel = CreateMenuText(menu.transform, "AWAY FORMATION: " + formationNames[awayFormation],
+            new Vector2(.52f,.345f), new Vector2(.92f,.405f), 19);
+        var homeFormationButton = CreateMenuButton(menu.transform, "CHANGE HOME SHAPE",
+            new Vector2(.12f,.285f), new Vector2(.46f,.345f));
+        var awayFormationButton = CreateMenuButton(menu.transform, "CHANGE AWAY SHAPE",
+            new Vector2(.54f,.285f), new Vector2(.88f,.345f));
+        homeFormationButton.onClick.AddListener(() => {
+            homeFormation = (homeFormation + 1) % formationNames.Length;
+            homeFormationLabel.text = "HOME FORMATION: " + formationNames[homeFormation];
+            ApplyTeamFormation(homeTeam, homeFormation, true);
+        });
+        awayFormationButton.onClick.AddListener(() => {
+            awayFormation = (awayFormation + 1) % formationNames.Length;
+            awayFormationLabel.text = "AWAY FORMATION: " + formationNames[awayFormation];
+            ApplyTeamFormation(awayTeam, awayFormation, false);
+        });
+        ApplyTeamFormation(homeTeam, homeFormation, true);
+        ApplyTeamFormation(awayTeam, awayFormation, false);
         Action<bool> refreshTeams = isHome => {
             if (isHome) {
                 homeTeamLabel.text = "HOME: " + teamNames[homeChoice];
@@ -347,10 +370,10 @@ public class BeALegendBootstrap : MonoBehaviour
         });
         refreshTeams(true); refreshTeams(false);
 
-        var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.35f,.32f), new Vector2(.65f,.41f));
+        var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.35f,.19f), new Vector2(.65f,.27f));
         startButton.onClick.AddListener(() => { Time.timeScale = 1f; menu.SetActive(false); });
 
-        var settingsButton = CreateMenuButton(menu.transform, "SETTINGS", new Vector2(.35f,.20f), new Vector2(.65f,.30f));
+        var settingsButton = CreateMenuButton(menu.transform, "SETTINGS", new Vector2(.35f,.085f), new Vector2(.65f,.165f));
         var settingsPanel = new GameObject("Settings Panel", typeof(Image));
         settingsPanel.transform.SetParent(menu.transform, false);
         var settingsRect = settingsPanel.GetComponent<RectTransform>();
@@ -384,6 +407,95 @@ public class BeALegendBootstrap : MonoBehaviour
         // The game world is ready behind the title screen; simulation begins
         // only after the player presses Kick Off.
         Time.timeScale = 0f;
+    }
+
+    void ApplyTeamFormation(List<Transform> players, int formation, bool isHome)
+    {
+        if (players == null) return;
+        float ownHalf = isHome ? -1f : 1f;
+        float attack = -ownHalf;
+        float[] defenderZ = { -25f, -8f, 8f, 25f };
+        float[] midfield433Z = { -17f, 0f, 17f };
+        float[] midfield442Z = { -25f, -8f, 8f, 25f };
+        float[] forward433Z = { -19f, 0f, 19f };
+        float[] forward442Z = { -10f, 10f };
+        float[] midfield4231Z = { -11f, 11f };
+        float[] attackingMidZ = { -20f, 0f, 20f };
+
+        foreach (Transform player in players)
+        {
+            if (player == null) continue;
+            FootballerAgent agent = player.GetComponent<FootballerAgent>();
+            if (agent == null) continue;
+            int shirt = agent.number;
+            float x;
+            float z = 0f;
+
+            if (shirt == 1)
+            {
+                x = ownHalf * 46f;
+            }
+            else if (shirt >= 2 && shirt <= 5)
+            {
+                int slot = shirt - 2;
+                x = ownHalf * 31f;
+                z = defenderZ[slot];
+            }
+            else if (formation == 0) // 4-3-3
+            {
+                if (shirt <= 8)
+                {
+                    int slot = Mathf.Clamp(shirt - 6, 0, 2);
+                    x = ownHalf * 17f;
+                    z = midfield433Z[slot];
+                }
+                else
+                {
+                    int slot = Mathf.Clamp(shirt - 9, 0, 2);
+                    x = ownHalf * 7f;
+                    z = forward433Z[slot];
+                }
+            }
+            else if (formation == 1) // 4-4-2
+            {
+                if (shirt <= 9)
+                {
+                    int slot = Mathf.Clamp(shirt - 6, 0, 3);
+                    x = ownHalf * 19f;
+                    z = midfield442Z[slot];
+                }
+                else
+                {
+                    int slot = Mathf.Clamp(shirt - 10, 0, 1);
+                    x = ownHalf * 7f;
+                    z = forward442Z[slot];
+                }
+            }
+            else // 4-2-3-1
+            {
+                if (shirt <= 7)
+                {
+                    int slot = Mathf.Clamp(shirt - 6, 0, 1);
+                    x = ownHalf * 20f;
+                    z = midfield4231Z[slot];
+                }
+                else if (shirt <= 10)
+                {
+                    int slot = Mathf.Clamp(shirt - 8, 0, 2);
+                    x = ownHalf * 10f;
+                    z = attackingMidZ[slot];
+                }
+                else
+                {
+                    x = ownHalf * 5f;
+                    z = 0f;
+                }
+            }
+
+            Vector3 position = new Vector3(x, 0.9f, z);
+            Vector3 facing = new Vector3(attack, 0f, 0f);
+            agent.SetFormationPosition(position, facing);
+        }
     }
 
     void ApplyTeamKit(List<Transform> players, Color kitColor)
