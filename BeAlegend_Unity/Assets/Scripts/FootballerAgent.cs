@@ -692,6 +692,16 @@ public class FootballerAgent : MonoBehaviour
 
         Vector3 currentVelocity = ballBody.velocity;
         Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
+        float velocityAlignment = horizontalVelocity.sqrMagnitude > 0.04f
+            ? Vector3.Dot(horizontalVelocity.normalized, direction)
+            : 1f;
+        // If the receiver immediately reverses the stick after a ground pass,
+        // reduce the old pass momentum carried into the first dribble touch.
+        // Keep most of it for aligned touches; only sharp reversals use the
+        // lower retention, so the ball does not continue toward the passer.
+        float receptionTurnBlend = hasMoveInput
+            ? Mathf.Clamp01((0.65f - velocityAlignment) / 1.0f)
+            : 0f;
         // Do not brake a fast-moving pass or clearance just because it passes
         // close to the controlled player.
         if (!hasMoveInput && horizontalVelocity.sqrMagnitude > 5.5f * 5.5f)
@@ -814,15 +824,15 @@ public class FootballerAgent : MonoBehaviour
         // the first controlled dribble touch takes over. This short handoff
         // avoids a visible pause between reception and carrying the ball.
         if (receptionCarryBlend > 0f)
-            targetVelocity = Vector3.Lerp(targetVelocity, horizontalVelocity,
-                receptionCarryBlend * 0.22f);
+        {
+            float carryRetention = receptionCarryBlend *
+                Mathf.Lerp(0.22f, 0.07f, receptionTurnBlend);
+            targetVelocity = Vector3.Lerp(targetVelocity, horizontalVelocity, carryRetention);
+        }
 
         // Increase the correction only when the ball's momentum conflicts with
         // the current input. A near-reversal needs firmer control than a gentle arc.
         // MoveTowards still limits acceleration, so the ball never snaps direction.
-        float velocityAlignment = horizontalVelocity.sqrMagnitude > 0.04f
-            ? Vector3.Dot(horizontalVelocity.normalized, direction)
-            : 1f;
         float turnCorrection = Mathf.Clamp01((0.65f - velocityAlignment) / 1.0f);
         float response = hasMoveInput
             ? Mathf.Lerp(7.0f, 10.8f, turnCorrection)
@@ -835,6 +845,9 @@ public class FootballerAgent : MonoBehaviour
             response += sprintTurnContainment * 0.25f;
             response += slowdownControlBlend * 0.40f;
             response += resumeContainment * 0.35f;
+            // Help the new direction take over during an immediate post-pass
+            // reversal, while retaining the normal per-frame acceleration cap.
+            response += receptionCarryBlend * receptionTurnBlend * 0.35f;
             response += lateralLaneRecovery * 0.30f;
 
             // Add only a small recovery response as the ball approaches the
