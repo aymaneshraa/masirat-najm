@@ -1009,9 +1009,16 @@ public class FootballerAgent : MonoBehaviour
             // Bring the touch point a little closer only when sprint and turn
             // overlap; normal running and straight sprinting keep their lead.
             float sprintTurnContainment = sprintBlend * dribbleTurnBlend;
+            // If sprint begins just as a sharp turn is ending, briefly keep
+            // the touch target compact while the ball finishes aligning.
+            // This handoff fades as the recent-turn window expires or alignment recovers.
+            float turnExitSprintContainment = rapidTurnBlend * sprintBlend *
+                (1f - dribbleTurnBlend) *
+                (1f - Mathf.InverseLerp(0.35f, 0.80f, velocityAlignment));
             desiredLead = Mathf.Max(0.22f,
                 desiredLead - dribbleTurnBlend * 0.05f
                 - sprintTurnContainment * 0.07f
+                - turnExitSprintContainment * 0.025f
                 - normalRunTurnBlend * 0.047f
                 - rapidTurnBlend * dribbleTurnBlend * 0.085f
                 - rapidTurnRecoveryBlend * 0.025f
@@ -1274,6 +1281,8 @@ public class FootballerAgent : MonoBehaviour
             // reversal, while MoveTowards still bounds the per-frame change.
             response += dribbleTurnBlend * 0.45f;
             response += sprintTurnContainment * 0.25f;
+            // Preserve a little extra ball control when accelerating out of a turn.
+            response += turnExitSprintContainment * 0.12f;
             response += normalRunTurnBlend * 0.16f;
             response += slowdownControlBlend * 0.40f;
             response += sprintToCloseControlBlend * 0.24f;
