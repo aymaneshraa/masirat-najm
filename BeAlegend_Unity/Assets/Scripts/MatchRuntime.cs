@@ -3352,7 +3352,8 @@ public void Dribble()
                     !defenders[i].gameObject.activeInHierarchy)
                     continue;
                 FootballerAgent candidate = defenders[i].GetComponent<FootballerAgent>();
-                if (!IsEligibleRestartPlayer(candidate) || candidate.number == 1)
+                if (!IsEligibleRestartPlayer(candidate) || candidate.home != defendingHome ||
+                    candidate.number == 1)
                     continue;
                 float distance = (defenders[i].position - wallCenter).sqrMagnitude;
                 if (distance < bestDistance)
