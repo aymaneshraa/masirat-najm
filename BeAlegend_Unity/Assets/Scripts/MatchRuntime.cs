@@ -6,6 +6,7 @@ public class MatchRuntime : MonoBehaviour
 {
     public Rigidbody ball; public Transform[] home, away; public Text scoreText, careerText;
     public int homeScore, awayScore; public float matchLengthMinutes = 90f;
+    public string homeTeamName = "HOME", awayTeamName = "AWAY";
     FootballerAgent pendingBallContactOwner;
     bool pendingGoalkeeperContact;
     bool pendingGoalkeeperContactIsCatch;
@@ -224,7 +225,7 @@ public class MatchRuntime : MonoBehaviour
         else if (!kickoffPending && restartDelay <= 0f && !IsBallContactPending)
             DetectBallOutOfPlay();
         elapsed+=Time.deltaTime;
-        if(scoreText){float minutes=elapsed*matchLengthMinutes/5400f;scoreText.text=$"HOME  {homeScore}  -  {awayScore}  AWAY     {Mathf.FloorToInt(minutes):00}:{Mathf.FloorToInt((minutes%1f)*60f):00}";}
+        if(scoreText){float minutes=elapsed*matchLengthMinutes/5400f;scoreText.text=$"{homeTeamName}  {homeScore}  -  {awayScore}  {awayTeamName}     {Mathf.FloorToInt(minutes):00}:{Mathf.FloorToInt((minutes%1f)*60f):00}";}
         if(careerText){CareerSaveData career=CareerProgression.Data;careerText.text=$"CAREER  LV {career.level}   XP {career.experience}   G {career.goals}   SH {career.shots}   P {career.passes}   T {career.successfulTackles}   D {career.dribbles}";}
         if(Input.GetKeyDown(KeyCode.Space))Shoot(); if(Input.GetKeyDown(KeyCode.X))Pass(); if(Input.GetKeyDown(KeyCode.Tab))SwitchPlayer(); if(Input.GetKeyDown(KeyCode.C))Tackle(); if(Input.GetKeyDown(KeyCode.V))Dribble();
         if(elapsed>=5400f)FinishMatch();
