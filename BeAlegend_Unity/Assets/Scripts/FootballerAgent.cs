@@ -627,16 +627,25 @@ public class FootballerAgent : MonoBehaviour
             // of instantly sliding sideways at full speed.
             turnBrake = Mathf.Lerp(0.48f, 1f, Mathf.InverseLerp(-0.65f, 0.75f, turnDot));
         }
-        float acceleration = desiredVelocity.sqrMagnitude > planarMoveVelocity.sqrMagnitude
-            ? 15.5f * turnBrake : 21f;
+        bool hasMoveInput = move.sqrMagnitude >= 0.0025f;
+        // Releasing the stick should plant the player promptly. Use a firmer,
+        // dedicated braking rate only for neutral input; directional acceleration
+        // and the existing sharp-turn response remain unchanged.
+        float acceleration = !hasMoveInput ? 27f :
+            desiredVelocity.sqrMagnitude > planarMoveVelocity.sqrMagnitude
+                ? 15.5f * turnBrake : 21f;
         planarMoveVelocity = Vector3.MoveTowards(planarMoveVelocity, desiredVelocity,
             acceleration * Time.deltaTime);
+        if (!hasMoveInput && planarMoveVelocity.sqrMagnitude < 0.0064f)
+            planarMoveVelocity = Vector3.zero;
+
         transform.position += planarMoveVelocity * Time.deltaTime;
         if (planarMoveVelocity.sqrMagnitude > 0.04f) Face(planarMoveVelocity);
 
         if (animationDriver != null)
             animationDriver.SetLocomotion(planarMoveVelocity.magnitude / 7.54f,
-                match.IsSprintHeld && planarMoveVelocity.magnitude > speed * 0.8f);
+                hasMoveInput && match.IsSprintHeld &&
+                planarMoveVelocity.magnitude > speed * 0.8f);
         ClampPitch();
         UpdateUserBallControl(move);
     }
