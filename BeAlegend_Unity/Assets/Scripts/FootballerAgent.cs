@@ -799,6 +799,14 @@ public class FootballerAgent : MonoBehaviour
             // tighten the next touch briefly without stacking with sprint turns.
             float normalRunTurnBlend = runBlend * dribbleTurnBlend *
                 (1f - sprintBlend);
+            // As the player exits a turn and the ball's roll realigns with
+            // the new straight run, briefly restore a little forward lead.
+            // Fade this handoff outside normal running and while the turn
+            // itself is still sharp, so it cannot stack with turn containment.
+            float turnExitCarryBlend = rapidTurnBlend * runBlend * (1f - sprintBlend) *
+                Mathf.InverseLerp(0.35f, 0.85f, velocityAlignment) *
+                (1f - Mathf.Clamp01(dribbleTurnBlend * 1.5f)) *
+                (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
             float runningLead = Mathf.Lerp(0.64f, 0.76f, sprintBlend);
 
             // Walking and slow jogging use a shorter touch distance so the
@@ -841,7 +849,8 @@ public class FootballerAgent : MonoBehaviour
             float shortDribbleToRunBlend =
                 Mathf.InverseLerp(1.0f, 3.0f, runSpeed) * (1f - sprintBlend);
             desiredLead = Mathf.Min(0.78f,
-                desiredLead + shortDribbleToRunBlend * 0.04f);
+                desiredLead + shortDribbleToRunBlend * 0.04f
+                + turnExitCarryBlend * 0.03f);
 
             // At sprint pace, a sharp turn can otherwise leave the ball
             // outside the next stride while the player's momentum redirects.
@@ -883,6 +892,9 @@ public class FootballerAgent : MonoBehaviour
             correctionStrength += slowdownControlBlend * 0.06f;
             correctionStrength += sprintToCloseControlBlend * 0.04f;
             correctionStrength += shortDribbleToRunBlend * 0.025f;
+            // Keep the ball connected as the body straightens after a turn;
+            // the small bias only restores forward carry during the handoff.
+            correctionStrength += turnExitCarryBlend * 0.02f;
             // Briefly contain residual ball roll when movement resumes after
             // releasing the stick, without applying a positional snap.
             correctionStrength += resumeContainment * 0.05f;
@@ -963,6 +975,7 @@ public class FootballerAgent : MonoBehaviour
             response += slowdownControlBlend * 0.40f;
             response += sprintToCloseControlBlend * 0.18f;
             response += shortDribbleToRunBlend * 0.12f;
+            response += turnExitCarryBlend * 0.08f;
             response += resumeContainment * 0.35f;
             // Help the new direction take over during an immediate post-pass
             // reversal, while retaining the normal per-frame acceleration cap.
