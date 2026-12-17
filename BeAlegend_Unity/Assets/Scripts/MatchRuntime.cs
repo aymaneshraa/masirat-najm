@@ -1330,8 +1330,8 @@ public class MatchRuntime : MonoBehaviour
             Transform player = team[i];
             if (player == null) continue;
             FootballerAgent agent = player.GetComponent<FootballerAgent>();
-            if (!player.gameObject.activeInHierarchy ||
-                (agent != null && (agent.IsSentOff || IsKickoffPlayer(agent)))) continue;
+            if (!player.gameObject.activeInHierarchy || agent == null ||
+                !agent.isActiveAndEnabled || agent.IsSentOff || IsKickoffPlayer(agent)) continue;
 
             Vector3 position = player.position;
             float ownHalfSign = isHome ? -1f : 1f;
@@ -2877,7 +2877,7 @@ public void Dribble()
             {
                 if (player == null) continue;
                 FootballerAgent agent = player.GetComponent<FootballerAgent>();
-                if (agent != null) agent.ResetToFormation();
+                if (agent != null && agent.isActiveAndEnabled) agent.ResetToFormation();
             }
         }
         if (away != null)
@@ -2886,7 +2886,7 @@ public void Dribble()
             {
                 if (player == null) continue;
                 FootballerAgent agent = player.GetComponent<FootballerAgent>();
-                if (agent != null) agent.ResetToFormation();
+                if (agent != null && agent.isActiveAndEnabled) agent.ResetToFormation();
             }
         }
 
