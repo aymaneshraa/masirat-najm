@@ -14,6 +14,8 @@ public class FootballerAgent : MonoBehaviour
     public Vector3 FormationPosition => formationPosition;
     public Quaternion FormationRotation => formationRotation;
     Vector3 planarMoveVelocity;
+    bool hasLastDribbleContactFoot;
+    bool lastDribbleContactWasLeft;
     float nextAITouchTime;
     float nextGroundReceptionTime;
     float balanceRecoveryUntil;
@@ -356,16 +358,24 @@ public class FootballerAgent : MonoBehaviour
         DeliverPendingDribbleContact(false, contactPoint, hasContactFoot);
     }
 
-    // Choose the foot nearest the ball at the dribble AnimationEvent so
-    // alternating left/right touches can use the actual animated contact side.
+    // Choose the nearest animated foot, but keep the previous side when
+    // both feet are almost equally close to avoid frame-to-frame side flicker.
     public Vector3 SelectDribbleContactPoint(Vector3 rightFootPoint, Vector3 leftFootPoint)
     {
         if (match == null || match.ball == null)
             return rightFootPoint;
-        return (match.ball.position - leftFootPoint).sqrMagnitude <
-               (match.ball.position - rightFootPoint).sqrMagnitude
-            ? leftFootPoint
-            : rightFootPoint;
+
+        float rightDistance = Vector3.Distance(match.ball.position, rightFootPoint);
+        float leftDistance = Vector3.Distance(match.ball.position, leftFootPoint);
+        const float SideSwitchHysteresis = 0.08f;
+        bool nearlyEqual = Mathf.Abs(leftDistance - rightDistance) <= SideSwitchHysteresis;
+
+        if (nearlyEqual && hasLastDribbleContactFoot)
+            return lastDribbleContactWasLeft ? leftFootPoint : rightFootPoint;
+
+        lastDribbleContactWasLeft = leftDistance < rightDistance;
+        hasLastDribbleContactFoot = true;
+        return lastDribbleContactWasLeft ? leftFootPoint : rightFootPoint;
     }
 
     public void ReceiveAnimationThrowInContact()
