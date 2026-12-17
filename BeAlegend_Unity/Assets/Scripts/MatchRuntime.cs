@@ -2214,8 +2214,20 @@ public void Dribble()
 
         if (best >= 0)
         {
+            int previousIndex = controlledIndex;
+            if (previousIndex != best && previousIndex >= 0 &&
+                previousIndex < home.Length && home[previousIndex] != null)
+            {
+                FootballerAgent previous = home[previousIndex].GetComponent<FootballerAgent>();
+                if (previous != null)
+                    previous.NotifyManualControlChanged();
+            }
+
             controlledIndex = best;
             FootballerAgent selected = home[best].GetComponent<FootballerAgent>();
+            if (previousIndex != best && selected != null)
+                selected.NotifyManualControlChanged(true);
+
             Debug.Log("[Be A Legend] Manual control assigned to Home #" +
                 selected.number.ToString() +
                 " — nearest available outfield player to the ball.", home[best]);
@@ -2223,6 +2235,13 @@ public void Dribble()
         else
         {
             // Never leave a stale index pointing at a dismissed or inactive player.
+            if (controlledIndex >= 0 && controlledIndex < home.Length &&
+                home[controlledIndex] != null)
+            {
+                FootballerAgent previous = home[controlledIndex].GetComponent<FootballerAgent>();
+                if (previous != null)
+                    previous.NotifyManualControlChanged();
+            }
             controlledIndex = -1;
             ClearVirtualMovementInput();
         }
