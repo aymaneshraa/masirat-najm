@@ -204,8 +204,13 @@ public class MatchRuntime : MonoBehaviour
         // the player redirects after contact.
         float turningRunCushion = receiverSpeedBlend *
             Mathf.Clamp01(Mathf.InverseLerp(0.15f, -0.65f, movementAlignment)) * 0.020f;
+        // A receiver moving across the pass has less room to absorb the ball
+        // cleanly with the next stride. Remove a small extra amount of pace
+        // around perpendicular movement; aligned runs keep their existing bonus.
+        float crossRunCushion = receiverSpeedBlend *
+            Mathf.Clamp01(1.0f - Mathf.Abs(movementAlignment)) * 0.025f;
         speedRetention = Mathf.Clamp(speedRetention + alignedRunBonus -
-            turningRunCushion, 0.80f, 0.915f);
+            turningRunCushion - crossRunCushion, 0.78f, 0.915f);
         float cushionedSpeed = speed * speedRetention;
         Vector3 cushioned = touchDirection * cushionedSpeed;
         ball.velocity = new Vector3(cushioned.x, incoming.y, cushioned.z);
