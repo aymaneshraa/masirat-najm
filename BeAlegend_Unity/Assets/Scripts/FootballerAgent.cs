@@ -1110,8 +1110,13 @@ public class FootballerAgent : MonoBehaviour
             // input. Reduce the separate ball-lane carry when both tail effects overlap.
             float turnExitLaneCarryOverlap = Mathf.Clamp01(
                 turnSettleLaneRecovery / 0.012f);
+            // Stop retaining the old ball lane earlier and smoothly as sprint
+            // takes over; the player-facing settle lane remains authoritative.
+            float turnExitSprintLaneFade = 1f - Mathf.SmoothStep(0f, 1f,
+                Mathf.InverseLerp(0.15f, 0.65f, sprintBlend));
             float turnExitLaneCarryBlend =
                 Mathf.SmoothStep(0f, 1f, turnExitCarryBlend) *
+                turnExitSprintLaneFade *
                 (1f - rapidTurnBlend * 0.85f) *
                 (1f - turnExitLaneCarryOverlap * 0.5f) * 0.012f;
             touchLaneDirection = Vector3.Slerp(
