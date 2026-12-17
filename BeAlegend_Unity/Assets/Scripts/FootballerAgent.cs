@@ -874,7 +874,8 @@ public class FootballerAgent : MonoBehaviour
             float sprintBlend = Mathf.InverseLerp(speed, sprintTopSpeed, planarMoveVelocity.magnitude);
             // During a sharp change of direction at normal running pace,
             // tighten the next touch briefly without stacking with sprint turns.
-            float normalRunTurnBlend = runBlend * dribbleTurnBlend *
+            float normalRunTurnBlend = runBlend *
+                Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(dribbleTurnBlend)) *
                 (1f - sprintBlend);
             // As the player exits a turn and the ball's roll realigns with
             // the new straight run, briefly restore a little forward lead.
