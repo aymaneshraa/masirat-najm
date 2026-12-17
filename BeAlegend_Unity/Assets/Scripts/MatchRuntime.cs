@@ -1942,7 +1942,17 @@ public void Dribble()
         float attack = pendingSlideTackleAttack;
         ClearPendingSlideTackleContactState();
 
-        if (IsRestarting || ball == null || target == null)
+        // The target may have been substituted, disabled or sent off while
+        // this animation contact was waiting. Never resolve a stale duel against
+        // a player who is no longer an active participant.
+        if (IsRestarting || ball == null || !source.isActiveAndEnabled ||
+            source.IsSentOff || !source.gameObject.activeInHierarchy ||
+            target == null || !target.gameObject.activeInHierarchy)
+            return;
+
+        FootballerAgent targetAgentAtContact = target.GetComponent<FootballerAgent>();
+        if (targetAgentAtContact != null &&
+            (!targetAgentAtContact.isActiveAndEnabled || targetAgentAtContact.IsSentOff))
             return;
 
         Vector3 ballToTarget = target.position - ball.position;
