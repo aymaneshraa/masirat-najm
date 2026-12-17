@@ -2500,6 +2500,10 @@ public void Dribble()
         // the pass. A substituted-out player must not remain in that snapshot;
         // the incoming teammate must not inherit the outgoing player's flag.
         offsideCandidates.Remove(outgoingAgent);
+        // A reserve may still be present in an offside snapshot captured during
+        // an earlier appearance. It must re-enter as a fresh player instance,
+        // not inherit an offence from the previous stint.
+        offsideCandidates.Remove(incomingAgent);
         if (offsideCandidates.Count == 0)
             ClearOffsideState();
 
