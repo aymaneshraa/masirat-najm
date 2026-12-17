@@ -1952,6 +1952,20 @@ public class FootballerAgent : MonoBehaviour
         return true;
     }
 
+    public void CancelSlideTackleFromMatch()
+    {
+        slideTackleActive = false;
+        slideTackleStartTime = 0f;
+        slideTackleDirection = Vector3.zero;
+        slideTackleDuration = 0f;
+        slideTackleDistance = 0f;
+        slideTackleRecoveryDuration = 0f;
+        slideTackleRecoveryUntil = 0f;
+        planarMoveVelocity = Vector3.zero;
+        if (animationDriver != null)
+            animationDriver.SetLocomotion(0f, false);
+    }
+
     void UpdateSlideTackle()
     {
         if (!slideTackleActive)
