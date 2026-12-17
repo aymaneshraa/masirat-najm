@@ -542,8 +542,7 @@ public class MatchRuntime : MonoBehaviour
         if (!goalkeeperBallHoldActive || ball == null)
             return;
 
-        if (IsRestarting || goalkeeperBallHolder == null ||
-            !goalkeeperBallHolder.isActiveAndEnabled)
+        if (IsRestarting || !IsEligibleGoalkeeperBallHolder(goalkeeperBallHolder))
         {
             CancelGoalkeeperBallHold(false);
             return;
@@ -851,10 +850,17 @@ public class MatchRuntime : MonoBehaviour
             ClearPendingGoalkeeperContactState();
     }
 
+    bool IsEligibleGoalkeeperBallHolder(FootballerAgent keeper)
+    {
+        return keeper != null && keeper.number == 1 &&
+            keeper.isActiveAndEnabled && !keeper.IsSentOff &&
+            keeper.gameObject.activeInHierarchy;
+    }
+
     public bool TryBeginGoalkeeperBallHold(FootballerAgent keeper, float holdDuration)
     {
-        if (keeper == null || keeper.number != 1 || ball == null || IsRestarting ||
-            IsBallContactPending || holdDuration <= 0f)
+        if (!IsEligibleGoalkeeperBallHolder(keeper) || ball == null ||
+            IsRestarting || IsBallContactPending || holdDuration <= 0f)
             return false;
 
         Vector3 flatOffset = ball.position - keeper.transform.position;
@@ -908,8 +914,11 @@ public class MatchRuntime : MonoBehaviour
     void ReleaseGoalkeeperBallHold()
     {
         FootballerAgent keeper = goalkeeperBallHolder;
-        if (!goalkeeperBallHoldActive || keeper == null || ball == null)
+        if (!goalkeeperBallHoldActive || !IsEligibleGoalkeeperBallHolder(keeper) ||
+            ball == null)
         {
+            // A keeper who left active play must not distribute the held ball
+            // or create offside candidates from a stale possession.
             CancelGoalkeeperBallHold(false);
             return;
         }
