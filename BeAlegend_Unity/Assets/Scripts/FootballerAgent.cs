@@ -859,16 +859,18 @@ public class FootballerAgent : MonoBehaviour
             // Smooth the handoff from a controlled ground reception into a
             // normal run when the receiver is already moving with the pass.
             // Opposing-direction first touches retain their stronger correction.
+            float receptionRunHandoffPace = Mathf.InverseLerp(0.6f, 2.4f, runSpeed);
             float receptionRunHandoffBlend = receptionCarryBlend *
                 (1f - receptionTurnBlend) *
-                Mathf.InverseLerp(0.6f, 2.4f, runSpeed) *
+                Mathf.SmoothStep(0f, 1f, receptionRunHandoffPace) *
                 (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
             // After a slow ground reception, the first accelerating steps can
             // move the player ahead of the ball. Restore a little lead and response
             // only while the reception window is active and the ball remains slow.
+            float slowReceptionAccelerationPace = Mathf.InverseLerp(0.35f, 1.8f, runSpeed);
             float slowReceptionAccelerationBlend = receptionCarryBlend *
                 (1f - receptionTurnBlend) *
-                Mathf.InverseLerp(0.35f, 1.8f, runSpeed) *
+                Mathf.SmoothStep(0f, 1f, slowReceptionAccelerationPace) *
                 (1f - Mathf.InverseLerp(1.4f, 3.0f, horizontalVelocity.magnitude));
 
             // Blend the sprint lead from actual player speed, not the sprint
