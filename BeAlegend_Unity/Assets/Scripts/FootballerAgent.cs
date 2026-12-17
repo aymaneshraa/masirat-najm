@@ -807,12 +807,14 @@ public class FootballerAgent : MonoBehaviour
                 Mathf.InverseLerp(0.35f, 0.85f, velocityAlignment) *
                 (1f - Mathf.Clamp01(dribbleTurnBlend * 1.5f)) *
                 (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
-            // Once the player rebuilds pace after a turn-induced slowdown,
-            // restore the normal forward carry gradually instead of keeping
-            // the ball trapped in the shortened recovery stride.
-            float turnPaceRecoveryBlend = turnExitCarryBlend *
-                (1f - slowdownControlBlend) *
-                Mathf.InverseLerp(0.8f, 2.4f, runSpeed);
+            // Gentle steering changes during a normal run need a small,
+            // progressive lead adjustment before a full turn is registered.
+            // Keep this separate from sharp-turn containment and fade it for sprint.
+            float gentleRunSteerBlend = runBlend * (1f - sprintBlend) *
+                Mathf.InverseLerp(0.10f, 0.55f, dribbleTurnBlend) *
+                (1f - Mathf.InverseLerp(0.65f, 1f, dribbleTurnBlend)) *
+                (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
+
             float runningLead = Mathf.Lerp(0.64f, 0.76f, sprintBlend);
 
             // Walking and slow jogging use a shorter touch distance so the
@@ -834,6 +836,12 @@ public class FootballerAgent : MonoBehaviour
             // lead and increase control response by a small bounded amount.
             float forwardSpeedExcess = Mathf.Max(0f, ballForwardSpeed - runSpeed);
             float slowdownControlBlend = Mathf.InverseLerp(0.35f, 2.0f, forwardSpeedExcess);
+            // Once the player rebuilds pace after a turn-induced slowdown,
+            // restore the normal forward carry gradually instead of keeping
+            // the ball trapped in the shortened recovery stride.
+            float turnPaceRecoveryBlend = turnExitCarryBlend *
+                (1f - slowdownControlBlend) *
+                Mathf.InverseLerp(0.8f, 2.4f, runSpeed);
             // When pace drops while the stick turns, contain the old forward
             // roll for a short interval. Favor a fresh direction change, but
             // fade the assist for fast balls that should remain free. 
@@ -851,6 +859,7 @@ public class FootballerAgent : MonoBehaviour
                 Mathf.InverseLerp(0.25f, 1.5f, resumeBallSpeedExcess);
             desiredLead = Mathf.Max(0.22f,
                 desiredLead - momentumLeadReduction
+                - gentleRunSteerBlend * 0.018f
                 - slowdownControlBlend * 0.10f
                 - sprintToCloseControlBlend * 0.05f
                 - resumeContainment * 0.08f
@@ -907,6 +916,7 @@ public class FootballerAgent : MonoBehaviour
             correctionStrength += slowdownControlBlend * 0.06f;
             correctionStrength += sprintToCloseControlBlend * 0.04f;
             correctionStrength += shortDribbleToRunBlend * 0.025f;
+            correctionStrength += gentleRunSteerBlend * 0.012f;
             correctionStrength += runToDribbleTurnBlend * 0.025f;
             // Keep the ball connected as the body straightens after a turn;
             // the small bias only restores forward carry during the handoff.
@@ -995,6 +1005,7 @@ public class FootballerAgent : MonoBehaviour
             response += runToDribbleTurnBlend * 0.12f;
             response += turnExitCarryBlend * 0.08f;
             response += turnPaceRecoveryBlend * 0.06f;
+            response += gentleRunSteerBlend * 0.035f;
             response += resumeContainment * 0.35f;
             // Help the new direction take over during an immediate post-pass
             // reversal, while retaining the normal per-frame acceleration cap.
