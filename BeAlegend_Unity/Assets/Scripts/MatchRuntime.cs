@@ -1789,7 +1789,13 @@ public void Dribble()
             pendingBallContactOwner != source)
             return;
 
+        // A queued header may outlive a dismissal or component shutdown.
+        // Release the owner lock, but never award the delayed touch to an inactive player.
         pendingBallContactOwner = null;
+        if (!source.isActiveAndEnabled || source.IsSentOff ||
+            !source.gameObject.activeInHierarchy)
+            return;
+
         Vector3 horizontalOffset = ball.position - source.transform.position;
         horizontalOffset.y = 0f;
         float horizontalDistance = horizontalOffset.magnitude;
@@ -1826,6 +1832,12 @@ public void Dribble()
         // Release the single-owner lock before applying or rejecting the contact.
         bool isKickoffPass = kickoffPending && IsKickoffPlayer(source);
         pendingBallContactOwner = null;
+        // The relay is not the final authority: a late event or timeout fallback
+        // must not let a disabled or dismissed player touch the ball.
+        if (!source.isActiveAndEnabled || source.IsSentOff ||
+            !source.gameObject.activeInHierarchy)
+            return;
+
         if (isKickoffPass)
         {
             kickoffPending = false;
