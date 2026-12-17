@@ -1064,6 +1064,14 @@ public class FootballerAgent : MonoBehaviour
                 (nearestSideOpponentSign * sidePressureBlend * 0.07f);
             Vector3 correction = desiredPoint - ballPosition;
             correction.y = 0f;
+            // During a steady straight stride, suppress only tiny side-to-side
+            // correction noise. Meaningful lateral gaps remain fully recoverable.
+            Vector3 lateralTouchCorrection = correction -
+                direction * Vector3.Dot(correction, direction);
+            float steadyStrideSideSettleBlend = runBlend * (1f - sprintBlend) *
+                (1f - dribbleTurnBlend) *
+                (1f - Mathf.InverseLerp(0.05f, 0.22f, lateralTouchCorrection.magnitude));
+            correction -= lateralTouchCorrection * (steadyStrideSideSettleBlend * 0.08f);
 
             // The second and third carry touches gently recover a ball that is
             // drifting toward the edge of the close-control lane. Keep the
