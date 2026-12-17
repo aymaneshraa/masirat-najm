@@ -1270,6 +1270,11 @@ public class FootballerAgent : MonoBehaviour
                 (1f - Mathf.InverseLerp(2.4f, 3.6f, horizontalVelocity.magnitude));
             targetVelocity = Vector3.Lerp(
                 targetVelocity, horizontalVelocity, firstStepTouchHandoff * 0.045f);
+
+            // Momentum handoffs blend the current roll back into the target.
+            // Re-apply the speed ceiling afterward so an already-fast ball
+            // cannot push the controlled-touch target beyond the configured cap.
+            targetVelocity = Vector3.ClampMagnitude(targetVelocity, maxBallSpeed);
         }
         else
         {
