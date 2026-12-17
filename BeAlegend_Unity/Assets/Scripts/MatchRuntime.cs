@@ -45,6 +45,7 @@ public class MatchRuntime : MonoBehaviour
     bool setPieceTeamHome;
     bool setPieceIsIndirectFreeKick;
     bool lastTouchHome = true;
+    float lastBallTouchAt = -10f;
 
     readonly Dictionary<FootballerAgent, int> yellowCards =
         new Dictionary<FootballerAgent, int>();
@@ -116,6 +117,7 @@ public class MatchRuntime : MonoBehaviour
     {
         if (player == null) return;
         lastTouchHome = player.home;
+        lastBallTouchAt = Time.time;
 
         if (offsideCheckActive && deliberatePlay && player.home != offsideTeamHome)
             ClearOffsideState();
@@ -289,6 +291,15 @@ public class MatchRuntime : MonoBehaviour
         receiver.NotifyGroundReceptionTouch();
         RecordBallTouch(receiver, false);
         return true;
+    }
+
+    // A brief recovery window lets the previous carrier contest a loose
+    // ball after an opponent's poke without treating it as automatic possession.
+    public float GetRecentOpponentTouchBlend(FootballerAgent player)
+    {
+        if (player == null || player.IsSentOff || player.home == lastTouchHome)
+            return 0f;
+        return 1f - Mathf.Clamp01((Time.time - lastBallTouchAt) / 0.48f);
     }
 
     public void RecordPossessionTouch(FootballerAgent player)
