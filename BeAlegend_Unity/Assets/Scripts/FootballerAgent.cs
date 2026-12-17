@@ -600,6 +600,7 @@ public class FootballerAgent : MonoBehaviour
         // During a turn, keep the touch lane aligned with the player's real
         // momentum until the body has redirected. Blend toward stick input as
         // movement catches up, rather than sending the ball instantly sideways.
+        float dribbleTurnBlend = 0f;
         Vector3 direction;
         if (hasMoveInput)
         {
@@ -608,6 +609,7 @@ public class FootballerAgent : MonoBehaviour
                 ? planarMoveVelocity.normalized
                 : inputDirection;
             float movementAlignment = Vector3.Dot(movementDirection, inputDirection);
+            dribbleTurnBlend = Mathf.InverseLerp(0.15f, 0.85f, 1f - movementAlignment);
             float alignmentInfluence = Mathf.InverseLerp(-0.35f, 0.85f, movementAlignment);
             // Even on a sharp reversal, let the ball begin responding to the
             // new stick direction before the player's full body momentum turns.
@@ -665,6 +667,9 @@ public class FootballerAgent : MonoBehaviour
             float lowPaceBlend = Mathf.InverseLerp(0.55f, 2.2f, runSpeed);
             float lowPaceLead = Mathf.Lerp(0.28f, 0.40f, lowPaceBlend);
             float desiredLead = Mathf.Lerp(lowPaceLead, runningLead, runBlend);
+            // Tighten the touch point slightly during consecutive sharp turns,
+            // keeping the ball inside the player's stride in crowded spaces.
+            desiredLead = Mathf.Max(0.22f, desiredLead - dribbleTurnBlend * 0.05f);
             Vector3 desiredPoint = transform.position + direction * desiredLead;
             Vector3 correction = desiredPoint - ballPosition;
             correction.y = 0f;
