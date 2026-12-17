@@ -101,6 +101,12 @@ public class MatchRuntime : MonoBehaviour
     public bool IsSetPieceTaker(FootballerAgent player) =>
         setPieceActive && player != null && setPieceTaker == player;
     public void SetBroadcastCamera(BroadcastCamera camera) { broadcastCamera = camera; }
+
+    public void RefreshKickoffFormationPositions()
+    {
+        if (kickoffPending)
+            PositionKickoffPlayers();
+    }
     public void RecordBallTouch(FootballerAgent player, bool deliberatePlay = true)
     {
         if (player == null) return;
