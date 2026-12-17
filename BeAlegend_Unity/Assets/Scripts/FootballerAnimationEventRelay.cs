@@ -8,6 +8,7 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
     const string ContactFootBoneName = "Bip01_R_Foot";
     static readonly string[] ContactFootNames = { "RightFoot", "mixamorig:RightFoot", "mixamorig_RightFoot", "Bip01 R Foot", "Bip01_R_Toe0" };
     Transform contactFoot;
+    Transform contactToe;
     Animator cachedAnimator;
 
     public bool HasContactFoot
@@ -24,7 +25,11 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
         get
         {
             CacheContactFoot();
-            return contactFoot != null ? contactFoot.position + contactFoot.forward * 0.08f : transform.position + transform.forward * 0.32f + Vector3.down * 0.55f;
+            if (contactToe != null)
+                return contactToe.position + contactToe.forward * 0.06f;
+            return contactFoot != null
+                ? contactFoot.position + contactFoot.forward * 0.18f
+                : transform.position + transform.forward * 0.32f + Vector3.down * 0.55f;
         }
     }
 
@@ -47,7 +52,8 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
         if (cachedAnimator != null && cachedAnimator.isHuman)
         {
             contactFoot = cachedAnimator.GetBoneTransform(HumanBodyBones.RightFoot);
-            if (contactFoot != null) return;
+            contactToe = cachedAnimator.GetBoneTransform(HumanBodyBones.RightToes);
+            if (contactFoot != null || contactToe != null) return;
         }
 
         Transform[] hierarchy = hierarchyRoot.GetComponentsInChildren<Transform>(true);
@@ -57,14 +63,19 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
             if (candidate.name == ContactFootBoneName)
             {
                 contactFoot = candidate;
-                return;
+                continue;
             }
+            if (candidate.name.IndexOf("Toe", System.StringComparison.OrdinalIgnoreCase) >= 0 &&
+                (candidate.name.IndexOf("Right", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 candidate.name.IndexOf("R_", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 candidate.name.IndexOf("R ", System.StringComparison.OrdinalIgnoreCase) >= 0))
+                contactToe = candidate;
             for (int i = 0; i < ContactFootNames.Length; i++)
             {
                 if (string.Equals(candidate.name, ContactFootNames[i], System.StringComparison.OrdinalIgnoreCase))
                 {
                     contactFoot = candidate;
-                    return;
+                    break;
                 }
             }
         }
