@@ -1999,10 +1999,18 @@ public void Dribble()
         if (source == null || pendingBallContactOwner != source)
             return;
 
+        bool cancellingThrowIn = setPieceActive &&
+            setPieceKind == SetPieceKind.ThrowIn && setPieceTaker == source;
+
         if (pendingGoalkeeperContact)
             ClearPendingGoalkeeperContactState();
         else
             pendingBallContactOwner = null;
+
+        // A disabled thrower may never deliver its AnimationEvent. End the
+        // restart immediately so the held ball cannot remain kinematic.
+        if (cancellingThrowIn)
+            CompleteSetPieceLaunch();
     }
 
     public bool QueueSlideTackleContact(
