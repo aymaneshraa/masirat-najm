@@ -156,7 +156,7 @@ public class MatchRuntime : MonoBehaviour
     }
     public bool IsBallContactPending => pendingBallContactOwner != null ||
         pendingSlideTackleOwner != null || goalkeeperBallHoldActive;
-    const float MaximumFootContactDistance = 1.0f;
+    const float MaximumFootContactDistance = 1.35f;
     const float MaximumAnimatedBallActionDistance = 1.85f;
     LineRenderer controlledPlayerRing;
     TextMesh controlledPlayerLabel;
