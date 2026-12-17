@@ -85,7 +85,11 @@ public class TouchMatchControls : MonoBehaviour
             {
                 Touch t = Input.GetTouch(i);
                 Vector2 pos = new Vector2(t.position.x, Screen.height - t.position.y);
-                if (t.phase != TouchPhase.Began || !stick.Contains(pos))
+                // A second finger may have begun on the stick while another
+                // finger owned it. Accept that still-held touch after ownership
+                // is released, rather than requiring a new Began event.
+                if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled ||
+                    !stick.Contains(pos))
                     continue;
 
                 joystickFinger = t.fingerId;
