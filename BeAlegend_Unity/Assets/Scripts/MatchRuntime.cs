@@ -1495,7 +1495,14 @@ public void Dribble()
             {
                 foreach (Transform opponent in opponents)
                 {
-                    if (opponent == null) continue;
+                    if (opponent == null || !opponent.gameObject.activeInHierarchy)
+                        continue;
+
+                    FootballerAgent defender = opponent.GetComponent<FootballerAgent>();
+                    if (defender == null || !defender.isActiveAndEnabled ||
+                        defender.IsSentOff)
+                        continue;
+
                     Vector3 offset = opponent.position - p.position;
                     offset.y = 0f;
                     nearestPressure = Mathf.Min(nearestPressure, offset.magnitude);
