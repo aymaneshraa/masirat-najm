@@ -3615,6 +3615,13 @@ public void Dribble()
             CompleteSetPieceLaunch();
         kickoffPending = false;
         kickoffTaker = null;
+        ClearOffsideState();
+        advantageActive = false;
+        advantageTeamTouched = false;
+        advantageOpponentTouched = false;
+        advantageExpiresAt = 0f;
+        advantageFoulPosition = Vector3.zero;
+        ClearVirtualMovementInput();
         matchEnded=true;CareerProgression.RegisterMatch(homeScore,awayScore);
         if(scoreText)scoreText.text=$"FULL TIME   {homeScore} - {awayScore}";
         if(ball){ball.velocity=Vector3.zero;ball.angularVelocity=Vector3.zero;}
