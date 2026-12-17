@@ -718,7 +718,14 @@ public class FootballerAgent : MonoBehaviour
             // ahead; backward or sideways ball motion does not reduce the lead.
             float ballForwardSpeed = Mathf.Max(0f, Vector3.Dot(horizontalVelocity, direction));
             float momentumLeadReduction = Mathf.Clamp(ballForwardSpeed * 0.025f, 0f, 0.12f);
-            desiredLead = Mathf.Max(0.22f, desiredLead - momentumLeadReduction);
+            // When the player eases from sprint to a walk, the ball can retain
+            // more forward speed than the new stride can comfortably contain.
+            // Detect only that forward-speed gap, then shorten the next touch
+            // lead and increase control response by a small bounded amount.
+            float forwardSpeedExcess = Mathf.Max(0f, ballForwardSpeed - runSpeed);
+            float slowdownControlBlend = Mathf.InverseLerp(0.35f, 2.0f, forwardSpeedExcess);
+            desiredLead = Mathf.Max(0.22f,
+                desiredLead - momentumLeadReduction - slowdownControlBlend * 0.10f);
 
             // At sprint pace, a sharp turn can otherwise leave the ball
             // outside the next stride while the player's momentum redirects.
@@ -744,6 +751,9 @@ public class FootballerAgent : MonoBehaviour
             // Add a restrained recovery bias when sprinting through a turn,
             // helping the ball stay in the shortened stride lane.
             correctionStrength += sprintTurnContainment * 0.05f;
+            // A modest bias contains residual sprint roll after the player
+            // has already reduced pace; it does not alter the ball position.
+            correctionStrength += slowdownControlBlend * 0.06f;
             // Give the first post-reception turn a restrained extra guide
             // toward the requested lane; the normal acceleration cap remains.
             correctionStrength += receptionCarryBlend * dribbleTurnBlend * 0.06f;
@@ -807,6 +817,7 @@ public class FootballerAgent : MonoBehaviour
             // reversal, while MoveTowards still bounds the per-frame change.
             response += dribbleTurnBlend * 0.45f;
             response += sprintTurnContainment * 0.25f;
+            response += slowdownControlBlend * 0.40f;
             response += lateralLaneRecovery * 0.30f;
 
             // Add only a small recovery response as the ball approaches the
