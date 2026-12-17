@@ -720,9 +720,14 @@ public class FootballerAgent : MonoBehaviour
             float momentumLeadReduction = Mathf.Clamp(ballForwardSpeed * 0.025f, 0f, 0.12f);
             desiredLead = Mathf.Max(0.22f, desiredLead - momentumLeadReduction);
 
-            // Tighten the touch point slightly during consecutive sharp turns,
-            // keeping the ball inside the player's stride in crowded spaces.
-            desiredLead = Mathf.Max(0.22f, desiredLead - dribbleTurnBlend * 0.05f);
+            // At sprint pace, a sharp turn can otherwise leave the ball
+            // outside the next stride while the player's momentum redirects.
+            // Bring the touch point a little closer only when sprint and turn
+            // overlap; normal running and straight sprinting keep their lead.
+            float sprintTurnContainment = sprintBlend * dribbleTurnBlend;
+            desiredLead = Mathf.Max(0.22f,
+                desiredLead - dribbleTurnBlend * 0.05f
+                - sprintTurnContainment * 0.07f);
             Vector3 desiredPoint = transform.position + direction * desiredLead;
             Vector3 correction = desiredPoint - ballPosition;
             correction.y = 0f;
@@ -736,6 +741,9 @@ public class FootballerAgent : MonoBehaviour
             // A quick change of direction needs a little more guidance toward
             // the new lane, but keep the increase small to avoid a sharp snap.
             correctionStrength += dribbleTurnBlend * 0.10f;
+            // Add a restrained recovery bias when sprinting through a turn,
+            // helping the ball stay in the shortened stride lane.
+            correctionStrength += sprintTurnContainment * 0.05f;
             // Give the first post-reception turn a restrained extra guide
             // toward the requested lane; the normal acceleration cap remains.
             correctionStrength += receptionCarryBlend * dribbleTurnBlend * 0.06f;
@@ -798,6 +806,7 @@ public class FootballerAgent : MonoBehaviour
             // Slightly shorten the ball's response delay during a sharp input
             // reversal, while MoveTowards still bounds the per-frame change.
             response += dribbleTurnBlend * 0.45f;
+            response += sprintTurnContainment * 0.25f;
             response += lateralLaneRecovery * 0.30f;
 
             // Add only a small recovery response as the ball approaches the
