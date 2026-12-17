@@ -19,6 +19,7 @@ public class FootballerAgent : MonoBehaviour
     float nextAITouchTime;
     float nextGroundReceptionTime;
     float lastGroundReceptionTime = -10f;
+    float lastUserBallControlInputAt = -10f;
     float ballActionControlSuppressedUntil = -10f;
     bool userMoveInputWasActive;
     float moveInputResumeStartedAt = -10f;
@@ -727,6 +728,14 @@ public class FootballerAgent : MonoBehaviour
             playerToBall, Vector3.Cross(Vector3.up, direction));
         if (forwardBallDistance < -0.10f ||
             Mathf.Abs(lateralBallOffset) > lateralLimit)
+            return;
+
+        // A controlled touch requires recent deliberate movement input.
+        // Keep a short release window for natural settling, but do not let an
+        // idle player continuously steer a loose ball that merely rolls nearby.
+        if (hasMoveInput)
+            lastUserBallControlInputAt = Time.time;
+        else if (Time.time - lastUserBallControlInputAt > 0.22f)
             return;
 
         // As the ball drifts toward either side of the moving control lane,
