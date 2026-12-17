@@ -574,30 +574,35 @@ public class FootballerAgent : MonoBehaviour
         if (ballPosition.y > 1.15f) return;
 
         bool hasMoveInput = move.sqrMagnitude >= 0.0025f;
-        if (!hasMoveInput) return;
 
         Vector3 playerToBall = ballPosition - transform.position;
         playerToBall.y = 0f;
 
-        Vector3 direction = move.normalized;
+        // With no stick input, use the player's facing as a narrow settling
+        // reference. This lets a nearby controlled ball lose residual roll
+        // after the player stops, without pulling a loose ball in from the side.
+        Vector3 direction = hasMoveInput ? move.normalized : transform.forward;
         direction.y = 0f;
         if (direction.sqrMagnitude < 0.001f)
             return;
         direction.Normalize();
 
         // Close control is a deliberate touch, not a magnetic force field:
-        // only influence a nearby ball that is in front of the player's current
-        // movement direction. A ball already behind or wide of the run is left
-        // to normal Rigidbody physics until the player reaches it naturally.
-        const float controlRange = 1.25f;
+        // moving control has its normal lane; stationary settling is stricter.
+        float controlRange = hasMoveInput ? 1.25f : 0.92f;
         if (playerToBall.sqrMagnitude > controlRange * controlRange) return;
         float forwardBallDistance = Vector3.Dot(playerToBall, direction);
+        float lateralLimit = hasMoveInput ? 0.95f : 0.70f;
         if (forwardBallDistance < -0.10f ||
-            Mathf.Abs(Vector3.Dot(playerToBall, Vector3.Cross(Vector3.up, direction))) > 0.95f)
+            Mathf.Abs(Vector3.Dot(playerToBall, Vector3.Cross(Vector3.up, direction))) > lateralLimit)
             return;
 
         Vector3 currentVelocity = ballBody.velocity;
         Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
+        // Do not brake a fast-moving pass or clearance just because it passes
+        // close to the controlled player.
+        if (!hasMoveInput && horizontalVelocity.sqrMagnitude > 5.5f * 5.5f)
+            return;
         Vector3 targetVelocity;
 
         if (hasMoveInput)
@@ -630,10 +635,11 @@ public class FootballerAgent : MonoBehaviour
         float turnCorrection = Mathf.Clamp01((0.65f - velocityAlignment) / 1.0f);
         float response = hasMoveInput
             ? Mathf.Lerp(7.0f, 9.2f, turnCorrection)
-            : 11.0f;
+            : 8.5f;
         Vector3 controlledVelocity = Vector3.MoveTowards(
             horizontalVelocity, targetVelocity, response * Time.deltaTime);
-        match.RecordPossessionTouch(this);
+        if (hasMoveInput)
+            match.RecordPossessionTouch(this);
         ballBody.velocity = new Vector3(controlledVelocity.x, currentVelocity.y, controlledVelocity.z);
     }
 
