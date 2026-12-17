@@ -406,10 +406,12 @@ public class BeALegendBootstrap : MonoBehaviour
             if (isHome) {
                 homeTeamLabel.text = "HOME: " + teamNames[homeChoice];
                 ApplyTeamKit(homeTeam, teamColors[homeChoice]);
+                ApplyTeamKit(homeBench, teamColors[homeChoice]);
                 game.homeTeamName = teamNames[homeChoice];
             } else {
                 awayTeamLabel.text = "AWAY: " + teamNames[awayChoice];
                 ApplyTeamKit(awayTeam, teamColors[awayChoice]);
+                ApplyTeamKit(awayBench, teamColors[awayChoice]);
                 game.awayTeamName = teamNames[awayChoice];
             }
         };
