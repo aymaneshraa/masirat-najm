@@ -1212,9 +1212,19 @@ public class FootballerAgent : MonoBehaviour
                 (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
             // The existing lane recovery remains the base response; this adds
             // only a small, speed-gated refinement for a straight running stride.
-            correctionStrength += lateralLaneRecovery * 0.12f;
+            // Directional lane settling has already reduced the old-ball
+            // heading. Limit the extra lateral-distance assist when that
+            // directional recovery is strong, avoiding two corrections for
+            // the same sideways error on consecutive carry touches.
+            float lateralDirectionOverlap = Mathf.Clamp01(
+                (turnTouchLaneRecovery + turnSettleLaneRecovery) / 0.04f);
+            float lateralDistanceAssistFade = 1f -
+                lateralDirectionOverlap * 0.25f;
             correctionStrength += lateralLaneRecovery *
-                straightRunLateralRecoveryBlend * 0.025f;
+                lateralDistanceAssistFade * 0.12f;
+            correctionStrength += lateralLaneRecovery *
+                straightRunLateralRecoveryBlend *
+                lateralDistanceAssistFade * 0.025f;
             // Close a small forward stride gap without pulling a ball that is
             // already at the intended lead or carrying fast momentum.
             correctionStrength += straightRunLeadRecoveryBlend * 0.025f;
