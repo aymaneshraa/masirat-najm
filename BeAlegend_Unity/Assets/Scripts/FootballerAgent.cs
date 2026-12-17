@@ -659,9 +659,12 @@ public class FootballerAgent : MonoBehaviour
             float sprintBlend = Mathf.InverseLerp(speed, sprintTopSpeed, planarMoveVelocity.magnitude);
             float runningLead = Mathf.Lerp(0.64f, 0.76f, sprintBlend);
 
-            // Keep the ball close while accelerating, then allow a modestly
-            // longer lead at running pace without a discontinuity on sprint toggle.
-            float desiredLead = Mathf.Lerp(0.40f, runningLead, runBlend);
+            // Walking and slow jogging use a shorter touch distance so the
+            // ball remains within a natural step instead of rolling away.
+            // The close-control lead grows smoothly with actual movement speed.
+            float lowPaceBlend = Mathf.InverseLerp(0.55f, 2.2f, runSpeed);
+            float lowPaceLead = Mathf.Lerp(0.28f, 0.40f, lowPaceBlend);
+            float desiredLead = Mathf.Lerp(lowPaceLead, runningLead, runBlend);
             Vector3 desiredPoint = transform.position + direction * desiredLead;
             Vector3 correction = desiredPoint - ballPosition;
             correction.y = 0f;
