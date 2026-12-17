@@ -356,6 +356,18 @@ public class FootballerAgent : MonoBehaviour
         DeliverPendingDribbleContact(false, contactPoint, hasContactFoot);
     }
 
+    // Choose the foot nearest the ball at the dribble AnimationEvent so
+    // alternating left/right touches can use the actual animated contact side.
+    public Vector3 SelectDribbleContactPoint(Vector3 rightFootPoint, Vector3 leftFootPoint)
+    {
+        if (match == null || match.ball == null)
+            return rightFootPoint;
+        return (match.ball.position - leftFootPoint).sqrMagnitude <
+               (match.ball.position - rightFootPoint).sqrMagnitude
+            ? leftFootPoint
+            : rightFootPoint;
+    }
+
     public void ReceiveAnimationThrowInContact()
     {
         DeliverPendingThrowInContact(false);
