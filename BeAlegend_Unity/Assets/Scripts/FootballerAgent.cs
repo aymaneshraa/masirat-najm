@@ -669,19 +669,33 @@ public class FootballerAgent : MonoBehaviour
         if (number == 1)
         {
             float ownX = home ? -47.5f : 47.5f;
-            float predictedZ = ballPos.z;
             Vector3 ballVelocity = match.ball.velocity;
             bool shotTowardGoal = home ? ballVelocity.x < -0.25f : ballVelocity.x > 0.25f;
             goalkeeperTrackingShot = shotTowardGoal;
+            float distanceFromGoal = Mathf.Abs(ballPos.x - ownX);
+            float predictedZ = ballPos.z;
             if (shotTowardGoal)
             {
-                float travelTime = Mathf.Clamp(Mathf.Abs((ownX - ballPos.x) / ballVelocity.x), 0f, 1.1f);
+                float travelTime = Mathf.Clamp((ownX - ballPos.x) / ballVelocity.x, 0f, 1.1f);
                 predictedZ += ballVelocity.z * travelTime;
+            }
+
+            // When a shot is incoming, guard its projected crossing point.
+            // During open play, use a restrained angle-bisector position instead
+            // of mirroring the ball's full lateral movement across the pitch.
+            float keeperZ;
+            if (shotTowardGoal)
+            {
+                keeperZ = Mathf.Clamp(predictedZ * 0.94f, -3.15f, 3.15f);
+            }
+            else
+            {
+                float angleCoverage = Mathf.Clamp01((42f - distanceFromGoal) / 30f);
+                keeperZ = Mathf.Clamp(ballPos.z * 0.32f * angleCoverage, -1.75f, 1.75f);
             }
 
             // Step off the line for a through ball inside the defensive third,
             // but retreat to the goal line when a shot is already travelling in.
-            float distanceFromGoal = Mathf.Abs(ballPos.x - ownX);
             float advance = 0f;
             bool ballInOwnHalf = home ? ballPos.x < -27f : ballPos.x > 27f;
             if (!shotTowardGoal && ballInOwnHalf && ballPos.y < 2.2f && distanceFromGoal < 22f)
@@ -692,9 +706,8 @@ public class FootballerAgent : MonoBehaviour
                 advance = Mathf.Min(advance, Mathf.Max(0f, distanceFromGoal - 3.5f));
             }
 
-            // When a shot is travelling toward goal, move across the goal mouth
-            // toward its projected crossing point. Otherwise sweep forward modestly.
-            float keeperZ = Mathf.Clamp(predictedZ, -3.2f, 3.2f);
+            // Keep a compact central stance when the ball is distant, then
+            // shift laterally as the attacking angle becomes more dangerous.
             target = new Vector3(ownX + attack * advance, .9f, keeperZ);
             if (Mathf.Abs(ballPos.x - ownX) < 10f && shotTowardGoal)
                 target.x += attack * .35f;
