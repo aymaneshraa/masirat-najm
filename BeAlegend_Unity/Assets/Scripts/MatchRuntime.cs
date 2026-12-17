@@ -2552,7 +2552,38 @@ public void Dribble()
                 }
             }
             if (alreadyOnPitch) continue;
-            return agent.number;
+
+            // The execution path rejects ambiguous shirt numbers. Do not show
+            // such a number as the next available substitute in the UI.
+            int matchingEligibleReserves = 0;
+            for (int reserve = 0; reserve < bench.Count; reserve++)
+            {
+                Transform other = bench[reserve];
+                FootballerAgent otherAgent = other != null
+                    ? other.GetComponent<FootballerAgent>() : null;
+                if (otherAgent == null || !otherAgent.enabled ||
+                    otherAgent.number != agent.number ||
+                    otherAgent.home != expectedHome || otherAgent.number == 1 ||
+                    otherAgent.IsSentOff)
+                    continue;
+
+                bool otherAlreadyOnPitch = false;
+                if (activeTeam != null)
+                {
+                    for (int active = 0; active < activeTeam.Length; active++)
+                    {
+                        if (activeTeam[active] == other)
+                        {
+                            otherAlreadyOnPitch = true;
+                            break;
+                        }
+                    }
+                }
+                if (!otherAlreadyOnPitch)
+                    matchingEligibleReserves++;
+            }
+            if (matchingEligibleReserves == 1)
+                return agent.number;
         }
         return -1;
     }
