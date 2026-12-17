@@ -1089,6 +1089,15 @@ public class FootballerAgent : MonoBehaviour
             Vector3 directionalCarry = direction * runSpeed;
             targetVelocity = directionalCarry + correction * correctionStrength;
             targetVelocity = Vector3.ClampMagnitude(targetVelocity, maxBallSpeed);
+
+            // On the first steps after a stationary release, soften only a
+            // small part of the new touch velocity toward the ball's current
+            // roll. This avoids a sudden first-touch surge without delaying
+            // player movement or weakening established dribble control.
+            float firstStepTouchHandoff = moveResumeBlend *
+                (1f - Mathf.InverseLerp(2.4f, 3.6f, horizontalVelocity.magnitude));
+            targetVelocity = Vector3.Lerp(
+                targetVelocity, horizontalVelocity, firstStepTouchHandoff * 0.045f);
         }
         else
         {
