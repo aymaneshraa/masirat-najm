@@ -100,16 +100,25 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
         }
     }
 
-    public void OnFootballBallContact()
+    FootballerAgent GetEligibleAgent()
     {
         FootballerAgent agent = GetComponentInParent<FootballerAgent>();
+        // A dismissed or disabled player must not process late animation events.
+        // Keep the agent-side sentOff checks as a second line of protection.
+        return agent != null && agent.isActiveAndEnabled && !agent.IsSentOff
+            ? agent : null;
+    }
+
+    public void OnFootballBallContact()
+    {
+        FootballerAgent agent = GetEligibleAgent();
         if (agent != null)
             agent.ReceiveAnimationBallContact(ContactPoint, HasContactFoot);
     }
 
     public void OnFootballHeaderContact()
     {
-        FootballerAgent agent = GetComponentInParent<FootballerAgent>();
+        FootballerAgent agent = GetEligibleAgent();
         if (agent != null)
             agent.ReceiveAnimationHeaderContact();
     }
@@ -132,7 +141,7 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
     public void OnFootballDribbleContact()
     {
         CacheContactFoot();
-        FootballerAgent agent = GetComponentInParent<FootballerAgent>();
+        FootballerAgent agent = GetEligibleAgent();
         if (agent == null) return;
         Vector3 dribblePoint = leftContactFoot != null || leftContactToe != null
             ? agent.SelectDribbleContactPoint(ContactPoint, LeftContactPoint)
@@ -142,21 +151,21 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
 
     public void OnFootballKeeperContact()
     {
-        FootballerAgent agent = GetComponentInParent<FootballerAgent>();
+        FootballerAgent agent = GetEligibleAgent();
         if (agent != null)
             agent.ReceiveAnimationGoalkeeperContact();
     }
 
     public void OnFootballTackleContact()
     {
-        FootballerAgent agent = GetComponentInParent<FootballerAgent>();
+        FootballerAgent agent = GetEligibleAgent();
         if (agent != null)
             agent.ReceiveAnimationTackleContact(ContactPoint, HasContactFoot);
     }
 
     public void OnFootballThrowInContact()
     {
-        FootballerAgent agent = GetComponentInParent<FootballerAgent>();
+        FootballerAgent agent = GetEligibleAgent();
         if (agent != null)
             agent.ReceiveAnimationThrowInContact();
     }
