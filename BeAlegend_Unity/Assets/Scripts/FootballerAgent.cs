@@ -1329,7 +1329,9 @@ public class FootballerAgent : MonoBehaviour
 
             // Add only a small recovery response as the ball approaches the
             // outer control radius, helping consecutive touches stay connected.
-            float edgeRecovery = Mathf.InverseLerp(0.75f, 1.25f, playerToBall.magnitude);
+            float edgeRecoveryProgress = Mathf.InverseLerp(
+                0.75f, 1.25f, playerToBall.magnitude);
+            float edgeRecovery = Mathf.SmoothStep(0f, 1f, edgeRecoveryProgress);
             response += edgeRecovery * 0.6f;
         }
         Vector3 controlledVelocity = Vector3.MoveTowards(
