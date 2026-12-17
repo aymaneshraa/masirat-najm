@@ -3340,7 +3340,7 @@ public void Dribble()
         wallCenter.x = Mathf.Clamp(wallCenter.x, -52.25f, 52.25f);
         wallCenter.y = 0.9f;
         float[] offsets = { -1.65f, -0.55f, 0.55f, 1.65f };
-        bool[] chosen = new bool[defenders.Length];
+        HashSet<Transform> chosenPlayers = new HashSet<Transform>();
 
         for (int wallIndex = 0; wallIndex < offsets.Length; wallIndex++)
         {
@@ -3348,14 +3348,15 @@ public void Dribble()
             float bestDistance = float.MaxValue;
             for (int i = 0; i < defenders.Length; i++)
             {
-                if (chosen[i] || defenders[i] == null ||
-                    !defenders[i].gameObject.activeInHierarchy)
+                Transform defender = defenders[i];
+                if (defender == null || chosenPlayers.Contains(defender) ||
+                    !defender.gameObject.activeInHierarchy)
                     continue;
-                FootballerAgent candidate = defenders[i].GetComponent<FootballerAgent>();
+                FootballerAgent candidate = defender.GetComponent<FootballerAgent>();
                 if (!IsEligibleRestartPlayer(candidate) || candidate.home != defendingHome ||
                     candidate.number == 1)
                     continue;
-                float distance = (defenders[i].position - wallCenter).sqrMagnitude;
+                float distance = (defender.position - wallCenter).sqrMagnitude;
                 if (distance < bestDistance)
                 {
                     bestDistance = distance;
@@ -3365,8 +3366,8 @@ public void Dribble()
             if (bestIndex < 0)
                 break;
 
-            chosen[bestIndex] = true;
             Transform wallPlayer = defenders[bestIndex];
+            chosenPlayers.Add(wallPlayer);
             wallPlayer.position = wallCenter + lateral * offsets[wallIndex];
             wallPlayer.position = new Vector3(
                 wallPlayer.position.x, 0.9f,
