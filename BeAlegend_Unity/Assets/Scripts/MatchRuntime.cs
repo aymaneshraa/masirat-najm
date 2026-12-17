@@ -163,7 +163,10 @@ public class MatchRuntime : MonoBehaviour
             Mathf.InverseLerp(0.18f, 0.48f, lateralBallOffset),
             Mathf.InverseLerp(0.08f, 0.38f, rearBallOffset)));
         float approachDot = Vector3.Dot(incomingDirection, towardReceiver);
-        float minimumApproachDot = Mathf.Lerp(0.30f, 0.20f, sideOrRearArrival);
+        float sharpSideArrival = sideOrRearArrival *
+            Mathf.Clamp01(Mathf.InverseLerp(0.42f, 0.16f, approachDot)) *
+            Mathf.Clamp01(Mathf.InverseLerp(0.16f, 0.34f, lateralBallOffset));
+        float minimumApproachDot = Mathf.Lerp(0.30f, 0.17f, sideOrRearArrival);
         if (approachDot < minimumApproachDot)
             return false;
         // A receiver may still be finishing a turn when the pass arrives.
@@ -252,9 +255,15 @@ public class MatchRuntime : MonoBehaviour
         // within reach. The offset blend is zero for clean central receptions.
         float footSideReceptionCushion = sideOrRearArrival *
             Mathf.Lerp(0.008f, 0.016f, Mathf.InverseLerp(4.0f, 12.0f, speed));
+        // Acute side-on arrivals carry across the player's foot lane. Add a
+        // small speed-only cushion in this narrow case so the ball stays
+        // reachable for the next touch without changing its travel direction.
+        float sharpSidePassCushion = sharpSideArrival *
+            Mathf.Lerp(0.006f, 0.012f, Mathf.InverseLerp(6.0f, 12.0f, speed));
         speedRetention = Mathf.Clamp(speedRetention + alignedRunBonus -
             turningRunCushion - crossRunCushion - stationaryStartCushion -
-            firmPassTurnCushion - footSideReceptionCushion,
+            firmPassTurnCushion - footSideReceptionCushion -
+            sharpSidePassCushion,
             0.78f, 0.915f);
         float cushionedSpeed = speed * speedRetention;
         Vector3 cushioned = touchDirection * cushionedSpeed;
