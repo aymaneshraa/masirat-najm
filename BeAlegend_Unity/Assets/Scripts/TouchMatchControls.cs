@@ -78,6 +78,15 @@ public class TouchMatchControls : MonoBehaviour
         if (game == null || !Application.isMobilePlatform)
             return;
 
+        // Release ended fingers before processing new presses in this frame.
+        // This avoids a stale owner blocking a fresh press on the same button.
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            Touch touch = Input.GetTouch(i);
+            if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+                mobileButtonTouches.Remove(touch.fingerId);
+        }
+
         for (int i = 0; i < Input.touchCount; i++)
         {
             Touch touch = Input.GetTouch(i);
@@ -89,7 +98,22 @@ public class TouchMatchControls : MonoBehaviour
             if (button == MobileButton.None)
                 continue;
 
+            bool buttonAlreadyHeld = false;
+            foreach (MobileButton heldButton in mobileButtonTouches.Values)
+            {
+                if (heldButton == button)
+                {
+                    buttonAlreadyHeld = true;
+                    break;
+                }
+            }
             mobileButtonTouches[touch.fingerId] = button;
+
+            // One physical action per button press; distinct buttons remain
+            // independently usable at the same time on multi-touch screens.
+            if (buttonAlreadyHeld)
+                continue;
+
             switch (button)
             {
                 case MobileButton.Shoot: game.Shoot(); break;
@@ -101,13 +125,6 @@ public class TouchMatchControls : MonoBehaviour
                     if (game.NextHomeSubstituteNumber >= 0) game.SubstituteControlledPlayer();
                     break;
             }
-        }
-
-        for (int i = 0; i < Input.touchCount; i++)
-        {
-            Touch touch = Input.GetTouch(i);
-            if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
-                mobileButtonTouches.Remove(touch.fingerId);
         }
 
         List<int> staleFingers = null;
