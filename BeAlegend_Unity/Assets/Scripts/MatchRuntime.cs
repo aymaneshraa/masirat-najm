@@ -203,7 +203,7 @@ public class MatchRuntime : MonoBehaviour
         // the pass, take a touch more pace off so the ball stays playable while
         // the player redirects after contact.
         float turningRunCushion = receiverSpeedBlend *
-            Mathf.Clamp01(Mathf.InverseLerp(0.15f, -0.65f, movementAlignment)) * 0.020f;
+            Mathf.Clamp01(Mathf.InverseLerp(0.15f, -0.65f, movementAlignment)) * 0.028f;
         // A receiver moving across the pass has less room to absorb the ball
         // cleanly with the next stride. Remove a small extra amount of pace
         // around perpendicular movement; aligned runs keep their existing bonus.
