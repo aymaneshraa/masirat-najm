@@ -479,8 +479,8 @@ public class MatchRuntime : MonoBehaviour
 
         if (pendingGoalkeeperContact)
         {
-            if (IsRestarting || pendingBallContactOwner == null ||
-                !pendingBallContactOwner.isActiveAndEnabled)
+            if (IsRestarting ||
+                !IsEligibleGoalkeeperBallHolder(pendingBallContactOwner))
             {
                 CancelPendingGoalkeeperContact(pendingBallContactOwner);
             }
