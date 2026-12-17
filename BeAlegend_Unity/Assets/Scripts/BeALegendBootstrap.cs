@@ -159,7 +159,7 @@ public class BeALegendBootstrap : MonoBehaviour
         for (int i = 0; i <= 32; i++)
         {
             float angle = Mathf.Lerp(-0.92f, 0.92f, i / 32f);
-            float x = centerX + side * 9.15f * Mathf.Cos(angle);
+            float x = centerX - side * 9.15f * Mathf.Cos(angle);
             float z = 9.15f * Mathf.Sin(angle);
             line.SetPosition(i, new Vector3(x, 0.04f, z));
         }
