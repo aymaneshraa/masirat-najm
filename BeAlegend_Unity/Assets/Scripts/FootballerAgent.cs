@@ -991,7 +991,20 @@ public class FootballerAgent : MonoBehaviour
                 - closePressureBlend * 0.08f
                 - looseBallRecoveryBlend * 0.04f
                 - looseBallRecoveryBlend * dribbleTurnBlend * 0.03f);
-            Vector3 desiredPoint = transform.position + direction * desiredLead;
+            // During a gradual pace change, keep the next touch lane very
+            // slightly aligned with the ball's existing travel direction.
+            // The blend is tiny and requires forward, already-aligned motion;
+            // sharp turns and low-speed stationary control keep the input lane.
+            Vector3 currentBallDirection = horizontalVelocity.sqrMagnitude > 0.25f
+                ? horizontalVelocity.normalized
+                : direction;
+            float paceChangeLaneBlend = slowdownControlBlend *
+                Mathf.InverseLerp(0.8f, 2.2f, ballForwardSpeed) *
+                Mathf.InverseLerp(0.55f, 0.90f, velocityAlignment) *
+                (1f - dribbleTurnBlend);
+            Vector3 touchLaneDirection = Vector3.Slerp(
+                direction, currentBallDirection, paceChangeLaneBlend * 0.035f);
+            Vector3 desiredPoint = transform.position + touchLaneDirection * desiredLead;
             // Nudge the next touch a few centimetres away from a defender
             // pressing directly from the side. The blend fades with distance
             // and never changes the player's movement or locks the ball.
