@@ -623,12 +623,17 @@ public class FootballerAgent : MonoBehaviour
             // Use the current input direction rather than carrying the player's
             // previous sprint velocity into the ball after a sharp turn.
             float maxBallSpeed = match.IsSprintHeld ? 5.0f : 3.9f;
-            float desiredLead = match.IsSprintHeld ? 0.84f : 0.68f;
+            float runSpeed = Mathf.Min(planarMoveVelocity.magnitude, maxBallSpeed);
+            float runBlend = Mathf.Clamp01(runSpeed / Mathf.Max(maxBallSpeed, 0.1f));
+
+            // Keep the ball close while accelerating, then allow a modestly
+            // longer lead at running pace. This reduces separation on starts
+            // and direction changes without making the ball magnetically follow.
+            float desiredLead = Mathf.Lerp(0.48f, match.IsSprintHeld ? 0.76f : 0.64f, runBlend);
             Vector3 desiredPoint = transform.position + direction * desiredLead;
             Vector3 correction = desiredPoint - ballPosition;
             correction.y = 0f;
 
-            float runSpeed = Mathf.Min(planarMoveVelocity.magnitude, maxBallSpeed);
             Vector3 directionalCarry = direction * runSpeed;
             targetVelocity = directionalCarry + correction * 1.15f;
             targetVelocity = Vector3.ClampMagnitude(targetVelocity, maxBallSpeed);
