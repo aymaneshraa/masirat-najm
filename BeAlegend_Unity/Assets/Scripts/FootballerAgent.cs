@@ -1042,6 +1042,14 @@ public class FootballerAgent : MonoBehaviour
                 runAccelerationLaneBlend * 0.018f;
             Vector3 touchLaneDirection = Vector3.Slerp(
                 direction, currentBallDirection, touchLaneBlend);
+            // During a direction change, bias the touch lane back toward the
+            // already input-aware player direction by a tiny amount. This
+            // prevents old ball travel from lingering in the next touch target.
+            float turnTouchLaneRecovery = dribbleTurnBlend *
+                Mathf.Lerp(0.012f, 0.03f, rapidTurnBlend) *
+                (1f - Mathf.InverseLerp(3.6f, 4.6f, horizontalVelocity.magnitude));
+            touchLaneDirection = Vector3.Slerp(
+                touchLaneDirection, direction, turnTouchLaneRecovery);
             Vector3 desiredPoint = transform.position + touchLaneDirection * desiredLead;
             // Nudge the next touch a few centimetres away from a defender
             // pressing directly from the side. The blend fades with distance
