@@ -1016,7 +1016,10 @@ public class MatchRuntime : MonoBehaviour
         // Keep the kickoff lock while the Pass animation is waiting for its
         // authored contact event. Immediate compatibility impulses complete it now.
         if (pendingBallContactOwner != kicker)
+        {
             kickoffPending = false;
+            ClearVirtualMovementInput();
+        }
 
         FootballerAgent receiverAgent = receiver.GetComponent<FootballerAgent>();
         Debug.Log("[Be A Legend] Kickoff pass started by " +
@@ -1711,7 +1714,10 @@ public void Dribble()
         bool isKickoffPass = kickoffPending && IsKickoffPlayer(source);
         pendingBallContactOwner = null;
         if (isKickoffPass)
+        {
             kickoffPending = false;
+            ClearVirtualMovementInput();
+        }
 
         if (timeoutFallback)
         {
@@ -3177,9 +3183,17 @@ public void Dribble()
         CompleteSetPieceLaunch();
     }
 
+    void ClearVirtualMovementInput()
+    {
+        mobileMove = Vector2.zero;
+        sprintHeld = false;
+        shieldHeld = false;
+    }
+
     void CompleteSetPieceLaunch()
     {
         if (!setPieceActive) return;
+        ClearVirtualMovementInput();
         setPieceActive = false;
         setPieceKind = SetPieceKind.None;
         setPieceIsIndirectFreeKick = false;
