@@ -30,6 +30,9 @@ public class BeALegendBootstrap : MonoBehaviour
         BuildMarkings();
         BuildGoal(-1); BuildGoal(1);
 
+        var stadium = gameObject.AddComponent<BeALegendStadiumPresentation>();
+        stadium.Build();
+
         var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         ball.name="Match Ball"; ball.transform.position=new Vector3(0,.35f,0); ball.transform.localScale=Vector3.one*.35f;
         ball.GetComponent<Renderer>().material=Mat(Color.white);
