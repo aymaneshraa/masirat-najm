@@ -608,7 +608,11 @@ public class FootballerAgent : MonoBehaviour
                 ? planarMoveVelocity.normalized
                 : inputDirection;
             float movementAlignment = Vector3.Dot(movementDirection, inputDirection);
-            float inputInfluence = Mathf.InverseLerp(-0.35f, 0.85f, movementAlignment);
+            float alignmentInfluence = Mathf.InverseLerp(-0.35f, 0.85f, movementAlignment);
+            // Even on a sharp reversal, let the ball begin responding to the
+            // new stick direction before the player's full body momentum turns.
+            // The small floor avoids a delayed, wide dribble arc without snapping.
+            float inputInfluence = Mathf.Lerp(0.18f, 1.0f, alignmentInfluence);
             direction = Vector3.Slerp(movementDirection, inputDirection, inputInfluence);
         }
         else
