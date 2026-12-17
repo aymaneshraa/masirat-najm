@@ -571,12 +571,17 @@ public class MatchRuntime : MonoBehaviour
             sprintStamina = Mathf.Min(100f,
                 sprintStamina + SprintRecoveryPerSecond * Time.deltaTime);
         }
+        // The short post-goal presentation pause is not active match time.
+        // Capture its state before counting down so the final pause frame is
+        // excluded as well; ordinary set-piece delays continue to use the clock.
+        bool goalRestartWasActive = restartDelay > 0f;
         if(restartDelay>0f){restartDelay-=Time.deltaTime;if(restartDelay<=0f)ResetForKickoff();}
         if (setPieceActive)
             UpdateSetPiece();
         else if (!kickoffPending && restartDelay <= 0f && !IsBallContactPending)
             DetectBallOutOfPlay();
-        elapsed+=Time.deltaTime;
+        if (!goalRestartWasActive)
+            elapsed += Time.deltaTime;
         if(scoreText){float minutes=elapsed*matchLengthMinutes/5400f;scoreText.text=$"{homeTeamName}  {homeScore}  -  {awayScore}  {awayTeamName}     {Mathf.FloorToInt(minutes):00}:{Mathf.FloorToInt((minutes%1f)*60f):00}";}
         if(careerText){CareerSaveData career=CareerProgression.Data;careerText.text=$"CAREER  LV {career.level}   XP {career.experience}   G {career.goals}   SH {career.shots}   P {career.passes}   T {career.successfulTackles}   D {career.dribbles}";}
         if(Input.GetKeyDown(KeyCode.Space))Shoot();
