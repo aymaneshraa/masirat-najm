@@ -13,6 +13,7 @@ public class TouchMatchControls : MonoBehaviour
         // Release virtual controls if a touch is interrupted by a scene or app transition.
         joystickFinger = -1;
         joystickEligibleFingers.Clear();
+        mobileButtonTouches.Clear();
         if (game == null) return;
         game.SetMobileMove(Vector2.zero);
         game.SetSprint(false);
@@ -39,6 +40,96 @@ public class TouchMatchControls : MonoBehaviour
     void OnApplicationQuit()
     {
         ClearHeldControls();
+    }
+
+    enum MobileButton { None, Shoot, Pass, Switch, Tackle, Dribble, Run, Shield, Substitute }
+    readonly Dictionary<int, MobileButton> mobileButtonTouches = new Dictionary<int, MobileButton>();
+
+    Rect GetMobileButtonRect(MobileButton button)
+    {
+        float s = Mathf.Min(Screen.width, Screen.height);
+        switch (button)
+        {
+            case MobileButton.Shoot: return new Rect(Screen.width - s * .205f, Screen.height - s * .24f, s * .17f, s * .17f);
+            case MobileButton.Pass: return new Rect(Screen.width - s * .39f, Screen.height - s * .24f, s * .12f, s * .12f);
+            case MobileButton.Switch: return new Rect(Screen.width - s * .19f, Screen.height - s * .42f, s * .12f, s * .12f);
+            case MobileButton.Run: return new Rect(Screen.width - s * .39f, Screen.height - s * .42f, s * .12f, s * .12f);
+            case MobileButton.Tackle: return new Rect(Screen.width - s * .39f, Screen.height - s * .60f, s * .12f, s * .12f);
+            case MobileButton.Dribble: return new Rect(Screen.width - s * .19f, Screen.height - s * .60f, s * .12f, s * .12f);
+            case MobileButton.Shield: return new Rect(Screen.width - s * .39f, Screen.height - s * .78f, s * .12f, s * .12f);
+            case MobileButton.Substitute: return new Rect(Screen.width - s * .22f, s * .035f, s * .18f, s * .075f);
+            default: return new Rect();
+        }
+    }
+
+    MobileButton FindMobileButton(Vector2 guiPosition)
+    {
+        MobileButton[] buttons = { MobileButton.Shoot, MobileButton.Pass, MobileButton.Switch,
+            MobileButton.Run, MobileButton.Tackle, MobileButton.Dribble, MobileButton.Shield,
+            MobileButton.Substitute };
+        for (int i = 0; i < buttons.Length; i++)
+            if (GetMobileButtonRect(buttons[i]).Contains(guiPosition))
+                return buttons[i];
+        return MobileButton.None;
+    }
+
+    void Update()
+    {
+        if (game == null || !Application.isMobilePlatform)
+            return;
+
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            Touch touch = Input.GetTouch(i);
+            if (touch.phase != TouchPhase.Began)
+                continue;
+
+            Vector2 guiPosition = new Vector2(touch.position.x, Screen.height - touch.position.y);
+            MobileButton button = FindMobileButton(guiPosition);
+            if (button == MobileButton.None)
+                continue;
+
+            mobileButtonTouches[touch.fingerId] = button;
+            switch (button)
+            {
+                case MobileButton.Shoot: game.Shoot(); break;
+                case MobileButton.Pass: game.Pass(); break;
+                case MobileButton.Switch: game.SwitchPlayer(); break;
+                case MobileButton.Tackle: game.Tackle(); break;
+                case MobileButton.Dribble: game.Dribble(); break;
+                case MobileButton.Substitute:
+                    if (game.NextHomeSubstituteNumber >= 0) game.SubstituteControlledPlayer();
+                    break;
+            }
+        }
+
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            Touch touch = Input.GetTouch(i);
+            if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+                mobileButtonTouches.Remove(touch.fingerId);
+        }
+
+        List<int> staleFingers = null;
+        foreach (KeyValuePair<int, MobileButton> pair in mobileButtonTouches)
+        {
+            if (!IsTouchActive(pair.Key))
+            {
+                if (staleFingers == null) staleFingers = new List<int>();
+                staleFingers.Add(pair.Key);
+            }
+        }
+        if (staleFingers != null)
+            for (int i = 0; i < staleFingers.Count; i++) mobileButtonTouches.Remove(staleFingers[i]);
+
+        bool shield = false, sprint = false;
+        foreach (MobileButton button in mobileButtonTouches.Values)
+        {
+            shield |= button == MobileButton.Shield;
+            sprint |= button == MobileButton.Run;
+        }
+        game.SetShield(shield);
+        game.SetSprint(sprint && !shield);
     }
 
     bool IsTouchActive(int fingerId)
@@ -160,18 +251,34 @@ public class TouchMatchControls : MonoBehaviour
         }
         int nextSubNumber = game.NextHomeSubstituteNumber;
         GUI.enabled = nextSubNumber >= 0;
-        if (GUI.Button(substitute, nextSubNumber >= 0 ? "SUB #" + nextSubNumber : "NO SUBS", buttonStyle))
-            game.SubstituteControlledPlayer();
-        GUI.enabled = true;
-        if (GUI.Button(shoot, "SHOOT", buttonStyle)) game.Shoot();
-        if (GUI.Button(pass, "PASS", buttonStyle)) game.Pass();
-        if (GUI.Button(change, "SWITCH", buttonStyle)) game.SwitchPlayer();
-        if (GUI.Button(tackle, "TACKLE", buttonStyle)) game.Tackle();
-        if (GUI.Button(dribble, "SKILL", buttonStyle)) game.Dribble();
-        bool shieldHeld = GUI.RepeatButton(shield, "SHIELD", buttonStyle);
-        bool sprintHeld = GUI.RepeatButton(run, "RUN", buttonStyle);
-        // Shield has priority when both virtual buttons are held simultaneously.
-        game.SetShield(shieldHeld);
-        game.SetSprint(sprintHeld && !shieldHeld);
+        if (Application.isMobilePlatform)
+        {
+            GUI.enabled = nextSubNumber >= 0;
+            GUI.Box(substitute, nextSubNumber >= 0 ? "SUB #" + nextSubNumber : "NO SUBS", buttonStyle);
+            GUI.enabled = true;
+            GUI.Box(shoot, "SHOOT", buttonStyle);
+            GUI.Box(pass, "PASS", buttonStyle);
+            GUI.Box(change, "SWITCH", buttonStyle);
+            GUI.Box(tackle, "TACKLE", buttonStyle);
+            GUI.Box(dribble, "SKILL", buttonStyle);
+            GUI.Box(shield, "SHIELD", buttonStyle);
+            GUI.Box(run, "RUN", buttonStyle);
+        }
+        else
+        {
+            if (GUI.Button(substitute, nextSubNumber >= 0 ? "SUB #" + nextSubNumber : "NO SUBS", buttonStyle))
+                game.SubstituteControlledPlayer();
+            GUI.enabled = true;
+            if (GUI.Button(shoot, "SHOOT", buttonStyle)) game.Shoot();
+            if (GUI.Button(pass, "PASS", buttonStyle)) game.Pass();
+            if (GUI.Button(change, "SWITCH", buttonStyle)) game.SwitchPlayer();
+            if (GUI.Button(tackle, "TACKLE", buttonStyle)) game.Tackle();
+            if (GUI.Button(dribble, "SKILL", buttonStyle)) game.Dribble();
+            bool shieldHeld = GUI.RepeatButton(shield, "SHIELD", buttonStyle);
+            bool sprintHeld = GUI.RepeatButton(run, "RUN", buttonStyle);
+            // Shield has priority when both virtual buttons are held simultaneously.
+            game.SetShield(shieldHeld);
+            game.SetSprint(sprintHeld && !shieldHeld);
+        }
     }
 }
