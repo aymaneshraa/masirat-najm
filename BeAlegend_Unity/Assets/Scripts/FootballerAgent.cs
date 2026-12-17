@@ -4,6 +4,8 @@ public class FootballerAgent : MonoBehaviour
 {
     public bool home;
     public int number;
+    public string displayName = "Player";
+    public bool isCaptain;
     public MatchRuntime match;
     [SerializeField] float speed = 5.2f;
     Vector3 formationPosition;
