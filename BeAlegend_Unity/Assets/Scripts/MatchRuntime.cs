@@ -356,6 +356,16 @@ public class MatchRuntime : MonoBehaviour
     public void Initialize(GameObject ballObject, List<Transform> h, List<Transform> a,
         List<Transform> homeSubstitutes = null, List<Transform> awaySubstitutes = null)
     {
+        // Retire animation-driven ball and tackle contacts before replacing
+        // the previous teams; queued AnimationEvents must not resolve in the new match.
+        FootballerAgent previousBallContactOwner = pendingBallContactOwner;
+        CancelPendingGoalkeeperContact(previousBallContactOwner);
+        pendingBallContactOwner = null;
+        if (previousBallContactOwner != null)
+            previousBallContactOwner.CancelPendingBallContactFromMatch();
+        CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+        ClearPendingSlideTackleContactState();
+
         // Clean up any previous match while its original Rigidbody is still
         // assigned; otherwise a held ball could remain kinematic on reuse.
         CancelGoalkeeperBallHold(false);
