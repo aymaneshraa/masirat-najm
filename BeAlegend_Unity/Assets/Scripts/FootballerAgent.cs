@@ -899,9 +899,12 @@ public class FootballerAgent : MonoBehaviour
             // Gentle steering changes during a normal run need a small,
             // progressive lead adjustment before a full turn is registered.
             // Keep this separate from sharp-turn containment and fade it for sprint.
+            float gentleRunSteerProgress = Mathf.SmoothStep(0f, 1f,
+                Mathf.InverseLerp(0.10f, 0.55f, dribbleTurnBlend));
+            float gentleRunSteerFade = 1f - Mathf.SmoothStep(0f, 1f,
+                Mathf.InverseLerp(0.65f, 1f, dribbleTurnBlend));
             float gentleRunSteerBlend = runBlend * (1f - sprintBlend) *
-                Mathf.InverseLerp(0.10f, 0.55f, dribbleTurnBlend) *
-                (1f - Mathf.InverseLerp(0.65f, 1f, dribbleTurnBlend)) *
+                gentleRunSteerProgress * gentleRunSteerFade *
                 (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
 
             float runningLead = Mathf.Lerp(0.64f, 0.76f, sprintBlend);
