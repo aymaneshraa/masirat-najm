@@ -2525,15 +2525,33 @@ public void Dribble()
     int FindNextAvailableBenchNumber(List<Transform> bench, int startIndex, bool expectedHome)
     {
         if (bench == null || bench.Count == 0) return -1;
+        Transform[] activeTeam = expectedHome ? home : away;
         for (int step = 0; step < bench.Count; step++)
         {
             int index = (startIndex + step) % bench.Count;
             Transform candidate = bench[index];
-            if (candidate == null || !candidate.gameObject.activeInHierarchy) continue;
+            if (candidate == null) continue;
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-            if (agent == null || !agent.isActiveAndEnabled ||
+            // Substituted-out players are intentionally inactive GameObjects.
+            // Their component must remain enabled, but activeInHierarchy is not
+            // an eligibility requirement for a reserve waiting on the bench.
+            if (agent == null || !agent.enabled ||
                 agent.home != expectedHome || agent.number == 1 || agent.IsSentOff)
                 continue;
+
+            bool alreadyOnPitch = false;
+            if (activeTeam != null)
+            {
+                for (int active = 0; active < activeTeam.Length; active++)
+                {
+                    if (activeTeam[active] == candidate)
+                    {
+                        alreadyOnPitch = true;
+                        break;
+                    }
+                }
+            }
+            if (alreadyOnPitch) continue;
             return agent.number;
         }
         return -1;
@@ -2603,8 +2621,8 @@ public void Dribble()
             FootballerAgent candidate = benchPlayer != null
                 ? benchPlayer.GetComponent<FootballerAgent>() : null;
             if (candidate == null || candidate.number != incomingNumber ||
-                !benchPlayer.gameObject.activeInHierarchy || !candidate.isActiveAndEnabled ||
-                candidate.home != teamHome || candidate.number == 1 || candidate.IsSentOff)
+                !candidate.enabled || candidate.home != teamHome ||
+                candidate.number == 1 || candidate.IsSentOff)
                 continue;
 
             // A player already present in the active array is not a valid
