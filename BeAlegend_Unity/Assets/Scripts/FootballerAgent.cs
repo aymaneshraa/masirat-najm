@@ -1346,7 +1346,13 @@ public class FootballerAgent : MonoBehaviour
             Vector3 offset = landingPoint - teammate.position;
             offset.y = 0f;
             float distance = offset.magnitude;
-            if (distance > 18f) continue;
+            // Only commit to an aerial reception when the player can plausibly
+            // reach the predicted drop point before the ball reaches heading height.
+            // MoveAI uses 90% pace inside 12m and 68% at longer distances.
+            float estimatedPace = speed * (distance < 12f ? 0.9f : 0.68f);
+            float reachableDistance = Mathf.Min(18f,
+                estimatedPace * flightTime + 1.0f);
+            if (distance > reachableDistance) continue;
 
             float forwardPosition = (teammate.position.x - ballPosition.x) * attack;
             float score = distance - Mathf.Clamp(forwardPosition, -4f, 8f) * 0.12f;
