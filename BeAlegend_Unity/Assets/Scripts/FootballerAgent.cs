@@ -98,6 +98,19 @@ public class FootballerAgent : MonoBehaviour
         planarMoveVelocity = Vector3.zero;
     }
 
+    public bool TryGetGroundReceptionMoveDirection(out Vector3 direction)
+    {
+        direction = Vector3.zero;
+        Vector3 movement = Vector3.ProjectOnPlane(planarMoveVelocity, Vector3.up);
+        // Only use meaningful current locomotion; a stationary receiver keeps
+        // the incoming pass direction instead of steering the ball by facing alone.
+        if (movement.sqrMagnitude < 0.75f * 0.75f)
+            return false;
+
+        direction = movement.normalized;
+        return true;
+    }
+
     public bool CanApplyGroundReceptionTouch()
     {
         if (Time.time < nextGroundReceptionTime) return false;
