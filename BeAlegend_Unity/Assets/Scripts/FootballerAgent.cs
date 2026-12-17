@@ -703,6 +703,28 @@ public class FootballerAgent : MonoBehaviour
             ? Mathf.InverseLerp(0.35f, lateralLimit, Mathf.Abs(lateralBallOffset))
             : 0f;
 
+        // Apply pressure-aware close control only when an active opponent is
+        // genuinely near the ball carrier. This is a soft response, not a
+        // defender magnet or an automatic shield action.
+        Transform[] nearbyOpponents = home ? match.away : match.home;
+        float nearestOpponentDistance = float.MaxValue;
+        if (nearbyOpponents != null)
+        {
+            foreach (Transform opponent in nearbyOpponents)
+            {
+                if (opponent == null) continue;
+                FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
+                if (opponentAgent != null && opponentAgent.IsSentOff) continue;
+                Vector3 opponentOffset = opponent.position - ballPosition;
+                opponentOffset.y = 0f;
+                nearestOpponentDistance = Mathf.Min(
+                    nearestOpponentDistance, opponentOffset.magnitude);
+            }
+        }
+        float closePressureBlend = hasMoveInput
+            ? 1f - Mathf.InverseLerp(1.35f, 3.8f, nearestOpponentDistance)
+            : 0f;
+
         Vector3 currentVelocity = ballBody.velocity;
         Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
         float velocityAlignment = horizontalVelocity.sqrMagnitude > 0.04f
@@ -771,7 +793,8 @@ public class FootballerAgent : MonoBehaviour
             desiredLead = Mathf.Max(0.22f,
                 desiredLead - dribbleTurnBlend * 0.05f
                 - sprintTurnContainment * 0.07f
-                - rapidTurnBlend * dribbleTurnBlend * 0.06f);
+                - rapidTurnBlend * dribbleTurnBlend * 0.06f
+                - closePressureBlend * 0.08f);
             Vector3 desiredPoint = transform.position + direction * desiredLead;
             Vector3 correction = desiredPoint - ballPosition;
             correction.y = 0f;
@@ -799,6 +822,9 @@ public class FootballerAgent : MonoBehaviour
             correctionStrength += receptionCarryBlend * dribbleTurnBlend * 0.06f;
             // A second quick turn gets a small extra lane-recovery bias.
             correctionStrength += rapidTurnBlend * dribbleTurnBlend * 0.05f;
+            // Under close defensive pressure, guide the ball into a slightly
+            // tighter stride lane without changing its position directly.
+            correctionStrength += closePressureBlend * 0.08f;
             // Recover side drift earlier in the lane, without changing the
             // touch target or applying any teleport-like position correction.
             correctionStrength += lateralLaneRecovery * 0.12f;
@@ -865,6 +891,7 @@ public class FootballerAgent : MonoBehaviour
             // reversal, while retaining the normal per-frame acceleration cap.
             response += receptionCarryBlend * receptionTurnBlend * 0.35f;
             response += rapidTurnBlend * dribbleTurnBlend * 0.30f;
+            response += closePressureBlend * 0.35f;
             response += lateralLaneRecovery * 0.30f;
 
             // Add only a small recovery response as the ball approaches the
