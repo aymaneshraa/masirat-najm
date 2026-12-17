@@ -1299,6 +1299,12 @@ public class FootballerAgent : MonoBehaviour
             // player movement or weakening established dribble control.
             float firstStepTouchHandoff = moveResumeBlend *
                 (1f - Mathf.InverseLerp(2.4f, 3.6f, horizontalVelocity.magnitude));
+            // After winning the ball back, a genuine stick turn already receives
+            // a bounded loose-ball steering recovery. Reduce only the competing
+            // old-roll handoff during that turn; straight recovery carries and
+            // ordinary post-stop first touches keep their existing blend.
+            firstStepTouchHandoff *=
+                1f - looseBallRecoveryBlend * dribbleTurnBlend * 0.5f;
             targetVelocity = Vector3.Lerp(
                 targetVelocity, horizontalVelocity, firstStepTouchHandoff * 0.045f);
 
