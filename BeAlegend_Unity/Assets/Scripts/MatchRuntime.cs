@@ -142,7 +142,7 @@ public class MatchRuntime : MonoBehaviour
     }
     public bool IsBallContactPending => pendingBallContactOwner != null ||
         pendingSlideTackleOwner != null || goalkeeperBallHoldActive;
-    const float MaximumFootContactDistance = 1.35f;
+    const float MaximumFootContactDistance = 1.0f;
     const float MaximumAnimatedBallActionDistance = 1.85f;
     LineRenderer controlledPlayerRing;
     TextMesh controlledPlayerLabel;
@@ -871,15 +871,15 @@ public void Dribble()
             : (player.forward.sqrMagnitude > .01f ? Vector3.ProjectOnPlane(player.forward, Vector3.up).normalized : new Vector3(attack, 0f, 0f));
 
         // Dribble is a measured close-control touch, not a short-range pass.
-        float touchSpeed = IsSprintHeld ? 3.6f : 2.35f;
-        Vector3 desiredPoint = player.position + direction * (IsSprintHeld ? 1.08f : 0.86f);
+        float touchSpeed = IsSprintHeld ? 3.0f : 1.85f;
+        Vector3 desiredPoint = player.position + direction * (IsSprintHeld ? 0.96f : 0.74f);
         Vector3 correction = desiredPoint - ball.position;
         correction.y = 0f;
-        Vector3 targetVelocity = direction * touchSpeed + correction * 1.05f;
-        targetVelocity = Vector3.ClampMagnitude(targetVelocity, IsSprintHeld ? 4.9f : 3.6f);
+        Vector3 targetVelocity = direction * touchSpeed + correction * 0.72f;
+        targetVelocity = Vector3.ClampMagnitude(targetVelocity, IsSprintHeld ? 4.0f : 2.8f);
 
         if (agent == null || !PlayDribbleContactAction(
-            agent, targetVelocity, 0.62f, 0.95f, true))
+            agent, targetVelocity, 0.42f, 0.95f, true))
             return;
 
         nextDribbleTime = Time.time + (IsSprintHeld ? .56f : .68f);
@@ -1230,7 +1230,7 @@ public void Dribble()
 
         Vector3 playerToBall = ball.position - source.transform.position;
         playerToBall.y = 0f;
-        if (playerToBall.magnitude > 2.85f || ball.position.y > 1.35f)
+        if (playerToBall.magnitude > 1.95f || ball.position.y > 1.35f)
         {
             Debug.LogWarning("[Be A Legend] Dribble touch was cancelled because the player or ball left the close-control window.", source);
             return false;
@@ -1243,7 +1243,7 @@ public void Dribble()
         Vector3 controlledVelocity = Vector3.Lerp(
             horizontalVelocity, new Vector3(targetVelocity.x, 0f, targetVelocity.z),
             Mathf.Clamp01(blend));
-        controlledVelocity = Vector3.ClampMagnitude(controlledVelocity, 5.2f);
+        controlledVelocity = Vector3.ClampMagnitude(controlledVelocity, 4.1f);
         ball.velocity = new Vector3(controlledVelocity.x, currentVelocity.y, controlledVelocity.z);
 
         if (registerCareerStat)
