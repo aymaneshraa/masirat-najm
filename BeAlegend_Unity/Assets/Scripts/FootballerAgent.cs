@@ -783,7 +783,8 @@ public class FootballerAgent : MonoBehaviour
         // As the ball drifts toward either side of the moving control lane,
         // blend in a small recovery factor before it reaches the lane boundary.
         float lateralLaneRecovery = hasMoveInput
-            ? Mathf.InverseLerp(0.35f, lateralLimit, Mathf.Abs(lateralBallOffset))
+            ? Mathf.SmoothStep(0f, 1f,
+                Mathf.InverseLerp(0.35f, lateralLimit, Mathf.Abs(lateralBallOffset)))
             : 0f;
 
         // Apply pressure-aware close control only when an active opponent is
