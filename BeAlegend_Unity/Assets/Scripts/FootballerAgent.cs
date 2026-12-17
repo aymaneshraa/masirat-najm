@@ -1242,7 +1242,14 @@ public class FootballerAgent : MonoBehaviour
             // Keep the accumulated touch assists from adding an excessive
             // correction impulse when several small recovery blends overlap.
             // The cap affects only the correction component, not player carry.
-            float boundedCorrectionStrength = Mathf.Min(correctionStrength, 1.55f);
+            float boundedCorrectionStrength = correctionStrength;
+            if (correctionStrength > 1.35f)
+            {
+                float correctionCapProgress = Mathf.SmoothStep(0f, 1f,
+                    Mathf.InverseLerp(1.35f, 1.75f, correctionStrength));
+                boundedCorrectionStrength = Mathf.Lerp(
+                    1.35f, 1.55f, correctionCapProgress);
+            }
             Vector3 directionalCarry = direction * runSpeed;
             targetVelocity = directionalCarry + correction * boundedCorrectionStrength;
             targetVelocity = Vector3.ClampMagnitude(targetVelocity, maxBallSpeed);
