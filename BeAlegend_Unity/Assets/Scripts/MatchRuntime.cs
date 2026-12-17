@@ -3014,9 +3014,12 @@ public void Dribble()
 
     bool IsDenialOfObviousGoalScoringOpportunity(FootballerAgent offender, Transform attacker)
     {
-        if (offender == null || attacker == null) return false;
+        if (offender == null || !offender.isActiveAndEnabled ||
+            !offender.gameObject.activeInHierarchy || offender.IsSentOff ||
+            attacker == null || !attacker.gameObject.activeInHierarchy) return false;
         FootballerAgent attackerAgent = attacker.GetComponent<FootballerAgent>();
-        if (attackerAgent == null) return false;
+        if (attackerAgent == null || !attackerAgent.isActiveAndEnabled ||
+            attackerAgent.IsSentOff) return false;
         float attackSign = attackerAgent.home ? 1f : -1f;
         float goalDistance = 52.5f - attackSign * attacker.position.x;
         if (goalDistance < 0f || goalDistance > 22f || Mathf.Abs(attacker.position.z) > 19f)
@@ -3028,9 +3031,11 @@ public void Dribble()
         int coveringOutfieldDefenders = 0;
         foreach (Transform defender in defendingTeam)
         {
-            if (defender == null || defender == offender.transform) continue;
+            if (defender == null || defender == offender.transform ||
+                !defender.gameObject.activeInHierarchy) continue;
             FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
-            if (defenderAgent == null || defenderAgent.IsSentOff || defenderAgent.number == 1)
+            if (defenderAgent == null || !defenderAgent.isActiveAndEnabled ||
+                defenderAgent.IsSentOff || defenderAgent.number == 1)
                 continue;
             float defenderProgress = attackSign * defender.position.x;
             if (defenderProgress > attackerProgress + 0.6f &&
