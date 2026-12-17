@@ -85,7 +85,14 @@ public class TouchMatchControls : MonoBehaviour
 
     void Update()
     {
-        if (game == null || controlsSuspended || !Application.isMobilePlatform)
+        if (game == null || controlsSuspended)
+            return;
+
+        // Keep movement sampling independent from the mobile action-button path.
+        // On desktop this explicitly leaves the mobile vector neutral so keyboard
+        // input remains the only movement source.
+        UpdateJoystickInput();
+        if (!Application.isMobilePlatform)
             return;
 
         // Release ended fingers before processing new presses in this frame.
@@ -157,7 +164,6 @@ public class TouchMatchControls : MonoBehaviour
         }
         game.SetShield(shield);
         game.SetSprint(sprint && !shield);
-        UpdateJoystickInput();
     }
 
     void UpdateJoystickInput()
