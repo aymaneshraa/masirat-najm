@@ -951,9 +951,11 @@ public class MatchRuntime : MonoBehaviour
         {
             foreach (Transform mate in teammates)
             {
-                if (mate == null || mate == keeper.transform) continue;
+                if (mate == null || mate == keeper.transform ||
+                    !mate.gameObject.activeInHierarchy) continue;
                 FootballerAgent receiver = mate.GetComponent<FootballerAgent>();
-                if (receiver == null || receiver.IsSentOff || receiver.number == 1) continue;
+                if (receiver == null || !receiver.isActiveAndEnabled ||
+                    receiver.IsSentOff || receiver.number == 1) continue;
 
                 Vector3 offset = mate.position - origin;
                 offset.y = 0f;
@@ -970,9 +972,11 @@ public class MatchRuntime : MonoBehaviour
                 {
                     foreach (Transform opponent in opponents)
                     {
-                        if (opponent == null) continue;
+                        if (opponent == null ||
+                            !opponent.gameObject.activeInHierarchy) continue;
                         FootballerAgent defender = opponent.GetComponent<FootballerAgent>();
-                        if (defender != null && defender.IsSentOff) continue;
+                        if (defender != null &&
+                            (!defender.isActiveAndEnabled || defender.IsSentOff)) continue;
                         Vector3 defenderOffset = opponent.position - target;
                         defenderOffset.y = 0f;
                         float defenderDistance = defenderOffset.magnitude;
