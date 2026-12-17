@@ -722,7 +722,8 @@ public class FootballerAgent : MonoBehaviour
             float looseBallDistance = Vector3.Distance(
                 new Vector2(transform.position.x, transform.position.z),
                 new Vector2(ballPos.x, ballPos.z));
-            if (match.IsNearestTeammate(this) && looseBallDistance <= 26f)
+            bool nearestOutfielder = match.IsNearestTeammate(this);
+            if (nearestOutfielder && looseBallDistance <= 26f)
             {
                 // Only the nearest outfielder contests a reachable loose ball.
                 target = ballPos + new Vector3(-attack * 1.05f, 0f,
@@ -730,43 +731,48 @@ public class FootballerAgent : MonoBehaviour
             }
             else
             {
-                // When the ball is too far away, retain the tactical support lane.
+                // Everyone else preserves a useful support lane instead of
+                // following the ball across the pitch.
                 target = GetOffBallSupportPosition(ballPos, attack);
-            }
-        }
-        else
-        {
-            target = GetOffBallSupportPosition(ballPos, attack);
 
-            // One supporting defender shades toward the ball to screen a nearby passing lane.
-            // Other players retain their formation/support positions to avoid a full-team swarm.
-            if (!home)
-            {
-                Transform[] teammates = match.away;
-                Transform nearestDefender = null;
-                float nearestDistance = float.MaxValue;
-                if (teammates != null)
+                // One away outfielder can screen a nearby passing lane. Include
+                // this player in the search so the selected screening role can
+                // actually belong to the current agent.
+                if (!home)
                 {
-                    foreach (Transform teammate in teammates)
+                    Transform[] teammates = match.away;
+                    FootballerAgent nearestScreenAgent = null;
+                    float nearestScreenDistance = float.MaxValue;
+                    if (teammates != null)
                     {
-                        if (teammate == null || teammate == transform) continue;
-                        FootballerAgent teammateAgent = teammate.GetComponent<FootballerAgent>();
-                        if (teammateAgent == null || teammateAgent.IsSentOff ||
-                            teammateAgent.number == 1 || match.IsNearestTeammate(teammateAgent)) continue;
-                        float distance = Vector3.Distance(teammate.position, ballPos);
-                        if (distance < nearestDistance)
+                        foreach (Transform teammate in teammates)
                         {
-                            nearestDistance = distance;
-                            nearestDefender = teammate;
+                            if (teammate == null) continue;
+                            FootballerAgent teammateAgent =
+                                teammate.GetComponent<FootballerAgent>();
+                            if (teammateAgent == null || teammateAgent.IsSentOff ||
+                                teammateAgent.number == 1 ||
+                                match.IsNearestTeammate(teammateAgent))
+                                continue;
+
+                            float candidateDistance = Vector3.Distance(
+                                new Vector2(teammate.position.x, teammate.position.z),
+                                new Vector2(ballPos.x, ballPos.z));
+                            if (candidateDistance < nearestScreenDistance)
+                            {
+                                nearestScreenDistance = candidateDistance;
+                                nearestScreenAgent = teammateAgent;
+                            }
                         }
                     }
-                }
 
-                if (nearestDefender == transform && nearestDistance < 15f)
-                {
-                    Vector3 screenPoint = Vector3.Lerp(formationPosition, ballPos, 0.32f);
-                    screenPoint.x -= attack * 1.4f;
-                    target = Vector3.Lerp(target, screenPoint, 0.58f);
+                    if (nearestScreenAgent == this && nearestScreenDistance < 15f)
+                    {
+                        Vector3 screenPoint = Vector3.Lerp(
+                            formationPosition, ballPos, 0.32f);
+                        screenPoint.x -= attack * 1.4f;
+                        target = Vector3.Lerp(target, screenPoint, 0.58f);
+                    }
                 }
             }
         }
