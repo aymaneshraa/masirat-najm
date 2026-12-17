@@ -1053,7 +1053,8 @@ public class FootballerAgent : MonoBehaviour
             // As the body finishes straightening, retain a trace of the ball's
             // aligned travel lane so the next carry touch does not snap abruptly.
             // This is lane-only and deliberately much smaller than the turn recovery.
-            float turnExitLaneCarryBlend = turnExitCarryBlend * 0.012f;
+            float turnExitLaneCarryBlend =
+                Mathf.SmoothStep(0f, 1f, turnExitCarryBlend) * 0.012f;
             touchLaneDirection = Vector3.Slerp(
                 touchLaneDirection, currentBallDirection, turnExitLaneCarryBlend);
             Vector3 desiredPoint = transform.position + touchLaneDirection * desiredLead;
