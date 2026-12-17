@@ -4,6 +4,7 @@ using System.Collections.Generic;
 public class TouchMatchControls : MonoBehaviour
 {
     public MatchRuntime game;
+    MatchRuntime lastInputGame;
     int joystickFinger = -1;
     readonly HashSet<int> joystickEligibleFingers = new HashSet<int>();
     GUIStyle buttonStyle, labelStyle;
@@ -17,10 +18,38 @@ public class TouchMatchControls : MonoBehaviour
         joystickFinger = -1;
         joystickEligibleFingers.Clear();
         mobileButtonTouches.Clear();
-        if (game == null) return;
-        game.SetMobileMove(Vector2.zero);
-        game.SetSprint(false);
-        game.SetShield(false);
+        if (game != null)
+        {
+            game.SetMobileMove(Vector2.zero);
+            game.SetSprint(false);
+            game.SetShield(false);
+        }
+        if (lastInputGame != null && lastInputGame != game)
+        {
+            lastInputGame.SetMobileMove(Vector2.zero);
+            lastInputGame.SetSprint(false);
+            lastInputGame.SetShield(false);
+        }
+        lastInputGame = game;
+    }
+
+    void SyncInputTarget()
+    {
+        if (lastInputGame == game)
+            return;
+
+        // A scene or match can replace the runtime while this component survives.
+        // Never leave the previous match holding a stale virtual movement vector.
+        if (lastInputGame != null)
+        {
+            lastInputGame.SetMobileMove(Vector2.zero);
+            lastInputGame.SetSprint(false);
+            lastInputGame.SetShield(false);
+        }
+        lastInputGame = game;
+        joystickFinger = -1;
+        joystickEligibleFingers.Clear();
+        mobileButtonTouches.Clear();
     }
 
     void OnDisable()
@@ -85,8 +114,17 @@ public class TouchMatchControls : MonoBehaviour
 
     void Update()
     {
-        if (game == null || controlsSuspended)
+        SyncInputTarget();
+        if (game == null)
+        {
+            ClearHeldControls();
             return;
+        }
+        if (controlsSuspended)
+        {
+            ClearHeldControls();
+            return;
+        }
 
         // Keep movement sampling independent from the mobile action-button path.
         // On desktop this explicitly leaves the mobile vector neutral so keyboard
