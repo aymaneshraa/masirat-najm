@@ -309,7 +309,7 @@ public class BeALegendBootstrap : MonoBehaviour
         subtitle.alignment = TextAnchor.MiddleCenter; subtitle.color = new Color(.72f,.82f,.92f);
 
         var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.35f,.31f), new Vector2(.65f,.43f));
-        startButton.onClick.AddListener(() => menu.SetActive(false));
+        startButton.onClick.AddListener(() => { Time.timeScale = 1f; menu.SetActive(false); });
 
         var pauseButton = CreateMenuButton(canvas.transform, "PAUSE", new Vector2(.88f,.91f), new Vector2(.985f,.985f));
         pauseButton.onClick.AddListener(() => {
