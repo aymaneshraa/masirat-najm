@@ -6,6 +6,16 @@ public class TouchMatchControls : MonoBehaviour
     int joystickFinger = -1;
     GUIStyle buttonStyle, labelStyle;
 
+    void OnDisable()
+    {
+        // Clear held mobile controls when the HUD or scene is disabled mid-touch.
+        joystickFinger = -1;
+        if (game == null) return;
+        game.SetMobileMove(Vector2.zero);
+        game.SetSprint(false);
+        game.SetShield(false);
+    }
+
     void OnGUI()
     {
         if (!game) return;
