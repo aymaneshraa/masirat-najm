@@ -1267,7 +1267,8 @@ public class MatchRuntime : MonoBehaviour
                 if (candidate == null) continue;
                 FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
                 if (!IsEligibleRestartPlayer(agent) || agent.number == 1) continue;
-                float distance = Vector3.Distance(candidate.position, Vector3.zero);
+                Vector2 candidateGroundPosition = new Vector2(candidate.position.x, candidate.position.z);
+                float distance = candidateGroundPosition.sqrMagnitude;
                 if (distance < nearest)
                 {
                     nearest = distance;
@@ -3497,7 +3498,9 @@ public void Dribble()
                 continue;
             }
             if (agent.number == 1) continue;
-            float distance = Vector3.Distance(candidate.position, reference);
+            Vector2 candidateGroundPosition = new Vector2(candidate.position.x, candidate.position.z);
+            Vector2 referenceGroundPosition = new Vector2(reference.x, reference.z);
+            float distance = (candidateGroundPosition - referenceGroundPosition).sqrMagnitude;
             if (distance < bestDistance) { bestDistance = distance; best = agent; }
         }
         return best;
