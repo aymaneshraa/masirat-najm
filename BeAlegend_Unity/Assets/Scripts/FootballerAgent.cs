@@ -683,13 +683,28 @@ public class FootballerAgent : MonoBehaviour
             return;
         direction.Normalize();
 
+        Vector3 currentVelocity = ballBody.velocity;
+        Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
+        // If a defender has just poked the ball loose, briefly widen the
+        // previous carrier's reachable touch window. Fast clearances and
+        // passes remain outside this recovery assist.
+        float recentOpponentTouchBlend = hasMoveInput
+            ? match.GetRecentOpponentTouchBlend(this)
+            : 0f;
+        float looseBallRecoveryBlend = recentOpponentTouchBlend *
+            (1f - Mathf.InverseLerp(3.2f, 5.0f, horizontalVelocity.magnitude));
+
         // Close control is a deliberate touch, not a magnetic force field:
-        // moving control has its normal lane; stationary settling is stricter.
-        float controlRange = hasMoveInput ? 1.25f : 0.92f;
+        // the short recovery window only adds a few centimetres to the moving
+        // touch range and still requires the ball to remain in front of the player.
+        float controlRange = hasMoveInput
+            ? Mathf.Lerp(1.25f, 1.42f, looseBallRecoveryBlend)
+            : 0.92f;
         if (playerToBall.sqrMagnitude > controlRange * controlRange) return;
         float forwardBallDistance = Vector3.Dot(playerToBall, direction);
         float lateralLimit = hasMoveInput
             ? 0.95f + receptionCarryBlend * dribbleTurnBlend * 0.08f
+                + looseBallRecoveryBlend * 0.08f
             : 0.70f;
         float lateralBallOffset = Vector3.Dot(
             playerToBall, Vector3.Cross(Vector3.up, direction));
@@ -745,8 +760,6 @@ public class FootballerAgent : MonoBehaviour
             ? 1f - Mathf.InverseLerp(0.85f, 2.35f, nearestSideOpponentDistance)
             : 0f;
 
-        Vector3 currentVelocity = ballBody.velocity;
-        Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
         float velocityAlignment = horizontalVelocity.sqrMagnitude > 0.04f
             ? Vector3.Dot(horizontalVelocity.normalized, direction)
             : 1f;
@@ -814,7 +827,8 @@ public class FootballerAgent : MonoBehaviour
                 desiredLead - dribbleTurnBlend * 0.05f
                 - sprintTurnContainment * 0.07f
                 - rapidTurnBlend * dribbleTurnBlend * 0.06f
-                - closePressureBlend * 0.08f);
+                - closePressureBlend * 0.08f
+                - looseBallRecoveryBlend * 0.04f);
             Vector3 desiredPoint = transform.position + direction * desiredLead;
             // Nudge the next touch a few centimetres away from a defender
             // pressing directly from the side. The blend fades with distance
@@ -851,6 +865,7 @@ public class FootballerAgent : MonoBehaviour
             // tighter stride lane without changing its position directly.
             correctionStrength += closePressureBlend * 0.08f;
             correctionStrength += sidePressureBlend * 0.04f;
+            correctionStrength += looseBallRecoveryBlend * 0.06f;
             // Recover side drift earlier in the lane, without changing the
             // touch target or applying any teleport-like position correction.
             correctionStrength += lateralLaneRecovery * 0.12f;
@@ -919,6 +934,7 @@ public class FootballerAgent : MonoBehaviour
             response += rapidTurnBlend * dribbleTurnBlend * 0.30f;
             response += closePressureBlend * 0.35f;
             response += sidePressureBlend * 0.18f;
+            response += looseBallRecoveryBlend * 0.45f;
             response += lateralLaneRecovery * 0.30f;
 
             // Add only a small recovery response as the ball approaches the
