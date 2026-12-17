@@ -5,6 +5,11 @@ using System.Collections.Generic;
 public class MatchRuntime : MonoBehaviour
 {
     public Rigidbody ball; public Transform[] home, away; public Text scoreText, careerText;
+    readonly List<Transform> homeBench = new List<Transform>();
+    readonly List<Transform> awayBench = new List<Transform>();
+    int nextHomeBenchIndex, nextAwayBenchIndex;
+    public int NextHomeSubstituteNumber => FindNextAvailableBenchNumber(homeBench, nextHomeBenchIndex);
+    public int NextAwaySubstituteNumber => FindNextAvailableBenchNumber(awayBench, nextAwayBenchIndex);
     public int homeScore, awayScore; public float matchLengthMinutes = 90f;
     public string homeTeamName = "HOME", awayTeamName = "AWAY";
     FootballerAgent pendingBallContactOwner;
@@ -158,13 +163,20 @@ public class MatchRuntime : MonoBehaviour
     public void SetShield(bool value) { shieldHeld = value; if (value) sprintHeld = false; }
     public bool IsControlled(FootballerAgent p) => p != null && home != null && controlledIndex >= 0 && controlledIndex < home.Length && home[controlledIndex] == p.transform;
     Transform Controlled => home != null && controlledIndex >= 0 && controlledIndex < home.Length ? home[controlledIndex] : null;
-    public void Initialize(GameObject ballObject, List<Transform> h, List<Transform> a)
+    public void Initialize(GameObject ballObject, List<Transform> h, List<Transform> a,
+        List<Transform> homeSubstitutes = null, List<Transform> awaySubstitutes = null)
     {
         ball=ballObject.GetComponent<Rigidbody>(); home=h.ToArray(); away=a.ToArray();
+        homeBench.Clear(); awayBench.Clear();
+        if (homeSubstitutes != null) homeBench.AddRange(homeSubstitutes);
+        if (awaySubstitutes != null) awayBench.AddRange(awaySubstitutes);
+        nextHomeBenchIndex = 0; nextAwayBenchIndex = 0;
         previousBallPosition = ball != null ? ball.position : Vector3.zero;
         hasPreviousBallPosition = ball != null;
         foreach(Transform p in home)p.GetComponent<FootballerAgent>().match=this;
         foreach(Transform p in away)p.GetComponent<FootballerAgent>().match=this;
+        foreach (Transform p in homeBench) if (p != null) p.GetComponent<FootballerAgent>().match = this;
+        foreach (Transform p in awayBench) if (p != null) p.GetComponent<FootballerAgent>().match = this;
         PositionKickoffPlayers();
         SelectNearestHomeOutfieldPlayer();
         CreateControlledPlayerIndicator();
@@ -1677,6 +1689,123 @@ public void Dribble()
                 (selected != null ? selected.number.ToString() : (best + 1).ToString()) +
                 " — nearest outfield player to the ball.", home[best]);
         }
+    }
+
+    int FindNextAvailableBenchNumber(List<Transform> bench, int startIndex)
+    {
+        if (bench == null || bench.Count == 0) return -1;
+        for (int step = 0; step < bench.Count; step++)
+        {
+            int index = (startIndex + step) % bench.Count;
+            Transform candidate = bench[index];
+            if (candidate == null || !candidate.gameObject.activeSelf) continue;
+            FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+            if (agent != null && !agent.IsSentOff) return agent.number;
+        }
+        return -1;
+    }
+
+    public bool SubstituteControlledPlayer()
+    {
+        if (kickoffPending || setPieceActive || IsRestarting || IsBallContactPending ||
+            home == null || controlledIndex < 0 || controlledIndex >= home.Length)
+            return false;
+
+        Transform outgoing = home[controlledIndex];
+        FootballerAgent outgoingAgent = outgoing != null ? outgoing.GetComponent<FootballerAgent>() : null;
+        if (outgoingAgent == null || outgoingAgent.number == 1 || outgoingAgent.IsSentOff ||
+            outgoingAgent.IsWaitingForBallContact)
+        {
+            ShowRefereeStatus("SELECT AN AVAILABLE OUTFIELD PLAYER BEFORE SUBSTITUTING");
+            return false;
+        }
+
+        int incomingNumber = NextHomeSubstituteNumber;
+        if (incomingNumber < 0)
+        {
+            ShowRefereeStatus("NO HOME SUBSTITUTES AVAILABLE");
+            return false;
+        }
+        bool success = SubstitutePlayer(true, outgoingAgent.number, incomingNumber);
+        if (success)
+            ShowRefereeStatus("SUBSTITUTION: HOME #" + outgoingAgent.number + " OFF — #" + incomingNumber + " ON", 3f);
+        return success;
+    }
+
+    public bool SubstitutePlayer(bool teamHome, int outgoingNumber, int incomingNumber)
+    {
+        if (kickoffPending || setPieceActive || IsRestarting || IsBallContactPending)
+            return false;
+
+        Transform[] activeTeam = teamHome ? home : away;
+        List<Transform> bench = teamHome ? homeBench : awayBench;
+        if (activeTeam == null || bench == null) return false;
+
+        int activeIndex = -1;
+        FootballerAgent outgoingAgent = null;
+        for (int i = 0; i < activeTeam.Length; i++)
+        {
+            FootballerAgent candidate = activeTeam[i] != null
+                ? activeTeam[i].GetComponent<FootballerAgent>() : null;
+            if (candidate != null && candidate.number == outgoingNumber)
+            {
+                activeIndex = i;
+                outgoingAgent = candidate;
+                break;
+            }
+        }
+
+        int benchIndex = -1;
+        FootballerAgent incomingAgent = null;
+        for (int i = 0; i < bench.Count; i++)
+        {
+            FootballerAgent candidate = bench[i] != null
+                ? bench[i].GetComponent<FootballerAgent>() : null;
+            if (candidate != null && candidate.number == incomingNumber &&
+                bench[i].gameObject.activeSelf && !candidate.IsSentOff)
+            {
+                benchIndex = i;
+                incomingAgent = candidate;
+                break;
+            }
+        }
+
+        if (activeIndex < 0 || outgoingAgent == null || outgoingAgent.number == 1 ||
+            outgoingAgent.IsSentOff || outgoingAgent.IsWaitingForBallContact ||
+            benchIndex < 0 || incomingAgent == null || incomingAgent.number == 1 ||
+            incomingAgent.home != teamHome || outgoingAgent.home != teamHome)
+            return false;
+
+        Vector3 entryPosition = outgoingAgent.transform.position;
+        Vector3 entryFacing = outgoingAgent.transform.forward;
+        bool outgoingWasControlled = teamHome && activeIndex == controlledIndex;
+
+        outgoingAgent.CancelPendingBallContactFromMatch();
+        outgoingAgent.match = null;
+        outgoingAgent.gameObject.SetActive(false);
+
+        incomingAgent.transform.position = entryPosition;
+        incomingAgent.transform.rotation = Quaternion.LookRotation(
+            entryFacing.sqrMagnitude > 0.001f ? entryFacing : (teamHome ? Vector3.right : Vector3.left),
+            Vector3.up);
+        incomingAgent.match = this;
+        incomingAgent.SetFormationPosition(entryPosition, entryFacing);
+        incomingAgent.CaptureFormationPosition();
+        incomingAgent.gameObject.SetActive(true);
+        activeTeam[activeIndex] = incomingAgent.transform;
+
+        if (teamHome)
+            nextHomeBenchIndex = (benchIndex + 1) % bench.Count;
+        else
+            nextAwayBenchIndex = (benchIndex + 1) % bench.Count;
+
+        if (outgoingWasControlled)
+            controlledIndex = activeIndex;
+
+        Debug.Log("[Be A Legend] " + (teamHome ? "Home" : "Away") +
+            " substitution completed: #" + outgoingNumber + " off, #" +
+            incomingNumber + " on.", incomingAgent);
+        return true;
     }
 
     public void SwitchPlayer()
