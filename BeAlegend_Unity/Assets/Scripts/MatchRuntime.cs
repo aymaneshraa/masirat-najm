@@ -105,7 +105,7 @@ public class MatchRuntime : MonoBehaviour
         }
     }
     public bool IsSetPieceTaker(FootballerAgent player) =>
-        setPieceActive && player != null && setPieceTaker == player;
+        setPieceActive && IsEligibleRestartPlayer(player) && setPieceTaker == player;
     public void SetBroadcastCamera(BroadcastCamera camera) { broadcastCamera = camera; }
 
     public void RefreshKickoffFormationPositions()
@@ -3170,10 +3170,11 @@ public void Dribble()
             float bestDistance = float.MaxValue;
             for (int i = 0; i < defenders.Length; i++)
             {
-                if (chosen[i] || defenders[i] == null)
+                if (chosen[i] || defenders[i] == null ||
+                    !defenders[i].gameObject.activeInHierarchy)
                     continue;
                 FootballerAgent candidate = defenders[i].GetComponent<FootballerAgent>();
-                if (candidate == null || candidate.IsSentOff || candidate.number == 1)
+                if (!IsEligibleRestartPlayer(candidate) || candidate.number == 1)
                     continue;
                 float distance = (defenders[i].position - wallCenter).sqrMagnitude;
                 if (distance < bestDistance)
@@ -3320,6 +3321,13 @@ public void Dribble()
     void UpdateSetPiece()
     {
         if (!setPieceActive || Time.time < setPieceReadyAt) return;
+        if (!IsEligibleRestartPlayer(setPieceTaker) ||
+            setPieceTaker.home != setPieceTeamHome)
+        {
+            Debug.LogWarning("[Be A Legend] Set piece cancelled because its taker left play.");
+            CompleteSetPieceLaunch();
+            return;
+        }
         if (!setPieceTeamHome)
         {
             float attackingGoalX = setPieceTeamHome ? 52.5f : -52.5f;
@@ -3332,9 +3340,9 @@ public void Dribble()
 
     void TryExecuteSetPiece(FootballerAgent taker, bool directShot = false)
     {
-        if (!setPieceActive || taker == null || taker != setPieceTaker ||
-            taker.home != setPieceTeamHome || Time.time < setPieceReadyAt ||
-            ball == null || IsBallContactPending) return;
+        if (!setPieceActive || !IsEligibleRestartPlayer(taker) ||
+            taker != setPieceTaker || taker.home != setPieceTeamHome ||
+            Time.time < setPieceReadyAt || ball == null || IsBallContactPending) return;
 
         float attack = setPieceTeamHome ? 1f : -1f;
         Vector3 impulse;
