@@ -3609,6 +3609,12 @@ public void Dribble()
             pendingContactOwner.CancelPendingBallContactFromMatch();
         }
         CancelGoalkeeperBallHold(false);
+        // Full time may occur during a restart. Restore the ball's physics and
+        // clear kickoff/set-piece ownership before the match stops updating.
+        if (setPieceActive)
+            CompleteSetPieceLaunch();
+        kickoffPending = false;
+        kickoffTaker = null;
         matchEnded=true;CareerProgression.RegisterMatch(homeScore,awayScore);
         if(scoreText)scoreText.text=$"FULL TIME   {homeScore} - {awayScore}";
         if(ball){ball.velocity=Vector3.zero;ball.angularVelocity=Vector3.zero;}
