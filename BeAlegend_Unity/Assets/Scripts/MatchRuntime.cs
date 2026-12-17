@@ -3598,7 +3598,16 @@ public void Dribble()
     {
         if(matchEnded)return;
         CancelPendingSlideTackleContact(pendingSlideTackleOwner);
-        CancelPendingGoalkeeperContact(pendingBallContactOwner);
+        FootballerAgent pendingContactOwner = pendingBallContactOwner;
+        if (pendingGoalkeeperContact)
+            CancelPendingGoalkeeperContact(pendingContactOwner);
+        else if (pendingContactOwner != null)
+        {
+            // Full time stops MatchRuntime.Update immediately, so do not leave
+            // a regular animation contact waiting for its event or timeout.
+            pendingBallContactOwner = null;
+            pendingContactOwner.CancelPendingBallContactFromMatch();
+        }
         CancelGoalkeeperBallHold(false);
         matchEnded=true;CareerProgression.RegisterMatch(homeScore,awayScore);
         if(scoreText)scoreText.text=$"FULL TIME   {homeScore} - {awayScore}";
