@@ -1069,7 +1069,7 @@ public class FootballerAgent : MonoBehaviour
             Vector3 lateralTouchCorrection = correction -
                 direction * Vector3.Dot(correction, direction);
             float steadyStrideSideSettleBlend = runBlend * (1f - sprintBlend) *
-                (1f - dribbleTurnBlend) *
+                (1f - dribbleTurnBlend) * (1f - rapidTurnBlend * 0.85f) *
                 (1f - Mathf.InverseLerp(0.05f, 0.22f, lateralTouchCorrection.magnitude));
             correction -= lateralTouchCorrection * (steadyStrideSideSettleBlend * 0.08f);
 
