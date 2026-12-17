@@ -1,15 +1,18 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 public class TouchMatchControls : MonoBehaviour
 {
     public MatchRuntime game;
     int joystickFinger = -1;
+    readonly HashSet<int> joystickEligibleFingers = new HashSet<int>();
     GUIStyle buttonStyle, labelStyle;
 
     void ClearHeldControls()
     {
         // Release virtual controls if a touch is interrupted by a scene or app transition.
         joystickFinger = -1;
+        joystickEligibleFingers.Clear();
         if (game == null) return;
         game.SetMobileMove(Vector2.zero);
         game.SetSprint(false);
@@ -38,6 +41,18 @@ public class TouchMatchControls : MonoBehaviour
         ClearHeldControls();
     }
 
+    bool IsTouchActive(int fingerId)
+    {
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            Touch touch = Input.GetTouch(i);
+            if (touch.fingerId == fingerId &&
+                touch.phase != TouchPhase.Ended && touch.phase != TouchPhase.Canceled)
+                return true;
+        }
+        return false;
+    }
+
     void OnGUI()
     {
         if (!game) return;
@@ -57,6 +72,19 @@ public class TouchMatchControls : MonoBehaviour
             buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(s * .032f), fontStyle = FontStyle.Bold };
             labelStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(s * .025f) };
         }
+        // Only fingers that began inside the stick may ever own it. A finger
+        // pressing PASS/SHOOT must not steal movement if it later slides left.
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            Touch touch = Input.GetTouch(i);
+            Vector2 touchPosition = new Vector2(touch.position.x, Screen.height - touch.position.y);
+            if (touch.phase == TouchPhase.Began && stick.Contains(touchPosition))
+                joystickEligibleFingers.Add(touch.fingerId);
+            else if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+                joystickEligibleFingers.Remove(touch.fingerId);
+        }
+        joystickEligibleFingers.RemoveWhere(fingerId => !IsTouchActive(fingerId));
+
         Vector2 move = Vector2.zero;
         bool joystickTouchFound = false;
 
@@ -94,7 +122,7 @@ public class TouchMatchControls : MonoBehaviour
                 // finger owned it. Accept that still-held touch after ownership
                 // is released, rather than requiring a new Began event.
                 if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled ||
-                    !stick.Contains(pos))
+                    !joystickEligibleFingers.Contains(t.fingerId) || !stick.Contains(pos))
                     continue;
 
                 joystickFinger = t.fingerId;
