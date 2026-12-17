@@ -139,12 +139,19 @@ public class MatchRuntime : MonoBehaviour
         Vector3 incoming = ball.velocity;
         Vector3 horizontalIncoming = new Vector3(incoming.x, 0f, incoming.z);
         float speed = horizontalIncoming.magnitude;
-        if (speed < 2.2f || speed > 12.0f)
+        if (speed < 0.65f || speed > 12.0f)
+            return false;
+
+        bool slowGroundReception = speed < 2.2f;
+        // Slow rollers are only treated as a pass reception when they are
+        // genuinely at ground level and already very close to the receiver.
+        if (slowGroundReception && ball.position.y > 0.22f)
             return false;
 
         Vector3 ballToReceiver = receiver.transform.position - ball.position;
         ballToReceiver.y = 0f;
-        if (ballToReceiver.sqrMagnitude > 1.15f * 1.15f ||
+        float receptionDistance = slowGroundReception ? 0.90f : 1.15f;
+        if (ballToReceiver.sqrMagnitude > receptionDistance * receptionDistance ||
             ballToReceiver.sqrMagnitude < 0.0001f)
             return false;
 
@@ -228,8 +235,9 @@ public class MatchRuntime : MonoBehaviour
         // Softer receptions still take pace off ordinary passes, but preserve
         // more momentum on harder deliveries. A fast receiver moving with the
         // pass keeps a small extra share of its pace instead of losing control.
-        float speedRetention = Mathf.Lerp(0.82f, 0.90f,
-            Mathf.InverseLerp(2.2f, 12.0f, speed));
+        float speedRetention = slowGroundReception
+            ? Mathf.Lerp(0.92f, 0.82f, Mathf.InverseLerp(0.65f, 2.2f, speed))
+            : Mathf.Lerp(0.82f, 0.90f, Mathf.InverseLerp(2.2f, 12.0f, speed));
         float alignedRunBonus = receiverSpeedBlend *
             Mathf.Clamp01(Mathf.InverseLerp(0.10f, 0.85f, movementAlignment)) * 0.015f;
         // If the receiver is still carrying strong momentum across or against
