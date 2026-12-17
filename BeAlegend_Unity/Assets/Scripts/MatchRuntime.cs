@@ -3414,7 +3414,7 @@ public void Dribble()
         ball.position = ballPosition;
 
         Transform[] team = awardedHome ? home : away;
-        setPieceTaker = FindSetPieceTaker(team, ballPosition, kind == SetPieceKind.GoalKick);
+        setPieceTaker = FindSetPieceTaker(team, ballPosition, kind == SetPieceKind.GoalKick, awardedHome);
         if (setPieceTaker == null)
         {
             Debug.LogError("[Be A Legend] " + kind + " restart cancelled because no eligible taker was available.");
@@ -3473,7 +3473,8 @@ public void Dribble()
             (awardedHome ? "Home" : "Away") + "; players wait 3 seconds before the restart.", setPieceTaker);
     }
 
-    FootballerAgent FindSetPieceTaker(Transform[] team, Vector3 reference, bool goalkeeper)
+    FootballerAgent FindSetPieceTaker(
+        Transform[] team, Vector3 reference, bool goalkeeper, bool expectedHome)
     {
         if (team == null) return null;
         FootballerAgent best = null;
@@ -3481,9 +3482,9 @@ public void Dribble()
         for (int i = 0; i < team.Length; i++)
         {
             Transform candidate = team[i];
-            if (candidate == null) continue;
+            if (candidate == null || !candidate.gameObject.activeInHierarchy) continue;
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-            if (!IsEligibleRestartPlayer(agent)) continue;
+            if (!IsEligibleRestartPlayer(agent) || agent.home != expectedHome) continue;
             if (goalkeeper)
             {
                 if (agent.number == 1) return agent;
