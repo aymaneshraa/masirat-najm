@@ -1035,8 +1035,16 @@ public void Dribble()
     void Kick(float power,float lift,bool shot)
     {
         Transform p = Controlled;
-        if (!p || !ball || restartDelay > 0f || setPieceActive || IsBallContactPending ||
-            Vector3.Distance(p.position, ball.position) > (shot ? 3.2f : 3.8f))
+        if (!p || !ball || restartDelay > 0f || setPieceActive || IsBallContactPending)
+            return;
+
+        // A pass or shot must start from genuine close control. The old 3.2–3.8m
+        // root-distance allowance let the keyboard trigger a remote impulse,
+        // bypassing the foot-contact animation and making the ball appear to
+        // launch while the player was still running toward it.
+        Vector3 ballOffset = ball.position - p.position;
+        ballOffset.y = 0f;
+        if (ballOffset.sqrMagnitude > 1.65f * 1.65f || ball.position.y > 1.25f)
             return;
 
         FootballerAgent actor = p.GetComponent<FootballerAgent>();
