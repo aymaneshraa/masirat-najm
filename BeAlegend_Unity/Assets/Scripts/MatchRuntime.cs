@@ -2484,6 +2484,10 @@ public void Dribble()
         incomingAgent.SetSubstitutionEntry(entryPosition, entryFacing,
             savedFormationPosition, savedFormationRotation);
         incomingAgent.gameObject.SetActive(true);
+        // Awake/OnEnable may only initialize the animation driver after the
+        // substitute is activated. Clear any old action triggers after that
+        // initialization so a previous appearance cannot resume mid-action.
+        incomingAgent.ResetSubstitutionAnimationState();
         activeTeam[activeIndex] = incomingAgent.transform;
 
         // Swap roster references atomically: the incoming player leaves the
