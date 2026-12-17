@@ -1050,6 +1050,12 @@ public class FootballerAgent : MonoBehaviour
                 (1f - Mathf.InverseLerp(3.6f, 4.6f, horizontalVelocity.magnitude));
             touchLaneDirection = Vector3.Slerp(
                 touchLaneDirection, direction, turnTouchLaneRecovery);
+            // As the body finishes straightening, retain a trace of the ball's
+            // aligned travel lane so the next carry touch does not snap abruptly.
+            // This is lane-only and deliberately much smaller than the turn recovery.
+            float turnExitLaneCarryBlend = turnExitCarryBlend * 0.012f;
+            touchLaneDirection = Vector3.Slerp(
+                touchLaneDirection, currentBallDirection, turnExitLaneCarryBlend);
             Vector3 desiredPoint = transform.position + touchLaneDirection * desiredLead;
             // Nudge the next touch a few centimetres away from a defender
             // pressing directly from the side. The blend fades with distance
