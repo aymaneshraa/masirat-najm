@@ -1105,12 +1105,22 @@ public class FootballerAgent : MonoBehaviour
             carryRetention = Mathf.Clamp01(carryRetention +
                 receptionRunHandoffBlend * 0.06f);
             targetVelocity = Vector3.Lerp(targetVelocity, horizontalVelocity, carryRetention);
+        }
+        // Preserve a trace of the existing roll between consecutive straight
+        // running touches. This is deliberately small and fades during turns,
+        // sprinting, and faster ball movement so it cannot soften a deliberate pass.
+        float straightRunTouchContinuity = hasMoveInput
+            ? runBlend * (1f - sprintBlend) * (1f - dribbleTurnBlend) *
+              Mathf.InverseLerp(0.45f, 0.88f, velocityAlignment) *
+              (1f - Mathf.InverseLerp(3.0f, 4.4f, horizontalVelocity.magnitude))
+            : 0f;
+        targetVelocity = Vector3.Lerp(targetVelocity, horizontalVelocity,
+            straightRunTouchContinuity * 0.035f);
         // Preserve only a tiny part of forward roll while easing out of pace;
         // the bounded blend avoids a dead stop without letting the ball run away.
         if (slowdownMomentumHandoffBlend > 0f)
             targetVelocity = Vector3.Lerp(targetVelocity, horizontalVelocity,
                 slowdownMomentumHandoffBlend * 0.045f);
-        }
 
         // Increase the correction only when the ball's momentum conflicts with
         // the current input. A near-reversal needs firmer control than a gentle arc.
