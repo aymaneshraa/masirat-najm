@@ -105,8 +105,23 @@ public class FootballerAgent : MonoBehaviour
         formationPosition = savedFormationPosition;
         formationRotation = savedFormationRotation;
         formationCaptured = true;
-        // A substitute may have accumulated input and locomotion history while
-        // previously active. Reuse the full incoming-player reset, including the
+
+        // A returning substitute can carry transient action/recovery state from
+        // an earlier appearance. Retire those states before the player re-enters.
+        ClearPendingBallContact(false);
+        slideTackleActive = false;
+        slideTackleRecoveryUntil = 0f;
+        balanceRecoveryUntil = 0f;
+        getUpUntil = 0f;
+        recoveryAnimationPending = false;
+        goalkeeperDiveActive = false;
+        nextAITouchTime = Time.time + 0.12f;
+        nextGroundReceptionTime = 0f;
+        ballActionControlSuppressedUntil = -10f;
+        hasLastDribbleContactFoot = false;
+        lastDribbleContactWasLeft = false;
+
+        // Reuse the full incoming-player reset, including planar momentum and
         // visible locomotion pose, while MatchRuntime keeps the live joystick.
         NotifyManualControlChanged(true);
     }
