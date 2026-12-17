@@ -119,8 +119,10 @@ public class MatchRuntime : MonoBehaviour
 
     public void RecordPossessionTouch(FootballerAgent player)
     {
+        // A close-control touch is not a pass or deliberate play to a teammate.
+        // Keep any existing offside phase intact; candidates are created only
+        // when a player actually releases the ball with a pass, shot or header.
         RecordBallTouch(player);
-        MarkOffsideCandidates(player);
     }
 
     void ShowRefereeStatus(string message, float duration = 2.6f)
@@ -1236,8 +1238,9 @@ public void Dribble()
             return false;
         }
 
+        // Dribbling does not establish a new offside phase; only a deliberate
+        // pass, shot or header can put teammates into an offside position.
         RecordBallTouch(source);
-        MarkOffsideCandidates(source);
         Vector3 currentVelocity = ball.velocity;
         Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
         Vector3 controlledVelocity = Vector3.Lerp(
