@@ -267,7 +267,17 @@ public class MatchRuntime : MonoBehaviour
             0.78f, 0.915f);
         float cushionedSpeed = speed * speedRetention;
         Vector3 cushioned = touchDirection * cushionedSpeed;
-        ball.velocity = new Vector3(cushioned.x, incoming.y, cushioned.z);
+        // A low, rising bounce can otherwise pop straight back out of the
+        // receiver's foot lane after the horizontal pass has been cushioned.
+        // Dampen only the upward part, and only when the ball is genuinely
+        // close to the turf; descending motion remains governed by physics.
+        float nearGroundBlend = Mathf.Clamp01(Mathf.InverseLerp(0.46f, 0.10f,
+            ball.position.y));
+        float upwardBounceBlend = nearGroundBlend *
+            Mathf.Clamp01(Mathf.InverseLerp(0.30f, 2.0f, incoming.y));
+        float cushionedVerticalSpeed = incoming.y *
+            (1.0f - upwardBounceBlend * 0.42f);
+        ball.velocity = new Vector3(cushioned.x, cushionedVerticalSpeed, cushioned.z);
         RecordBallTouch(receiver, false);
         return true;
     }
