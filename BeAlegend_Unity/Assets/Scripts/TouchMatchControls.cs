@@ -140,7 +140,10 @@ public class TouchMatchControls : MonoBehaviour
         if (GUI.Button(change, "SWITCH", buttonStyle)) game.SwitchPlayer();
         if (GUI.Button(tackle, "TACKLE", buttonStyle)) game.Tackle();
         if (GUI.Button(dribble, "SKILL", buttonStyle)) game.Dribble();
-        game.SetShield(GUI.RepeatButton(shield, "SHIELD", buttonStyle));
-        game.SetSprint(GUI.RepeatButton(run, "RUN", buttonStyle));
+        bool shieldHeld = GUI.RepeatButton(shield, "SHIELD", buttonStyle);
+        bool sprintHeld = GUI.RepeatButton(run, "RUN", buttonStyle);
+        // Shield has priority when both virtual buttons are held simultaneously.
+        game.SetShield(shieldHeld);
+        game.SetSprint(sprintHeld && !shieldHeld);
     }
 }
