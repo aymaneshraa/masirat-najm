@@ -371,6 +371,10 @@ public class FootballerAgent : MonoBehaviour
         NotifyManualControlChanged(true);
         transform.position = formationPosition;
         transform.rotation = formationRotation;
+        // A restart must retire queued kick/tackle/dive/celebration triggers;
+        // stopping locomotion alone does not cancel an Animator action already queued.
+        if (animationDriver != null)
+            animationDriver.ResetForNewMatch();
         ClampPitch();
     }
 
