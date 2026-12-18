@@ -442,7 +442,8 @@ public class FootballerAgent : MonoBehaviour
             TrackUserMoveInput(sampledUserMoveInput);
         }
 
-        if (pendingBallContact && (match.IsRestarting || match.IsKickoffPending))
+        if (pendingBallContact && (match.IsRestarting || match.IsKickoffPending ||
+            match.IsSetPiecePending))
             ClearPendingBallContact();
         else if (pendingBallContact && Time.time >= pendingBallContactExpiresAt)
             DeliverPendingBallContact(true);
