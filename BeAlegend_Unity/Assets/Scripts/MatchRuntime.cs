@@ -77,7 +77,9 @@ public class MatchRuntime : MonoBehaviour
     const float SprintRecoveryPerSecond = 13f;
     const float SprintRecoveryDelay = 0.65f;
     public float SprintStaminaNormalized => sprintStamina / 100f;
-    public bool IsSprintHeld => !shieldHeld && sprintStamina > 0.5f && (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+    public bool IsSprintHeld => !shieldHeld && !kickoffPending && !setPieceActive &&
+        restartDelay <= 0f && !matchEnded && sprintStamina > 0.5f &&
+        (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
     public bool IsShieldHeld => shieldHeld;
     public bool IsMatchEnded => matchEnded;
     public bool IsRestarting => restartDelay > 0f || matchEnded;
@@ -634,7 +636,8 @@ public class MatchRuntime : MonoBehaviour
             ? Controlled.GetComponent<FootballerAgent>() : null;
         bool sprintActorCanMove = sprintActor != null &&
             sprintActor.isActiveAndEnabled && !sprintActor.IsRecoveringBalance;
-        bool sprintWithMovement = !kickoffPending && !shieldHeld && sprintButtonHeld &&
+        bool sprintWithMovement = !kickoffPending && !setPieceActive &&
+            restartDelay <= 0f && !matchEnded && !shieldHeld && sprintButtonHeld &&
             sprintActorCanMove && ReadMoveInput().sqrMagnitude >=
                 sprintMovementInputThreshold * sprintMovementInputThreshold;
 
