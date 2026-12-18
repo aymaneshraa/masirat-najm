@@ -2879,9 +2879,10 @@ public class FootballerAgent : MonoBehaviour
             float forwardProgress = lane.x * attack;
             foreach (Transform defender in opponents)
             {
-                if (defender == null) continue;
-                FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
-                if (defenderAgent != null && defenderAgent.IsSentOff) continue;
+                // Use the same live-opponent filter as the pressure scan above.
+                // Inactive, disabled, sent-off or stale players must not make a
+                // dribbling lane look blocked when they cannot defend this match.
+                if (!IsActiveOpponent(defender)) continue;
                 Vector3 relative = defender.position - transform.position;
                 relative.y = 0f;
                 float along = Vector3.Dot(relative, lane);
