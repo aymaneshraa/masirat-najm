@@ -893,10 +893,9 @@ public class MatchRuntime : MonoBehaviour
     {
         // Reject stale goalkeeper requests before animation lookup or the
         // immediate compatibility fallback can affect the ball.
-        if (keeper == null || !keeper.isActiveAndEnabled ||
-            !keeper.gameObject.activeInHierarchy || keeper.IsSentOff ||
-            keeper.number != 1 || ball == null || IsRestarting ||
-            IsBallContactPending || string.IsNullOrEmpty(action) || timeout <= 0f)
+        if (!IsEligibleGoalkeeperBallHolder(keeper) ||
+            ball == null || IsRestarting || IsBallContactPending ||
+            string.IsNullOrEmpty(action) || timeout <= 0f)
             return false;
 
         bool isCatch = action == "Catch";
@@ -957,8 +956,8 @@ public class MatchRuntime : MonoBehaviour
 
         // The pending owner may have been dismissed or deactivated while
         // the keeper animation was waiting for its contact frame.
-        if (IsRestarting || ball == null || !keeper.isActiveAndEnabled ||
-            keeper.IsSentOff || !keeper.gameObject.activeInHierarchy)
+        if (IsRestarting || ball == null ||
+            !IsEligibleGoalkeeperBallHolder(keeper))
             return;
 
         if (isCatch)
@@ -996,9 +995,8 @@ public class MatchRuntime : MonoBehaviour
         Vector3 clearanceImpulse,
         float holdDuration)
     {
-        if (keeper == null || ball == null || IsRestarting ||
-            !keeper.isActiveAndEnabled || keeper.IsSentOff ||
-            !keeper.gameObject.activeInHierarchy)
+        if (ball == null || IsRestarting ||
+            !IsEligibleGoalkeeperBallHolder(keeper))
             return;
 
         if (isCatch && TryBeginGoalkeeperBallHold(keeper, holdDuration))
@@ -1029,7 +1027,8 @@ public class MatchRuntime : MonoBehaviour
     {
         return keeper != null && keeper.number == 1 &&
             keeper.isActiveAndEnabled && !keeper.IsSentOff &&
-            keeper.gameObject.activeInHierarchy;
+            keeper.gameObject.activeInHierarchy && keeper.match == this &&
+            !keeper.IsRecoveringBalance;
     }
 
     public bool TryBeginGoalkeeperBallHold(FootballerAgent keeper, float holdDuration)
