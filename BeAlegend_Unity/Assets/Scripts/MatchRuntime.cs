@@ -361,7 +361,8 @@ public class MatchRuntime : MonoBehaviour
     bool IsEligibleRestartPlayer(FootballerAgent player)
     {
         return player != null && player.isActiveAndEnabled &&
-            player.gameObject.activeInHierarchy && !player.IsSentOff;
+            player.gameObject.activeInHierarchy && !player.IsSentOff &&
+            !player.IsRecoveringBalance;
     }
 
     public bool IsKickoffPlayer(FootballerAgent player)
