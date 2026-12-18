@@ -2341,7 +2341,8 @@ public class FootballerAgent : MonoBehaviour
                     {
                         if (teammate == null || teammate == transform) continue;
                         FootballerAgent teammateAgent = teammate.GetComponent<FootballerAgent>();
-                        if (teammateAgent == null || !teammateAgent.isActiveAndEnabled ||
+                        if (teammateAgent == null || teammateAgent.match != match ||
+                            !teammateAgent.isActiveAndEnabled ||
                             !teammate.gameObject.activeInHierarchy || teammateAgent.IsSentOff ||
                             teammateAgent.home != home || teammateAgent.number == 1) continue;
                         float teammateDistance = Vector3.Distance(teammate.position, opponent.position);
