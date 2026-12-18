@@ -1957,6 +1957,9 @@ public class FootballerAgent : MonoBehaviour
     bool TryGetPassInterceptionTarget(out Vector3 target)
     {
         target = Vector3.zero;
+        if (match == null || match.ball == null || this.match != match ||
+            !isActiveAndEnabled || !gameObject.activeInHierarchy || sentOff)
+            return false;
         Vector3 velocity = match.ball.velocity;
         velocity.y = 0f;
         float speedNow = velocity.magnitude;
@@ -1974,9 +1977,9 @@ public class FootballerAgent : MonoBehaviour
         {
             if (teammate == null || teammate == transform) continue;
             FootballerAgent agent = teammate.GetComponent<FootballerAgent>();
-            if (agent == null || !agent.isActiveAndEnabled ||
-                !teammate.gameObject.activeInHierarchy || agent.IsSentOff ||
-                agent.home != home || agent.number == 1) continue;
+            if (agent == null || agent.match != match ||
+                !agent.isActiveAndEnabled || !teammate.gameObject.activeInHierarchy ||
+                agent.IsSentOff || agent.home != home || agent.number == 1) continue;
             float otherScore = Vector3.Distance(teammate.position, predicted) /
                 Mathf.Max(agent.speed, 1f);
             if (otherScore + 0.08f < myScore) return false;
@@ -2616,6 +2619,9 @@ public class FootballerAgent : MonoBehaviour
     bool TryGetAerialReceptionTarget(out Vector3 receptionTarget)
     {
         receptionTarget = Vector3.zero;
+        if (match == null || match.ball == null || this.match != match ||
+            !isActiveAndEnabled || !gameObject.activeInHierarchy || sentOff)
+            return false;
         Vector3 ballPosition = match.ball.position;
         Vector3 ballVelocity = match.ball.velocity;
         if (ballPosition.y < 1.8f || ballPosition.y > 8.5f ||
@@ -2644,9 +2650,9 @@ public class FootballerAgent : MonoBehaviour
         {
             if (teammate == null) continue;
             FootballerAgent agent = teammate.GetComponent<FootballerAgent>();
-            if (agent == null || !agent.isActiveAndEnabled ||
-                !teammate.gameObject.activeInHierarchy || agent.IsSentOff ||
-                agent.home != home || agent.number == 1) continue;
+            if (agent == null || agent.match != match ||
+                !agent.isActiveAndEnabled || !teammate.gameObject.activeInHierarchy ||
+                agent.IsSentOff || agent.home != home || agent.number == 1) continue;
 
             Vector3 offset = landingPoint - teammate.position;
             offset.y = 0f;
