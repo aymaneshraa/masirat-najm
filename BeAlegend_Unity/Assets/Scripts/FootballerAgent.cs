@@ -375,7 +375,23 @@ public class FootballerAgent : MonoBehaviour
 
     void Update()
     {
-        if (sentOff || match == null) return;
+        if (sentOff) return;
+
+        // A detached player can remain enabled after leaving a previous match.
+        // Do not let the early return preserve old locomotion or queued actions.
+        if (match == null)
+        {
+            ClearPendingBallContact(false);
+            slideTackleActive = false;
+            slideTackleRecoveryUntil = 0f;
+            goalkeeperDiveActive = false;
+            planarMoveVelocity = Vector3.zero;
+            sampledUserMoveInput = Vector3.zero;
+            TrackUserMoveInput(Vector3.zero);
+            if (animationDriver != null)
+                animationDriver.SetLocomotion(0f, false);
+            return;
+        }
 
         // If the ball reference temporarily disappears, retire every action
         // tied to the old ball and stop residual locomotion immediately.
