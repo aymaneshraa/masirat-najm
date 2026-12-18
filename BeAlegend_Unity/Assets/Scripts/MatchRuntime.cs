@@ -2939,7 +2939,9 @@ public void Dribble()
 
     public void SwitchPlayer()
     {
-        if (matchEnded || kickoffPending || setPieceActive)
+        // Use the shared stoppage gate so post-goal restart delay is treated
+        // consistently with kickoff, set pieces and full-time input locks.
+        if (IsPlayerInputLocked)
             return;
 
         // A switch button is an explicit manual request: cycle predictably
