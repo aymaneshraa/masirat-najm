@@ -3230,9 +3230,14 @@ public void Dribble()
 
     void MarkOffsideCandidates(FootballerAgent passer)
     {
+        // A delayed pass callback from another match must not erase this
+        // match's existing offside phase before its ownership is validated.
+        if (passer == null || passer.match != this || !passer.isActiveAndEnabled ||
+            !passer.gameObject.activeInHierarchy || passer.IsSentOff)
+            return;
+
         ClearOffsideState();
-        if (passer == null || !passer.isActiveAndEnabled ||
-            !passer.gameObject.activeInHierarchy || passer.IsSentOff || ball == null)
+        if (ball == null)
             return;
         if (setPieceActive &&
             (setPieceKind == SetPieceKind.ThrowIn ||
