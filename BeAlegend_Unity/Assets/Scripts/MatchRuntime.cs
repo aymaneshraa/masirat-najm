@@ -72,6 +72,8 @@ public class MatchRuntime : MonoBehaviour
     int setPieceSideSign;
     int setPieceGoalSign;
     BroadcastCamera broadcastCamera;
+    Transform[] collisionPlayersCache;
+    Vector3[] collisionCorrectionsCache;
     float sprintStamina = 100f;
     const float SprintDrainPerSecond = 24f;
     const float SprintRecoveryPerSecond = 13f;
@@ -763,8 +765,21 @@ public class MatchRuntime : MonoBehaviour
         int total = home.Length + away.Length;
         const float desiredSpacing = 0.88f;
         const float maximumCorrectionPerPlayer = 0.045f;
-        Vector3[] corrections = new Vector3[total];
-        Transform[] players = new Transform[total];
+        // Reuse scratch buffers: this method runs every LateUpdate, so
+        // allocating two roster-sized arrays here would create steady garbage
+        // collection pressure on lower-memory mobile devices.
+        if (collisionPlayersCache == null || collisionPlayersCache.Length != total)
+        {
+            collisionPlayersCache = new Transform[total];
+            collisionCorrectionsCache = new Vector3[total];
+        }
+        Transform[] players = collisionPlayersCache;
+        Vector3[] corrections = collisionCorrectionsCache;
+        for (int i = 0; i < total; i++)
+        {
+            players[i] = null;
+            corrections[i] = Vector3.zero;
+        }
 
         // Collect contacts from one stable post-movement snapshot. Applying
         // corrections inside the pair loop made later pairs measure positions
