@@ -2695,12 +2695,26 @@ public class FootballerAgent : MonoBehaviour
             Vector3 offset = landingPoint - teammate.position;
             offset.y = 0f;
             float distance = offset.magnitude;
-            // Only commit to an aerial reception when the player can plausibly
-            // reach the predicted drop point before the ball reaches heading height.
-            // MoveAI uses 90% pace inside 12m and 68% at longer distances.
-            float estimatedPace = speed * (distance < 12f ? 0.9f : 0.68f);
+            // Match MoveAI's pace tier using the player's distance to the ball,
+            // not the distance to the landing point. The two can differ greatly on
+            // a high cross, so using the latter can promise an unreachable sprint.
+            Vector3 ballOffset = ballPosition - teammate.position;
+            ballOffset.y = 0f;
+            float estimatedPace = speed * (ballOffset.magnitude < 12f ? 0.9f : 0.68f);
+
+            // Include only velocity already carrying the receiver toward the drop
+            // point, then account for the same acceleration envelope used by MoveAI.
+            // This avoids assigning an aerial run to a player whose current momentum
+            // points away from the ball or whose remaining flight time is too short.
+            Vector3 currentVelocity = Vector3.ProjectOnPlane(
+                agent.planarMoveVelocity, Vector3.up);
+            float velocityTowardDrop = Mathf.Max(0f,
+                Vector3.Dot(currentVelocity, offset.normalized));
+            const float receptionAcceleration = 10.5f;
+            float acceleratedReach = velocityTowardDrop * flightTime +
+                0.5f * receptionAcceleration * flightTime * flightTime;
             float reachableDistance = Mathf.Min(18f,
-                estimatedPace * flightTime + 1.0f);
+                Mathf.Min(estimatedPace * flightTime, acceleratedReach) + 1.0f);
             if (distance > reachableDistance) continue;
 
             float forwardPosition = (teammate.position.x - ballPosition.x) * attack;
