@@ -307,6 +307,7 @@ public class FootballerAgent : MonoBehaviour
         lastUserBallControlInputAt = -10f;
         lastGroundReceptionTime = -10f;
         userMoveInputWasActive = false;
+        sampledUserMoveInput = Vector3.zero;
         moveInputResumeStartedAt = -10f;
         lastUserDribbleInputDirection = Vector3.zero;
         hasLastUserDribbleInputDirection = false;
