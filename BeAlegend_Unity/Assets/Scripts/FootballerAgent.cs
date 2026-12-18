@@ -2010,6 +2010,10 @@ public class FootballerAgent : MonoBehaviour
         // top speed. Each player has a different current momentum and must
         // accelerate before reaching the interception point.
         float myScore = EstimateAITravelTimeToPoint(predicted, match.ball.position);
+        // The interception point is only 0.42 seconds ahead of the ball.
+        // Do not send a defender chasing a point they cannot plausibly reach
+        // before the pass has already moved beyond that prediction window.
+        if (myScore > 0.60f) return false;
         foreach (Transform teammate in teammates)
         {
             if (teammate == null || teammate == transform) continue;
@@ -2019,7 +2023,8 @@ public class FootballerAgent : MonoBehaviour
                 agent.IsSentOff || agent.home != home || agent.number == 1) continue;
             float otherScore = agent.EstimateAITravelTimeToPoint(
                 predicted, match.ball.position);
-            if (otherScore + 0.08f < myScore) return false;
+            if (otherScore <= 0.60f && otherScore + 0.08f < myScore)
+                return false;
         }
 
         Vector3 ballToPredicted = predicted - match.ball.position;
