@@ -3826,8 +3826,9 @@ public void Dribble()
     void TryExecuteSetPiece(FootballerAgent taker, bool directShot = false)
     {
         if (!setPieceActive || !IsEligibleRestartPlayer(taker) ||
-            taker != setPieceTaker || taker.home != setPieceTeamHome ||
-            Time.time < setPieceReadyAt || ball == null || IsBallContactPending) return;
+            taker.match != this || taker != setPieceTaker ||
+            taker.home != setPieceTeamHome || Time.time < setPieceReadyAt ||
+            ball == null || IsBallContactPending) return;
 
         float attack = setPieceTeamHome ? 1f : -1f;
         Vector3 impulse;
