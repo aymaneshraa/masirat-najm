@@ -22,6 +22,7 @@ public class FootballerAgent : MonoBehaviour
     float lastUserBallControlInputAt = -10f;
     float ballActionControlSuppressedUntil = -10f;
     bool userMoveInputWasActive;
+    Vector3 sampledUserMoveInput;
     float moveInputResumeStartedAt = -10f;
     Vector3 lastUserDribbleInputDirection;
     bool hasLastUserDribbleInputDirection;
@@ -281,6 +282,7 @@ public class FootballerAgent : MonoBehaviour
         // so its previous steering blend cannot pull the ball back toward the carrier.
         ballActionControlSuppressedUntil = Time.time + 0.18f;
         userMoveInputWasActive = false;
+        sampledUserMoveInput = Vector3.zero;
         hasLastUserDribbleInputDirection = false;
     }
 
@@ -391,11 +393,11 @@ public class FootballerAgent : MonoBehaviour
             float sampledStrength = sampledMagnitude > 0.10f
                 ? Mathf.InverseLerp(0.10f, 1f, sampledMagnitude)
                 : 0f;
-            Vector3 sampledMove = sampledMagnitude > 0.0001f
+            sampledUserMoveInput = sampledMagnitude > 0.0001f
                 ? new Vector3(sampledAxis.x, 0f, sampledAxis.y) /
                     sampledMagnitude * sampledStrength
                 : Vector3.zero;
-            TrackUserMoveInput(sampledMove);
+            TrackUserMoveInput(sampledUserMoveInput);
         }
 
         if (pendingBallContact && (match.IsRestarting || match.IsKickoffPending))
@@ -841,18 +843,10 @@ public class FootballerAgent : MonoBehaviour
             ApplyRecoveryMovementLock();
             return;
         }
-        Vector2 axis = match.ReadMoveInput();
-        // Filter tiny stick noise, then progressively restore the usable range.
-        // This soft deadzone prevents a barely touched mobile stick from
-        // immediately steering the player and close-control ball touches.
-        float rawInputMagnitude = Mathf.Clamp01(axis.magnitude);
-        const float inputDeadzone = 0.10f;
-        float inputStrength = rawInputMagnitude > inputDeadzone
-            ? Mathf.InverseLerp(inputDeadzone, 1f, rawInputMagnitude)
-            : 0f;
-        Vector3 move = rawInputMagnitude > 0.0001f
-            ? new Vector3(axis.x, 0f, axis.y) / rawInputMagnitude * inputStrength
-            : Vector3.zero;
+        // Use the exact input snapshot already sampled at the start of this
+        // frame; movement and close-ball control must never read different
+        // joystick states during the same player update.
+        Vector3 move = sampledUserMoveInput;
         float movementScale = match.IsShieldHeld ? 0.68f : (match.IsSprintHeld ? 1.45f : 1f);
         Vector3 desiredVelocity = move * speed * movementScale;
         float turnBrake = 1f;
