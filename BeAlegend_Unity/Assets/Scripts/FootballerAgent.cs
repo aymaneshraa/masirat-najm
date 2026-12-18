@@ -1924,7 +1924,11 @@ public class FootballerAgent : MonoBehaviour
         target.y = .9f;
         Vector3 delta = target - transform.position; delta.y = 0;
         delta += GetCollisionAvoidance() * 0.65f;
-        float distanceToBall = Vector3.Distance(transform.position, ballPos);
+        // Tactical pace is based on pitch-plane proximity; ball height must not
+        // make an outfielder slow down while tracking an aerial ball above them.
+        Vector2 playerToBall = new Vector2(
+            transform.position.x - ballPos.x, transform.position.z - ballPos.z);
+        float distanceToBall = playerToBall.magnitude;
         float pace = number == 1
             ? (goalkeeperTrackingShot ? 6.0f : 5.0f)
             : pressingOpponent ? speed * 1.10f
