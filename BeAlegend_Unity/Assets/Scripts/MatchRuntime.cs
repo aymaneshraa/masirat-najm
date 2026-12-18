@@ -611,7 +611,9 @@ public class MatchRuntime : MonoBehaviour
             // request here instead of keeping the global ball-contact gate busy.
             if (IsRestarting || invalidContactOwner || invalidSetPieceOwner)
             {
-                pendingBallContactOwner = null;
+                // Route cancellation through MatchRuntime so a pending throw-in
+                // also completes its restart and restores the ball's physics.
+                CancelPendingBallContact(contactOwner);
                 contactOwner.CancelPendingBallContactFromMatch();
             }
         }
