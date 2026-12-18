@@ -74,6 +74,7 @@ public class MatchRuntime : MonoBehaviour
     BroadcastCamera broadcastCamera;
     Transform[] collisionPlayersCache;
     Vector3[] collisionCorrectionsCache;
+    FootballerAgent[] collisionAgentsCache;
     float sprintStamina = 100f;
     const float SprintDrainPerSecond = 24f;
     const float SprintRecoveryPerSecond = 13f;
@@ -772,12 +773,15 @@ public class MatchRuntime : MonoBehaviour
         {
             collisionPlayersCache = new Transform[total];
             collisionCorrectionsCache = new Vector3[total];
+            collisionAgentsCache = new FootballerAgent[total];
         }
         Transform[] players = collisionPlayersCache;
         Vector3[] corrections = collisionCorrectionsCache;
+        FootballerAgent[] agents = collisionAgentsCache;
         for (int i = 0; i < total; i++)
         {
             players[i] = null;
+            agents[i] = null;
             corrections[i] = Vector3.zero;
         }
 
@@ -790,6 +794,7 @@ public class MatchRuntime : MonoBehaviour
             players[i] = player;
             if (player == null || !player.gameObject.activeInHierarchy) continue;
             FootballerAgent agentA = player.GetComponent<FootballerAgent>();
+            agents[i] = agentA;
             if (agentA == null || !agentA.isActiveAndEnabled ||
                 agentA.match != this || agentA.IsSentOff) continue;
 
@@ -797,7 +802,7 @@ public class MatchRuntime : MonoBehaviour
             {
                 Transform other = j < home.Length ? home[j] : away[j - home.Length];
                 if (other == null || !other.gameObject.activeInHierarchy) continue;
-                FootballerAgent agentB = other.GetComponent<FootballerAgent>();
+                FootballerAgent agentB = agents[j];
                 if (agentB == null || !agentB.isActiveAndEnabled ||
                     agentB.match != this || agentB.IsSentOff) continue;
 
@@ -834,7 +839,7 @@ public class MatchRuntime : MonoBehaviour
             if (player == null || corrections[i].sqrMagnitude < 0.000001f)
                 continue;
 
-            FootballerAgent agent = player.GetComponent<FootballerAgent>();
+            FootballerAgent agent = agents[i];
             if (agent == null || !agent.isActiveAndEnabled ||
                 agent.match != this || agent.IsSentOff ||
                 !player.gameObject.activeInHierarchy)
