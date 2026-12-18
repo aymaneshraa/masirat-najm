@@ -625,8 +625,14 @@ public class MatchRuntime : MonoBehaviour
 
         bool sprintButtonHeld =
             sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        // Match MoveUser's remapped deadzone: inputStrength reaches the
+        // movement-active threshold (0.05) at a raw stick magnitude of 0.145.
+        // Drain stamina as soon as sprint can produce actual player movement,
+        // rather than allowing boosted-speed movement in the gap below 0.20.
+        const float sprintMovementInputThreshold = 0.145f;
         bool sprintWithMovement = !kickoffPending && !shieldHeld && sprintButtonHeld &&
-            ReadMoveInput().sqrMagnitude > .04f;
+            ReadMoveInput().sqrMagnitude >=
+                sprintMovementInputThreshold * sprintMovementInputThreshold;
 
         if (sprintWithMovement)
         {
