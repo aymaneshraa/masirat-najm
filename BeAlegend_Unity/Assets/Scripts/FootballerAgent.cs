@@ -489,10 +489,15 @@ public class FootballerAgent : MonoBehaviour
             return;
         }
 
-        if (goalkeeperDiveActive && match.IsRestarting)
+        if (goalkeeperDiveActive &&
+            (match.IsRestarting || match.IsKickoffPending))
         {
+            // A keeper's dive must not keep moving the player after a goal or
+            // into the next kickoff setup; stop the transient root motion now.
             goalkeeperDiveActive = false;
             planarMoveVelocity = Vector3.zero;
+            if (animationDriver != null) animationDriver.SetLocomotion(0f, false);
+            ClampPitch();
         }
 
         if (goalkeeperDiveActive)
