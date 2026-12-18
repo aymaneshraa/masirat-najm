@@ -2536,12 +2536,9 @@ public class FootballerAgent : MonoBehaviour
         {
             foreach (Transform defender in opponents)
             {
-                if (defender == null || !defender.gameObject.activeInHierarchy)
-                    continue;
-                FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
-                if (defenderAgent == null || !defenderAgent.isActiveAndEnabled ||
-                    defenderAgent.IsSentOff || defenderAgent.home == home)
-                    continue;
+                // The offside line must be built from defenders who can
+                // actually participate in this match, not stale roster entries.
+                if (!IsActiveOpponent(defender)) continue;
                 float defenderProgress = defender.position.x * attack;
                 if (defenderProgress > highestDefenderProgress)
                 {
