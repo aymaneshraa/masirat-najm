@@ -880,6 +880,14 @@ public class FootballerAgent : MonoBehaviour
     }
     void UpdateUserBallControl(Vector3 move)
     {
+        // Track stick release/resume even while ball control is temporarily
+        // unavailable (airborne ball, pending action, or shield). Otherwise a
+        // press made during that window can inherit a stale "already held" state.
+        bool hasMoveInput = move.sqrMagnitude >= 0.0025f;
+        if (hasMoveInput && !userMoveInputWasActive)
+            moveInputResumeStartedAt = Time.time;
+        userMoveInputWasActive = hasMoveInput;
+
         if (match == null || match.ball == null || pendingBallContact) return;
         if (Time.time < ballActionControlSuppressedUntil) return;
         if (match.IsShieldHeld) { ApplyBallShield(); return; }
@@ -887,11 +895,6 @@ public class FootballerAgent : MonoBehaviour
         Rigidbody ballBody = match.ball;
         Vector3 ballPosition = ballBody.position;
         if (ballPosition.y > 1.15f) return;
-
-        bool hasMoveInput = move.sqrMagnitude >= 0.0025f;
-        if (hasMoveInput && !userMoveInputWasActive)
-            moveInputResumeStartedAt = Time.time;
-        userMoveInputWasActive = hasMoveInput;
         float moveResumeProgress = Mathf.Clamp01(
             (Time.time - moveInputResumeStartedAt) / 0.24f);
         float moveResumeBlend = hasMoveInput
