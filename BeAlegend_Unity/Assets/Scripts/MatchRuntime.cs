@@ -1226,7 +1226,7 @@ public class MatchRuntime : MonoBehaviour
         // input-strength remap; weaker mobile-stick residue must not mask keys.
         // A raw magnitude of 0.145 maps to the 0.05 movement-active threshold.
         const float inputSourceDeadzone = 0.145f;
-        if (mobileMove.sqrMagnitude > inputSourceDeadzone * inputSourceDeadzone)
+        if (mobileMove.sqrMagnitude >= inputSourceDeadzone * inputSourceDeadzone)
             return mobileMove;
 
         Vector2 keyboard = new Vector2(
