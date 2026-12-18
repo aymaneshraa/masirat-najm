@@ -573,6 +573,13 @@ public class MatchRuntime : MonoBehaviour
                     ? home[controlledIndex] : null))
             SelectNearestHomeOutfieldPlayer();
 
+        // The kickoff taker can become unavailable after initial placement
+        // (for example, through a delayed recovery or an external roster change).
+        // Rebuild kickoff roles only when the assigned taker is no longer eligible;
+        // otherwise this would repeatedly reposition the teams during the pause.
+        if (kickoffPending && !IsKickoffPlayer(kickoffTaker))
+            PositionKickoffPlayers();
+
         if (advantageActive)
             UpdateAdvantage();
 
