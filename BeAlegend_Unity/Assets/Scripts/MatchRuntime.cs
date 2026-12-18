@@ -1222,9 +1222,10 @@ public class MatchRuntime : MonoBehaviour
 
     public Vector2 ReadMoveInput()
     {
-        // Ignore sub-deadzone joystick residue when choosing the active input
-        // source; otherwise tiny mobile-stick noise can mask keyboard input.
-        const float inputSourceDeadzone = 0.10f;
+        // Match the effective movement threshold after FootballerAgent's
+        // input-strength remap; weaker mobile-stick residue must not mask keys.
+        // A raw magnitude of 0.145 maps to the 0.05 movement-active threshold.
+        const float inputSourceDeadzone = 0.145f;
         if (mobileMove.sqrMagnitude > inputSourceDeadzone * inputSourceDeadzone)
             return mobileMove;
 
