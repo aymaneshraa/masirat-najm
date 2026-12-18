@@ -870,15 +870,6 @@ public class FootballerAgent : MonoBehaviour
                 Mathf.InverseLerp(-0.65f, 0.75f, turnDot));
         }
         bool hasMoveInput = move.sqrMagnitude >= 0.0025f;
-        if (!hasMoveInput)
-        {
-            // A released stick ends the previous dribble-steering session.
-            // Do not let its last turn direction classify the next touch as
-            // a rapid reversal when the player starts moving again.
-            lastUserDribbleInputDirection = Vector3.zero;
-            hasLastUserDribbleInputDirection = false;
-            lastUserDribbleDirectionChangeAt = -10f;
-        }
         // Releasing the stick should plant the player promptly. Use a firmer,
         // dedicated braking rate only for neutral input; directional acceleration
         // and the existing sharp-turn response remain unchanged.
@@ -906,6 +897,15 @@ public class FootballerAgent : MonoBehaviour
         if (hasMoveInput && !userMoveInputWasActive)
             moveInputResumeStartedAt = Time.time;
         userMoveInputWasActive = hasMoveInput;
+
+        // A neutral stick ends the previous dribble-turn session even when
+        // movement is locked and MoveUser cannot run its normal cleanup.
+        if (!hasMoveInput)
+        {
+            lastUserDribbleInputDirection = Vector3.zero;
+            hasLastUserDribbleInputDirection = false;
+            lastUserDribbleDirectionChangeAt = -10f;
+        }
     }
 
     void UpdateUserBallControl(Vector3 move)
