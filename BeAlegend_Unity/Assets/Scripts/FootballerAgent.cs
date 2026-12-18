@@ -399,7 +399,7 @@ public class FootballerAgent : MonoBehaviour
         UpdateBalanceRecovery();
         if (slideTackleActive)
         {
-            if (match.IsRestarting)
+            if (match.IsRestarting || match.IsKickoffPending || match.IsSetPiecePending)
             {
                 slideTackleActive = false;
                 slideTackleRecoveryUntil = 0f;
@@ -1946,8 +1946,8 @@ public class FootballerAgent : MonoBehaviour
         float duration,
         float recoveryDuration)
     {
-        if (match == null || match.IsRestarting || slideTackleActive ||
-            IsBalanceRecovering() || pendingBallContact ||
+        if (match == null || match.IsRestarting || match.IsKickoffPending ||
+            match.IsSetPiecePending || slideTackleActive || IsBalanceRecovering() || pendingBallContact ||
             direction.sqrMagnitude < 0.001f)
             return false;
 
