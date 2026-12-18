@@ -690,6 +690,7 @@ public class FootballerAgent : MonoBehaviour
             return;
 
         if (match == null || match.IsRestarting || match.IsKickoffPending ||
+            !match.IsSetPieceTaker(this) ||
             (!timeoutFallback && Time.time >= pendingBallContactExpiresAt))
         {
             ClearPendingBallContact();
