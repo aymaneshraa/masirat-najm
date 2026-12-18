@@ -1637,14 +1637,15 @@ public void Dribble()
         bool throughBall = false, bool crossBall = false)
     {
         Transform p = Controlled;
-        if (!p || !ball || matchEnded || restartDelay > 0f || setPieceActive || IsBallContactPending)
+        if (!p || !ball || matchEnded || restartDelay > 0f || kickoffPending ||
+            setPieceActive || IsBallContactPending)
             return;
 
         // Input actions must belong to a live, eligible player; a stale
         // controlled Transform must never launch the ball without an actor.
         FootballerAgent actor = p.GetComponent<FootballerAgent>();
         if (actor == null || !actor.isActiveAndEnabled ||
-            !p.gameObject.activeInHierarchy || actor.IsSentOff)
+            !p.gameObject.activeInHierarchy || actor.IsSentOff || actor.IsRecoveringBalance)
             return;
 
         // A pass or shot must start from genuine close control. The old 3.2–3.8m
