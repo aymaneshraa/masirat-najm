@@ -2570,7 +2570,10 @@ public void Dribble()
     {
         if (home == null || home.Length == 0 || ball == null)
         {
+            // A temporarily unavailable roster/ball must not leave virtual
+            // movement, sprint, or shield input latched after control is lost.
             controlledIndex = -1;
+            ClearVirtualMovementInput();
             return;
         }
 
