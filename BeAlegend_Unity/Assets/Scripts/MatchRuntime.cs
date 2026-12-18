@@ -435,6 +435,20 @@ public class MatchRuntime : MonoBehaviour
     public void Initialize(GameObject ballObject, List<Transform> h, List<Transform> a,
         List<Transform> homeSubstitutes = null, List<Transform> awaySubstitutes = null)
     {
+        // Validate required match objects before retiring the current match.
+        // A bad initialization request must not partially dismantle a live match.
+        if (ballObject == null || h == null || a == null)
+        {
+            Debug.LogError("[Be A Legend] Match initialization rejected: ball object and both team lists are required.", this);
+            return;
+        }
+
+        Rigidbody incomingBall = ballObject.GetComponent<Rigidbody>();
+        if (incomingBall == null)
+        {
+            Debug.LogError("[Be A Legend] Match initialization rejected: the ball object has no Rigidbody.", ballObject);
+            return;
+        }
         // Retire animation-driven ball and tackle contacts before replacing
         // the previous teams; queued AnimationEvents must not resolve in the new match.
         FootballerAgent previousBallContactOwner = pendingBallContactOwner;
@@ -499,7 +513,7 @@ public class MatchRuntime : MonoBehaviour
         if (awaySubstitutes != null) foreach (Transform player in awaySubstitutes) if (player != null) nextRoster.Add(player);
         DetachPreviousMatchRoster(nextRoster);
 
-        ball=ballObject.GetComponent<Rigidbody>();
+        ball = incomingBall;
         // A previous full-time freeze must never leak into the next match.
         if (ball != null)
         {
