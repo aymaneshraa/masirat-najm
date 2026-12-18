@@ -2257,6 +2257,10 @@ public class FootballerAgent : MonoBehaviour
 
     bool IsOpponentInPossession(Vector3 ballPos)
     {
+        if (match == null || match.ball == null || this.match != match ||
+            !isActiveAndEnabled || !gameObject.activeInHierarchy || sentOff)
+            return false;
+
         Transform[] opponents = home ? match.away : match.home;
         if (opponents == null) return false;
         float nearestOpponent = float.MaxValue;
@@ -2599,14 +2603,17 @@ public class FootballerAgent : MonoBehaviour
 
     float GetNearestTeamBallDistance(Transform[] team, Vector3 ballPos)
     {
-        if (team == null || team.Length == 0) return float.MaxValue;
+        if (match == null || team == null || team.Length == 0 ||
+            (team != match.home && team != match.away))
+            return float.MaxValue;
         bool expectedHome = team == match.home;
         float nearest = float.MaxValue;
         foreach (Transform player in team)
         {
             if (player == null || !player.gameObject.activeInHierarchy) continue;
             FootballerAgent agent = player.GetComponent<FootballerAgent>();
-            if (agent == null || !agent.isActiveAndEnabled || agent.IsSentOff ||
+            if (agent == null || agent.match != match ||
+                !agent.isActiveAndEnabled || agent.IsSentOff ||
                 agent.home != expectedHome) continue;
             Vector3 offset = player.position - ballPos;
             offset.y = 0f;
