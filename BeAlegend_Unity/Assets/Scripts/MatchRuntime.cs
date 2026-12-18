@@ -3934,8 +3934,10 @@ public void Dribble()
         pendingBallContactOwner = null;
         // If the thrower left play while the restart animation was pending,
         // cancel the restart cleanly instead of launching from a stale transform.
-        if (!source.isActiveAndEnabled || source.IsSentOff ||
-            !source.gameObject.activeInHierarchy)
+        // Revalidate the same restart eligibility used when choosing the taker.
+        // A player can enter balance recovery or become detached from this match
+        // after the throw animation was queued but before its contact event arrives.
+        if (source.match != this || !IsEligibleRestartPlayer(source))
         {
             CompleteSetPieceLaunch();
             return;
