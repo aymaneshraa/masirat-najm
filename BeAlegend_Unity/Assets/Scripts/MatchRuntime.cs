@@ -763,26 +763,30 @@ public class MatchRuntime : MonoBehaviour
         int total = home.Length + away.Length;
         const float desiredSpacing = 0.88f;
         const float maximumCorrectionPerPlayer = 0.045f;
+        Vector3[] corrections = new Vector3[total];
+        Transform[] players = new Transform[total];
 
-        // Resolve each pair exactly once after all players have moved this frame.
-        // Symmetric, capped corrections avoid the old per-agent push/pull jitter.
+        // Collect contacts from one stable post-movement snapshot. Applying
+        // corrections inside the pair loop made later pairs measure positions
+        // already changed by earlier pairs, amplifying crowd jitter.
         for (int i = 0; i < total; i++)
         {
-            Transform a = i < home.Length ? home[i] : away[i - home.Length];
-            if (a == null || !a.gameObject.activeInHierarchy) continue;
-            FootballerAgent agentA = a.GetComponent<FootballerAgent>();
+            Transform player = i < home.Length ? home[i] : away[i - home.Length];
+            players[i] = player;
+            if (player == null || !player.gameObject.activeInHierarchy) continue;
+            FootballerAgent agentA = player.GetComponent<FootballerAgent>();
             if (agentA == null || !agentA.isActiveAndEnabled ||
                 agentA.match != this || agentA.IsSentOff) continue;
 
             for (int j = i + 1; j < total; j++)
             {
-                Transform b = j < home.Length ? home[j] : away[j - home.Length];
-                if (b == null || !b.gameObject.activeInHierarchy) continue;
-                FootballerAgent agentB = b.GetComponent<FootballerAgent>();
+                Transform other = j < home.Length ? home[j] : away[j - home.Length];
+                if (other == null || !other.gameObject.activeInHierarchy) continue;
+                FootballerAgent agentB = other.GetComponent<FootballerAgent>();
                 if (agentB == null || !agentB.isActiveAndEnabled ||
                     agentB.match != this || agentB.IsSentOff) continue;
 
-                Vector3 offset = a.position - b.position;
+                Vector3 offset = player.position - other.position;
                 offset.y = 0f;
                 float distance = offset.magnitude;
                 if (distance >= desiredSpacing) continue;
@@ -798,19 +802,35 @@ public class MatchRuntime : MonoBehaviour
                     direction = new Vector3(stableSide, 0f, 0.25f * stableSide).normalized;
                 }
 
-                float overlap = desiredSpacing - distance;
-                float correction = Mathf.Min(overlap * 0.28f, maximumCorrectionPerPlayer);
+                float correction = Mathf.Min(
+                    (desiredSpacing - distance) * 0.28f,
+                    maximumCorrectionPerPlayer);
                 Vector3 displacement = direction * correction;
-
-                Vector3 nextA = a.position + displacement;
-                Vector3 nextB = b.position - displacement;
-                nextA.x = Mathf.Clamp(nextA.x, -51f, 51f);
-                nextA.z = Mathf.Clamp(nextA.z, -33f, 33f);
-                nextB.x = Mathf.Clamp(nextB.x, -51f, 51f);
-                nextB.z = Mathf.Clamp(nextB.z, -33f, 33f);
-                a.position = nextA;
-                b.position = nextB;
+                corrections[i] += displacement;
+                corrections[j] -= displacement;
             }
+        }
+
+        // Apply one bounded aggregate correction per player. Dense groups can
+        // no longer accumulate an unbounded series of pairwise nudges.
+        for (int i = 0; i < total; i++)
+        {
+            Transform player = players[i];
+            if (player == null || corrections[i].sqrMagnitude < 0.000001f)
+                continue;
+
+            FootballerAgent agent = player.GetComponent<FootballerAgent>();
+            if (agent == null || !agent.isActiveAndEnabled ||
+                agent.match != this || agent.IsSentOff ||
+                !player.gameObject.activeInHierarchy)
+                continue;
+
+            Vector3 displacement = Vector3.ClampMagnitude(
+                corrections[i], maximumCorrectionPerPlayer);
+            Vector3 next = player.position + displacement;
+            next.x = Mathf.Clamp(next.x, -51f, 51f);
+            next.z = Mathf.Clamp(next.z, -33f, 33f);
+            player.position = next;
         }
     }
 
