@@ -375,7 +375,27 @@ public class FootballerAgent : MonoBehaviour
 
     void Update()
     {
-        if (sentOff || match == null || match.ball == null) return;
+        if (sentOff || match == null) return;
+
+        // If the ball reference temporarily disappears, retire every action
+        // tied to the old ball and stop residual locomotion immediately.
+        // A plain early return would leave movement/keeper/tackle state latched.
+        if (match.ball == null)
+        {
+            ClearPendingBallContact();
+            match.CancelPendingGoalkeeperContact(this);
+            match.CancelPendingSlideTackleContact(this);
+            slideTackleActive = false;
+            slideTackleRecoveryUntil = 0f;
+            goalkeeperDiveActive = false;
+            planarMoveVelocity = Vector3.zero;
+            sampledUserMoveInput = Vector3.zero;
+            TrackUserMoveInput(Vector3.zero);
+            if (animationDriver != null)
+                animationDriver.SetLocomotion(0f, false);
+            return;
+        }
+
         if (match.IsMatchEnded)
         {
             planarMoveVelocity = Vector3.zero;
