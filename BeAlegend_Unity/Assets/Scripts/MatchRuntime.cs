@@ -600,8 +600,16 @@ public class MatchRuntime : MonoBehaviour
         if (!pendingGoalkeeperContact && pendingBallContactOwner != null)
         {
             FootballerAgent contactOwner = pendingBallContactOwner;
-            if (IsRestarting || !contactOwner.isActiveAndEnabled ||
-                contactOwner.IsSentOff || !contactOwner.gameObject.activeInHierarchy)
+            bool invalidContactOwner = !contactOwner.isActiveAndEnabled ||
+                contactOwner.IsSentOff || !contactOwner.gameObject.activeInHierarchy ||
+                contactOwner.match != this || contactOwner.IsRecoveringBalance;
+            bool invalidSetPieceOwner = setPieceActive &&
+                (contactOwner != setPieceTaker || contactOwner.home != setPieceTeamHome);
+
+            // AnimationEvents can be delayed beyond a dismissal, roster move,
+            // balance recovery or set-piece reassignment. Retire the stale
+            // request here instead of keeping the global ball-contact gate busy.
+            if (IsRestarting || invalidContactOwner || invalidSetPieceOwner)
             {
                 pendingBallContactOwner = null;
                 contactOwner.CancelPendingBallContactFromMatch();
