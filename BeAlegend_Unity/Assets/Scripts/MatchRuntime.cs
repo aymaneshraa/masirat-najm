@@ -1146,6 +1146,11 @@ public class MatchRuntime : MonoBehaviour
 
     Vector3 BuildGoalkeeperDistributionImpulse(FootballerAgent keeper)
     {
+        // Distribution may be requested by a delayed keeper event; never
+        // calculate a release for a keeper that no longer belongs to this match.
+        if (!IsEligibleGoalkeeperBallHolder(keeper) || ball == null)
+            return Vector3.zero;
+
         float attack = keeper.home ? 1f : -1f;
         Transform[] teammates = keeper.home ? home : away;
         Transform[] opponents = keeper.home ? away : home;
@@ -1161,7 +1166,8 @@ public class MatchRuntime : MonoBehaviour
                 if (mate == null || mate == keeper.transform ||
                     !mate.gameObject.activeInHierarchy) continue;
                 FootballerAgent receiver = mate.GetComponent<FootballerAgent>();
-                if (receiver == null || !receiver.isActiveAndEnabled ||
+                if (receiver == null || receiver.match != this ||
+                    receiver.home != keeper.home || !receiver.isActiveAndEnabled ||
                     receiver.IsSentOff || receiver.number == 1) continue;
 
                 Vector3 offset = mate.position - origin;
@@ -1182,8 +1188,10 @@ public class MatchRuntime : MonoBehaviour
                         if (opponent == null ||
                             !opponent.gameObject.activeInHierarchy) continue;
                         FootballerAgent defender = opponent.GetComponent<FootballerAgent>();
-                        if (defender != null &&
-                            (!defender.isActiveAndEnabled || defender.IsSentOff)) continue;
+                        if (defender == null || defender.match != this ||
+                            defender.home == keeper.home || !defender.isActiveAndEnabled ||
+                            !defender.gameObject.activeInHierarchy || defender.IsSentOff)
+                            continue;
                         Vector3 defenderOffset = opponent.position - target;
                         defenderOffset.y = 0f;
                         float defenderDistance = defenderOffset.magnitude;
