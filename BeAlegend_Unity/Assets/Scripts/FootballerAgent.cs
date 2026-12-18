@@ -821,6 +821,19 @@ public class FootballerAgent : MonoBehaviour
     {
         if (IsBalanceRecovering())
         {
+            // Keep the input edge state current while movement is locked.
+            // Otherwise a release/re-press during get-up can be mistaken for
+            // one uninterrupted hold when normal control resumes.
+            Vector2 recoveryAxis = match.ReadMoveInput();
+            float recoveryMagnitude = Mathf.Clamp01(recoveryAxis.magnitude);
+            float recoveryStrength = recoveryMagnitude > 0.10f
+                ? Mathf.InverseLerp(0.10f, 1f, recoveryMagnitude)
+                : 0f;
+            Vector3 recoveryMove = recoveryMagnitude > 0.0001f
+                ? new Vector3(recoveryAxis.x, 0f, recoveryAxis.y) /
+                    recoveryMagnitude * recoveryStrength
+                : Vector3.zero;
+            TrackUserMoveInput(recoveryMove);
             ApplyRecoveryMovementLock();
             return;
         }
@@ -883,15 +896,19 @@ public class FootballerAgent : MonoBehaviour
         ClampPitch();
         UpdateUserBallControl(move);
     }
-    void UpdateUserBallControl(Vector3 move)
+    void TrackUserMoveInput(Vector3 move)
     {
-        // Track stick release/resume even while ball control is temporarily
-        // unavailable (airborne ball, pending action, or shield). Otherwise a
-        // press made during that window can inherit a stale "already held" state.
         bool hasMoveInput = move.sqrMagnitude >= 0.0025f;
         if (hasMoveInput && !userMoveInputWasActive)
             moveInputResumeStartedAt = Time.time;
         userMoveInputWasActive = hasMoveInput;
+    }
+
+    void UpdateUserBallControl(Vector3 move)
+    {
+        // Track stick release/resume even while ball control is temporarily
+        // unavailable (airborne ball, pending action, shield, or recovery).
+        TrackUserMoveInput(move);
 
         if (match == null || match.ball == null || pendingBallContact) return;
         if (Time.time < ballActionControlSuppressedUntil) return;
