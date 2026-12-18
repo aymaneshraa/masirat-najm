@@ -1957,7 +1957,7 @@ public class FootballerAgent : MonoBehaviour
     bool TryGetPassInterceptionTarget(out Vector3 target)
     {
         target = Vector3.zero;
-        if (match == null || match.ball == null || this.match != match ||
+        if (match == null || match.ball == null ||
             !isActiveAndEnabled || !gameObject.activeInHierarchy || sentOff)
             return false;
         Vector3 velocity = match.ball.velocity;
@@ -2619,7 +2619,7 @@ public class FootballerAgent : MonoBehaviour
     bool TryGetAerialReceptionTarget(out Vector3 receptionTarget)
     {
         receptionTarget = Vector3.zero;
-        if (match == null || match.ball == null || this.match != match ||
+        if (match == null || match.ball == null ||
             !isActiveAndEnabled || !gameObject.activeInHierarchy || sentOff)
             return false;
         Vector3 ballPosition = match.ball.position;
