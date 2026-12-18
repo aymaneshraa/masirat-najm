@@ -2799,12 +2799,11 @@ public class FootballerAgent : MonoBehaviour
         // Keep possession through a purposeful dribble if the forward lane is blocked.
         if (nearestPressure < 5.2f && TryAIDribble(attack)) return;
 
-        // Under pressure with no safe teammate, move the ball into a central forward area.
-        Vector3 fallbackAim = new Vector3(attack, 0f,
-            Mathf.Clamp(-transform.position.z * 0.035f, -0.28f, 0.28f)).normalized;
-        Vector3 fallbackImpulse = fallbackAim * 10.5f + Vector3.up * 1.1f;
-        match.PlayBallContactAction(this, "Pass", fallbackImpulse, false, false, 1.0f);
-        nextAITouchTime = Time.time + 1.15f;
+        // Do not manufacture a blind forward pass when no receiver or dribble lane
+        // is available. The old fallback launched the ball on every failed decision,
+        // making possession look like an unsolicited pass. Re-evaluate shortly and
+        // let the carrier retain the ball until a deliberate option opens.
+        nextAITouchTime = Time.time + 0.35f;
     }
     float GetNearestOpponentDistance(Transform[] opponents, Vector3 position)
     {
