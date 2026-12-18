@@ -2577,18 +2577,9 @@ public void Dribble()
         // valid manual choice across kickoffs and routine refreshes; explicit
         // SwitchPlayer remains the only normal way to change control.
         if (!excludeCurrent && controlledIndex >= 0 &&
-            controlledIndex < home.Length)
-        {
-            Transform current = home[controlledIndex];
-            FootballerAgent currentAgent = current != null
-                ? current.GetComponent<FootballerAgent>()
-                : null;
-            if (current != null && current.gameObject.activeInHierarchy &&
-                currentAgent != null && currentAgent.isActiveAndEnabled &&
-                currentAgent.home && currentAgent.number != 1 &&
-                !currentAgent.IsSentOff)
-                return;
-        }
+            controlledIndex < home.Length &&
+            IsEligibleManualControlPlayer(home[controlledIndex]))
+            return;
 
         int best = -1;
         float nearest = float.MaxValue;
@@ -2596,10 +2587,8 @@ public void Dribble()
         {
             if (excludeCurrent && i == controlledIndex) continue;
             Transform candidate = home[i];
-            if (candidate == null || !candidate.gameObject.activeInHierarchy) continue;
+            if (!IsEligibleManualControlPlayer(candidate)) continue;
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-            if (agent == null || !agent.isActiveAndEnabled ||
-                !agent.home || agent.number == 1 || agent.IsSentOff) continue;
 
             Vector2 candidateGroundPosition = new Vector2(candidate.position.x, candidate.position.z);
             Vector2 ballGroundPosition = new Vector2(ball.position.x, ball.position.z);
@@ -2616,11 +2605,7 @@ public void Dribble()
             for (int i = 0; i < home.Length; i++)
             {
                 Transform fallback = home[i];
-                if (fallback == null || !fallback.gameObject.activeInHierarchy) continue;
-                FootballerAgent fallbackAgent = fallback.GetComponent<FootballerAgent>();
-                if (fallbackAgent == null || !fallbackAgent.isActiveAndEnabled ||
-                    !fallbackAgent.home || fallbackAgent.IsSentOff ||
-                    fallbackAgent.number == 1) continue;
+                if (!IsEligibleManualControlPlayer(fallback)) continue;
                 best = i;
                 break;
             }
