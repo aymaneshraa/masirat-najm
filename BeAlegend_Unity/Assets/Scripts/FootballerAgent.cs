@@ -2481,7 +2481,12 @@ public class FootballerAgent : MonoBehaviour
                     !teammate.gameObject.activeInHierarchy)
                     continue;
                 FootballerAgent teammateAgent = teammate.GetComponent<FootballerAgent>();
-                if (teammateAgent == null || !teammateAgent.isActiveAndEnabled ||
+                // Support spacing must use only active teammates owned by this
+                // match; stale roster transforms can otherwise repel players
+                // toward positions occupied in a different match.
+                if (teammateAgent == null || teammateAgent.match != match ||
+                    !teammateAgent.isActiveAndEnabled ||
+                    !teammate.gameObject.activeInHierarchy ||
                     teammateAgent.IsSentOff || teammateAgent.home != home)
                     continue;
                 Vector3 awayFromMate = transform.position - teammate.position;
