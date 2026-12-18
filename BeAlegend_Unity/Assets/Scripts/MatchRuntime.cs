@@ -129,7 +129,7 @@ public class MatchRuntime : MonoBehaviour
     {
         // This central entry point may be reached by delayed gameplay callbacks;
         // only an active, enabled, non-dismissed participant can change touch state.
-        if (player == null || !player.isActiveAndEnabled ||
+        if (player == null || player.match != this || !player.isActiveAndEnabled ||
             !player.gameObject.activeInHierarchy || player.IsSentOff) return;
         bool possessionSideChanged = player.home != lastTouchHome;
         if (possessionSideChanged)
