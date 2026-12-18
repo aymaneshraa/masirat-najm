@@ -3916,7 +3916,12 @@ public void Dribble()
 
     void LaunchThrowInBall(FootballerAgent taker, Vector3 impulse)
     {
-        if (taker == null || ball == null || !setPieceActive) return;
+        // The no-animation fallback is a separate ball-launch boundary; do not
+        // assume the earlier TryExecuteSetPiece validation still owns this taker.
+        if (!setPieceActive || ball == null || !IsEligibleRestartPlayer(taker) ||
+            taker.match != this || taker != setPieceTaker ||
+            taker.home != setPieceTeamHome || Time.time < setPieceReadyAt ||
+            IsBallContactPending) return;
         pendingBallContactOwner = null;
         ball.isKinematic = false;
         ball.detectCollisions = true;
