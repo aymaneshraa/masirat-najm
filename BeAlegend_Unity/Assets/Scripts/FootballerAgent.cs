@@ -1959,6 +1959,35 @@ public class FootballerAgent : MonoBehaviour
         }
     }
 
+    float EstimateAITravelTimeToPoint(Vector3 target, Vector3 ballPosition)
+    {
+        Vector3 offset = target - transform.position;
+        offset.y = 0f;
+        float distance = offset.magnitude;
+        if (distance < 0.05f) return 0f;
+
+        Vector3 toBall = ballPosition - transform.position;
+        toBall.y = 0f;
+        float pace = Mathf.Max(1f,
+            speed * (toBall.magnitude < 12f ? 0.9f : 0.68f));
+        Vector3 movement = Vector3.ProjectOnPlane(planarMoveVelocity, Vector3.up);
+        float velocityTowardTarget = Mathf.Clamp(
+            Vector3.Dot(movement, offset / distance), 0f, pace);
+        const float acceleration = 10.5f;
+        float timeToTopSpeed = (pace - velocityTowardTarget) / acceleration;
+        float accelerationDistance = velocityTowardTarget * timeToTopSpeed +
+            0.5f * acceleration * timeToTopSpeed * timeToTopSpeed;
+
+        if (distance <= accelerationDistance)
+        {
+            float discriminant = velocityTowardTarget * velocityTowardTarget +
+                2f * acceleration * distance;
+            return (-velocityTowardTarget + Mathf.Sqrt(discriminant)) / acceleration;
+        }
+
+        return timeToTopSpeed + (distance - accelerationDistance) / pace;
+    }
+
     bool TryGetPassInterceptionTarget(out Vector3 target)
     {
         target = Vector3.zero;
@@ -1977,15 +2006,10 @@ public class FootballerAgent : MonoBehaviour
 
         Transform[] teammates = home ? match.home : match.away;
         if (teammates == null) return false;
-        Vector3 myToPredicted = predicted - transform.position;
-        myToPredicted.y = 0f;
-        Vector3 myToBall = match.ball.position - transform.position;
-        myToBall.y = 0f;
-        // Match MoveAI's normal off-ball pace tiers when comparing who can
-        // reach the predicted interception point first. Using raw top speed
-        // here made distant players look faster than their actual approach.
-        float myPace = speed * (myToBall.magnitude < 12f ? 0.9f : 0.68f);
-        float myScore = myToPredicted.magnitude / Mathf.Max(myPace, 1f);
+        // Compare estimated arrival times rather than distance divided by
+        // top speed. Each player has a different current momentum and must
+        // accelerate before reaching the interception point.
+        float myScore = EstimateAITravelTimeToPoint(predicted, match.ball.position);
         foreach (Transform teammate in teammates)
         {
             if (teammate == null || teammate == transform) continue;
@@ -1993,14 +2017,8 @@ public class FootballerAgent : MonoBehaviour
             if (agent == null || agent.match != match ||
                 !agent.isActiveAndEnabled || !teammate.gameObject.activeInHierarchy ||
                 agent.IsSentOff || agent.home != home || agent.number == 1) continue;
-            Vector3 teammateToPredicted = predicted - teammate.position;
-            teammateToPredicted.y = 0f;
-            Vector3 teammateToBall = match.ball.position - teammate.position;
-            teammateToBall.y = 0f;
-            float teammatePace = agent.speed *
-                (teammateToBall.magnitude < 12f ? 0.9f : 0.68f);
-            float otherScore = teammateToPredicted.magnitude /
-                Mathf.Max(teammatePace, 1f);
+            float otherScore = agent.EstimateAITravelTimeToPoint(
+                predicted, match.ball.position);
             if (otherScore + 0.08f < myScore) return false;
         }
 
