@@ -2708,13 +2708,25 @@ public class FootballerAgent : MonoBehaviour
             // points away from the ball or whose remaining flight time is too short.
             Vector3 currentVelocity = Vector3.ProjectOnPlane(
                 agent.planarMoveVelocity, Vector3.up);
-            float velocityTowardDrop = Mathf.Max(0f,
-                Vector3.Dot(currentVelocity, offset.normalized));
+            float velocityTowardDrop = Mathf.Clamp(
+                Vector3.Dot(currentVelocity, offset.normalized), 0f, estimatedPace);
             const float receptionAcceleration = 10.5f;
-            float acceleratedReach = velocityTowardDrop * flightTime +
-                0.5f * receptionAcceleration * flightTime * flightTime;
-            float reachableDistance = Mathf.Min(18f,
-                Mathf.Min(estimatedPace * flightTime, acceleratedReach) + 1.0f);
+            float timeToTopSpeed = (estimatedPace - velocityTowardDrop) /
+                receptionAcceleration;
+            float acceleratedReach;
+            if (flightTime <= timeToTopSpeed)
+            {
+                acceleratedReach = velocityTowardDrop * flightTime +
+                    0.5f * receptionAcceleration * flightTime * flightTime;
+            }
+            else
+            {
+                float accelerationDistance = velocityTowardDrop * timeToTopSpeed +
+                    0.5f * receptionAcceleration * timeToTopSpeed * timeToTopSpeed;
+                acceleratedReach = accelerationDistance +
+                    estimatedPace * (flightTime - timeToTopSpeed);
+            }
+            float reachableDistance = Mathf.Min(18f, acceleratedReach + 1.0f);
             if (distance > reachableDistance) continue;
 
             float forwardPosition = (teammate.position.x - ballPosition.x) * attack;
