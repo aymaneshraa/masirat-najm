@@ -1451,8 +1451,8 @@ public class MatchRuntime : MonoBehaviour
             if (player == null) continue;
             FootballerAgent agent = player.GetComponent<FootballerAgent>();
             if (!player.gameObject.activeInHierarchy || agent == null ||
-                !agent.isActiveAndEnabled || agent.IsSentOff || agent.home != isHome ||
-                IsKickoffPlayer(agent)) continue;
+                !agent.isActiveAndEnabled || agent.IsSentOff || agent.IsRecoveringBalance ||
+                agent.home != isHome || IsKickoffPlayer(agent)) continue;
 
             Vector3 position = player.position;
             float ownHalfSign = isHome ? -1f : 1f;
