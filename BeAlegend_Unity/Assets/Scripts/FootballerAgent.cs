@@ -2077,7 +2077,13 @@ public class FootballerAgent : MonoBehaviour
 
     void TryAIDefensiveChallenge()
     {
-        if (sentOff || match.IsBallContactPending || Time.time < nextAITouchTime ||
+        // Keep the action boundary safe even if this method is reached outside
+        // the normal Update -> MoveAI path (for example after a state transition).
+        if (sentOff || !isActiveAndEnabled || !gameObject.activeInHierarchy ||
+            match == null || match.ball == null || match.IsMatchEnded ||
+            match.IsRestarting || match.IsKickoffPending || match.IsSetPiecePending ||
+            IsBalanceRecovering() || match.IsControlled(this) ||
+            match.IsBallContactPending || Time.time < nextAITouchTime ||
             !IsOpponentInPossession(match.ball.position) || !match.IsNearestTeammate(this) ||
             match.ball.position.y > 1.35f) return;
 
@@ -2628,8 +2634,13 @@ public class FootballerAgent : MonoBehaviour
 
     void TryAIPlayBall()
     {
-        if (sentOff || match == null || match.ball == null ||
-            match.IsOffsideCandidate(this) || match.IsControlled(this))
+        // AI ball actions are valid only for a live, non-controlled participant
+        // during open play; do not rely solely on the caller's Update guards.
+        if (sentOff || !isActiveAndEnabled || !gameObject.activeInHierarchy ||
+            match == null || match.ball == null || match.IsMatchEnded ||
+            match.IsRestarting || match.IsKickoffPending || match.IsSetPiecePending ||
+            IsBalanceRecovering() || match.IsOffsideCandidate(this) ||
+            match.IsControlled(this))
             return;
 
         // Home is the user's team. No home player may autonomously release the
