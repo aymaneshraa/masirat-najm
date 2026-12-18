@@ -1887,14 +1887,15 @@ public void Dribble()
         Vector3 contactPoint,
         bool hasContactFoot)
     {
-        if (source == null || ball == null || restartDelay > 0f || matchEnded ||
-            pendingBallContactOwner != source)
+        if (source == null || ball == null || pendingBallContactOwner != source)
             return;
 
+        // Release this request even if play state changed while its animation
+        // was waiting; otherwise a stale owner can keep ball contact locked.
         pendingBallContactOwner = null;
-        // A delayed dribble event or timeout fallback must not move the ball
-        // after its owner has been disabled or dismissed.
-        if (!source.isActiveAndEnabled || source.IsSentOff ||
+        if (restartDelay > 0f || matchEnded ||
+            (setPieceActive && (source != setPieceTaker || source.home != setPieceTeamHome)) ||
+            !source.isActiveAndEnabled || source.IsSentOff ||
             !source.gameObject.activeInHierarchy || source.match != this ||
             source.IsRecoveringBalance)
             return;
@@ -2047,14 +2048,15 @@ public void Dribble()
         Vector3 impulse,
         bool timeoutFallback)
     {
-        if (source == null || ball == null || restartDelay > 0f || matchEnded ||
-            pendingBallContactOwner != source)
+        if (source == null || ball == null || pendingBallContactOwner != source)
             return;
 
-        // A queued header may outlive a dismissal or component shutdown.
-        // Release the owner lock, but never award the delayed touch to an inactive player.
+        // Release the request before checking state that may have changed
+        // during the header animation, including a newly active set piece.
         pendingBallContactOwner = null;
-        if (!source.isActiveAndEnabled || source.IsSentOff ||
+        if (restartDelay > 0f || matchEnded ||
+            (setPieceActive && (source != setPieceTaker || source.home != setPieceTeamHome)) ||
+            !source.isActiveAndEnabled || source.IsSentOff ||
             !source.gameObject.activeInHierarchy || source.match != this ||
             source.IsRecoveringBalance)
             return;
@@ -2087,17 +2089,16 @@ public void Dribble()
         bool registerCareerStat,
         bool timeoutFallback)
     {
-        if (source == null || ball == null || restartDelay > 0f || matchEnded ||
-            pendingBallContactOwner != source ||
-            (setPieceActive && (source != setPieceTaker || source.home != setPieceTeamHome)))
+        if (source == null || ball == null || pendingBallContactOwner != source)
             return;
 
-        // Release the single-owner lock before applying or rejecting the contact.
+        // Capture the kickoff state, then release the request before checking
+        // mutable match state so a cancelled late event cannot strand the lock.
         bool isKickoffPass = kickoffPending && IsKickoffPlayer(source);
         pendingBallContactOwner = null;
-        // The relay is not the final authority: a late event or timeout fallback
-        // must not let a disabled or dismissed player touch the ball.
-        if (!source.isActiveAndEnabled || source.IsSentOff ||
+        if (restartDelay > 0f || matchEnded ||
+            (setPieceActive && (source != setPieceTaker || source.home != setPieceTeamHome)) ||
+            !source.isActiveAndEnabled || source.IsSentOff ||
             !source.gameObject.activeInHierarchy || source.match != this ||
             source.IsRecoveringBalance)
             return;
