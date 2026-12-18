@@ -653,13 +653,14 @@ public class MatchRuntime : MonoBehaviour
             FootballerAgent tackler = pendingSlideTackleOwner;
             FootballerAgent targetAgent = pendingSlideTackleTarget != null
                 ? pendingSlideTackleTarget.GetComponent<FootballerAgent>() : null;
-            bool invalidTackler = !tackler.isActiveAndEnabled ||
-                tackler.IsSentOff || !tackler.gameObject.activeInHierarchy;
+            bool invalidTackler = tackler.match != this ||
+                !tackler.isActiveAndEnabled || tackler.IsSentOff ||
+                !tackler.gameObject.activeInHierarchy;
             bool invalidTarget = pendingSlideTackleTarget == null ||
                 !pendingSlideTackleTarget.gameObject.activeInHierarchy ||
-                (targetAgent != null &&
-                    (!targetAgent.isActiveAndEnabled || targetAgent.IsSentOff ||
-                     !targetAgent.gameObject.activeInHierarchy));
+                targetAgent == null || targetAgent.match != this ||
+                !targetAgent.isActiveAndEnabled || targetAgent.IsSentOff ||
+                !targetAgent.gameObject.activeInHierarchy;
 
             if (IsRestarting || IsKickoffPending || IsSetPiecePending || invalidTackler || invalidTarget)
             {
@@ -2243,16 +2244,18 @@ public void Dribble()
         float attack,
         float timeout)
     {
-        if (source == null || !source.isActiveAndEnabled || source.IsSentOff ||
+        if (source == null || source.match != this ||
+            !source.isActiveAndEnabled || source.IsSentOff ||
             !source.gameObject.activeInHierarchy || target == null ||
             !target.gameObject.activeInHierarchy || ball == null || IsRestarting ||
-            IsKickoffPending || IsSetPiecePending || IsBallContactPending || timeout <= 0f || direction.sqrMagnitude < 0.001f)
+            IsKickoffPending || IsSetPiecePending || IsBallContactPending ||
+            timeout <= 0f || direction.sqrMagnitude < 0.001f)
             return false;
 
         FootballerAgent targetAgent = target.GetComponent<FootballerAgent>();
-        if (targetAgent == null || !targetAgent.isActiveAndEnabled ||
-            targetAgent.IsSentOff || !targetAgent.gameObject.activeInHierarchy ||
-            targetAgent.home == source.home)
+        if (targetAgent == null || targetAgent.match != this ||
+            !targetAgent.isActiveAndEnabled || targetAgent.IsSentOff ||
+            !targetAgent.gameObject.activeInHierarchy || targetAgent.home == source.home)
             return false;
 
         pendingSlideTackleOwner = source;
@@ -2291,14 +2294,15 @@ public void Dribble()
         // this animation contact was waiting. Never resolve a stale duel against
         // a player who is no longer an active participant.
         if (IsRestarting || IsKickoffPending || IsSetPiecePending || ball == null ||
-            !source.isActiveAndEnabled ||
+            source.match != this || !source.isActiveAndEnabled ||
             source.IsSentOff || !source.gameObject.activeInHierarchy ||
             target == null || !target.gameObject.activeInHierarchy)
             return;
 
         FootballerAgent targetAgentAtContact = target.GetComponent<FootballerAgent>();
-        if (targetAgentAtContact == null || !targetAgentAtContact.isActiveAndEnabled ||
-            targetAgentAtContact.IsSentOff || !targetAgentAtContact.gameObject.activeInHierarchy ||
+        if (targetAgentAtContact == null || targetAgentAtContact.match != this ||
+            !targetAgentAtContact.isActiveAndEnabled || targetAgentAtContact.IsSentOff ||
+            !targetAgentAtContact.gameObject.activeInHierarchy ||
             targetAgentAtContact.home == source.home)
             return;
 
