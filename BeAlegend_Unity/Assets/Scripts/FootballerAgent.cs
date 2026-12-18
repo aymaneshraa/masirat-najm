@@ -3106,20 +3106,24 @@ public class FootballerAgent : MonoBehaviour
         {
             if (mate == null || mate == transform) continue;
             FootballerAgent mateAgent = mate.GetComponent<FootballerAgent>();
-            if (mateAgent == null || mateAgent.IsSentOff || mateAgent.number == 1) continue;
+            if (mateAgent == null || mateAgent.match != match ||
+                !mateAgent.isActiveAndEnabled || !mate.gameObject.activeInHierarchy ||
+                mateAgent.home != home || mateAgent.IsSentOff || mateAgent.number == 1) continue;
             float progress = (mate.position.x - transform.position.x) * attack;
             if (progress < 1.5f) continue;
-            float distance = Vector3.Distance(transform.position, mate.position);
+            Vector3 mateOffset = mate.position - transform.position;
+            mateOffset.y = 0f;
+            float distance = mateOffset.magnitude;
             float pressure = 0f;
             Transform[] opponents = home ? match.away : match.home;
             if (opponents != null)
             {
                 foreach (Transform opponent in opponents)
                 {
-                    if (opponent == null) continue;
-                    FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
-                    if (opponentAgent != null && opponentAgent.IsSentOff) continue;
-                    float defenderDistance = Vector3.Distance(opponent.position, mate.position);
+                    if (!IsActiveOpponent(opponent)) continue;
+                    Vector3 defenderOffset = opponent.position - mate.position;
+                    defenderOffset.y = 0f;
+                    float defenderDistance = defenderOffset.magnitude;
                     if (defenderDistance < 4.5f) pressure += (4.5f - defenderDistance) * 1.6f;
                 }
             }
