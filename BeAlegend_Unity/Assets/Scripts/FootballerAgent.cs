@@ -2668,6 +2668,12 @@ public class FootballerAgent : MonoBehaviour
         Transform bestPlayer = null;
         float bestScore = float.MaxValue;
         float attack = home ? 1f : -1f;
+        // Opponent spacing at the shared drop point is identical for every
+        // candidate receiver, so evaluate it once rather than rescanning the
+        // opposing roster for each teammate.
+        float nearestOpponentAtDrop = GetNearestOpponentDistance(
+            home ? match.away : match.home, landingPoint);
+        float spacePenalty = Mathf.Clamp(2.4f - nearestOpponentAtDrop, 0f, 2.4f) * 0.32f;
 
         foreach (Transform teammate in teammates)
         {
@@ -2692,9 +2698,6 @@ public class FootballerAgent : MonoBehaviour
 
             // Prefer a receiver who can meet the ball with a little space,
             // rather than sending every teammate into the same crowded drop zone.
-            float nearestOpponentAtDrop = GetNearestOpponentDistance(
-                home ? match.away : match.home, landingPoint);
-            float spacePenalty = Mathf.Clamp(2.4f - nearestOpponentAtDrop, 0f, 2.4f) * 0.32f;
             float rolePenalty = 0f;
             if (number == 9 || number == 10)
                 rolePenalty = -0.28f;
