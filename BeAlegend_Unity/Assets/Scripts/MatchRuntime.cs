@@ -86,9 +86,10 @@ public class MatchRuntime : MonoBehaviour
     public bool IsKickoffPending => kickoffPending;
     public bool IsSetPiecePending => setPieceActive;
     public bool IsOffsideCandidate(FootballerAgent player) =>
-        offsideCheckActive && player != null && player.isActiveAndEnabled &&
-        player.gameObject.activeInHierarchy && !player.IsSentOff &&
-        player.home == offsideTeamHome && offsideCandidates.Contains(player);
+        offsideCheckActive && player != null && player.match == this &&
+        player.isActiveAndEnabled && player.gameObject.activeInHierarchy &&
+        !player.IsSentOff && player.home == offsideTeamHome &&
+        offsideCandidates.Contains(player);
     public string RefereeStatusText =>
         Time.time <= refereeStatusUntil ? refereeStatusText : "";
     public float SetPieceTimeRemaining => Mathf.Max(0f, setPieceReadyAt - Time.time);
@@ -3286,7 +3287,11 @@ public void Dribble()
         FootballerAgent player,
         float involvementRadius = 2.55f)
     {
-        if (!IsOffsideCandidate(player) || ball == null)
+        // Revalidate ownership at the whistle boundary as well as in the
+        // candidate query; delayed callbacks must never award this match's FK
+        // for a player belonging to another MatchRuntime.
+        if (player == null || player.match != this ||
+            !IsOffsideCandidate(player) || ball == null)
             return false;
         Vector3 horizontalToBall = player.transform.position - ball.position;
         horizontalToBall.y = 0f;
