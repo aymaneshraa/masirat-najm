@@ -1979,7 +1979,13 @@ public class FootballerAgent : MonoBehaviour
         if (teammates == null) return false;
         Vector3 myToPredicted = predicted - transform.position;
         myToPredicted.y = 0f;
-        float myScore = myToPredicted.magnitude / Mathf.Max(speed, 1f);
+        Vector3 myToBall = match.ball.position - transform.position;
+        myToBall.y = 0f;
+        // Match MoveAI's normal off-ball pace tiers when comparing who can
+        // reach the predicted interception point first. Using raw top speed
+        // here made distant players look faster than their actual approach.
+        float myPace = speed * (myToBall.magnitude < 12f ? 0.9f : 0.68f);
+        float myScore = myToPredicted.magnitude / Mathf.Max(myPace, 1f);
         foreach (Transform teammate in teammates)
         {
             if (teammate == null || teammate == transform) continue;
@@ -1989,8 +1995,12 @@ public class FootballerAgent : MonoBehaviour
                 agent.IsSentOff || agent.home != home || agent.number == 1) continue;
             Vector3 teammateToPredicted = predicted - teammate.position;
             teammateToPredicted.y = 0f;
+            Vector3 teammateToBall = match.ball.position - teammate.position;
+            teammateToBall.y = 0f;
+            float teammatePace = agent.speed *
+                (teammateToBall.magnitude < 12f ? 0.9f : 0.68f);
             float otherScore = teammateToPredicted.magnitude /
-                Mathf.Max(agent.speed, 1f);
+                Mathf.Max(teammatePace, 1f);
             if (otherScore + 0.08f < myScore) return false;
         }
 
