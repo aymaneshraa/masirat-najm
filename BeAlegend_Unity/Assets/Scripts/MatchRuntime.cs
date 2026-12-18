@@ -1767,8 +1767,9 @@ public void Dribble()
     {
         // This is the final execution boundary for pass/shot actions.
         // Reject missing or inactive owners before touching animation or ball state.
-        if (ball == null || source == null || !source.isActiveAndEnabled ||
-            !source.gameObject.activeInHierarchy || source.IsSentOff ||
+        if (ball == null || source == null || source.match != this ||
+            !source.isActiveAndEnabled || !source.gameObject.activeInHierarchy ||
+            source.IsSentOff || source.IsRecoveringBalance ||
             restartDelay > 0f || matchEnded ||
             (setPieceActive && (source != setPieceTaker || source.home != setPieceTeamHome)) ||
             IsBallContactPending || source.IsWaitingForBallContact)
