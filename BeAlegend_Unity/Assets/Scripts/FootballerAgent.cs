@@ -906,6 +906,7 @@ public class FootballerAgent : MonoBehaviour
     {
         // Input edges are sampled centrally in Update before temporary
         // movement/action locks, so ball control only consumes the current state.
+        bool hasMoveInput = move.sqrMagnitude >= 0.0025f;
         if (match == null || match.ball == null || pendingBallContact) return;
         if (Time.time < ballActionControlSuppressedUntil) return;
         if (match.IsShieldHeld) { ApplyBallShield(); return; }
