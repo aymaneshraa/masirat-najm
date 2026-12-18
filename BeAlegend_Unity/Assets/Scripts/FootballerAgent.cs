@@ -381,6 +381,23 @@ public class FootballerAgent : MonoBehaviour
             return;
         }
 
+        // Sample the controlled player's stick every frame, before action,
+        // restart, keeper, or recovery locks can return from this Update.
+        // This keeps press/release edges current across every temporary lock.
+        if (match.IsControlled(this))
+        {
+            Vector2 sampledAxis = match.ReadMoveInput();
+            float sampledMagnitude = Mathf.Clamp01(sampledAxis.magnitude);
+            float sampledStrength = sampledMagnitude > 0.10f
+                ? Mathf.InverseLerp(0.10f, 1f, sampledMagnitude)
+                : 0f;
+            Vector3 sampledMove = sampledMagnitude > 0.0001f
+                ? new Vector3(sampledAxis.x, 0f, sampledAxis.y) /
+                    sampledMagnitude * sampledStrength
+                : Vector3.zero;
+            TrackUserMoveInput(sampledMove);
+        }
+
         if (pendingBallContact && (match.IsRestarting || match.IsKickoffPending))
             ClearPendingBallContact();
         else if (pendingBallContact && Time.time >= pendingBallContactExpiresAt)
@@ -821,19 +838,6 @@ public class FootballerAgent : MonoBehaviour
     {
         if (IsBalanceRecovering())
         {
-            // Keep the input edge state current while movement is locked.
-            // Otherwise a release/re-press during get-up can be mistaken for
-            // one uninterrupted hold when normal control resumes.
-            Vector2 recoveryAxis = match.ReadMoveInput();
-            float recoveryMagnitude = Mathf.Clamp01(recoveryAxis.magnitude);
-            float recoveryStrength = recoveryMagnitude > 0.10f
-                ? Mathf.InverseLerp(0.10f, 1f, recoveryMagnitude)
-                : 0f;
-            Vector3 recoveryMove = recoveryMagnitude > 0.0001f
-                ? new Vector3(recoveryAxis.x, 0f, recoveryAxis.y) /
-                    recoveryMagnitude * recoveryStrength
-                : Vector3.zero;
-            TrackUserMoveInput(recoveryMove);
             ApplyRecoveryMovementLock();
             return;
         }
@@ -906,10 +910,8 @@ public class FootballerAgent : MonoBehaviour
 
     void UpdateUserBallControl(Vector3 move)
     {
-        // Track stick release/resume even while ball control is temporarily
-        // unavailable (airborne ball, pending action, shield, or recovery).
-        TrackUserMoveInput(move);
-
+        // Input edges are sampled centrally in Update before temporary
+        // movement/action locks, so ball control only consumes the current state.
         if (match == null || match.ball == null || pendingBallContact) return;
         if (Time.time < ballActionControlSuppressedUntil) return;
         if (match.IsShieldHeld) { ApplyBallShield(); return; }
