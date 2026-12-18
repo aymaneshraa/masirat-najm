@@ -2088,7 +2088,8 @@ public class FootballerAgent : MonoBehaviour
 
     public void ApplyDuelContact(Vector3 direction, float severity)
     {
-        if (sentOff || match == null || match.IsRestarting || match.IsSetPiecePending)
+        if (sentOff || match == null || match.IsRestarting ||
+            match.IsKickoffPending || match.IsSetPiecePending)
             return;
 
         direction.y = 0f;
