@@ -2600,12 +2600,9 @@ public class FootballerAgent : MonoBehaviour
                 float nearestDefender = 30f;
                 foreach (Transform defender in opponents)
                 {
-                    if (defender == null || !defender.gameObject.activeInHierarchy)
-                        continue;
-                    FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
-                    if (defenderAgent == null || !defenderAgent.isActiveAndEnabled ||
-                        defenderAgent.IsSentOff || defenderAgent.home == home)
-                        continue;
+                    // Lane clearance must use the same live-match defender set
+                    // as the offside-line calculation above.
+                    if (!IsActiveOpponent(defender)) continue;
                     Vector3 offset = defender.position - candidate;
                     offset.y = 0f;
                     nearestDefender = Mathf.Min(nearestDefender, offset.magnitude);
