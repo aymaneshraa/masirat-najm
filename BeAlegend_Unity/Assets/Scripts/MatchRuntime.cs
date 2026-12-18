@@ -1199,7 +1199,18 @@ public class MatchRuntime : MonoBehaviour
         }
     }
 
-    public Vector2 ReadMoveInput(){Vector2 keyboard=new Vector2(Input.GetAxisRaw("Horizontal"),Input.GetAxisRaw("Vertical"));return mobileMove.sqrMagnitude>.001f?mobileMove:Vector2.ClampMagnitude(keyboard,1f);}
+    public Vector2 ReadMoveInput()
+    {
+        // Ignore sub-deadzone joystick residue when choosing the active input
+        // source; otherwise tiny mobile-stick noise can mask keyboard input.
+        const float inputSourceDeadzone = 0.10f;
+        if (mobileMove.sqrMagnitude > inputSourceDeadzone * inputSourceDeadzone)
+            return mobileMove;
+
+        Vector2 keyboard = new Vector2(
+            Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+        return Vector2.ClampMagnitude(keyboard, 1f);
+    }
     public void SetMobileMove(Vector2 v)
     {
         // UI joystick callbacks can arrive after the full-time screen appears.
