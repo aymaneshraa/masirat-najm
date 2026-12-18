@@ -1884,7 +1884,8 @@ public class FootballerAgent : MonoBehaviour
                             // Only active members of this side may claim the
                             // screening role; inactive bench entries must not win
                             // the distance comparison and suppress an active player.
-                            if (teammateAgent == null || !teammateAgent.isActiveAndEnabled ||
+                            if (teammateAgent == null || teammateAgent.match != match ||
+                                !teammateAgent.isActiveAndEnabled ||
                                 !teammate.gameObject.activeInHierarchy ||
                                 teammateAgent.IsSentOff || teammateAgent.home != home ||
                                 teammateAgent.number == 1 ||
