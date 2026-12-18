@@ -2344,11 +2344,19 @@ public class FootballerAgent : MonoBehaviour
         }
 
         if (carrier == null) return ballPos;
-        Vector3 toCarrier = carrier.position - transform.position;
-        toCarrier.y = 0f;
+
+        // Lead a moving ball carrier slightly instead of chasing the position
+        // they have already vacated. Keep the lead short and bounded so stale
+        // or unusually fast locomotion cannot pull the press away from the ball.
+        FootballerAgent carrierAgent = carrier.GetComponent<FootballerAgent>();
+        Vector3 carrierVelocity = carrierAgent != null
+            ? carrierAgent.CurrentPlanarMovementVelocity : Vector3.zero;
+        Vector3 carrierLead = Vector3.ClampMagnitude(carrierVelocity * 0.18f, 0.8f);
+        Vector3 predictedCarrierPosition = carrier.position + carrierLead;
         Vector3 goalSide = new Vector3(-attack, 0f, 0f);
-        Vector3 target = carrier.position + goalSide * 1.35f;
-        target.z += Mathf.Clamp(transform.position.z - carrier.position.z, -0.65f, 0.65f);
+        Vector3 target = predictedCarrierPosition + goalSide * 1.35f;
+        target.z += Mathf.Clamp(transform.position.z - predictedCarrierPosition.z,
+            -0.65f, 0.65f);
         return target;
     }
 
