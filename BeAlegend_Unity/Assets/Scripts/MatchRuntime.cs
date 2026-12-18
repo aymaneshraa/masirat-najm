@@ -378,7 +378,12 @@ public class MatchRuntime : MonoBehaviour
     TextMesh controlledPlayerLabel;
     public void SetShield(bool value)
     {
-        shieldHeld = !matchEnded && value;
+        shieldHeld = !IsPlayerInputLocked && value;
+        if (IsPlayerInputLocked)
+        {
+            mobileMove = Vector2.zero;
+            sprintHeld = false;
+        }
         if (shieldHeld) sprintHeld = false;
     }
     bool IsEligibleManualControlPlayer(Transform candidate)
@@ -1258,16 +1263,21 @@ public class MatchRuntime : MonoBehaviour
             Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
         return Vector2.ClampMagnitude(keyboard, 1f);
     }
+    bool IsPlayerInputLocked =>
+        matchEnded || restartDelay > 0f || kickoffPending || setPieceActive;
+
     public void SetMobileMove(Vector2 v)
     {
-        // UI joystick callbacks can arrive after the full-time screen appears.
-        // Never let them repopulate virtual movement for a finished match.
-        mobileMove = matchEnded ? Vector2.zero : Vector2.ClampMagnitude(v, 1f);
+        // UI callbacks can arrive during stoppages as well as after full time.
+        // Do not retain stick input that would move the controlled player as
+        // soon as a kickoff or set-piece lock is released.
+        mobileMove = IsPlayerInputLocked ? Vector2.zero : Vector2.ClampMagnitude(v, 1f);
     }
 
     public void SetSprint(bool v)
     {
-        sprintHeld = !matchEnded && v;
+        sprintHeld = !IsPlayerInputLocked && v;
+        if (IsPlayerInputLocked) mobileMove = Vector2.zero;
     }
     public void Shoot()
     {
