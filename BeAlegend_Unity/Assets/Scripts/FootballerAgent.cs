@@ -2329,8 +2329,16 @@ public class FootballerAgent : MonoBehaviour
                 // Prioritize opponents who are advanced and near our defensive lane.
                 float opponentProgress = opponent.position.x * -attack;
                 float laneDistance = Mathf.Abs(opponent.position.z - formationPosition.z);
-                float distanceToBall = Vector3.Distance(opponent.position, ballPos);
-                float distanceToCandidate = Vector3.Distance(transform.position, opponent.position);
+
+                // Defensive marking is a pitch-plane decision. Ignore jump height
+                // so an airborne attacker is not treated as farther from the ball
+                // or from a defender than their actual ground position suggests.
+                Vector3 opponentToBall = opponent.position - ballPos;
+                opponentToBall.y = 0f;
+                Vector3 candidateToOpponent = opponent.position - transform.position;
+                candidateToOpponent.y = 0f;
+                float distanceToBall = opponentToBall.magnitude;
+                float distanceToCandidate = candidateToOpponent.magnitude;
 
                 // Avoid assigning the same attacker to several defenders.
                 // A teammate who is clearly closer owns the primary mark; this
@@ -2346,7 +2354,9 @@ public class FootballerAgent : MonoBehaviour
                             !teammateAgent.isActiveAndEnabled ||
                             !teammate.gameObject.activeInHierarchy || teammateAgent.IsSentOff ||
                             teammateAgent.home != home || teammateAgent.number == 1) continue;
-                        float teammateDistance = Vector3.Distance(teammate.position, opponent.position);
+                        Vector3 teammateToOpponent = opponent.position - teammate.position;
+                        teammateToOpponent.y = 0f;
+                        float teammateDistance = teammateToOpponent.magnitude;
                         if (teammateDistance + 1.25f < distanceToCandidate)
                             closerMarkingTeammates++;
                     }
