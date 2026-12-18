@@ -339,9 +339,11 @@ public class MatchRuntime : MonoBehaviour
     // ball after an opponent's poke without treating it as automatic possession.
     public float GetRecentOpponentTouchBlend(FootballerAgent player)
     {
-        if (player == null || !player.isActiveAndEnabled ||
-            !player.gameObject.activeInHierarchy || player.IsSentOff ||
-            player.home == lastTouchHome)
+        // This blend feeds close-control decisions; reject agents retained
+        // by another match so stale callbacks cannot influence their movement.
+        if (player == null || player.match != this ||
+            !player.isActiveAndEnabled || !player.gameObject.activeInHierarchy ||
+            player.IsSentOff || player.home == lastTouchHome)
             return 0f;
         return 1f - Mathf.Clamp01((Time.time - lastBallTouchAt) / 0.48f);
     }
