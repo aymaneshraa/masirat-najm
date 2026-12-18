@@ -613,7 +613,7 @@ public class MatchRuntime : MonoBehaviour
                     (!targetAgent.isActiveAndEnabled || targetAgent.IsSentOff ||
                      !targetAgent.gameObject.activeInHierarchy));
 
-            if (IsRestarting || invalidTackler || invalidTarget)
+            if (IsRestarting || IsKickoffPending || IsSetPiecePending || invalidTackler || invalidTarget)
             {
                 CancelPendingSlideTackleContact(tackler);
             }
@@ -2179,7 +2179,7 @@ public void Dribble()
         if (source == null || !source.isActiveAndEnabled || source.IsSentOff ||
             !source.gameObject.activeInHierarchy || target == null ||
             !target.gameObject.activeInHierarchy || ball == null || IsRestarting ||
-            IsBallContactPending || timeout <= 0f || direction.sqrMagnitude < 0.001f)
+            IsKickoffPending || IsSetPiecePending || IsBallContactPending || timeout <= 0f || direction.sqrMagnitude < 0.001f)
             return false;
 
         FootballerAgent targetAgent = target.GetComponent<FootballerAgent>();
@@ -2223,7 +2223,8 @@ public void Dribble()
         // The target may have been substituted, disabled or sent off while
         // this animation contact was waiting. Never resolve a stale duel against
         // a player who is no longer an active participant.
-        if (IsRestarting || ball == null || !source.isActiveAndEnabled ||
+        if (IsRestarting || IsKickoffPending || IsSetPiecePending || ball == null ||
+            !source.isActiveAndEnabled ||
             source.IsSentOff || !source.gameObject.activeInHierarchy ||
             target == null || !target.gameObject.activeInHierarchy)
             return;
