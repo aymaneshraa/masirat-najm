@@ -365,11 +365,12 @@ public class FootballerAgent : MonoBehaviour
         recoveryAnimationPending = false;
         goalkeeperDiveActive = false;
         nextAITouchTime = 0f;
-        planarMoveVelocity = Vector3.zero;
+        // A formation reset starts a fresh control phase. Clear the previous
+        // dribble/input session as well as momentum so pre-restart stick history
+        // cannot steer the ball or bias the first touch after kickoff.
+        NotifyManualControlChanged(true);
         transform.position = formationPosition;
         transform.rotation = formationRotation;
-        if (animationDriver != null)
-            animationDriver.SetLocomotion(0f, false);
         ClampPitch();
     }
 
