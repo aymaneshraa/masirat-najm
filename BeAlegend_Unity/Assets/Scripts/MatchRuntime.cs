@@ -3256,8 +3256,9 @@ public void Dribble()
         {
             if (defender == null || !defender.gameObject.activeInHierarchy) continue;
             FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
-            if (defenderAgent == null || !defenderAgent.isActiveAndEnabled ||
-                defenderAgent.IsSentOff) continue;
+            if (defenderAgent == null || defenderAgent.match != this ||
+                !defenderAgent.isActiveAndEnabled || defenderAgent.IsSentOff ||
+                defenderAgent.home == passer.home) continue;
             defenderProgress.Add(attackSign * defender.position.x);
         }
         if (defenderProgress.Count < 2) return;
@@ -3269,8 +3270,9 @@ public void Dribble()
             if (attacker == null || attacker == passer.transform ||
                 !attacker.gameObject.activeInHierarchy) continue;
             FootballerAgent attackerAgent = attacker.GetComponent<FootballerAgent>();
-            if (attackerAgent == null || !attackerAgent.isActiveAndEnabled ||
-                attackerAgent.IsSentOff) continue;
+            if (attackerAgent == null || attackerAgent.match != this ||
+                !attackerAgent.isActiveAndEnabled || attackerAgent.IsSentOff ||
+                attackerAgent.home != passer.home) continue;
             float progress = attackSign * attacker.position.x;
             if (progress > 0.05f && progress > offsideLine + 0.05f)
                 offsideCandidates.Add(attackerAgent);
