@@ -387,7 +387,8 @@ public class MatchRuntime : MonoBehaviour
             return false;
         FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
         return agent != null && agent.isActiveAndEnabled && agent.home &&
-            agent.number != 1 && !agent.IsSentOff && agent.match == this;
+            agent.number != 1 && !agent.IsSentOff && !agent.IsRecoveringBalance &&
+            agent.match == this;
     }
 
     public bool IsControlled(FootballerAgent p) =>
