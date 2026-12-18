@@ -80,7 +80,7 @@ public class MatchRuntime : MonoBehaviour
     public bool IsSprintHeld => !shieldHeld && !kickoffPending && !setPieceActive &&
         restartDelay <= 0f && !matchEnded && sprintStamina > 0.5f &&
         (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
-    public bool IsShieldHeld => shieldHeld;
+    public bool IsShieldHeld => !IsPlayerInputLocked && shieldHeld;
     public bool IsMatchEnded => matchEnded;
     public bool IsRestarting => restartDelay > 0f || matchEnded;
     public bool IsKickoffPending => kickoffPending;
