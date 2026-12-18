@@ -2620,12 +2620,20 @@ public void Dribble()
         if (best >= 0)
         {
             int previousIndex = controlledIndex;
-            if (previousIndex != best && previousIndex >= 0 &&
-                previousIndex < home.Length && home[previousIndex] != null)
+            if (previousIndex != best)
             {
-                FootballerAgent previous = home[previousIndex].GetComponent<FootballerAgent>();
-                if (previous != null)
-                    previous.NotifyManualControlChanged();
+                // Automatic recovery is still a control handoff: do not let
+                // held sprint/shield actions from an unavailable player leak
+                // into the newly selected teammate. Preserve the live stick.
+                sprintHeld = false;
+                shieldHeld = false;
+                if (previousIndex >= 0 && previousIndex < home.Length &&
+                    home[previousIndex] != null)
+                {
+                    FootballerAgent previous = home[previousIndex].GetComponent<FootballerAgent>();
+                    if (previous != null)
+                        previous.NotifyManualControlChanged();
+                }
             }
 
             controlledIndex = best;
