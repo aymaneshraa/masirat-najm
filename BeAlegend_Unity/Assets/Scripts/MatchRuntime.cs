@@ -1533,7 +1533,8 @@ public void Dribble()
         FootballerAgent tacklerAgent = tackler.GetComponent<FootballerAgent>();
         if (tacklerAgent == null || !tacklerAgent.isActiveAndEnabled ||
             !tackler.gameObject.activeInHierarchy || !tacklerAgent.home ||
-            tacklerAgent.IsSentOff)
+            tacklerAgent.IsSentOff || tacklerAgent.IsRecoveringBalance ||
+            !IsControlled(tacklerAgent))
             return;
 
         Transform[] opposingTeam = away;
@@ -1664,7 +1665,8 @@ public void Dribble()
         // controlled Transform must never launch the ball without an actor.
         FootballerAgent actor = p.GetComponent<FootballerAgent>();
         if (actor == null || !actor.isActiveAndEnabled ||
-            !p.gameObject.activeInHierarchy || actor.IsSentOff || actor.IsRecoveringBalance)
+            !p.gameObject.activeInHierarchy || actor.IsSentOff ||
+            actor.IsRecoveringBalance || !IsControlled(actor))
             return;
 
         // A pass or shot must start from genuine close control. The old 3.2–3.8m
