@@ -2829,9 +2829,7 @@ public class FootballerAgent : MonoBehaviour
         float nearestPressure = float.MaxValue;
         foreach (Transform defender in opponents)
         {
-            if (defender == null) continue;
-            FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
-            if (defenderAgent != null && defenderAgent.IsSentOff) continue;
+            if (!IsActiveOpponent(defender)) continue;
             Vector3 offset = defender.position - transform.position;
             offset.y = 0f;
             float distance = offset.magnitude;
@@ -3117,13 +3115,15 @@ public class FootballerAgent : MonoBehaviour
 
     void AccumulateAvoidance(Transform[] players, ref Vector3 force, ref int count)
     {
-        if (players == null) return;
+        if (match == null || players == null) return;
+        bool expectedHome = players == match.home;
         foreach (Transform other in players)
         {
             if (other == null || other == transform ||
                 !other.gameObject.activeInHierarchy) continue;
             FootballerAgent otherAgent = other.GetComponent<FootballerAgent>();
-            if (otherAgent == null || !otherAgent.isActiveAndEnabled ||
+            if (otherAgent == null || otherAgent.match != match ||
+                otherAgent.home != expectedHome || !otherAgent.isActiveAndEnabled ||
                 otherAgent.IsSentOff) continue;
             Vector3 offset = transform.position - other.position;
             offset.y = 0f;
