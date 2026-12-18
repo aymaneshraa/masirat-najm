@@ -2916,14 +2916,10 @@ public void Dribble()
         {
             int candidateIndex = (start + step) % home.Length;
             Transform candidate = home[candidateIndex];
-            if (candidate == null)
+            if (!IsEligibleManualControlPlayer(candidate))
                 continue;
 
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-            if (agent == null || !candidate.gameObject.activeInHierarchy ||
-                !agent.isActiveAndEnabled || !agent.home ||
-                agent.number == 1 || agent.IsSentOff)
-                continue;
 
             // Clear per-player stick/dribble history on both sides of the
             // handoff. Keep the shared mobile stick value intact so a held
