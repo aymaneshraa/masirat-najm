@@ -1890,10 +1890,10 @@ public void Dribble()
         float contactTimeout,
         bool registerCareerStat)
     {
-        if (ball == null || source == null || !source.isActiveAndEnabled ||
-            !source.gameObject.activeInHierarchy || source.IsSentOff ||
-            restartDelay > 0f || matchEnded || IsBallContactPending ||
-            source.IsWaitingForBallContact)
+        if (ball == null || source == null || source.match != this ||
+            !source.isActiveAndEnabled || !source.gameObject.activeInHierarchy ||
+            source.IsSentOff || restartDelay > 0f || matchEnded ||
+            IsBallContactPending || source.IsWaitingForBallContact)
             return false;
         if (TryWhistleOffsideInvolvement(source))
             return false;
@@ -2047,8 +2047,9 @@ public void Dribble()
         if (ball == null || restartDelay > 0f || matchEnded || IsBallContactPending)
             return;
         // A null source is retained for non-player scripted headers; real players must still be eligible.
-        if (source != null && (!source.isActiveAndEnabled ||
-            !source.gameObject.activeInHierarchy || source.IsSentOff))
+        if (source != null && (source.match != this ||
+            !source.isActiveAndEnabled || !source.gameObject.activeInHierarchy ||
+            source.IsSentOff))
             return;
         if (TryWhistleOffsideInvolvement(source))
             return;
