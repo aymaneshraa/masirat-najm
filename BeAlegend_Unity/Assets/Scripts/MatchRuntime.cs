@@ -1252,6 +1252,11 @@ public class MatchRuntime : MonoBehaviour
 
     public Vector2 ReadMoveInput()
     {
+        // Apply the stoppage lock at the shared input boundary so neither the
+        // mobile stick nor keyboard fallback can move a player before restart.
+        if (IsPlayerInputLocked)
+            return Vector2.zero;
+
         // Match the effective movement threshold after FootballerAgent's
         // input-strength remap; weaker mobile-stick residue must not mask keys.
         // A raw magnitude of 0.145 maps to the 0.05 movement-active threshold.
