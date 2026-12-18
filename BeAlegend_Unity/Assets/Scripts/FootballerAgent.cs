@@ -2032,6 +2032,8 @@ public class FootballerAgent : MonoBehaviour
         // Intercept only passes travelling into our half or across our defensive lane.
         bool threatensUs = Vector3.Dot(ballToPredicted.normalized, toOurGoal) > -0.2f ||
             Mathf.Abs(predicted.x - transform.position.x) < 5.5f;
+        Vector3 myToPredicted = predicted - transform.position;
+        myToPredicted.y = 0f;
         if (!threatensUs || myToPredicted.magnitude > 8.5f) return false;
         target = predicted;
         return true;
