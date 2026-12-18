@@ -2240,11 +2240,16 @@ public class FootballerAgent : MonoBehaviour
     }
     bool IsActiveOpponent(Transform candidate)
     {
-        if (candidate == null || !candidate.gameObject.activeInHierarchy)
+        // Opponent queries feed possession detection, pressing, pressure and
+        // defensive challenges. A stale roster entry from another match must
+        // never influence this player's tactical decisions.
+        if (match == null || candidate == null ||
+            !candidate.gameObject.activeInHierarchy)
             return false;
         FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-        return agent != null && agent.isActiveAndEnabled &&
-            !agent.IsSentOff && agent.home != home;
+        return agent != null && agent.match == match &&
+            agent.isActiveAndEnabled && !agent.IsSentOff &&
+            agent.home != home;
     }
 
     bool IsOpponentInPossession(Vector3 ballPos)
