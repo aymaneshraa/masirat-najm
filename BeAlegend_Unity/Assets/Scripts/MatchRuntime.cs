@@ -3690,15 +3690,74 @@ public void Dribble()
         return best;
     }
 
+    bool TryReassignSetPieceTaker()
+    {
+        if (!setPieceActive || ball == null)
+            return false;
+
+        Transform[] team = setPieceTeamHome ? home : away;
+        FootballerAgent replacement = FindSetPieceTaker(
+            team, ball.position, setPieceKind == SetPieceKind.GoalKick, setPieceTeamHome);
+        if (replacement == null)
+            return false;
+
+        Vector3 takerPosition;
+        Vector3 facing;
+        if (setPieceKind == SetPieceKind.ThrowIn)
+        {
+            takerPosition = new Vector3(ball.position.x, 0.9f, setPieceSideSign * 34.58f);
+            facing = new Vector3(0f, 0f, -setPieceSideSign);
+        }
+        else if (setPieceKind == SetPieceKind.Corner)
+        {
+            takerPosition = new Vector3(
+                setPieceGoalSign * 52.95f, 0.9f, setPieceSideSign * 34.65f);
+            facing = new Vector3(
+                -setPieceGoalSign * 0.55f, 0f, -setPieceSideSign * 0.84f).normalized;
+        }
+        else if (setPieceKind == SetPieceKind.FreeKick)
+        {
+            Vector3 directionToGoal = new Vector3(setPieceGoalSign, 0f, 0f);
+            takerPosition = ball.position - directionToGoal * 1.35f;
+            takerPosition.y = 0.9f;
+            facing = directionToGoal;
+        }
+        else
+        {
+            takerPosition = new Vector3(setPieceGoalSign * 48.0f, 0.9f, 0f);
+            facing = new Vector3(-setPieceGoalSign, 0f, 0f);
+        }
+
+        setPieceTaker = replacement;
+        replacement.transform.position = takerPosition;
+        replacement.transform.rotation = Quaternion.LookRotation(facing, Vector3.up);
+        if (setPieceTeamHome && home != null)
+        {
+            for (int i = 0; i < home.Length; i++)
+                if (home[i] == replacement.transform)
+                {
+                    controlledIndex = i;
+                    break;
+                }
+        }
+
+        Debug.LogWarning("[Be A Legend] Set-piece taker was replaced with active " +
+            (setPieceTeamHome ? "Home #" : "Away #") + replacement.number + ".");
+        return true;
+    }
+
     void UpdateSetPiece()
     {
         if (!setPieceActive || Time.time < setPieceReadyAt) return;
         if (!IsEligibleRestartPlayer(setPieceTaker) ||
             setPieceTaker.home != setPieceTeamHome)
         {
-            Debug.LogWarning("[Be A Legend] Set piece cancelled because its taker left play.");
-            CompleteSetPieceLaunch();
-            return;
+            if (!TryReassignSetPieceTaker())
+            {
+                Debug.LogWarning("[Be A Legend] Set piece cancelled because no eligible replacement taker was available.");
+                CompleteSetPieceLaunch();
+                return;
+            }
         }
         if (!setPieceTeamHome)
         {
