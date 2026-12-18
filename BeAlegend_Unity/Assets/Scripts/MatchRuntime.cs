@@ -1895,7 +1895,8 @@ public void Dribble()
         // A delayed dribble event or timeout fallback must not move the ball
         // after its owner has been disabled or dismissed.
         if (!source.isActiveAndEnabled || source.IsSentOff ||
-            !source.gameObject.activeInHierarchy)
+            !source.gameObject.activeInHierarchy || source.match != this ||
+            source.IsRecoveringBalance)
             return;
 
         if (timeoutFallback)
@@ -1913,9 +1914,10 @@ public void Dribble()
         bool hasContactFoot = false)
     {
         // Final dribble-touch boundary: reject stale callers before changing ball physics.
-        if (source == null || !source.isActiveAndEnabled ||
+        if (source == null || source.match != this || !source.isActiveAndEnabled ||
             !source.gameObject.activeInHierarchy || source.IsSentOff ||
-            ball == null || restartDelay > 0f || matchEnded)
+            source.IsRecoveringBalance || ball == null ||
+            restartDelay > 0f || matchEnded)
             return false;
 
         Vector3 playerToBall = ball.position - source.transform.position;
@@ -2053,7 +2055,8 @@ public void Dribble()
         // Release the owner lock, but never award the delayed touch to an inactive player.
         pendingBallContactOwner = null;
         if (!source.isActiveAndEnabled || source.IsSentOff ||
-            !source.gameObject.activeInHierarchy)
+            !source.gameObject.activeInHierarchy || source.match != this ||
+            source.IsRecoveringBalance)
             return;
 
         Vector3 horizontalOffset = ball.position - source.transform.position;
@@ -2095,7 +2098,8 @@ public void Dribble()
         // The relay is not the final authority: a late event or timeout fallback
         // must not let a disabled or dismissed player touch the ball.
         if (!source.isActiveAndEnabled || source.IsSentOff ||
-            !source.gameObject.activeInHierarchy)
+            !source.gameObject.activeInHierarchy || source.match != this ||
+            source.IsRecoveringBalance)
             return;
 
         if (isKickoffPass)
