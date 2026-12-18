@@ -2930,8 +2930,12 @@ public void Dribble()
             // Clear per-player stick/dribble history on both sides of the
             // handoff. Keep the shared mobile stick value intact so a held
             // joystick can immediately drive the newly selected player.
+            // Sprint and shield are action buttons, not directional input:
+            // never carry a held action from the outgoing player to the next one.
             if (previousAgent != null)
                 previousAgent.NotifyManualControlChanged();
+            sprintHeld = false;
+            shieldHeld = false;
             controlledIndex = candidateIndex;
             if (agent != null)
                 agent.NotifyManualControlChanged(true);
