@@ -805,6 +805,10 @@ public class FootballerAgent : MonoBehaviour
             Time.time < slideTackleRecoveryUntil;
     }
 
+    // MatchRuntime uses this to avoid charging sprint stamina while the
+    // controlled player is locked in a knockdown/get-up/slide recovery state.
+    public bool IsRecoveringBalance => IsBalanceRecovering();
+
     void ApplyRecoveryMovementLock()
     {
         planarMoveVelocity = Vector3.MoveTowards(planarMoveVelocity, Vector3.zero,
