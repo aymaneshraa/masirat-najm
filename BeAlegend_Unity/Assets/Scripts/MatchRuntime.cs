@@ -567,10 +567,11 @@ public class MatchRuntime : MonoBehaviour
 
         // Recover control if a selected player is disabled, dismissed, moved
         // out of the home roster, or otherwise removed without the normal
-        // substitution/card callback. Do not leave the match with a stale index.
-        if (home != null && home.Length > 0 && ball != null &&
+        // substitution/card callback. Missing roster/ball data must also clear
+        // the stale selection and virtual inputs instead of skipping recovery.
+        if (home == null || home.Length == 0 || ball == null ||
             !IsEligibleManualControlPlayer(
-                controlledIndex >= 0 && controlledIndex < home.Length
+                controlledIndex >= 0 && home != null && controlledIndex < home.Length
                     ? home[controlledIndex] : null))
             SelectNearestHomeOutfieldPlayer();
 
