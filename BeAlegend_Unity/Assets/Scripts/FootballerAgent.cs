@@ -1973,7 +1973,9 @@ public class FootballerAgent : MonoBehaviour
 
         Transform[] teammates = home ? match.home : match.away;
         if (teammates == null) return false;
-        float myScore = Vector3.Distance(transform.position, predicted) / Mathf.Max(speed, 1f);
+        Vector3 myToPredicted = predicted - transform.position;
+        myToPredicted.y = 0f;
+        float myScore = myToPredicted.magnitude / Mathf.Max(speed, 1f);
         foreach (Transform teammate in teammates)
         {
             if (teammate == null || teammate == transform) continue;
@@ -1981,7 +1983,9 @@ public class FootballerAgent : MonoBehaviour
             if (agent == null || agent.match != match ||
                 !agent.isActiveAndEnabled || !teammate.gameObject.activeInHierarchy ||
                 agent.IsSentOff || agent.home != home || agent.number == 1) continue;
-            float otherScore = Vector3.Distance(teammate.position, predicted) /
+            Vector3 teammateToPredicted = predicted - teammate.position;
+            teammateToPredicted.y = 0f;
+            float otherScore = teammateToPredicted.magnitude /
                 Mathf.Max(agent.speed, 1f);
             if (otherScore + 0.08f < myScore) return false;
         }
@@ -1991,7 +1995,7 @@ public class FootballerAgent : MonoBehaviour
         // Intercept only passes travelling into our half or across our defensive lane.
         bool threatensUs = Vector3.Dot(ballToPredicted.normalized, toOurGoal) > -0.2f ||
             Mathf.Abs(predicted.x - transform.position.x) < 5.5f;
-        if (!threatensUs || Vector3.Distance(transform.position, predicted) > 8.5f) return false;
+        if (!threatensUs || myToPredicted.magnitude > 8.5f) return false;
         target = predicted;
         return true;
     }
