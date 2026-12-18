@@ -2901,7 +2901,8 @@ public class FootballerAgent : MonoBehaviour
             }
         }
 
-        float goalDistance = Mathf.Abs(52.5f - transform.position.x);
+        // Measure against this team's attacking goal; away players attack -X.
+        float goalDistance = Mathf.Abs((attack * 52.5f) - transform.position.x);
         float touchSpeed = goalDistance < 18f ? 3.0f : 4.1f;
         Vector3 desiredBallPoint = transform.position + bestDirection * 1.2f;
         Vector3 correction = desiredBallPoint - match.ball.position;
