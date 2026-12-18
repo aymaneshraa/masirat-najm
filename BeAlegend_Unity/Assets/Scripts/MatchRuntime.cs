@@ -630,8 +630,12 @@ public class MatchRuntime : MonoBehaviour
         // Drain stamina as soon as sprint can produce actual player movement,
         // rather than allowing boosted-speed movement in the gap below 0.20.
         const float sprintMovementInputThreshold = 0.145f;
+        FootballerAgent sprintActor = Controlled != null
+            ? Controlled.GetComponent<FootballerAgent>() : null;
+        bool sprintActorCanMove = sprintActor != null &&
+            sprintActor.isActiveAndEnabled && !sprintActor.IsRecoveringBalance;
         bool sprintWithMovement = !kickoffPending && !shieldHeld && sprintButtonHeld &&
-            ReadMoveInput().sqrMagnitude >=
+            sprintActorCanMove && ReadMoveInput().sqrMagnitude >=
                 sprintMovementInputThreshold * sprintMovementInputThreshold;
 
         if (sprintWithMovement)
