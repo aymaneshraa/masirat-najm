@@ -138,15 +138,18 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
         if (animator == null || animator.runtimeAnimatorController == null)
             return;
 
-        // A new match must not inherit queued kick, tackle, dive or celebration
-        // triggers from the previous match. Reset every known action trigger.
-        foreach (int triggerHash in actionTriggers.Values)
-            animator.ResetTrigger(triggerHash);
-
+        // Rebuild the cache first: if a runtime controller was replaced since
+        // Awake, the old trigger hashes do not describe the active controller.
         if (!initialized || animator.runtimeAnimatorController != cachedController)
             CacheAnimatorParameters();
 
         if (!initialized) return;
+
+        // Reset triggers discovered on the currently assigned controller, not
+        // the stale trigger list from a previous controller instance.
+        foreach (int triggerHash in actionTriggers.Values)
+            animator.ResetTrigger(triggerHash);
+
         if (hasSpeed) animator.SetFloat(speedHash, 0f);
         if (hasSprint) animator.SetBool(sprintHash, false);
         if (hasMoving) animator.SetBool(movingHash, false);
