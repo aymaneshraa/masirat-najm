@@ -60,7 +60,7 @@ public class FootballerAgent : MonoBehaviour
     FootballerAnimationDriver animationDriver;
 
     bool CanQueuePendingBallContact => match != null && !match.IsRestarting &&
-        !match.IsKickoffPending && !match.IsSetPiecePending && isActiveAndEnabled && !sentOff &&
+        !match.IsKickoffPending && isActiveAndEnabled && !sentOff &&
         gameObject.activeInHierarchy && !pendingBallContact;
 
     public bool IsWaitingForBallContact => pendingBallContact;
@@ -443,7 +443,7 @@ public class FootballerAgent : MonoBehaviour
         }
 
         if (pendingBallContact && (match.IsRestarting || match.IsKickoffPending ||
-            match.IsSetPiecePending))
+            (match.IsSetPiecePending && !pendingBallIsThrowIn)))
             ClearPendingBallContact();
         else if (pendingBallContact && Time.time >= pendingBallContactExpiresAt)
             DeliverPendingBallContact(true);
@@ -552,7 +552,7 @@ public class FootballerAgent : MonoBehaviour
 
     public bool QueuePendingThrowInContact(Vector3 impulse, float timeout)
     {
-        if (!CanQueuePendingBallContact ||
+        if (!CanQueuePendingBallContact || match == null || !match.IsSetPieceTaker(this) ||
             timeout <= 0f || impulse.sqrMagnitude < 0.0001f)
             return false;
 
@@ -709,7 +709,7 @@ public class FootballerAgent : MonoBehaviour
     {
         if (!pendingBallContact || !pendingBallIsHeader) return;
 
-        if (match == null || match.IsRestarting || match.IsKickoffPending ||
+        if (match == null || match.IsRestarting || match.IsKickoffPending || match.IsSetPiecePending ||
             (!timeoutFallback && Time.time >= pendingBallContactExpiresAt))
         {
             ClearPendingBallContact();
@@ -729,7 +729,7 @@ public class FootballerAgent : MonoBehaviour
     {
         if (!pendingBallContact || !pendingBallIsDribble) return;
 
-        if (match == null || match.IsRestarting || match.IsKickoffPending ||
+        if (match == null || match.IsRestarting || match.IsKickoffPending || match.IsSetPiecePending ||
             (!timeoutFallback && Time.time >= pendingBallContactExpiresAt))
         {
             ClearPendingBallContact();
@@ -753,7 +753,7 @@ public class FootballerAgent : MonoBehaviour
         if (!pendingBallContact || pendingBallIsHeader || pendingBallIsDribble ||
             pendingBallIsThrowIn) return;
 
-        if (match == null || match.IsRestarting || match.IsKickoffPending ||
+        if (match == null || match.IsRestarting || match.IsKickoffPending || match.IsSetPiecePending ||
             (!timeoutFallback && Time.time >= pendingBallContactExpiresAt))
         {
             ClearPendingBallContact();
