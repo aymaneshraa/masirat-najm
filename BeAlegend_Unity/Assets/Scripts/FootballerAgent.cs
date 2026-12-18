@@ -790,7 +790,8 @@ public class FootballerAgent : MonoBehaviour
 
     void OnCollisionEnter(Collision collision)
     {
-        if (match == null || match.ball == null || match.IsSetPiecePending)
+        if (match == null || match.ball == null || match.IsRestarting ||
+            match.IsKickoffPending || match.IsSetPiecePending)
             return;
         if (collision.rigidbody == match.ball)
         {
