@@ -60,7 +60,7 @@ public class FootballerAgent : MonoBehaviour
     FootballerAnimationDriver animationDriver;
 
     bool CanQueuePendingBallContact => match != null && !match.IsRestarting &&
-        !match.IsKickoffPending && isActiveAndEnabled && !sentOff &&
+        !match.IsKickoffPending && !match.IsSetPiecePending && isActiveAndEnabled && !sentOff &&
         gameObject.activeInHierarchy && !pendingBallContact;
 
     public bool IsWaitingForBallContact => pendingBallContact;
