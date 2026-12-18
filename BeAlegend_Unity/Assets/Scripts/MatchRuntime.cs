@@ -145,8 +145,11 @@ public class MatchRuntime : MonoBehaviour
                     if (formerPlayer == null || !formerPlayer.gameObject.activeInHierarchy)
                         continue;
                     FootballerAgent formerAgent = formerPlayer.GetComponent<FootballerAgent>();
-                    if (formerAgent != null && formerAgent.isActiveAndEnabled &&
-                        !formerAgent.IsSentOff)
+                    // Only reset input history for active teammates that
+                    // actually belong to this match and the previous possession side.
+                    if (formerAgent != null && formerAgent.match == this &&
+                        formerAgent.home == lastTouchHome &&
+                        formerAgent.isActiveAndEnabled && !formerAgent.IsSentOff)
                         formerAgent.NotifyOpponentBallTouch();
                 }
             }
