@@ -1023,9 +1023,10 @@ public class FootballerAgent : MonoBehaviour
         {
             foreach (Transform opponent in nearbyOpponents)
             {
-                if (opponent == null) continue;
-                FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
-                if (opponentAgent != null && opponentAgent.IsSentOff) continue;
+                // Only a live, enabled player from the opposing side can apply
+                // close-control pressure; stale roster entries must not steer
+                // the user's ball touch or create phantom side pressure.
+                if (!IsActiveOpponent(opponent)) continue;
                 Vector3 opponentOffset = opponent.position - ballPosition;
                 opponentOffset.y = 0f;
                 nearestOpponentDistance = Mathf.Min(
