@@ -785,24 +785,32 @@ public class MatchRuntime : MonoBehaviour
             corrections[i] = Vector3.zero;
         }
 
+        // Snapshot the complete roster and its agents before evaluating
+        // pairs, so every later pair reads initialized cached references.
+        for (int i = 0; i < total; i++)
+        {
+            Transform player = i < home.Length ? home[i] : away[i - home.Length];
+            players[i] = player;
+            if (player != null && player.gameObject.activeInHierarchy)
+                agents[i] = player.GetComponent<FootballerAgent>();
+        }
+
         // Collect contacts from one stable post-movement snapshot. Applying
         // corrections inside the pair loop made later pairs measure positions
         // already changed by earlier pairs, amplifying crowd jitter.
         for (int i = 0; i < total; i++)
         {
-            Transform player = i < home.Length ? home[i] : away[i - home.Length];
-            players[i] = player;
-            if (player == null || !player.gameObject.activeInHierarchy) continue;
-            FootballerAgent agentA = player.GetComponent<FootballerAgent>();
-            agents[i] = agentA;
-            if (agentA == null || !agentA.isActiveAndEnabled ||
+            Transform player = players[i];
+            FootballerAgent agentA = agents[i];
+            if (player == null || !player.gameObject.activeInHierarchy ||
+                agentA == null || !agentA.isActiveAndEnabled ||
                 agentA.match != this || agentA.IsSentOff) continue;
 
             for (int j = i + 1; j < total; j++)
             {
-                Transform other = j < home.Length ? home[j] : away[j - home.Length];
-                if (other == null || !other.gameObject.activeInHierarchy) continue;
+                Transform other = players[j];
                 FootballerAgent agentB = agents[j];
+                if (other == null || !other.gameObject.activeInHierarchy) continue;
                 if (agentB == null || !agentB.isActiveAndEnabled ||
                     agentB.match != this || agentB.IsSentOff) continue;
 
