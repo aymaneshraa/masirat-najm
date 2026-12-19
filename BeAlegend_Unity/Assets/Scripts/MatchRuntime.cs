@@ -2316,7 +2316,7 @@ public void Dribble()
             (setPieceActive && (source != setPieceTaker || source.home != setPieceTeamHome)) ||
             !source.isActiveAndEnabled || source.IsSentOff ||
             !source.gameObject.activeInHierarchy || source.match != this ||
-            source.IsRecoveringBalance)
+            !IsCurrentMatchRosterPlayer(source) || source.IsRecoveringBalance)
             return;
 
         if (timeoutFallback)
