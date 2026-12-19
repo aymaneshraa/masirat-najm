@@ -1108,6 +1108,9 @@ public class MatchRuntime : MonoBehaviour
         // the keeper animation was waiting for its contact frame.
         if (IsRestarting || ball == null ||
             !IsEligibleGoalkeeperBallHolder(keeper) ||
+            !IsFiniteVector(keeper.transform.position) ||
+            !IsFiniteVector(ball.position) || !IsFiniteVector(ball.velocity) ||
+            !IsFiniteVector(ball.angularVelocity) ||
             !IsFiniteVector(clearanceImpulse) || !IsFiniteValue(holdDuration))
             return;
 
