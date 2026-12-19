@@ -1455,7 +1455,9 @@ public class MatchRuntime : MonoBehaviour
     public bool TryKickoffPass(FootballerAgent kicker)
     {
         if (!IsKickoffPlayer(kicker) || ball == null || IsRestarting ||
-            IsBallContactPending || Vector3.Distance(kicker.transform.position, ball.position) > 1.6f)
+            IsBallContactPending || !IsFiniteVector(kicker.transform.position) ||
+            !IsFiniteVector(ball.position) ||
+            Vector3.Distance(kicker.transform.position, ball.position) > 1.6f)
             return false;
 
         Transform[] team = kickoffTeamHome ? home : away;
