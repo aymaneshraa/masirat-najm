@@ -355,6 +355,14 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
 
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Standard");
+        if (shader == null) shader = Shader.Find("Unlit/Color");
+        if (shader == null) shader = Shader.Find("Hidden/InternalErrorShader");
+        if (shader == null)
+        {
+            Debug.LogError("[Be A Legend] No compatible Shader was found for stadium materials.", this);
+            return null;
+        }
+
         Material material = new Material(shader) { color = color };
         materialCache[color] = material;
         return material;
