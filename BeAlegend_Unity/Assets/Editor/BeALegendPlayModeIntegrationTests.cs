@@ -1236,7 +1236,7 @@ public static class BeALegendPlayModeIntegrationTests
         const System.Reflection.BindingFlags flags =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         string[] stateNames = {
-            "elapsed", "halfTimeActive", "secondHalfStarted", "teamsSwitchedEnds",
+            "elapsed", "matchLengthMinutes", "halfTimeActive", "secondHalfStarted", "teamsSwitchedEnds",
             "kickoffTeamHome", "kickoffPending", "kickoffTaker", "restartDelay",
             "controlledIndex", "previousBallPosition", "hasPreviousBallPosition",
             "refereeStatusText", "refereeStatusUntil"
@@ -1295,15 +1295,22 @@ public static class BeALegendPlayModeIntegrationTests
 
         try
         {
+            bool durationChanged = match.TrySetMatchDurationMinutes(6f);
+            Check(durationChanged && Mathf.Approximately(match.MatchClockFullDurationSeconds, 360f) &&
+                Mathf.Approximately(match.MatchClockHalfDurationSeconds, 180f),
+                "Pre-kickoff mobile duration", "A six-minute match must use 360 real seconds split into two 180-second halves.");
+            Check(Mathf.Approximately(match.MatchClockMinutes, 0f),
+                "Match clock initial position", "The virtual football clock must begin at 00:00 regardless of the selected real duration.");
+
             System.Reflection.FieldInfo elapsedField = typeof(MatchRuntime).GetField("elapsed", flags);
             elapsedField.SetValue(match, match.MatchClockHalfDurationSeconds);
             enterHalfTime.Invoke(match, null);
 
             Check(match.IsHalfTime && Mathf.Approximately(Time.timeScale, 0f),
                 "First-half pause", "Reaching the half duration must enter halftime and pause the simulation.");
-            Check(Mathf.Abs(match.MatchClockMinutes -
-                match.MatchClockHalfDurationSeconds / 60f) < .01f,
-                "Half-time clock position", "The match clock must stop exactly at half the configured duration.");
+            Check(Mathf.Abs(match.MatchClockMinutes - 45f) < .01f &&
+                Mathf.Abs(match.MatchClockSeconds - 2700f) < .5f,
+                "Half-time virtual clock position", "The halftime break must occur at 45:00 on the 90-minute match clock.");
             Check(!match.AreTeamsSwitchedEnds && !match.IsSecondHalf,
                 "First-half side ownership", "The teams must retain their original attacking ends during the first-half break.");
 
@@ -1326,6 +1333,11 @@ public static class BeALegendPlayModeIntegrationTests
                 "Second-half attack direction", "HOME and AWAY attack directions must both reverse after halftime.");
             Check(match.IsHomeScoringAtLeftGoal,
                 "Second-half goal ownership", "The left physical goal must award a HOME goal after the teams switch ends.");
+            Check(Mathf.Abs(match.MatchClockMinutes - 45f) < .01f &&
+                Mathf.Approximately(match.MatchClockFullDurationSeconds, 360f),
+                "Second-half clock continuity", "The clock must resume from 45:00 and retain the selected six-minute real duration.");
+            Check(!match.TrySetMatchDurationMinutes(7f),
+                "Duration locked after kickoff", "Match duration changes must be rejected after the second half begins.");
 
             bool secondHalfKickerHome = kickoffField != null &&
                 (bool)kickoffField.GetValue(match);
