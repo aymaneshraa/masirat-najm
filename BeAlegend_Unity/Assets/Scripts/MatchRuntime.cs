@@ -510,6 +510,74 @@ public class MatchRuntime : MonoBehaviour
             DetachPreviousMatchPlayer(player, nextRoster);
     }
 
+    bool TryValidateIncomingTeam(
+        List<Transform> players,
+        bool expectedHome,
+        string teamName,
+        bool required,
+        bool expectedActive,
+        HashSet<Transform> seen,
+        out string reason)
+    {
+        reason = null;
+        if (players == null || players.Count == 0)
+        {
+            if (required)
+                reason = teamName + " team must contain at least one player.";
+            return !required;
+        }
+
+        for (int i = 0; i < players.Count; i++)
+        {
+            Transform player = players[i];
+            if (player == null)
+            {
+                reason = teamName + " roster contains a null player at slot " + i + ".";
+                return false;
+            }
+            if (!seen.Add(player))
+            {
+                reason = "Player transform '" + player.name +
+                    "' appears more than once across the incoming teams or benches.";
+                return false;
+            }
+
+            FootballerAgent agent = player.GetComponent<FootballerAgent>();
+            if (agent == null || !agent.enabled || agent.home != expectedHome)
+            {
+                reason = teamName + " player '" + player.name +
+                    "' must have an enabled FootballerAgent assigned to the correct side.";
+                return false;
+            }
+            if (player.gameObject.activeInHierarchy != expectedActive)
+            {
+                reason = teamName + " player '" + player.name +
+                    "' has an unexpected active state for its roster role.";
+                return false;
+            }
+        }
+        return true;
+    }
+
+    bool TryValidateIncomingRosters(
+        List<Transform> h,
+        List<Transform> a,
+        List<Transform> homeSubstitutes,
+        List<Transform> awaySubstitutes,
+        out string reason)
+    {
+        HashSet<Transform> seen = new HashSet<Transform>();
+        if (!TryValidateIncomingTeam(h, true, "Home starters", true, true, seen, out reason))
+            return false;
+        if (!TryValidateIncomingTeam(a, false, "Away starters", true, true, seen, out reason))
+            return false;
+        if (!TryValidateIncomingTeam(homeSubstitutes, true, "Home substitutes", false, false, seen, out reason))
+            return false;
+        if (!TryValidateIncomingTeam(awaySubstitutes, false, "Away substitutes", false, false, seen, out reason))
+            return false;
+        return true;
+    }
+
     public void Initialize(GameObject ballObject, List<Transform> h, List<Transform> a,
         List<Transform> homeSubstitutes = null, List<Transform> awaySubstitutes = null)
     {
@@ -536,6 +604,14 @@ public class MatchRuntime : MonoBehaviour
             Debug.LogError("[Be A Legend] Match initialization rejected: the ball requires a BallMarker and an enabled non-trigger Collider on its Rigidbody object.", ballObject);
             return;
         }
+
+        string rosterError;
+        if (!TryValidateIncomingRosters(h, a, homeSubstitutes, awaySubstitutes, out rosterError))
+        {
+            Debug.LogError("[Be A Legend] Match initialization rejected: " + rosterError, this);
+            return;
+        }
+
         // Retire animation-driven ball and tackle contacts before replacing
         // the previous teams; queued AnimationEvents must not resolve in the new match.
         FootballerAgent previousBallContactOwner = pendingBallContactOwner;
