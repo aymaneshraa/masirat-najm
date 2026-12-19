@@ -16,6 +16,15 @@ public static class BeALegendGlbAudit
             !float.IsNaN(value.z) && !float.IsInfinity(value.z);
     }
 
+    private static bool IsFiniteMatrix(Matrix4x4 value)
+    {
+        for (int row = 0; row < 4; row++)
+            for (int column = 0; column < 4; column++)
+                if (float.IsNaN(value[row, column]) || float.IsInfinity(value[row, column]))
+                    return false;
+        return true;
+    }
+
     [MenuItem("Be A Legend/Character Tools/Audit GLB Character")]
     public static void AuditCharacter()
     {
@@ -87,6 +96,14 @@ public static class BeALegendGlbAudit
                 ? 0
                 : skin.sharedMesh.bindposes.Length;
             bool bindPoseMismatch = skin.sharedMesh != null && bindPoseCount != bones.Length;
+            int nonFiniteBindPoses = 0;
+            if (skin.sharedMesh != null)
+            {
+                Matrix4x4[] bindPoses = skin.sharedMesh.bindposes;
+                for (int bindPoseIndex = 0; bindPoseIndex < bindPoses.Length; bindPoseIndex++)
+                    if (!IsFiniteMatrix(bindPoses[bindPoseIndex]))
+                        nonFiniteBindPoses++;
+            }
             bool rootBoneMissing = skin.rootBone == null;
             bool rootBoneExternal = skin.rootBone != null && !hierarchySet.Contains(skin.rootBone);
 
@@ -98,6 +115,7 @@ public static class BeALegendGlbAudit
                 " | outside hierarchy=" + externalBones +
                 " | duplicate refs=" + duplicateBones +
                 " | bindposes=" + bindPoseCount +
+                " | non-finite bindposes=" + nonFiniteBindPoses +
                 " | mesh=" + (skin.sharedMesh == null ? "NONE" : skin.sharedMesh.name) +
                 " | rootBone=" + (skin.rootBone == null ? "NONE" : GetRelativePath(model.transform, skin.rootBone)));
 
@@ -191,6 +209,12 @@ public static class BeALegendGlbAudit
             {
                 errors++;
                 report.AppendLine("  ERROR: Skin " + i + " bone count does not match its mesh bind-pose count.");
+            }
+            if (nonFiniteBindPoses > 0)
+            {
+                errors++;
+                report.AppendLine("  ERROR: Skin " + i + " contains " + nonFiniteBindPoses +
+                    " bind-pose matrices with NaN or Infinity values.");
             }
             if (rootBoneMissing || rootBoneExternal)
             {
