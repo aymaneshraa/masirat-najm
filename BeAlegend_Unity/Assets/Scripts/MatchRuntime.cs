@@ -2068,8 +2068,15 @@ public void Dribble()
         bool hasContactFoot = false)
     {
         // Final dribble-touch boundary: reject stale callers before changing ball physics.
-        if (source == null || source.match != this || !source.isActiveAndEnabled ||
-            !source.gameObject.activeInHierarchy || source.IsSentOff ||
+        if (source == null || source.match != this ||
+            float.IsNaN(targetVelocity.x) || float.IsNaN(targetVelocity.y) ||
+            float.IsNaN(targetVelocity.z) || float.IsInfinity(targetVelocity.x) ||
+            float.IsInfinity(targetVelocity.y) || float.IsInfinity(targetVelocity.z) ||
+            float.IsNaN(blend) || float.IsInfinity(blend) ||
+            (hasContactFoot && (float.IsNaN(contactPoint.x) || float.IsNaN(contactPoint.y) ||
+                float.IsNaN(contactPoint.z) || float.IsInfinity(contactPoint.x) ||
+                float.IsInfinity(contactPoint.y) || float.IsInfinity(contactPoint.z))) ||
+            !source.isActiveAndEnabled || !source.gameObject.activeInHierarchy || source.IsSentOff ||
             source.IsRecoveringBalance || ball == null ||
             restartDelay > 0f || matchEnded)
             return false;
