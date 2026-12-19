@@ -1234,7 +1234,8 @@ public static class BeALegendPlayModeIntegrationTests
 
         MatchRuntime match = matches[0];
         const System.Reflection.BindingFlags flags =
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Public;
         string[] stateNames = {
             "elapsed", "matchLengthMinutes", "halfTimeActive", "secondHalfStarted", "teamsSwitchedEnds",
             "kickoffTeamHome", "kickoffPending", "kickoffTaker", "restartDelay",
