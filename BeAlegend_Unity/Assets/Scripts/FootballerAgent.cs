@@ -1892,8 +1892,8 @@ public class FootballerAgent : MonoBehaviour
                             if (teammateAgent == null || teammateAgent.match != match ||
                                 !teammateAgent.isActiveAndEnabled ||
                                 !teammate.gameObject.activeInHierarchy ||
-                                teammateAgent.IsSentOff || teammateAgent.home != home ||
-                                teammateAgent.number == 1 ||
+                                teammateAgent.IsSentOff || teammateAgent.IsRecoveringBalance ||
+                                teammateAgent.home != home || teammateAgent.number == 1 ||
                                 match.IsNearestTeammate(teammateAgent))
                                 continue;
 
@@ -2411,6 +2411,7 @@ public class FootballerAgent : MonoBehaviour
                         if (teammateAgent == null || teammateAgent.match != match ||
                             !teammateAgent.isActiveAndEnabled ||
                             !teammate.gameObject.activeInHierarchy || teammateAgent.IsSentOff ||
+                            teammateAgent.IsRecoveringBalance ||
                             teammateAgent.home != home || teammateAgent.number == 1) continue;
                         Vector3 teammateToOpponent = opponent.position - teammate.position;
                         teammateToOpponent.y = 0f;
