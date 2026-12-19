@@ -117,6 +117,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditCareerProgressionState", AuditCareerProgressionState);
         RunAudit("AuditPlayerSettingsPersistence", AuditPlayerSettingsPersistence);
         RunAudit("AuditCareerSaveRecovery", AuditCareerSaveRecovery);
+        RunAudit("AuditMatchHalfAndSideSwitch", AuditMatchHalfAndSideSwitch);
         RunAudit("AuditPlayerPhysicsAndFormationSnapshots", AuditPlayerPhysicsAndFormationSnapshots);
         // NEXT AUDIT CALL
 
@@ -1096,6 +1097,138 @@ public static class BeALegendPlayModeIntegrationTests
             dataField.SetValue(null, previousData);
             recoveredField.SetValue(null, previousRecovered);
             PlayerPrefs.Save();
+        }
+    }
+
+    static void AuditMatchHalfAndSideSwitch()
+    {
+        MatchRuntime[] matches = FindActiveSceneObjects<MatchRuntime>();
+        if (matches.Length != 1)
+        {
+            Check(false, "Match half transition target", "The audit requires exactly one active MatchRuntime.");
+            return;
+        }
+
+        MatchRuntime match = matches[0];
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        string[] stateNames = {
+            "elapsed", "halfTimeActive", "secondHalfStarted", "teamsSwitchedEnds",
+            "kickoffTeamHome", "kickoffPending", "kickoffTaker", "restartDelay",
+            "controlledIndex", "previousBallPosition", "hasPreviousBallPosition",
+            "refereeStatusText", "refereeStatusUntil"
+        };
+        Dictionary<System.Reflection.FieldInfo, object> savedState =
+            new Dictionary<System.Reflection.FieldInfo, object>();
+        for (int i = 0; i < stateNames.Length; i++)
+        {
+            System.Reflection.FieldInfo field = typeof(MatchRuntime).GetField(stateNames[i], flags);
+            if (field == null)
+            {
+                Check(false, "Match half state access " + stateNames[i],
+                    "The smoke test could not locate a required match state field.");
+                return;
+            }
+            savedState[field] = field.GetValue(match);
+        }
+
+        System.Reflection.MethodInfo enterHalfTime = typeof(MatchRuntime).GetMethod(
+            "EnterHalfTime", flags);
+        System.Reflection.MethodInfo switchEnds = typeof(MatchRuntime).GetMethod(
+            "SwitchTeamsEndsForSecondHalf", flags);
+        if (enterHalfTime == null || switchEnds == null)
+        {
+            Check(false, "Match half transition methods",
+                "The smoke test could not locate halftime entry or end-switch methods.");
+            return;
+        }
+
+        float previousTimeScale = Time.timeScale;
+        List<Transform> savedPlayers = new List<Transform>();
+        List<Vector3> savedPositions = new List<Vector3>();
+        List<Quaternion> savedRotations = new List<Quaternion>();
+        Action<Transform[]> captureTeam = team => {
+            if (team == null) return;
+            for (int i = 0; i < team.Length; i++)
+            {
+                Transform player = team[i];
+                if (player == null || savedPlayers.Contains(player)) continue;
+                savedPlayers.Add(player);
+                savedPositions.Add(player.position);
+                savedRotations.Add(player.rotation);
+            }
+        };
+        captureTeam(match.home);
+        captureTeam(match.away);
+
+        Rigidbody ball = match.ball;
+        Vector3 ballPosition = ball != null ? ball.position : Vector3.zero;
+        Vector3 ballVelocity = ball != null ? ball.velocity : Vector3.zero;
+        Vector3 ballAngularVelocity = ball != null ? ball.angularVelocity : Vector3.zero;
+        bool ballKinematic = ball != null && ball.isKinematic;
+        bool ballDetectCollisions = ball != null && ball.detectCollisions;
+        bool ballGravity = ball != null && ball.useGravity;
+        bool switchedByTest = false;
+
+        try
+        {
+            System.Reflection.FieldInfo elapsedField = typeof(MatchRuntime).GetField("elapsed", flags);
+            elapsedField.SetValue(match, match.MatchClockHalfDurationSeconds);
+            enterHalfTime.Invoke(match, null);
+
+            Check(match.IsHalfTime && Mathf.Approximately(Time.timeScale, 0f),
+                "First-half pause", "Reaching the half duration must enter halftime and pause the simulation.");
+            Check(Mathf.Abs(match.MatchClockMinutes -
+                match.MatchClockHalfDurationSeconds / 60f) < .01f,
+                "Half-time clock position", "The match clock must stop exactly at half the configured duration.");
+            Check(!match.AreTeamsSwitchedEnds && !match.IsSecondHalf,
+                "First-half side ownership", "The teams must retain their original attacking ends during the first-half break.");
+
+            bool openingTeamHome = (bool)savedState.Keys.First(field =>
+                field.Name == "kickoffTeamHome").GetValue(match);
+            bool started = match.StartSecondHalf();
+            switchedByTest = started;
+            Check(started && match.IsSecondHalf && !match.IsHalfTime && match.AreTeamsSwitchedEnds,
+                "Second-half transition", "Starting from halftime must switch to second-half state and mark the ends as exchanged.");
+            Check(match.GetAttackDirection(true) < 0f && match.GetAttackDirection(false) > 0f,
+                "Second-half attack direction", "HOME and AWAY attack directions must both reverse after halftime.");
+            Check(match.IsHomeScoringAtLeftGoal,
+                "Second-half goal ownership", "The left physical goal must award a HOME goal after the teams switch ends.");
+
+            System.Reflection.FieldInfo kickoffField = savedState.Keys.First(field =>
+                field.Name == "kickoffTeamHome");
+            bool secondHalfKickerHome = (bool)kickoffField.GetValue(match);
+            Check(secondHalfKickerHome != openingTeamHome && match.IsKickoffPending,
+                "Second-half kickoff ownership", "The team that did not take the opening kickoff must restart the second half.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Match half transition execution",
+                "The halftime/second-half smoke test threw: " + exception);
+        }
+        finally
+        {
+            if (switchedByTest)
+                switchEnds.Invoke(match, null);
+
+            for (int i = 0; i < savedPlayers.Count; i++)
+            {
+                if (savedPlayers[i] == null) continue;
+                savedPlayers[i].position = savedPositions[i];
+                savedPlayers[i].rotation = savedRotations[i];
+            }
+            if (ball != null)
+            {
+                ball.position = ballPosition;
+                ball.velocity = ballVelocity;
+                ball.angularVelocity = ballAngularVelocity;
+                ball.isKinematic = ballKinematic;
+                ball.detectCollisions = ballDetectCollisions;
+                ball.useGravity = ballGravity;
+            }
+            foreach (KeyValuePair<System.Reflection.FieldInfo, object> item in savedState)
+                item.Key.SetValue(match, item.Value);
+            Time.timeScale = previousTimeScale;
         }
     }
 
