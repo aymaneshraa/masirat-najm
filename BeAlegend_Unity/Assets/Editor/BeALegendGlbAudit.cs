@@ -105,6 +105,42 @@ public static class BeALegendGlbAudit
                 errors++;
                 report.AppendLine("  ERROR: Skin " + i + " has no mesh.");
             }
+            else
+            {
+                Mesh mesh = skin.sharedMesh;
+                int invalidIndices = 0;
+                int emptySubMeshes = 0;
+                long totalIndices = 0;
+                if (mesh.vertexCount <= 0 || mesh.subMeshCount <= 0)
+                {
+                    errors++;
+                    report.AppendLine("  ERROR: Skin " + i + " mesh has no vertices or submeshes.");
+                }
+                for (int subMesh = 0; subMesh < mesh.subMeshCount; subMesh++)
+                {
+                    int[] indices = mesh.GetIndices(subMesh);
+                    totalIndices += indices.Length;
+                    if (indices.Length == 0)
+                    {
+                        emptySubMeshes++;
+                        continue;
+                    }
+                    for (int index = 0; index < indices.Length; index++)
+                        if (indices[index] < 0 || indices[index] >= mesh.vertexCount)
+                            invalidIndices++;
+                }
+
+                report.AppendLine("  Mesh geometry: vertices=" + mesh.vertexCount +
+                    ", submeshes=" + mesh.subMeshCount +
+                    ", indices=" + totalIndices +
+                    ", empty submeshes=" + emptySubMeshes +
+                    ", out-of-range indices=" + invalidIndices);
+                if (totalIndices == 0 || emptySubMeshes > 0 || invalidIndices > 0)
+                {
+                    errors++;
+                    report.AppendLine("  ERROR: Mesh submesh index data is empty or references vertices outside the mesh.");
+                }
+            }
             if (bones.Length == 0)
             {
                 errors++;
