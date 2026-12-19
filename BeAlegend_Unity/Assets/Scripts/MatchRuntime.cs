@@ -3637,7 +3637,9 @@ public void Dribble()
         if (offender == null || offender.match != this ||
             !offender.isActiveAndEnabled || !offender.gameObject.activeInHierarchy ||
             offender.IsSentOff || offender.IsRecoveringBalance ||
-            attacker == null || !attacker.gameObject.activeInHierarchy) return false;
+            attacker == null || !attacker.gameObject.activeInHierarchy ||
+            !IsFiniteVector(offender.transform.position) ||
+            !IsFiniteVector(attacker.position)) return false;
         FootballerAgent attackerAgent = attacker.GetComponent<FootballerAgent>();
         if (attackerAgent == null || attackerAgent.match != this ||
             !attackerAgent.isActiveAndEnabled || attackerAgent.IsSentOff ||
