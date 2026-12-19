@@ -22,6 +22,9 @@ public class BeALegendBootstrap : MonoBehaviour
 
     void BuildGame()
     {
+        BeALegendPlayerSettings.Load();
+        AudioListener.volume = BeALegendPlayerSettings.MasterVolume;
+
         RenderSettings.ambientLight = new Color(.62f,.66f,.72f);
         var light = new GameObject("Sun").AddComponent<Light>();
         light.type = LightType.Directional; light.intensity = 1.15f;
@@ -54,6 +57,8 @@ public class BeALegendBootstrap : MonoBehaviour
         var cam = cameraObject.AddComponent<Camera>();
         BroadcastCamera broadcastCamera = cameraObject.AddComponent<BroadcastCamera>();
         broadcastCamera.target = ball.transform;
+        broadcastCamera.height = BeALegendPlayerSettings.CameraHeight;
+        broadcastCamera.sidelineOffset = BeALegendPlayerSettings.CameraSidelineOffset;
         game.SetBroadcastCamera(broadcastCamera);
 
         BuildUI(game, broadcastCamera, homeTeam, awayTeam, homeBench, awayBench);
