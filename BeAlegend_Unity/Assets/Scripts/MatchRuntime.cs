@@ -3393,7 +3393,9 @@ public void Dribble()
             return;
 
         ClearOffsideState();
-        if (ball == null)
+        if (ball == null ||
+            float.IsNaN(ball.position.x) || float.IsInfinity(ball.position.x) ||
+            float.IsNaN(passer.transform.position.x) || float.IsInfinity(passer.transform.position.x))
             return;
         if (setPieceActive &&
             (setPieceKind == SetPieceKind.ThrowIn ||
