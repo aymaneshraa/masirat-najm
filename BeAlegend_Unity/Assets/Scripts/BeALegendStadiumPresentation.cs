@@ -19,9 +19,14 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
     const float HalfWidth = 34f;
     readonly Dictionary<Color, Material> materialCache = new Dictionary<Color, Material>();
     readonly List<Mesh> generatedMeshes = new List<Mesh>();
+    bool buildAttempted;
 
     public void Build()
     {
+        if (buildAttempted)
+            return;
+        buildAttempted = true;
+
         BuildStand("North Stand", true, false);
         BuildStand("South Stand", false, false);
         BuildStand("West Stand", true, true);
