@@ -54,6 +54,7 @@ public static class BeALegendAssetPreflightAudit
         RunCheck("Animator parameter contract", AuditAnimatorParameterContract, report, ref passed, ref failed);
         RunCheck("Animator action state graph", AuditAnimatorActionStates, report, ref passed, ref failed);
         RunCheck("Locomotion BlendTree profile", AuditLocomotionBlendTree, report, ref passed, ref failed);
+        RunCheck("Animator layer configuration", AuditAnimatorLayerConfiguration, report, ref passed, ref failed);
         RunCheck("Player prefab component integrity", AuditPlayerPrefabComponents, report, ref passed, ref failed);
         RunCheck("Player prefab skin and mesh integrity", AuditPlayerPrefabSkins, report, ref passed, ref failed);
         RunCheck("Generated AnimationEvent relay contract", AuditGeneratedAnimationEventContract, report, ref passed, ref failed);
@@ -638,6 +639,30 @@ public static class BeALegendAssetPreflightAudit
         }
 
         return "Simple1D Speed tree contains idle/walk/run at thresholds 0/0.45/1.";
+    }
+
+    static string AuditAnimatorLayerConfiguration()
+    {
+        AnimatorController controller =
+            AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+        Require(controller != null, "The generated Animator Controller is missing.");
+
+        AnimatorControllerLayer[] layers = controller.layers;
+        Require(layers != null && layers.Length == 1,
+            "The generated football controller should contain exactly one Base Layer; found " +
+            (layers == null ? 0 : layers.Length) + ".");
+
+        AnimatorControllerLayer baseLayer = layers[0];
+        Require(baseLayer.name == "Base Layer",
+            "The only Animator layer must retain the Base Layer name.");
+        Require(baseLayer.syncedLayerIndex < 0,
+            "The Base Layer must not be synchronized to another layer.");
+        Require(!float.IsNaN(baseLayer.defaultWeight) &&
+            !float.IsInfinity(baseLayer.defaultWeight) &&
+            Mathf.Abs(baseLayer.defaultWeight - 1f) < 0.001f,
+            "The Base Layer default weight must be finite and equal to 1.");
+
+        return "Single Base Layer is independent and has full default weight.";
     }
 
     // NEXT PREFLIGHT METHODS
