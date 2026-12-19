@@ -2185,7 +2185,9 @@ public void Dribble()
         Vector3 impulse,
         float contactTimeout)
     {
-        if (ball == null || restartDelay > 0f || matchEnded || IsBallContactPending)
+        if (ball == null || restartDelay > 0f || matchEnded || IsBallContactPending ||
+            !IsFiniteVector(ball.position) || !IsFiniteVector(impulse) ||
+            !IsFiniteValue(contactTimeout) || contactTimeout <= 0f)
             return;
         // A null source is retained for non-player scripted headers; real players must still be eligible.
         if (source != null && (source.match != this ||
