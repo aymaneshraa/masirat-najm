@@ -1950,6 +1950,7 @@ public void Dribble()
             float.IsInfinity(contactTimeout) || contactTimeout <= 0f ||
             !source.isActiveAndEnabled || !source.gameObject.activeInHierarchy ||
             source.IsSentOff || source.IsRecoveringBalance ||
+            !IsFiniteVector(source.transform.position) || !IsFiniteVector(ball.position) ||
             restartDelay > 0f || matchEnded ||
             (setPieceActive && (source != setPieceTaker || source.home != setPieceTeamHome)) ||
             IsBallContactPending || source.IsWaitingForBallContact)
