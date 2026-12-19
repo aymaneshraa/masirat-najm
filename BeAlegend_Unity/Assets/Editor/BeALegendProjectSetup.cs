@@ -3,6 +3,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using System.Collections.Generic;
 using System.IO;
 
 [InitializeOnLoad]
@@ -42,9 +43,24 @@ public static class BeALegendProjectSetup
                 return;
             }
         }
-        var scenes=new EditorBuildSettingsScene[1];
-        scenes[0]=new EditorBuildSettingsScene(scenePath,true);
-        EditorBuildSettings.scenes=scenes;
+        List<EditorBuildSettingsScene> scenes =
+            new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes ?? new EditorBuildSettingsScene[0]);
+        bool sceneFound = false;
+        for (int i = 0; i < scenes.Count; i++)
+        {
+            if (!string.Equals(scenes[i].path, scenePath, System.StringComparison.Ordinal))
+                continue;
+
+            if (!scenes[i].enabled)
+                scenes[i] = new EditorBuildSettingsScene(scenePath, true);
+            sceneFound = true;
+            break;
+        }
+
+        if (!sceneFound)
+            scenes.Add(new EditorBuildSettingsScene(scenePath, true));
+
+        EditorBuildSettings.scenes = scenes.ToArray();
         AssetDatabase.SaveAssets();
     }
 }
