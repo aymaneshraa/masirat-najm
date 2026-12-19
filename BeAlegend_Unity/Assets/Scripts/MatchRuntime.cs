@@ -4103,6 +4103,7 @@ public void Dribble()
             taker.match != this || taker != setPieceTaker ||
             taker.home != setPieceTeamHome || Time.time < setPieceReadyAt ||
             ball == null || !IsFiniteVector(ball.position) ||
+            !IsFiniteVector(ball.velocity) ||
             !IsFiniteVector(taker.transform.position) ||
             !IsFiniteVector(taker.transform.forward) || IsBallContactPending) return;
 
