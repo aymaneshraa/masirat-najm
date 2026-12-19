@@ -99,6 +99,7 @@ public static class BeALegendPlayModeIntegrationTests
         {
             AuditBootstrapAndMatch();
             AuditRosterOwnership();
+            AuditAiParticipation();
             // NEXT AUDIT CALL
         }
         catch (Exception exception)
@@ -233,6 +234,52 @@ public static class BeALegendPlayModeIntegrationTests
                     "An away player must never be selected as the human-controlled home player.");
         }
         return valid;
+    }
+
+    static void AuditAiParticipation()
+    {
+        MatchRuntime[] matches = FindActiveSceneObjects<MatchRuntime>();
+        if (matches.Length != 1 || matches[0].away == null || matches[0].home == null)
+            return;
+
+        MatchRuntime match = matches[0];
+        int awayAiReady = 0;
+        int homeAiReady = 0;
+        for (int i = 0; i < match.away.Length; i++)
+        {
+            Transform player = match.away[i];
+            FootballerAgent agent = player != null ? player.GetComponent<FootballerAgent>() : null;
+            bool ready = agent != null && agent.match == match && !match.IsControlled(agent) &&
+                agent.isActiveAndEnabled && player.gameObject.activeInHierarchy &&
+                !agent.IsSentOff && !agent.IsRecoveringBalance;
+            if (ready) awayAiReady++;
+        }
+        for (int i = 0; i < match.home.Length; i++)
+        {
+            Transform player = match.home[i];
+            FootballerAgent agent = player != null ? player.GetComponent<FootballerAgent>() : null;
+            if (agent == null || !agent.isActiveAndEnabled || !player.gameObject.activeInHierarchy ||
+                agent.IsSentOff || agent.IsRecoveringBalance)
+                continue;
+            if (!match.IsControlled(agent))
+                homeAiReady++;
+        }
+
+        Check(awayAiReady == 11, "Away AI participants", "All 11 active away players should be eligible for autonomous decisions; ready=" + awayAiReady + ".");
+        Check(homeAiReady == 10, "Home supporting AI", "The 10 non-controlled home players should remain eligible for AI decisions; ready=" + homeAiReady + ".");
+        Check(match.away.Length > 0 && match.home.Length > 0,
+            "AI opponent arrays", "Both teams must be available for opponent and teammate lookups.");
+
+        FootballerAgent[] agents = FindActiveSceneObjects<FootballerAgent>();
+        int aiOwners = 0;
+        for (int i = 0; i < agents.Length; i++)
+        {
+            FootballerAgent agent = agents[i];
+            if (agent != null && agent.match == match && !match.IsControlled(agent) &&
+                agent.isActiveAndEnabled && agent.gameObject.activeInHierarchy)
+                aiOwners++;
+        }
+        Check(aiOwners >= 21, "AI roster ownership", "Active non-user agents should retain the current match reference; count=" + aiOwners + ".");
     }
 
     // NEXT AUDIT METHOD
