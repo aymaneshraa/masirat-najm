@@ -355,6 +355,26 @@ public class FootballerAgent : MonoBehaviour
             CaptureFormationPosition();
     }
 
+    public void SwitchFormationEnds()
+    {
+        if (!formationCaptured)
+            CaptureFormationPosition();
+
+        formationPosition.x = -formationPosition.x;
+        formationRotation = Quaternion.AngleAxis(180f, Vector3.up) * formationRotation;
+        if (!sentOff)
+        {
+            transform.position = formationPosition;
+            transform.rotation = formationRotation;
+            planarMoveVelocity = Vector3.zero;
+            slideTackleActive = false;
+            goalkeeperDiveActive = false;
+            NotifyManualControlChanged(true);
+            if (animationDriver != null)
+                animationDriver.ResetForNewMatch();
+        }
+    }
+
     public void ResetToFormation()
     {
         if (sentOff) return;
