@@ -1738,9 +1738,9 @@ public class FootballerAgent : MonoBehaviour
         {
             foreach (Transform opponent in opponents)
             {
-                if (opponent == null) continue;
-                FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
-                if (opponentAgent != null && opponentAgent.IsSentOff) continue;
+                // Shield direction must come from a live opponent in this
+                // match, never a disabled, benched, dismissed, or stale roster entry.
+                if (!IsActiveOpponent(opponent)) continue;
                 Vector3 offset = opponent.position - transform.position;
                 offset.y = 0f;
                 float distance = offset.magnitude;
