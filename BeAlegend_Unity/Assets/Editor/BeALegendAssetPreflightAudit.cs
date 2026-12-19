@@ -41,6 +41,7 @@ public static class BeALegendAssetPreflightAudit
 
         RunCheck("Imported source model", AuditImportedSourceModel, report, ref passed, ref failed);
         RunCheck("Match scene registration", AuditMatchSceneRegistration, report, ref passed, ref failed);
+        RunCheck("Player prefab asset", AuditPlayerPrefabAsset, report, ref passed, ref failed);
         // NEXT PREFLIGHT CALLS
 
         report.AppendLine();
@@ -111,6 +112,26 @@ public static class BeALegendAssetPreflightAudit
         }
         Require(enabled, "The match scene exists but is not enabled in Build Settings.");
         return "Match scene exists and is enabled in Build Settings.";
+    }
+
+    static string AuditPlayerPrefabAsset()
+    {
+        GameObject prefabAsset = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
+        Require(prefabAsset != null, "The generated player Prefab is missing or unreadable: " + PlayerPrefabPath + ".");
+
+        GameObject contents = null;
+        try
+        {
+            contents = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+            Require(contents != null, "Unity could not load the generated player Prefab contents.");
+            Require(contents.transform != null, "The generated player Prefab has no root Transform.");
+            return "Loaded Prefab '" + contents.name + "' from " + PlayerPrefabPath + ".";
+        }
+        finally
+        {
+            if (contents != null)
+                PrefabUtility.UnloadPrefabContents(contents);
+        }
     }
 
     // NEXT PREFLIGHT METHODS
