@@ -527,6 +527,15 @@ public class MatchRuntime : MonoBehaviour
             Debug.LogError("[Be A Legend] Match initialization rejected: the ball object has no Rigidbody.", ballObject);
             return;
         }
+
+        BallMarker incomingBallMarker = ballObject.GetComponent<BallMarker>();
+        Collider incomingBallCollider = ballObject.GetComponent<Collider>();
+        if (incomingBallMarker == null || incomingBallCollider == null ||
+            !incomingBallCollider.enabled || incomingBallCollider.isTrigger)
+        {
+            Debug.LogError("[Be A Legend] Match initialization rejected: the ball requires a BallMarker and an enabled non-trigger Collider on its Rigidbody object.", ballObject);
+            return;
+        }
         // Retire animation-driven ball and tackle contacts before replacing
         // the previous teams; queued AnimationEvents must not resolve in the new match.
         FootballerAgent previousBallContactOwner = pendingBallContactOwner;
