@@ -372,9 +372,12 @@ public class MatchRuntime : MonoBehaviour
     }
     bool IsEligibleRestartPlayer(FootballerAgent player)
     {
-        return player != null && player.isActiveAndEnabled &&
-            player.gameObject.activeInHierarchy && !player.IsSentOff &&
-            !player.IsRecoveringBalance;
+        // Restart roles must be owned by this match instance. A stale player
+        // reference left in a team array after a roster change cannot take or
+        // receive a kickoff, free kick, throw-in, or occupy the defensive wall.
+        return player != null && player.match == this &&
+            player.isActiveAndEnabled && player.gameObject.activeInHierarchy &&
+            !player.IsSentOff && !player.IsRecoveringBalance;
     }
 
     public bool IsKickoffPlayer(FootballerAgent player)
@@ -1410,6 +1413,7 @@ public class MatchRuntime : MonoBehaviour
         {
             FootballerAgent preferredReceiver = team[8].GetComponent<FootballerAgent>();
             if (IsEligibleRestartPlayer(preferredReceiver) &&
+                preferredReceiver.home == kickoffTeamHome &&
                 preferredReceiver.number != 1 && preferredReceiver != kicker)
                 receiver = team[8];
         }
@@ -1420,7 +1424,8 @@ public class MatchRuntime : MonoBehaviour
             {
                 if (candidate == null || candidate == kicker.transform) continue;
                 FootballerAgent candidateAgent = candidate.GetComponent<FootballerAgent>();
-                if (!IsEligibleRestartPlayer(candidateAgent) || candidateAgent.number == 1)
+                if (!IsEligibleRestartPlayer(candidateAgent) ||
+                    candidateAgent.home != kickoffTeamHome || candidateAgent.number == 1)
                     continue;
                 float distance = Vector3.Distance(candidate.position, kicker.transform.position);
                 if (distance < nearest)
