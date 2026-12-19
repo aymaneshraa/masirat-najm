@@ -2617,3 +2617,8 @@
 ### الدفعة 572 — إضافة تدقيق تمهيدي مستقل لأصول Unity
 
 أُضيف ملف Editor جديد باسم `BeALegendAssetPreflightAudit.cs` مع أمر `Be A Legend/Integration Tests/Run Asset Preflight`. الفحص للقراءة فقط ويجمع نتائج كل مجموعة في تقرير PASS/FAIL مستقل. بدأت التغطية بالتحقق من استيراد ملف GLB ووجود SkinnedMeshRenderer، ومن وجود مشهد المباراة في المسار المتوقع وتمكينه داخل Build Settings. لا ينشئ الفحص أصولًا ولا يغيّر إعدادات المشروع، ويمكن تشغيله منفصلًا عن اختبار Play Mode.
+
+
+### الدفعة 573 — التحقق من تحميل Prefab اللاعب المحفوظ
+
+أُضيف فحص AssetDatabase وPrefabUtility للتأكد من أن `BeALegendPlayer.prefab` موجود كأصل GameObject ويمكن تحميل محتوياته من دون تلف. يحرص الفحص على استدعاء `UnloadPrefabContents` داخل `finally` حتى لا يترك نسخة Prefab مفتوحة في مشهد التحرير عند النجاح أو الفشل. الفحص لا يفتح المشهد ولا يحفظ أي تعديل.
