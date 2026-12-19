@@ -105,6 +105,7 @@ public static class BeALegendPlayModeIntegrationTests
             AuditAnimationRig();
             AuditAnimatorParameters();
             AuditGeneratedAnimationEvents();
+            AuditBallPhysicsAndGoals();
             // NEXT AUDIT CALL
         }
         catch (Exception exception)
@@ -456,6 +457,54 @@ public static class BeALegendPlayModeIntegrationTests
             expectedFunction, BindingFlags.Public | BindingFlags.Instance);
         Check(receiver != null, "AnimationEvent receiver " + action,
             expectedFunction + " must exist as a public instance method on FootballerAnimationEventRelay.");
+    }
+
+    static void AuditBallPhysicsAndGoals()
+    {
+        MatchRuntime[] matches = FindActiveSceneObjects<MatchRuntime>();
+        if (matches.Length != 1)
+            return;
+
+        MatchRuntime match = matches[0];
+        BallMarker[] markers = FindActiveSceneObjects<BallMarker>();
+        GoalTrigger[] goals = FindActiveSceneObjects<GoalTrigger>();
+        Check(match.ball != null && markers.Length == 1 &&
+            markers[0].gameObject == match.ball.gameObject,
+            "Match ball identity", "Exactly one BallMarker must identify the Rigidbody assigned to MatchRuntime.");
+
+        if (match.ball != null)
+        {
+            Rigidbody body = match.ball;
+            Collider collider = body.GetComponent<Collider>();
+            Check(collider != null && collider.enabled,
+                "Ball collision body", "The match ball must have an enabled collider.");
+            Check(!body.isKinematic && body.useGravity && body.detectCollisions,
+                "Ball physics state", "At kickoff the ball must be dynamic, affected by gravity, and collision-enabled.");
+            Check(body.mass > 0f && !float.IsNaN(body.mass) && !float.IsInfinity(body.mass),
+                "Ball mass", "The match ball must have a positive finite Rigidbody mass.");
+            Check(IsFiniteVector(body.position) && IsFiniteVector(body.velocity) &&
+                IsFiniteVector(body.angularVelocity),
+                "Ball motion values", "Ball position, velocity and angular velocity must be finite.");
+        }
+
+        bool foundHomeGoal = false;
+        bool foundAwayGoal = false;
+        int validGoals = 0;
+        for (int i = 0; i < goals.Length; i++)
+        {
+            GoalTrigger goal = goals[i];
+            Collider trigger = goal != null ? goal.GetComponent<Collider>() : null;
+            bool sideCorrect = goal != null &&
+                (goal.homeGoal ? goal.transform.position.x < 0f : goal.transform.position.x > 0f);
+            bool valid = trigger != null && trigger.enabled && trigger.isTrigger && sideCorrect;
+            if (valid) validGoals++;
+            if (goal != null && goal.homeGoal) foundHomeGoal = true;
+            if (goal != null && !goal.homeGoal) foundAwayGoal = true;
+        }
+        Check(goals.Length == 2 && validGoals == 2,
+            "Goal trigger volumes", "Both goal sensors must have enabled trigger colliders on their correct pitch ends; valid=" + validGoals + "/2.");
+        Check(foundHomeGoal && foundAwayGoal,
+            "Goal side mapping", "One sensor must award the home goal and one must award the away goal.");
     }
 
     // NEXT AUDIT METHOD
