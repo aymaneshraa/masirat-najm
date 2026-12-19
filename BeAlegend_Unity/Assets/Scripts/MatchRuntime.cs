@@ -1996,7 +1996,7 @@ public class MatchRuntime : MonoBehaviour
 public void Dribble()
     {
         Transform player = Controlled;
-        if (matchEnded || player == null || ball == null || restartDelay > 0f || kickoffPending || setPieceActive ||
+        if (matchEnded || halfTimeActive || player == null || ball == null || restartDelay > 0f || kickoffPending || setPieceActive ||
             IsBallContactPending || Time.time < nextDribbleTime) return;
         if (ball.position.y > 1.2f) return;
 
@@ -2029,7 +2029,7 @@ public void Dribble()
     public void Tackle()
     {
         Transform tackler = Controlled;
-        if (matchEnded || Time.time < nextTackleTime || tackler == null || ball == null ||
+        if (matchEnded || halfTimeActive || Time.time < nextTackleTime || tackler == null || ball == null ||
             away == null || restartDelay > 0f || kickoffPending || setPieceActive || IsBallContactPending ||
             !IsFiniteVector(tackler.position) || !IsFiniteVector(ball.position) ||
             !IsFiniteVector(ball.velocity) || !IsFiniteVector(ball.angularVelocity))
