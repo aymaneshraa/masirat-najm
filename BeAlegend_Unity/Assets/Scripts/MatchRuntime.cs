@@ -3502,8 +3502,7 @@ public void Dribble()
             return false;
         Vector3 playerPosition = player.transform.position;
         Vector3 ballPosition = ball.position;
-        if (float.IsNaN(playerPosition.x) || float.IsNaN(playerPosition.z) ||
-            float.IsInfinity(playerPosition.x) || float.IsInfinity(playerPosition.z) ||
+        if (!IsFiniteVector(playerPosition) || !IsFiniteVector(ballPosition) ||
             float.IsNaN(ballPosition.x) || float.IsNaN(ballPosition.z) ||
             float.IsInfinity(ballPosition.x) || float.IsInfinity(ballPosition.z))
             return false;
