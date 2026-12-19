@@ -3455,6 +3455,13 @@ public void Dribble()
         }
         return playerBelongsToTeam;
     }
+    static int IncrementMatchScore(int currentScore)
+    {
+        if (currentScore < 0)
+            return 0;
+        return currentScore == int.MaxValue ? int.MaxValue : currentScore + 1;
+    }
+
     public void Goal(bool homeScored)
     {
         if (matchEnded || restartDelay > 0f) return;
@@ -3482,8 +3489,8 @@ public void Dribble()
             pendingContactOwner.CancelPendingBallContactFromMatch();
         }
 
-        if (homeScored) homeScore++;
-        else awayScore++;
+        if (homeScored) homeScore = IncrementMatchScore(homeScore);
+        else awayScore = IncrementMatchScore(awayScore);
         // The team that conceded restarts play.
         kickoffTeamHome = !homeScored;
         CareerProgression.RegisterGoal();
