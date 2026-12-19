@@ -61,6 +61,7 @@ public static class BeALegendAssetPreflightAudit
         RunCheck("Player skin bone weights", AuditPlayerSkinBoneWeights, report, ref passed, ref failed);
         RunCheck("Player skinned-mesh bounds", AuditPlayerSkinnedMeshBounds, report, ref passed, ref failed);
         RunCheck("Generated AnimationEvent relay contract", AuditGeneratedAnimationEventContract, report, ref passed, ref failed);
+        RunCheck("Generated action clip curve bindings", AuditGeneratedActionClipBindings, report, ref passed, ref failed);
         // NEXT PREFLIGHT CALLS
 
         report.AppendLine();
@@ -830,6 +831,59 @@ public static class BeALegendAssetPreflightAudit
 
             return "Validated finite, normalized four-slot skin weights for " +
                 inspectedVertices + " vertices across " + skins.Length + " skin(s).";
+        }
+        finally
+        {
+            if (contents != null)
+                PrefabUtility.UnloadPrefabContents(contents);
+        }
+    }
+
+    static string AuditGeneratedActionClipBindings()
+    {
+        GameObject contents = null;
+        try
+        {
+            contents = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+            Require(contents != null, "Could not load player Prefab contents.");
+
+            int verifiedClips = 0;
+            int verifiedCurves = 0;
+            for (int actionIndex = 0; actionIndex < GeneratedActionNames.Length; actionIndex++)
+            {
+                string actionName = GeneratedActionNames[actionIndex];
+                string clipPath = GeneratedActionFolder + "/" + actionName + "_Generic.anim";
+                AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
+                Require(clip != null, "Generated action clip is missing: " + clipPath + ".");
+
+                EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
+                Require(bindings != null && bindings.Length > 0,
+                    "Generated action clip '" + actionName + "' has no animated curve bindings.");
+
+                for (int bindingIndex = 0; bindingIndex < bindings.Length; bindingIndex++)
+                {
+                    EditorCurveBinding binding = bindings[bindingIndex];
+                    Require(binding.type == typeof(Transform),
+                        "Generated action clip '" + actionName +
+                        "' contains a non-Transform curve binding of type " +
+                        (binding.type == null ? "null" : binding.type.Name) + ".");
+                    Transform target = string.IsNullOrEmpty(binding.path)
+                        ? contents.transform
+                        : contents.transform.Find(binding.path);
+                    Require(target != null,
+                        "Generated action clip '" + actionName +
+                        "' references a missing Prefab Transform path '" + binding.path + "'.");
+                    Require(binding.propertyName.StartsWith("m_LocalRotation.",
+                        StringComparison.Ordinal),
+                        "Generated action clip '" + actionName +
+                        "' contains an unexpected animated property '" + binding.propertyName + "'.");
+                    verifiedCurves++;
+                }
+                verifiedClips++;
+            }
+
+            return "Validated " + verifiedClips + " generated actions and " +
+                verifiedCurves + " rotation curves against the saved player Prefab hierarchy.";
         }
         finally
         {
