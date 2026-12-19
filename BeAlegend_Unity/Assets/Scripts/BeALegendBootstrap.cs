@@ -64,6 +64,7 @@ public class BeALegendBootstrap : MonoBehaviour
         ball.AddComponent<BallMarker>();
 
         var game = gameObject.AddComponent<MatchRuntime>();
+        game.matchLengthMinutes = BeALegendPlayerSettings.MatchDurationMinutes;
         runtimeMatch = game;
         var homeTeam = MakeTeam(true);
         var awayTeam = MakeTeam(false);
@@ -546,7 +547,11 @@ public class BeALegendBootstrap : MonoBehaviour
         squadButton.onClick.AddListener(() => { refreshRoster(); squadPanel.SetActive(true); });
 
         var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.35f,.115f), new Vector2(.65f,.185f));
-        startButton.onClick.AddListener(() => { Time.timeScale = 1f; menu.SetActive(false); });
+        startButton.onClick.AddListener(() => {
+            matchDurationSlider.interactable = false;
+            Time.timeScale = 1f;
+            menu.SetActive(false);
+        });
 
         var settingsButton = CreateMenuButton(menu.transform, "SETTINGS", new Vector2(.35f,.035f), new Vector2(.65f,.105f));
         var settingsPanel = new GameObject("Settings Panel", typeof(Image));
@@ -569,7 +574,16 @@ public class BeALegendBootstrap : MonoBehaviour
         CreateSettingSlider(settingsPanel.transform, "CAMERA SIDELINE", .08f, .28f, broadcastCamera.sidelineOffset,
             value => { broadcastCamera.sidelineOffset = value; BeALegendPlayerSettings.SetCameraSidelineOffset(value); },
             value => "CAMERA SIDELINE  " + value.ToString("0.0") + "m", -70f, -30f);
-        var closeSettings = CreateMenuButton(settingsPanel.transform, "BACK", new Vector2(.35f,.06f), new Vector2(.65f,.18f));
+        Slider matchDurationSlider = CreateSettingSlider(settingsPanel.transform, "MATCH DURATION", .08f, .10f,
+            game.matchLengthMinutes,
+            value => {
+                if (game.TrySetMatchDurationMinutes(value))
+                    BeALegendPlayerSettings.SetMatchDurationMinutes(value);
+            },
+            value => "MATCH DURATION  " + value.ToString("0") + " MIN",
+            BeALegendPlayerSettings.MinimumMatchDurationMinutes,
+            BeALegendPlayerSettings.MaximumMatchDurationMinutes, true);
+        var closeSettings = CreateMenuButton(settingsPanel.transform, "BACK", new Vector2(.35f,.02f), new Vector2(.65f,.08f));
         closeSettings.onClick.AddListener(() => settingsPanel.SetActive(false));
         settingsButton.onClick.AddListener(() => settingsPanel.SetActive(true));
 
@@ -773,8 +787,9 @@ public class BeALegendBootstrap : MonoBehaviour
         return label;
     }
 
-    void CreateSettingSlider(Transform parent, string caption, float left, float y, float initialValue,
-        Action<float> onChanged, Func<float, string> format, float minValue = 0f, float maxValue = 1f)
+    Slider CreateSettingSlider(Transform parent, string caption, float left, float y, float initialValue,
+        Action<float> onChanged, Func<float, string> format, float minValue = 0f,
+        float maxValue = 1f, bool wholeNumbers = false)
     {
         var label = CreateMenuText(parent, format(initialValue),
             new Vector2(left, y + .055f), new Vector2(1f - left, y + .15f), 20);
@@ -793,11 +808,12 @@ public class BeALegendBootstrap : MonoBehaviour
         fillObject.GetComponent<Image>().color = new Color(.12f,.58f,.88f,1f);
         var slider = sliderObject.GetComponent<Slider>();
         slider.minValue = minValue; slider.maxValue = maxValue;
-        slider.wholeNumbers = false; slider.direction = Slider.Direction.LeftToRight;
+        slider.wholeNumbers = wholeNumbers; slider.direction = Slider.Direction.LeftToRight;
         slider.fillRect = fillRect; slider.targetGraphic = background;
         slider.value = Mathf.Clamp(initialValue, minValue, maxValue);
         slider.onValueChanged.AddListener(value => { onChanged(value); label.text = format(value); });
         onChanged(slider.value);
+        return slider;
     }
 
     Button CreateMenuButton(Transform parent, string caption, Vector2 anchorMin, Vector2 anchorMax)
