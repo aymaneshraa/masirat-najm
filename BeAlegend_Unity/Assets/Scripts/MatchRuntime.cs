@@ -99,10 +99,13 @@ public class MatchRuntime : MonoBehaviour
     public bool IsSecondHalf => secondHalfStarted && !matchEnded;
     public bool AreTeamsSwitchedEnds => teamsSwitchedEnds;
     public int CurrentHalf => secondHalfStarted ? 2 : 1;
-    public float MatchClockMinutes => Mathf.Clamp(elapsed / 60f, 0f, GetSafeMatchLengthMinutes());
-    public float MatchClockSeconds => Mathf.Max(0f, elapsed);
+    public float MatchClockMinutes => Mathf.Clamp(
+        elapsed / Mathf.Max(1f, MatchClockFullDurationSeconds) * 90f, 0f, 90f);
+    public float MatchClockSeconds => MatchClockMinutes * 60f;
     public float MatchClockHalfDurationSeconds => GetSafeMatchLengthMinutes() * 30f;
     public float MatchClockFullDurationSeconds => GetSafeMatchLengthMinutes() * 60f;
+    public bool CanChangeMatchDuration => !matchEnded && !halfTimeActive &&
+        !secondHalfStarted && elapsed <= 0.001f;
     public string MatchPeriodText => matchEnded ? "FULL TIME" :
         halfTimeActive ? "HALF TIME" : secondHalfStarted ? "2ND HALF" : "1ST HALF";
     public bool IsRestarting => restartDelay > 0f || matchEnded || halfTimeActive;
@@ -136,6 +139,16 @@ public class MatchRuntime : MonoBehaviour
     public bool IsSetPieceTaker(FootballerAgent player) =>
         setPieceActive && IsEligibleRestartPlayer(player) &&
         player.home == setPieceTeamHome && setPieceTaker == player;
+    public bool TrySetMatchDurationMinutes(float minutes)
+    {
+        if (!CanChangeMatchDuration || float.IsNaN(minutes) || float.IsInfinity(minutes))
+            return false;
+        matchLengthMinutes = Mathf.Clamp(minutes,
+            BeALegendPlayerSettings.MinimumMatchDurationMinutes,
+            BeALegendPlayerSettings.MaximumMatchDurationMinutes);
+        return true;
+    }
+
     float GetSafeMatchLengthMinutes()
     {
         if (float.IsNaN(matchLengthMinutes) || float.IsInfinity(matchLengthMinutes))
@@ -990,7 +1003,7 @@ public class MatchRuntime : MonoBehaviour
             EnterHalfTime();
         }
 
-        int clockSeconds = Mathf.FloorToInt(Mathf.Max(0f, elapsed));
+        int clockSeconds = Mathf.FloorToInt(MatchClockSeconds);
         int clockMinutes = clockSeconds / 60;
         int clockRemainder = clockSeconds % 60;
         if (scoreText)
