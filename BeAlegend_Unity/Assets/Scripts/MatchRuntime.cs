@@ -180,7 +180,7 @@ public class MatchRuntime : MonoBehaviour
             !receiver.isActiveAndEnabled || !receiver.gameObject.activeInHierarchy ||
             receiver.IsSentOff || ball == null ||
             restartDelay > 0f || matchEnded || setPieceActive ||
-            IsBallContactPending || ball.position.y > 0.48f)
+            IsBallContactPending || ball.position.y < -0.1f || ball.position.y > 0.48f)
             return false;
 
         Vector3 incoming = ball.velocity;
