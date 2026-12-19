@@ -3916,6 +3916,10 @@ public void Dribble()
             return;
         }
 
+        if (!IsFiniteVector(replacement.transform.position) ||
+            !IsFiniteVector(replacement.transform.forward))
+            return false;
+
         Vector3 takerPosition;
         Vector3 facing;
         if (kind == SetPieceKind.ThrowIn)
