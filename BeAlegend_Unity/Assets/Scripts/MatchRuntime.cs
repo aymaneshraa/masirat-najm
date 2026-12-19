@@ -2537,7 +2537,7 @@ public void Dribble()
         if (ball == null || restartDelay > 0f || matchEnded ||
             float.IsNaN(impulse.x) || float.IsNaN(impulse.y) || float.IsNaN(impulse.z) ||
             float.IsInfinity(impulse.x) || float.IsInfinity(impulse.y) ||
-            float.IsInfinity(impulse.z)) return;
+            float.IsInfinity(impulse.z) || impulse.sqrMagnitude > 2500f) return;
 
         ball.velocity = Vector3.zero;
         ball.angularVelocity = Vector3.zero;
