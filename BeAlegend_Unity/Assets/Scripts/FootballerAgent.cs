@@ -2894,6 +2894,12 @@ public class FootballerAgent : MonoBehaviour
         foreach (Transform opponent in opponents)
         {
             if (!IsActiveOpponent(opponent)) continue;
+            FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
+            // A recovering defender is still physically on the pitch, but cannot
+            // contest the drop point. Do not let that temporary lock make an
+            // aerial reception appear more crowded than it is.
+            if (opponentAgent == null || opponentAgent.IsRecoveringBalance)
+                continue;
             Vector3 offset = opponent.position - position;
             offset.y = 0f;
             nearest = Mathf.Min(nearest, offset.magnitude);
