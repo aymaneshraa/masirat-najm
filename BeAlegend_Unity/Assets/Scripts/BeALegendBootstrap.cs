@@ -451,6 +451,11 @@ public class BeALegendBootstrap : MonoBehaviour
             roster.AppendLine();
             roster.AppendLine("HOME SUBSTITUTES: " + FormatSubstituteNumbers(homeBench));
             roster.AppendLine("AWAY SUBSTITUTES: " + FormatSubstituteNumbers(awayBench));
+            roster.AppendLine("SUBSTITUTIONS USED: HOME " + game.HomeSubstitutionsUsed + "/" +
+                MatchRuntime.MaximumSubstitutionsPerTeam + "  |  AWAY " + game.AwaySubstitutionsUsed + "/" +
+                MatchRuntime.MaximumSubstitutionsPerTeam);
+            roster.AppendLine("SUBSTITUTIONS LEFT: HOME " + game.HomeSubstitutionsRemaining +
+                "  |  AWAY " + game.AwaySubstitutionsRemaining);
             roster.AppendLine();
             roster.AppendLine("AWAY CAPTAIN: #" + awayCaptain.ToString("00"));
             roster.AppendLine("HOME CAPTAIN: #" + homeCaptain.ToString("00"));
