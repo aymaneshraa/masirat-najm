@@ -43,6 +43,7 @@ public static class BeALegendAssetPreflightAudit
         RunCheck("Match scene registration", AuditMatchSceneRegistration, report, ref passed, ref failed);
         RunCheck("Player prefab asset", AuditPlayerPrefabAsset, report, ref passed, ref failed);
         RunCheck("Animator controller and Generic Avatar", AuditAnimatorAssets, report, ref passed, ref failed);
+        RunCheck("Generated action clips", AuditGeneratedActionClips, report, ref passed, ref failed);
         // NEXT PREFLIGHT CALLS
 
         report.AppendLine();
@@ -166,6 +167,26 @@ public static class BeALegendAssetPreflightAudit
             if (contents != null)
                 PrefabUtility.UnloadPrefabContents(contents);
         }
+    }
+
+    static string AuditGeneratedActionClips()
+    {
+        System.Collections.Generic.HashSet<AnimationClip> uniqueClips =
+            new System.Collections.Generic.HashSet<AnimationClip>();
+        for (int i = 0; i < GeneratedActionNames.Length; i++)
+        {
+            string actionName = GeneratedActionNames[i];
+            string path = GeneratedActionFolder + "/" + actionName + "_Generic.anim";
+            AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+            Require(clip != null, "Generated action clip is missing or unreadable: " + path + ".");
+            Require(!clip.legacy && !float.IsNaN(clip.length) &&
+                !float.IsInfinity(clip.length) && clip.length > 0f,
+                "Generated action clip must be non-Legacy with a finite positive length: " + path + ".");
+            Require(uniqueClips.Add(clip),
+                "Two generated action paths resolve to the same AnimationClip asset: " + path + ".");
+        }
+        return "All " + uniqueClips.Count +
+            " generated football and goalkeeper action clips are unique and have valid lengths.";
     }
 
     // NEXT PREFLIGHT METHODS
