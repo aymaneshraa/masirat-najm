@@ -47,6 +47,7 @@ public static class BeALegendAssetPreflightAudit
         RunCheck("Animator parameter contract", AuditAnimatorParameterContract, report, ref passed, ref failed);
         RunCheck("Animator action state graph", AuditAnimatorActionStates, report, ref passed, ref failed);
         RunCheck("Player prefab component integrity", AuditPlayerPrefabComponents, report, ref passed, ref failed);
+        RunCheck("Player prefab skin and mesh integrity", AuditPlayerPrefabSkins, report, ref passed, ref failed);
         // NEXT PREFLIGHT CALLS
 
         report.AppendLine();
@@ -373,6 +374,94 @@ public static class BeALegendAssetPreflightAudit
 
             return "No missing scripts; root has FootballerAgent, AnimationDriver and Rigidbody; " +
                 "Animator count=" + animators.Length + ", skinned renderers=" + skins.Length + ".";
+        }
+        finally
+        {
+            if (contents != null)
+                PrefabUtility.UnloadPrefabContents(contents);
+        }
+    }
+
+    static string AuditPlayerPrefabSkins()
+    {
+        GameObject contents = null;
+        try
+        {
+            contents = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+            Require(contents != null, "Could not load player Prefab contents.");
+
+            Transform[] hierarchy = contents.GetComponentsInChildren<Transform>(true);
+            System.Collections.Generic.HashSet<Transform> hierarchySet =
+                new System.Collections.Generic.HashSet<Transform>(hierarchy);
+            SkinnedMeshRenderer[] skins =
+                contents.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            Require(skins.Length > 0, "The Prefab contains no SkinnedMeshRenderer.");
+
+            int inspectedVertices = 0;
+            long inspectedIndices = 0;
+            for (int skinIndex = 0; skinIndex < skins.Length; skinIndex++)
+            {
+                SkinnedMeshRenderer skin = skins[skinIndex];
+                Require(skin != null && skin.sharedMesh != null,
+                    "Skinned renderer " + skinIndex + " has no valid Mesh.");
+                Require(skin.rootBone != null && hierarchySet.Contains(skin.rootBone),
+                    "Skinned renderer " + skinIndex + " has a missing rootBone or one outside the Prefab.");
+
+                Mesh mesh = skin.sharedMesh;
+                Transform[] bones = skin.bones;
+                Matrix4x4[] bindPoses = mesh.bindposes;
+                Require(mesh.vertexCount > 0 && mesh.subMeshCount > 0,
+                    "Skinned mesh '" + mesh.name + "' has no vertices or submeshes.");
+                Require(bones != null && bones.Length > 0 && bindPoses != null &&
+                    bones.Length == bindPoses.Length,
+                    "Skinned mesh '" + mesh.name +
+                    "' must have a non-empty bone list matching its bind-pose count.");
+
+                System.Collections.Generic.HashSet<Transform> uniqueBones =
+                    new System.Collections.Generic.HashSet<Transform>();
+                for (int boneIndex = 0; boneIndex < bones.Length; boneIndex++)
+                {
+                    Require(bones[boneIndex] != null && hierarchySet.Contains(bones[boneIndex]),
+                        "Skinned mesh '" + mesh.name + "' has a null or external bone at index " +
+                        boneIndex + ".");
+                    Require(uniqueBones.Add(bones[boneIndex]),
+                        "Skinned mesh '" + mesh.name + "' repeats bone reference " +
+                        bones[boneIndex].name + ".");
+                }
+
+                Vector3[] vertices = mesh.vertices;
+                Require(vertices != null && vertices.Length == mesh.vertexCount,
+                    "Mesh '" + mesh.name + "' vertex data length does not match vertexCount.");
+                for (int vertexIndex = 0; vertexIndex < vertices.Length; vertexIndex++)
+                {
+                    Vector3 vertex = vertices[vertexIndex];
+                    Require(!float.IsNaN(vertex.x) && !float.IsInfinity(vertex.x) &&
+                        !float.IsNaN(vertex.y) && !float.IsInfinity(vertex.y) &&
+                        !float.IsNaN(vertex.z) && !float.IsInfinity(vertex.z),
+                        "Mesh '" + mesh.name + "' contains a non-finite vertex at index " +
+                        vertexIndex + ".");
+                }
+                inspectedVertices += vertices.Length;
+
+                long meshIndices = 0;
+                for (int subMesh = 0; subMesh < mesh.subMeshCount; subMesh++)
+                {
+                    int[] indices = mesh.GetIndices(subMesh);
+                    Require(indices != null && indices.Length > 0,
+                        "Mesh '" + mesh.name + "' has an empty submesh at index " + subMesh + ".");
+                    for (int index = 0; index < indices.Length; index++)
+                        Require(indices[index] >= 0 && indices[index] < mesh.vertexCount,
+                            "Mesh '" + mesh.name + "' has an out-of-range index in submesh " +
+                            subMesh + ".");
+                    meshIndices += indices.Length;
+                }
+                Require(meshIndices > 0, "Mesh '" + mesh.name + "' has no indices.");
+                inspectedIndices += meshIndices;
+            }
+
+            return "Validated " + skins.Length + " skin(s), " + inspectedVertices +
+                " finite vertices and " + inspectedIndices +
+                " in-range mesh indices with unique in-hierarchy bone bindings.";
         }
         finally
         {
