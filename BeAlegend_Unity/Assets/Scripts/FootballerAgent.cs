@@ -65,6 +65,9 @@ public class FootballerAgent : MonoBehaviour
 
     public bool IsWaitingForBallContact => pendingBallContact;
     public bool IsSentOff => sentOff;
+    float AttackDirection => match != null
+        ? match.GetAttackDirection(home)
+        : (home ? 1f : -1f);
 
     void CacheSendOffDefaults()
     {
@@ -1807,15 +1810,15 @@ public class FootballerAgent : MonoBehaviour
             return;
         }
         Vector3 ballPos = match.ball.position;
-        float attack = home ? 1f : -1f;
+        float attack = AttackDirection;
         Vector3 target;
         bool pressingOpponent = false;
         bool goalkeeperTrackingShot = false;
         if (number == 1)
         {
-            float ownX = home ? -47.5f : 47.5f;
+            float ownX = -AttackDirection * 47.5f;
             Vector3 ballVelocity = match.ball.velocity;
-            bool shotTowardGoal = home ? ballVelocity.x < -0.25f : ballVelocity.x > 0.25f;
+            bool shotTowardGoal = ballVelocity.x * -AttackDirection > 0.25f;
             goalkeeperTrackingShot = shotTowardGoal;
             float distanceFromGoal = Mathf.Abs(ballPos.x - ownX);
             float predictedZ = ballPos.z;
@@ -1971,7 +1974,7 @@ public class FootballerAgent : MonoBehaviour
             aiAcceleration * Time.deltaTime);
         transform.position += planarMoveVelocity * Time.deltaTime;
         if (number == 1)
-            Face(new Vector3(home ? 1f : -1f, 0f, 0f));
+            Face(new Vector3(AttackDirection, 0f, 0f));
         else if (planarMoveVelocity.sqrMagnitude > 0.04f)
             Face(planarMoveVelocity);
 
@@ -2057,7 +2060,7 @@ public class FootballerAgent : MonoBehaviour
         }
 
         Vector3 ballToPredicted = predicted - match.ball.position;
-        Vector3 toOurGoal = new Vector3(home ? -1f : 1f, 0f, 0f);
+        Vector3 toOurGoal = new Vector3(-AttackDirection, 0f, 0f);
         // Intercept only passes travelling into our half or across our defensive lane.
         bool threatensUs = Vector3.Dot(ballToPredicted.normalized, toOurGoal) > -0.2f ||
             Mathf.Abs(predicted.x - transform.position.x) < 5.5f;
@@ -2252,7 +2255,7 @@ public class FootballerAgent : MonoBehaviour
         float challengeQuality = facingQuality * 0.55f +
             Mathf.Clamp01((1.8f - ballDistance) / 1.4f) * 0.3f +
             Mathf.Clamp01((2.1f - nearestBody) / 1.4f) * 0.15f;
-        Vector3 release = (new Vector3(home ? 1f : -1f, 0f, direction.z * 0.18f)).normalized;
+        Vector3 release = (new Vector3(AttackDirection, 0f, direction.z * 0.18f)).normalized;
         FootballerAgent carrierAgent = carrier.GetComponent<FootballerAgent>();
         Vector3 carrierBallSide = ballOffsetFromCarrier.sqrMagnitude > 0.01f
             ? ballOffsetFromCarrier.normalized : -direction;
@@ -2272,7 +2275,7 @@ public class FootballerAgent : MonoBehaviour
 
         if (slideStarted && match.QueueSlideTackleContact(
             this, carrier, direction, cleanWin, poke,
-            home ? 1f : -1f, 1.05f))
+            AttackDirection, 1.05f))
         {
             nextAITouchTime = Time.time + 0.95f;
             return;
@@ -2863,7 +2866,7 @@ public class FootballerAgent : MonoBehaviour
         if (aerialBall && descendingOrLow && flatToBall.magnitude < 1.85f &&
             toBall.y > -0.25f && match.IsNearestTeammate(this))
         {
-            float aerialAttack = home ? 1f : -1f;
+            float aerialAttack = AttackDirection;
             Vector3 headerDirection = new Vector3(aerialAttack, 0.18f,
                 Mathf.Clamp((match.ball.position.z - transform.position.z) * 0.12f, -0.32f, 0.32f)).normalized;
             Vector3 headerImpulse = headerDirection * 8.2f + Vector3.up * 1.1f;
@@ -3051,7 +3054,7 @@ public class FootballerAgent : MonoBehaviour
         float lateralOffset = Mathf.Clamp(
             (predictedCrossingZ - transform.position.z) * reachScale,
             -lateralLimit, lateralLimit);
-        float attackDirection = home ? 1f : -1f;
+        float attackDirection = AttackDirection;
         float forwardLunge = lowSave ? 0.22f : 0.12f;
 
         goalkeeperDiveStartPosition = transform.position;
@@ -3106,7 +3109,7 @@ public class FootballerAgent : MonoBehaviour
 
         Vector3 ballPosition = match.ball.position;
         Vector3 ballVelocity = match.ball.velocity;
-        float ownX = home ? -49.2f : 49.2f;
+        float ownX = -AttackDirection * 49.2f;
 
         // Secure a slow rebound or loose ball near the keeper before an attacker
         // can take a second touch. The ball is attached only at the Catch event.
@@ -3136,7 +3139,7 @@ public class FootballerAgent : MonoBehaviour
 
             if (nearestAttacker > 1.15f)
             {
-                Vector3 safeRelease = new Vector3(home ? 1f : -1f, 0.22f,
+                Vector3 safeRelease = new Vector3(AttackDirection, 0.22f,
                     Mathf.Abs(ballPosition.z) < 2f ? 0.72f : -Mathf.Sign(ballPosition.z) * 0.65f).normalized;
                 match.TryPlayGoalkeeperContactAction(
                     this, "Catch", safeRelease * 7.2f, 0.82f, 0.80f, 1f);
@@ -3183,8 +3186,8 @@ public class FootballerAgent : MonoBehaviour
             lateralReach < 1.15f;
         if (catchableAerial)
         {
-            Vector3 catchClearance = new Vector3(home ? 1f : -1f, 0.24f,
-                Mathf.Abs(ballPosition.z) < 2f ? (home ? 0.68f : -0.68f) :
+            Vector3 catchClearance = new Vector3(AttackDirection, 0.24f,
+                Mathf.Abs(ballPosition.z) < 2f ? (AttackDirection * 0.68f) :
                 -Mathf.Sign(ballPosition.z) * 0.55f).normalized * 7.8f;
             match.TryPlayGoalkeeperContactAction(
                 this, "Catch", catchClearance, 0.82f, 0.80f, 1f);
@@ -3204,10 +3207,10 @@ public class FootballerAgent : MonoBehaviour
         bool centralSave = Mathf.Abs(predictedCrossingZ - transform.position.z) < 0.55f &&
             Mathf.Abs(ballVelocity.z) < 0.55f;
         bool lowSave = predictedCrossingY < 0.82f;
-        Vector3 clearance = new Vector3(home ? 1f : -1f,
+        Vector3 clearance = new Vector3(AttackDirection,
             predictedCrossingY > 1.75f ? 0.32f : (lowSave ? 0.10f : 0.16f),
             side * (lowSave ? 0.30f : 0.42f)).normalized;
-        float towardViewRight = (predictedCrossingZ - transform.position.z) * (home ? -1f : 1f);
+        float towardViewRight = (predictedCrossingZ - transform.position.z) * (-AttackDirection);
         string saveAction = lowSave
             ? (centralSave ? "SaveLowCenter" : (towardViewRight < 0f ? "SaveLowLeft" : "SaveLowRight"))
             : (centralSave ? "SaveCenter" : (towardViewRight < 0f ? "SaveLeft" : "SaveRight"));
