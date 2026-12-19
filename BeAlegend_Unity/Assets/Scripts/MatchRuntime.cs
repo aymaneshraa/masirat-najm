@@ -4289,7 +4289,8 @@ public void Dribble()
         if (source == null || ball == null || !setPieceActive ||
             setPieceKind != SetPieceKind.ThrowIn || setPieceTaker != source ||
             source.home != setPieceTeamHome || pendingBallContactOwner != source) return;
-        if (!IsFiniteVector(impulse))
+        if (!IsFiniteVector(impulse) || !IsFiniteVector(ball.position) ||
+            !IsFiniteVector(ball.velocity) || !IsFiniteVector(ball.angularVelocity))
         {
             pendingBallContactOwner = null;
             CompleteSetPieceLaunch();
