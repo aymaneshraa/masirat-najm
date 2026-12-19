@@ -4188,11 +4188,13 @@ public void Dribble()
             taker.match != this || taker != setPieceTaker ||
             taker.home != setPieceTeamHome || Time.time < setPieceReadyAt ||
             !IsFiniteVector(impulse) || IsBallContactPending) return;
+        Vector3 launchPosition = taker.transform.position + Vector3.up * 2.05f + taker.transform.forward * 0.48f;
+        if (!IsFiniteVector(launchPosition)) return;
         pendingBallContactOwner = null;
         ball.isKinematic = false;
         ball.detectCollisions = true;
         ball.useGravity = true;
-        ball.position = taker.transform.position + Vector3.up * 2.05f + taker.transform.forward * 0.48f;
+        ball.position = launchPosition;
         RecordBallTouch(taker);
         ApplyBallImpulse(impulse, false, setPieceTeamHome && IsControlled(taker));
         CompleteSetPieceLaunch();
