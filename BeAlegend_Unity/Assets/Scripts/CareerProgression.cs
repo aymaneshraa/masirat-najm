@@ -88,6 +88,17 @@ public static class CareerProgression
         target.wins = Mathf.Max(0, target.wins);
         target.draws = Mathf.Max(0, target.draws);
         target.losses = Mathf.Max(0, target.losses);
+
+        // A career cannot contain more recorded results than appearances.
+        // Keep the earliest stored categories in priority order and cap later
+        // counters to the remaining appearance budget without integer overflow.
+        int unassignedResults = target.appearances;
+        target.wins = Mathf.Min(target.wins, unassignedResults);
+        unassignedResults -= target.wins;
+        target.draws = Mathf.Min(target.draws, unassignedResults);
+        unassignedResults -= target.draws;
+        target.losses = Mathf.Min(target.losses, unassignedResults);
+
         target.goals = Mathf.Max(0, target.goals);
         target.coins = Mathf.Max(0, target.coins);
         target.shots = Mathf.Max(0, target.shots);
