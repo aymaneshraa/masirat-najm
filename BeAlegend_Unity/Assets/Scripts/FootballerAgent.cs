@@ -1744,7 +1744,9 @@ public class FootballerAgent : MonoBehaviour
             {
                 // Shield direction must come from a live opponent in this
                 // match, never a disabled, benched, dismissed, or stale roster entry.
-                if (!IsActiveOpponent(opponent)) continue;
+                // A recovering opponent remains a physical body, but is not an
+                // active challenger who should determine the shielding direction.
+                if (!IsTacticallyAvailableOpponent(opponent)) continue;
                 Vector3 offset = opponent.position - transform.position;
                 offset.y = 0f;
                 float distance = offset.magnitude;
@@ -2953,7 +2955,9 @@ public class FootballerAgent : MonoBehaviour
         float nearestPressure = float.MaxValue;
         foreach (Transform defender in opponents)
         {
-            if (!IsActiveOpponent(defender)) continue;
+            // Only a defender able to compete should trigger the close-pressure
+            // dribble response; the later lane scan still respects physical bodies.
+            if (!IsTacticallyAvailableOpponent(defender)) continue;
             Vector3 offset = defender.position - transform.position;
             offset.y = 0f;
             float distance = offset.magnitude;
@@ -3101,7 +3105,9 @@ public class FootballerAgent : MonoBehaviour
                     // A keeper's catch decision must use only live opponents owned
                     // by this match; stale roster transforms or non-player objects
                     // must not falsely block a safe collection.
-                    if (!IsActiveOpponent(opponent)) continue;
+                    // A recovering attacker cannot contest a loose-ball catch;
+                    // do not force an unnecessary keeper clearance because of them.
+                    if (!IsTacticallyAvailableOpponent(opponent)) continue;
                     Vector3 offset = opponent.position - ballPosition;
                     offset.y = 0f;
                     nearestAttacker = Mathf.Min(nearestAttacker, offset.magnitude);
@@ -3204,11 +3210,7 @@ public class FootballerAgent : MonoBehaviour
         if (team == null) return null;
         foreach (Transform mate in team)
         {
-            if (mate == null || mate == transform) continue;
-            FootballerAgent mateAgent = mate.GetComponent<FootballerAgent>();
-            if (mateAgent == null || mateAgent.match != match ||
-                !mateAgent.isActiveAndEnabled || !mate.gameObject.activeInHierarchy ||
-                mateAgent.home != home || mateAgent.IsSentOff || mateAgent.number == 1) continue;
+            if (!IsEligiblePassReceiver(this, mate)) continue;
             float progress = (mate.position.x - transform.position.x) * attack;
             if (progress < 1.5f) continue;
             Vector3 mateOffset = mate.position - transform.position;
@@ -3220,7 +3222,7 @@ public class FootballerAgent : MonoBehaviour
             {
                 foreach (Transform opponent in opponents)
                 {
-                    if (!IsActiveOpponent(opponent)) continue;
+                    if (!IsEligiblePassOpponent(this, opponent)) continue;
                     Vector3 defenderOffset = opponent.position - mate.position;
                     defenderOffset.y = 0f;
                     float defenderDistance = defenderOffset.magnitude;
