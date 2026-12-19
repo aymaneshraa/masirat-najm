@@ -542,16 +542,47 @@ public static class BeALegendPlayModeIntegrationTests
         Canvas[] canvases = FindActiveSceneObjects<Canvas>();
         GraphicRaycaster[] raycasters = FindActiveSceneObjects<GraphicRaycaster>();
         Button[] buttons = FindActiveSceneObjects<Button>();
+        BaseInputModule[] inputModules = FindActiveSceneObjects<BaseInputModule>();
 
-        Check(controls.Length == 1, "Touch controls count", "Expected one TouchMatchControls component; found " + controls.Length + ".");
-        if (matches.Length == 1 && controls.Length == 1)
-            Check(controls[0].game == matches[0],
-                "Touch controls match reference", "TouchMatchControls must send input to the current MatchRuntime.");
+        Check(controls.Length == 1, "Touch controls count",
+            "Expected one TouchMatchControls component; found " + controls.Length + ".");
+        if (controls.Length == 1)
+        {
+            TouchMatchControls touchControls = controls[0];
+            Check(touchControls.isActiveAndEnabled && touchControls.gameObject.activeInHierarchy,
+                "Touch controls lifecycle",
+                "OnGUI touch controls must be enabled and active in the match scene.");
+            Check(matches.Length == 1 && touchControls.game == matches[0],
+                "Touch controls match reference",
+                "TouchMatchControls must send input to the current MatchRuntime.");
+            Check(touchControls.GetComponentInParent<Canvas>() != null,
+                "Touch controls HUD parent",
+                "The IMGUI touch-controls component must remain inside the gameplay HUD hierarchy.");
+        }
 
-        Check(eventSystems.Length == 1, "UI EventSystem", "Expected one active-scene EventSystem; found " + eventSystems.Length + ".");
-        Check(canvases.Length >= 1, "Gameplay canvas", "At least one Canvas must be present for the match interface.");
-        Check(raycasters.Length >= 1, "UI raycaster", "At least one GraphicRaycaster must be present for interactive UI.");
-        Check(buttons.Length >= 6, "Gameplay buttons", "Expected six or more UI buttons for match actions; found " + buttons.Length + ".");
+        Check(eventSystems.Length == 1, "UI EventSystem",
+            "Expected one active-scene EventSystem; found " + eventSystems.Length + ".");
+        Check(inputModules.Length == 1 && inputModules[0].isActiveAndEnabled,
+            "UI input module",
+            "The EventSystem must have exactly one enabled input module.");
+        Check(canvases.Length >= 1, "Gameplay canvas",
+            "At least one Canvas must be present for the match HUD and menu.");
+        int activeRaycasters = 0;
+        for (int i = 0; i < raycasters.Length; i++)
+            if (raycasters[i] != null && raycasters[i].isActiveAndEnabled)
+                activeRaycasters++;
+        Check(activeRaycasters >= 1, "UI raycaster",
+            "At least one enabled GraphicRaycaster must be present for UGUI menu interaction.");
+
+        int activeMenuButtons = 0;
+        for (int i = 0; i < buttons.Length; i++)
+            if (buttons[i] != null && buttons[i].isActiveAndEnabled)
+                activeMenuButtons++;
+        // Gameplay action buttons are drawn with IMGUI (GUI.Button/GUI.RepeatButton)
+        // by TouchMatchControls.OnGUI; UGUI Buttons belong to the menu and pause UI.
+        Check(activeMenuButtons >= 6, "Menu and pause navigation buttons",
+            "Expected at least six enabled UGUI navigation buttons; found " + activeMenuButtons +
+            ". Gameplay touch actions are checked through TouchMatchControls, not UGUI Button components.");
     }
 
     static void AuditRuntimeClosureAndBench()
