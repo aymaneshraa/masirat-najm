@@ -3766,9 +3766,8 @@ public void Dribble()
             ball == null || setPieceActive || matchEnded)
             return false;
         FootballerAgent fouledPlayer = carrier.GetComponent<FootballerAgent>();
-        if (fouledPlayer == null || fouledPlayer.match != this ||
-            !fouledPlayer.isActiveAndEnabled || fouledPlayer.IsSentOff ||
-            fouledPlayer.IsRecoveringBalance || fouledPlayer.home == tackler.home)
+        if (fouledPlayer == null || !IsEligibleRestartPlayer(fouledPlayer) ||
+            fouledPlayer.home == tackler.home)
             return false;
 
         Vector3 carrierToTackler = tackler.transform.position - carrier.position;
