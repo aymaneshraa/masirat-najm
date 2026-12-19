@@ -115,6 +115,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditKickoffPhase", AuditKickoffPhase);
         RunAudit("AuditStadiumAndPitchFoundation", AuditStadiumAndPitchFoundation);
         RunAudit("AuditCareerProgressionState", AuditCareerProgressionState);
+        RunAudit("AuditPlayerPhysicsAndFormationSnapshots", AuditPlayerPhysicsAndFormationSnapshots);
         // NEXT AUDIT CALL
 
         report.AppendLine();
@@ -893,6 +894,55 @@ public static class BeALegendPlayModeIntegrationTests
         Check(countersNonNegative, "Career counters", "Experience, coins, match record and performance counters must not be negative.");
         Check(data.appearances >= data.wins + data.draws + data.losses,
             "Career match record bounds", "Recorded wins, draws and losses must not exceed total appearances.");
+    }
+
+    static void AuditPlayerPhysicsAndFormationSnapshots()
+    {
+        FootballerAgent[] agents = FindActiveSceneObjects<FootballerAgent>();
+        int inspected = 0;
+        int validBodies = 0;
+        int validSnapshots = 0;
+
+        for (int i = 0; i < agents.Length; i++)
+        {
+            FootballerAgent agent = agents[i];
+            if (agent == null)
+                continue;
+            inspected++;
+
+            Rigidbody body = agent.GetComponent<Rigidbody>();
+            bool bodyValid = body != null && body.isKinematic &&
+                body.detectCollisions && IsFiniteVector(body.position);
+            if (bodyValid)
+                validBodies++;
+
+            Vector3 formationPosition = agent.FormationPosition;
+            Quaternion formationRotation = agent.FormationRotation;
+            bool rotationFinite = !float.IsNaN(formationRotation.x) &&
+                !float.IsInfinity(formationRotation.x) &&
+                !float.IsNaN(formationRotation.y) &&
+                !float.IsInfinity(formationRotation.y) &&
+                !float.IsNaN(formationRotation.z) &&
+                !float.IsInfinity(formationRotation.z) &&
+                !float.IsNaN(formationRotation.w) &&
+                !float.IsInfinity(formationRotation.w);
+            bool snapshotValid = IsFiniteVector(formationPosition) && rotationFinite &&
+                formationRotation.sqrMagnitude > 0.9f &&
+                formationRotation.sqrMagnitude < 1.1f;
+            if (snapshotValid)
+                validSnapshots++;
+
+            Check(bodyValid, "Player physics body " + agent.displayName,
+                "Each starter and substitute must have a kinematic Rigidbody with collision detection and finite position.");
+            Check(snapshotValid, "Formation snapshot " + agent.displayName,
+                "Formation position must be finite and its captured rotation must be normalized.");
+        }
+
+        Check(inspected == 32 && validBodies == 32,
+            "Full roster physics", "Expected valid Rigidbody setup for 22 starters and 10 substitutes; inspected=" +
+            inspected + ", valid=" + validBodies + ".");
+        Check(validSnapshots == 32,
+            "Formation snapshot coverage", "All 32 players should have finite formation snapshots; valid=" + validSnapshots + "/32.");
     }
 
     // NEXT AUDIT METHOD
