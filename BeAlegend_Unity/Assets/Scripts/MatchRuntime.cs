@@ -2033,6 +2033,8 @@ public void Dribble()
         if (TryWhistleOffsideInvolvement(source))
             return false;
 
+        if (!IsFiniteVector(source.transform.position) || !IsFiniteVector(ball.position))
+            return false;
         Vector3 initialBallOffset = ball.position - source.transform.position;
         initialBallOffset.y = 0f;
         if (initialBallOffset.sqrMagnitude > 1.75f * 1.75f ||
