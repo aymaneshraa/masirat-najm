@@ -2394,6 +2394,10 @@ public void Dribble()
         // this animation contact was waiting. Never resolve a stale duel against
         // a player who is no longer an active participant.
         if (IsRestarting || IsKickoffPending || IsSetPiecePending || ball == null ||
+            (hasContactFoot && (float.IsNaN(contactPoint.x) ||
+                float.IsNaN(contactPoint.y) || float.IsNaN(contactPoint.z) ||
+                float.IsInfinity(contactPoint.x) || float.IsInfinity(contactPoint.y) ||
+                float.IsInfinity(contactPoint.z))) ||
             source.match != this || !source.isActiveAndEnabled ||
             source.IsSentOff || !source.gameObject.activeInHierarchy ||
             target == null || !target.gameObject.activeInHierarchy)
