@@ -1253,6 +1253,11 @@ public class MatchRuntime : MonoBehaviour
 
         UpdateGoalkeeperBallHoldPose();
         Vector3 distributionImpulse = BuildGoalkeeperDistributionImpulse(keeper);
+        if (!IsFiniteVector(distributionImpulse))
+        {
+            CancelGoalkeeperBallHold(false);
+            return;
+        }
 
         // End ownership before restoring dynamic physics and applying the
         // distribution impulse, so later frames cannot reposition this ball.
@@ -1269,7 +1274,8 @@ public class MatchRuntime : MonoBehaviour
     {
         // Distribution may be requested by a delayed keeper event; never
         // calculate a release for a keeper that no longer belongs to this match.
-        if (!IsEligibleGoalkeeperBallHolder(keeper) || ball == null)
+        if (!IsEligibleGoalkeeperBallHolder(keeper) || ball == null ||
+            !IsFiniteVector(keeper.transform.position) || !IsFiniteVector(ball.position))
             return Vector3.zero;
 
         float attack = keeper.home ? 1f : -1f;
@@ -1284,7 +1290,8 @@ public class MatchRuntime : MonoBehaviour
         {
             foreach (Transform mate in teammates)
             {
-                if (!IsEligiblePassReceiver(keeper, mate)) continue;
+                if (!IsEligiblePassReceiver(keeper, mate) ||
+                    !IsFiniteVector(mate.position)) continue;
 
                 Vector3 offset = mate.position - origin;
                 offset.y = 0f;
@@ -1293,7 +1300,8 @@ public class MatchRuntime : MonoBehaviour
                 if (distance < 7f || distance > 32f || forward < -2f) continue;
 
                 Vector3 target = mate.position;
-                Vector3 receiverForward = Vector3.ProjectOnPlane(mate.forward, Vector3.up);
+                Vector3 receiverForward = IsFiniteVector(mate.forward)
+                    ? Vector3.ProjectOnPlane(mate.forward, Vector3.up) : Vector3.zero;
                 if (receiverForward.sqrMagnitude > 0.01f)
                     target += receiverForward.normalized * 0.65f;
                 float pressure = 0f;
@@ -1301,7 +1309,8 @@ public class MatchRuntime : MonoBehaviour
                 {
                     foreach (Transform opponent in opponents)
                     {
-                        if (!IsEligiblePassOpponent(keeper, opponent))
+                        if (!IsEligiblePassOpponent(keeper, opponent) ||
+                            !IsFiniteVector(opponent.position))
                             continue;
                         Vector3 defenderOffset = opponent.position - target;
                         defenderOffset.y = 0f;
