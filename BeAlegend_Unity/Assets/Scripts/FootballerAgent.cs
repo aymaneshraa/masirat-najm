@@ -959,7 +959,9 @@ public class FootballerAgent : MonoBehaviour
         bool hasMoveInput = move.sqrMagnitude >= 0.0025f;
         if (match == null || match.ball == null || pendingBallContact) return;
         if (Time.time < ballActionControlSuppressedUntil) return;
-        if (match.IsShieldHeld) { ApplyBallShield(); return; }
+        // Shielding takes priority only when a live opponent is actually
+        // close enough to engage; otherwise preserve ordinary close control.
+        if (match.IsShieldHeld && ApplyBallShield()) return;
 
         Rigidbody ballBody = match.ball;
         Vector3 ballPosition = ballBody.position;
@@ -1723,13 +1725,15 @@ public class FootballerAgent : MonoBehaviour
         ballBody.velocity = new Vector3(controlledVelocity.x, currentVelocity.y, controlledVelocity.z);
     }
 
-    void ApplyBallShield()
+    bool ApplyBallShield()
     {
         Rigidbody ballBody = match.ball;
+        if (ballBody == null) return false;
         Vector3 ballPosition = ballBody.position;
         Vector3 playerToBall = ballPosition - transform.position;
         playerToBall.y = 0f;
-        if (ballPosition.y > 1.25f || playerToBall.sqrMagnitude > 2.9f * 2.9f) return;
+        if (ballPosition.y > 1.25f || playerToBall.sqrMagnitude > 2.9f * 2.9f)
+            return false;
 
         Transform[] opponents = home ? match.away : match.home;
         Transform nearestOpponent = null;
@@ -1751,11 +1755,11 @@ public class FootballerAgent : MonoBehaviour
                 }
             }
         }
-        if (nearestOpponent == null) return;
+        if (nearestOpponent == null) return false;
 
         Vector3 opponentDirection = nearestOpponent.position - transform.position;
         opponentDirection.y = 0f;
-        if (opponentDirection.sqrMagnitude < 0.01f) return;
+        if (opponentDirection.sqrMagnitude < 0.01f) return false;
         opponentDirection.Normalize();
 
         // Face the defender and keep the ball on the far side of the player's body.
@@ -1770,6 +1774,7 @@ public class FootballerAgent : MonoBehaviour
         Vector3 blended = Vector3.Lerp(horizontal, protectedVelocity, Mathf.Clamp01(Time.deltaTime * 5.5f));
         match.RecordPossessionTouch(this);
         ballBody.velocity = new Vector3(blended.x, current.y, blended.z);
+        return true;
     }
 
     void MoveAI()
