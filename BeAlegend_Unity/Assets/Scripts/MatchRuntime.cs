@@ -1826,6 +1826,7 @@ public void Dribble()
         // root-distance allowance let the keyboard trigger a remote impulse,
         // bypassing the foot-contact animation and making the ball appear to
         // launch while the player was still running toward it.
+        if (!IsFiniteVector(p.position) || !IsFiniteVector(ball.position)) return;
         Vector3 ballOffset = ball.position - p.position;
         ballOffset.y = 0f;
         if (ballOffset.sqrMagnitude > 1.65f * 1.65f ||
