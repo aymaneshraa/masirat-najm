@@ -1804,7 +1804,8 @@ public void Dribble()
         // launch while the player was still running toward it.
         Vector3 ballOffset = ball.position - p.position;
         ballOffset.y = 0f;
-        if (ballOffset.sqrMagnitude > 1.65f * 1.65f || ball.position.y > 1.25f)
+        if (ballOffset.sqrMagnitude > 1.65f * 1.65f ||
+            ball.position.y < -0.1f || ball.position.y > 1.25f)
             return;
 
         if (actor.IsWaitingForBallContact) return;
