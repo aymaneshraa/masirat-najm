@@ -4064,7 +4064,7 @@ public void Dribble()
     {
         if (source == null || ball == null || !setPieceActive ||
             setPieceKind != SetPieceKind.ThrowIn || setPieceTaker != source ||
-            pendingBallContactOwner != source) return;
+            source.home != setPieceTeamHome || pendingBallContactOwner != source) return;
         pendingBallContactOwner = null;
         // If the thrower left play while the restart animation was pending,
         // cancel the restart cleanly instead of launching from a stale transform.
