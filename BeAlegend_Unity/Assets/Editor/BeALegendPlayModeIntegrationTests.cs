@@ -101,6 +101,7 @@ public static class BeALegendPlayModeIntegrationTests
             AuditRosterOwnership();
             AuditAiParticipation();
             AuditBroadcastCamera();
+            AuditAnimationRig();
             // NEXT AUDIT CALL
         }
         catch (Exception exception)
@@ -313,6 +314,47 @@ public static class BeALegendPlayModeIntegrationTests
         return !float.IsNaN(value.x) && !float.IsInfinity(value.x) &&
             !float.IsNaN(value.y) && !float.IsInfinity(value.y) &&
             !float.IsNaN(value.z) && !float.IsInfinity(value.z);
+    }
+
+    static void AuditAnimationRig()
+    {
+        FootballerAgent[] agents = FindActiveSceneObjects<FootballerAgent>();
+        int activePlayers = 0;
+        int validDrivers = 0;
+        int validAnimators = 0;
+        int validRelays = 0;
+        for (int i = 0; i < agents.Length; i++)
+        {
+            FootballerAgent agent = agents[i];
+            if (agent == null || !agent.gameObject.activeInHierarchy)
+                continue;
+            activePlayers++;
+
+            FootballerAnimationDriver driver = agent.GetComponent<FootballerAnimationDriver>();
+            if (driver != null && driver.isActiveAndEnabled)
+                validDrivers++;
+
+            Animator[] animators = agent.GetComponentsInChildren<Animator>(true);
+            if (animators.Length == 1)
+            {
+                Animator animator = animators[0];
+                if (animator != null && animator.isActiveAndEnabled &&
+                    animator.runtimeAnimatorController != null &&
+                    animator.avatar != null && animator.avatar.isValid && !animator.avatar.isHuman)
+                {
+                    validAnimators++;
+                    FootballerAnimationEventRelay relay =
+                        animator.GetComponent<FootballerAnimationEventRelay>();
+                    if (relay != null && relay.isActiveAndEnabled)
+                        validRelays++;
+                }
+            }
+        }
+
+        Check(activePlayers == 22, "Active player count for animation", "Expected 22 active player rigs; found " + activePlayers + ".");
+        Check(validDrivers == 22, "Animation driver integration", "Every active player root should have an enabled FootballerAnimationDriver; found " + validDrivers + "/22.");
+        Check(validAnimators == 22, "Generic Animator rigs", "Each active player should have one valid Generic Avatar and a controller; found " + validAnimators + "/22.");
+        Check(validRelays == 22, "Animation event relay placement", "Each Relay must be enabled on the exact GameObject that owns its Animator; found " + validRelays + "/22.");
     }
 
     // NEXT AUDIT METHOD
