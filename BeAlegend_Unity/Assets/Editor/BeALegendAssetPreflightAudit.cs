@@ -58,6 +58,7 @@ public static class BeALegendAssetPreflightAudit
         RunCheck("Player prefab component integrity", AuditPlayerPrefabComponents, report, ref passed, ref failed);
         RunCheck("Player prefab materials", AuditPlayerPrefabMaterials, report, ref passed, ref failed);
         RunCheck("Player prefab skin and mesh integrity", AuditPlayerPrefabSkins, report, ref passed, ref failed);
+        RunCheck("Player skin bone weights", AuditPlayerSkinBoneWeights, report, ref passed, ref failed);
         RunCheck("Player skinned-mesh bounds", AuditPlayerSkinnedMeshBounds, report, ref passed, ref failed);
         RunCheck("Generated AnimationEvent relay contract", AuditGeneratedAnimationEventContract, report, ref passed, ref failed);
         // NEXT PREFLIGHT CALLS
@@ -755,6 +756,78 @@ public static class BeALegendAssetPreflightAudit
 
             return "All " + skins.Length +
                 " SkinnedMeshRenderer local bounds have finite centers and positive dimensions.";
+        }
+        finally
+        {
+            if (contents != null)
+                PrefabUtility.UnloadPrefabContents(contents);
+        }
+    }
+
+    static string AuditPlayerSkinBoneWeights()
+    {
+        GameObject contents = null;
+        try
+        {
+            contents = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+            Require(contents != null, "Could not load player Prefab contents.");
+            SkinnedMeshRenderer[] skins =
+                contents.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            Require(skins.Length > 0, "Player Prefab has no SkinnedMeshRenderer.");
+
+            int inspectedVertices = 0;
+            for (int skinIndex = 0; skinIndex < skins.Length; skinIndex++)
+            {
+                SkinnedMeshRenderer skin = skins[skinIndex];
+                Require(skin != null && skin.sharedMesh != null,
+                    "Skinned renderer " + skinIndex + " has no valid Mesh.");
+                Transform[] bones = skin.bones;
+                BoneWeight[] weights = skin.sharedMesh.boneWeights;
+                Require(weights != null && weights.Length == skin.sharedMesh.vertexCount,
+                    "Mesh '" + skin.sharedMesh.name +
+                    "' must expose one readable BoneWeight per vertex.");
+
+                for (int vertexIndex = 0; vertexIndex < weights.Length; vertexIndex++)
+                {
+                    BoneWeight weight = weights[vertexIndex];
+                    float[] influences =
+                    {
+                        weight.weight0, weight.weight1,
+                        weight.weight2, weight.weight3
+                    };
+                    int[] indices =
+                    {
+                        weight.boneIndex0, weight.boneIndex1,
+                        weight.boneIndex2, weight.boneIndex3
+                    };
+                    float sum = 0f;
+                    for (int slot = 0; slot < influences.Length; slot++)
+                    {
+                        float influence = influences[slot];
+                        Require(!float.IsNaN(influence) && !float.IsInfinity(influence) &&
+                            influence >= -0.000001f,
+                            "Mesh '" + skin.sharedMesh.name +
+                            "' has an invalid bone weight at vertex " + vertexIndex + ".");
+                        sum += influence;
+                        if (influence <= 0.000001f)
+                            continue;
+                        Require(indices[slot] >= 0 && indices[slot] < bones.Length &&
+                            bones[indices[slot]] != null,
+                            "Mesh '" + skin.sharedMesh.name +
+                            "' has an out-of-range weighted bone index at vertex " +
+                            vertexIndex + ".");
+                    }
+
+                    Require(sum > 0.0001f && Mathf.Abs(sum - 1f) <= 0.025f,
+                        "Mesh '" + skin.sharedMesh.name +
+                        "' has unnormalized or empty bone weights at vertex " +
+                        vertexIndex + "; sum=" + sum + ".");
+                }
+                inspectedVertices += weights.Length;
+            }
+
+            return "Validated finite, normalized four-slot skin weights for " +
+                inspectedVertices + " vertices across " + skins.Length + " skin(s).";
         }
         finally
         {
