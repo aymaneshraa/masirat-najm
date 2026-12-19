@@ -408,12 +408,13 @@ public class BeALegendBootstrap : MonoBehaviour
         subtitle.text = "THE ROAD TO FOOTBALL LEGEND"; subtitle.fontSize = 24;
         subtitle.alignment = TextAnchor.MiddleCenter; subtitle.color = new Color(.72f,.82f,.92f);
 
-        string[] teamNames = { "BLUE CITY", "RED UNITED", "GREEN ROVERS", "GOLD ATHLETIC", "BLACK FC" };
-        Color[] teamColors = {
-            new Color(.08f,.25f,.85f), new Color(.86f,.12f,.12f),
-            new Color(.08f,.48f,.22f), new Color(.82f,.56f,.08f),
-            new Color(.12f,.12f,.16f)
-        };
+        string[] teamNames = new string[BeALegendTeamCatalog.TeamCount];
+        Color[] teamColors = new Color[BeALegendTeamCatalog.TeamCount];
+        for (int teamIndex = 0; teamIndex < BeALegendTeamCatalog.TeamCount; teamIndex++)
+        {
+            teamNames[teamIndex] = BeALegendTeamCatalog.GetTeamName(teamIndex);
+            teamColors[teamIndex] = BeALegendTeamCatalog.GetTeamColor(teamIndex);
+        }
         int homeChoice = 0, awayChoice = 1;
         var homeTeamLabel = CreateMenuText(menu.transform, "HOME: " + teamNames[homeChoice],
             new Vector2(.12f,.49f), new Vector2(.48f,.57f), 22);
@@ -461,13 +462,11 @@ public class BeALegendBootstrap : MonoBehaviour
             }
         };
         homeCycle.onClick.AddListener(() => {
-            homeChoice = (homeChoice + 1) % teamNames.Length;
-            if (homeChoice == awayChoice) homeChoice = (homeChoice + 1) % teamNames.Length;
+            homeChoice = BeALegendTeamCatalog.GetNextDistinctTeamIndex(homeChoice, awayChoice, 1);
             refreshTeams(true);
         });
         awayCycle.onClick.AddListener(() => {
-            awayChoice = (awayChoice + 1) % teamNames.Length;
-            if (awayChoice == homeChoice) awayChoice = (awayChoice + 1) % teamNames.Length;
+            awayChoice = BeALegendTeamCatalog.GetNextDistinctTeamIndex(awayChoice, homeChoice, 1);
             refreshTeams(false);
         });
         refreshTeams(true); refreshTeams(false);
