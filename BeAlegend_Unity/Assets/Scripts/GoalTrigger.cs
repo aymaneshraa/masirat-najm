@@ -71,6 +71,8 @@ public class GoalTrigger : MonoBehaviour
         if (!movingThroughGoal || !completelyAcross || !insidePosts || !belowCrossbar || !aboveGround)
             return;
 
-        cachedMatch.Goal(!homeGoal);
+        // homeGoal is authored by physical end (left=true). The scoring
+        // team changes after halftime when both sides switch attacking ends.
+        cachedMatch.GoalAtGoalLine(homeGoal);
     }
 }
