@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Text;
+using System.IO;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
@@ -63,6 +64,7 @@ public static class BeALegendAssetPreflightAudit
         RunCheck("Generated AnimationEvent relay contract", AuditGeneratedAnimationEventContract, report, ref passed, ref failed);
         RunCheck("Generated action clip curve bindings", AuditGeneratedActionClipBindings, report, ref passed, ref failed);
         RunCheck("Recovery action event isolation", AuditRecoveryActionEventIsolation, report, ref passed, ref failed);
+        RunCheck("Unity editor and package manifest", AuditProjectManifest, report, ref passed, ref failed);
         // NEXT PREFLIGHT CALLS
 
         report.AppendLine();
@@ -914,6 +916,59 @@ public static class BeALegendAssetPreflightAudit
         }
 
         return "Verified that Stumble, Fall and GetUp contain no gameplay contact events.";
+    }
+
+    static string AuditProjectManifest()
+    {
+        DirectoryInfo projectDirectory = Directory.GetParent(Application.dataPath);
+        Require(projectDirectory != null && projectDirectory.Exists,
+            "Unity project root could not be resolved from Application.dataPath.");
+
+        string manifestPath = Path.Combine(projectDirectory.FullName, "Packages/manifest.json");
+        string versionPath = Path.Combine(projectDirectory.FullName, "ProjectSettings/ProjectVersion.txt");
+        Require(File.Exists(manifestPath), "Packages/manifest.json is missing from the Unity project root.");
+        Require(File.Exists(versionPath), "ProjectSettings/ProjectVersion.txt is missing from the Unity project root.");
+
+        string manifest = File.ReadAllText(manifestPath);
+        string versionFile = File.ReadAllText(versionPath);
+        Require(!string.IsNullOrEmpty(manifest) && !string.IsNullOrEmpty(versionFile),
+            "Unity project manifest or version metadata is empty.");
+
+        string[] requiredPackages =
+        {
+            "\"com.unity.cloud.gltfast\"",
+            "\"com.unity.ugui\"",
+            "\"com.unity.modules.animation\""
+        };
+        for (int i = 0; i < requiredPackages.Length; i++)
+            Require(manifest.Contains(requiredPackages[i]),
+                "Required Unity package dependency is missing from manifest: " + requiredPackages[i] + ".");
+
+        const string versionKey = "m_EditorVersion:";
+        int versionIndex = versionFile.IndexOf(versionKey, StringComparison.Ordinal);
+        Require(versionIndex >= 0, "ProjectVersion.txt does not contain m_EditorVersion.");
+        string projectVersion = versionFile.Substring(versionIndex + versionKey.Length).Trim()
+            .Split('\n')[0].Trim();
+        string runningVersion = Application.unityVersion;
+        Require(!string.IsNullOrEmpty(projectVersion) && !string.IsNullOrEmpty(runningVersion),
+            "Project or running Unity Editor version is empty.");
+
+        string projectFamily = GetUnityVersionFamily(projectVersion);
+        string editorFamily = GetUnityVersionFamily(runningVersion);
+        Require(projectFamily == editorFamily,
+            "Project Editor family " + projectFamily +
+            " does not match the running Editor family " + editorFamily + ".");
+
+        return "Unity " + projectVersion + " matches running Editor " + runningVersion +
+            "; manifest includes glTFast, UGUI and Animation module dependencies.";
+    }
+
+    static string GetUnityVersionFamily(string version)
+    {
+        string[] parts = version.Split('.');
+        if (parts.Length < 2)
+            return string.Empty;
+        return parts[0] + "." + parts[1];
     }
 
     // NEXT PREFLIGHT METHODS
