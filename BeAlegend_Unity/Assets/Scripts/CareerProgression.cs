@@ -16,8 +16,20 @@ public static class CareerProgression
     {
         if (data != null) return;
         string json = PlayerPrefs.GetString(SaveKey, "");
-        data = string.IsNullOrEmpty(json) ? new CareerSaveData() : JsonUtility.FromJson<CareerSaveData>(json);
-        if (data == null) data = new CareerSaveData();
+        try
+        {
+            data = string.IsNullOrEmpty(json)
+                ? new CareerSaveData()
+                : JsonUtility.FromJson<CareerSaveData>(json);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("[Be A Legend] Career save could not be parsed; a clean career was created. " + exception.Message);
+            data = new CareerSaveData();
+        }
+
+        if (data == null)
+            data = new CareerSaveData();
         data.level = Mathf.Max(1, data.level);
     }
     public static void RegisterGoal()
