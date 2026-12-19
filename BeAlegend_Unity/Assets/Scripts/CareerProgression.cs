@@ -86,6 +86,8 @@ public static class CareerProgression
     public static void RegisterMatch(int homeGoals, int awayGoals)
     {
         Load();
+        homeGoals = Mathf.Max(0, homeGoals);
+        awayGoals = Mathf.Max(0, awayGoals);
         data.appearances = AddSaturated(data.appearances, 1);
         data.experience = AddSaturated(data.experience, 100);
         data.coins = AddSaturated(data.coins, 25);
