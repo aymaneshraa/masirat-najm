@@ -453,11 +453,13 @@ public class BeALegendBootstrap : MonoBehaviour
                 homeTeamLabel.text = "HOME: " + teamNames[homeChoice];
                 ApplyTeamKit(homeTeam, teamColors[homeChoice]);
                 ApplyTeamKit(homeBench, teamColors[homeChoice]);
+                ApplyTeamIdentity(homeTeam, homeBench, homeChoice, true);
                 game.homeTeamName = teamNames[homeChoice];
             } else {
                 awayTeamLabel.text = "AWAY: " + teamNames[awayChoice];
                 ApplyTeamKit(awayTeam, teamColors[awayChoice]);
                 ApplyTeamKit(awayBench, teamColors[awayChoice]);
+                ApplyTeamIdentity(awayTeam, awayBench, awayChoice, false);
                 game.awayTeamName = teamNames[awayChoice];
             }
         };
@@ -682,6 +684,35 @@ public class BeALegendBootstrap : MonoBehaviour
             Vector3 position = new Vector3(x, 0.9f, z);
             Vector3 facing = new Vector3(attack, 0f, 0f);
             agent.SetFormationPosition(position, facing);
+        }
+    }
+
+    void ApplyTeamIdentity(List<Transform> starters, List<Transform> substitutes,
+        int teamIndex, bool isHome)
+    {
+        ApplyRosterIdentity(starters, teamIndex, isHome);
+        ApplyRosterIdentity(substitutes, teamIndex, isHome);
+    }
+
+    static void ApplyRosterIdentity(List<Transform> players, int teamIndex, bool isHome)
+    {
+        if (players == null)
+            return;
+
+        string side = isHome ? "HOME" : "AWAY";
+        string clubName = BeALegendTeamCatalog.GetTeamName(teamIndex);
+        foreach (Transform player in players)
+        {
+            if (player == null)
+                continue;
+            FootballerAgent agent = player.GetComponent<FootballerAgent>();
+            if (agent == null)
+                continue;
+
+            string playerName = BeALegendTeamCatalog.GetPlayerName(teamIndex, agent.number);
+            agent.displayName = playerName;
+            player.gameObject.name = side + " " + clubName + " #" +
+                agent.number.ToString("00") + " - " + playerName;
         }
     }
 
