@@ -3093,7 +3093,7 @@ public void Dribble()
     {
         if (p == null || p.match != this || ball == null ||
             !p.isActiveAndEnabled || !p.gameObject.activeInHierarchy ||
-            p.IsSentOff || p.number == 1)
+            p.IsSentOff || p.IsRecoveringBalance || p.number == 1)
             return false;
         Transform[] team = p.home ? home : away;
         if (team == null) return false;
@@ -3122,7 +3122,8 @@ public void Dribble()
             FootballerAgent otherAgent = other.GetComponent<FootballerAgent>();
             if (otherAgent == null || otherAgent.match != this ||
                 !otherAgent.isActiveAndEnabled || otherAgent.home != p.home ||
-                otherAgent.IsSentOff || otherAgent.number == 1) continue;
+                otherAgent.IsSentOff || otherAgent.IsRecoveringBalance ||
+                otherAgent.number == 1) continue;
 
             Vector3 otherPosition = other.position;
             float dx = otherPosition.x - ballPosition.x;
