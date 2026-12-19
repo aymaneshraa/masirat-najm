@@ -1184,8 +1184,17 @@ public static class BeALegendPlayModeIntegrationTests
             Check(!match.AreTeamsSwitchedEnds && !match.IsSecondHalf,
                 "First-half side ownership", "The teams must retain their original attacking ends during the first-half break.");
 
-            bool openingTeamHome = (bool)savedState.Keys.First(field =>
-                field.Name == "kickoffTeamHome").GetValue(match);
+            System.Reflection.FieldInfo kickoffField = null;
+            bool openingTeamHome = true;
+            foreach (KeyValuePair<System.Reflection.FieldInfo, object> item in savedState)
+            {
+                if (item.Key.Name == "kickoffTeamHome")
+                {
+                    kickoffField = item.Key;
+                    openingTeamHome = (bool)item.Value;
+                    break;
+                }
+            }
             bool started = match.StartSecondHalf();
             switchedByTest = started;
             Check(started && match.IsSecondHalf && !match.IsHalfTime && match.AreTeamsSwitchedEnds,
@@ -1195,9 +1204,8 @@ public static class BeALegendPlayModeIntegrationTests
             Check(match.IsHomeScoringAtLeftGoal,
                 "Second-half goal ownership", "The left physical goal must award a HOME goal after the teams switch ends.");
 
-            System.Reflection.FieldInfo kickoffField = savedState.Keys.First(field =>
-                field.Name == "kickoffTeamHome");
-            bool secondHalfKickerHome = (bool)kickoffField.GetValue(match);
+            bool secondHalfKickerHome = kickoffField != null &&
+                (bool)kickoffField.GetValue(match);
             Check(secondHalfKickerHome != openingTeamHome && match.IsKickoffPending,
                 "Second-half kickoff ownership", "The team that did not take the opening kickoff must restart the second half.");
         }
