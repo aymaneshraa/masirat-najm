@@ -6,6 +6,24 @@ using System;
 
 public class BeALegendBootstrap : MonoBehaviour
 {
+    MatchRuntime runtimeMatch;
+    GameObject halfTimePanel;
+    Text halfTimeScoreText;
+
+    void Update()
+    {
+        if (runtimeMatch == null || halfTimePanel == null)
+            return;
+
+        bool shouldShow = runtimeMatch.IsHalfTime;
+        if (halfTimePanel.activeSelf != shouldShow)
+            halfTimePanel.SetActive(shouldShow);
+
+        if (shouldShow && halfTimeScoreText != null)
+            halfTimeScoreText.text = runtimeMatch.homeTeamName + "  " +
+                runtimeMatch.homeScore + "  -  " + runtimeMatch.awayScore + "  " +
+                runtimeMatch.awayTeamName;
+    }
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
@@ -46,6 +64,7 @@ public class BeALegendBootstrap : MonoBehaviour
         ball.AddComponent<BallMarker>();
 
         var game = gameObject.AddComponent<MatchRuntime>();
+        runtimeMatch = game;
         var homeTeam = MakeTeam(true);
         var awayTeam = MakeTeam(false);
         var homeBench = MakeBenchTeam(true);
@@ -338,6 +357,27 @@ public class BeALegendBootstrap : MonoBehaviour
         var careerRect=careerGO.GetComponent<RectTransform>();careerRect.anchorMin=new Vector2(.015f,.91f);careerRect.anchorMax=new Vector2(.34f,.985f);careerRect.offsetMin=careerRect.offsetMax=Vector2.zero;
         var careerLabel=careerGO.GetComponent<Text>();careerLabel.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");careerLabel.alignment=TextAnchor.MiddleLeft;careerLabel.fontSize=20;careerLabel.color=Color.white;careerLabel.horizontalOverflow=HorizontalWrapMode.Wrap;game.careerText=careerLabel;
         var controls=new GameObject("Touch Controls").AddComponent<TouchMatchControls>();controls.game=game;controls.transform.SetParent(canvas.transform,false);
+
+        halfTimePanel = new GameObject("Half Time Overlay", typeof(Image));
+        halfTimePanel.transform.SetParent(canvas.transform, false);
+        var halfTimeRect = halfTimePanel.GetComponent<RectTransform>();
+        halfTimeRect.anchorMin = new Vector2(.20f,.28f);
+        halfTimeRect.anchorMax = new Vector2(.80f,.72f);
+        halfTimeRect.offsetMin = halfTimeRect.offsetMax = Vector2.zero;
+        halfTimePanel.GetComponent<Image>().color = new Color(.015f,.035f,.06f,.97f);
+        var halfTimeTitle = CreateMenuText(halfTimePanel.transform, "HALF TIME",
+            new Vector2(.08f,.62f), new Vector2(.92f,.90f), 46);
+        halfTimeTitle.fontStyle = FontStyle.Bold;
+        halfTimeScoreText = CreateMenuText(halfTimePanel.transform, "",
+            new Vector2(.08f,.36f), new Vector2(.92f,.62f), 30);
+        halfTimeScoreText.alignment = TextAnchor.MiddleCenter;
+        var secondHalfButton = CreateMenuButton(halfTimePanel.transform, "START SECOND HALF",
+            new Vector2(.22f,.08f), new Vector2(.78f,.34f));
+        secondHalfButton.onClick.AddListener(() => {
+            if (game.StartSecondHalf())
+                halfTimePanel.SetActive(false);
+        });
+        halfTimePanel.SetActive(false);
 
         // Main menu and pause overlay are built at runtime so the project remains
         // playable without requiring a hand-authored scene or prefab hierarchy.
