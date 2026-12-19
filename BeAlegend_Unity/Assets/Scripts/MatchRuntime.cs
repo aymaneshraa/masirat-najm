@@ -4063,7 +4063,7 @@ public void Dribble()
         if (!setPieceActive || !IsEligibleRestartPlayer(taker) ||
             taker.match != this || taker != setPieceTaker ||
             taker.home != setPieceTeamHome || Time.time < setPieceReadyAt ||
-            ball == null || IsBallContactPending) return;
+            ball == null || !IsFiniteVector(ball.position) || IsBallContactPending) return;
 
         float attack = setPieceTeamHome ? 1f : -1f;
         Vector3 impulse;
