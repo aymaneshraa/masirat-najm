@@ -3070,6 +3070,9 @@ public void Dribble()
 
         Vector3 entryPosition = outgoingAgent.transform.position;
         Vector3 entryFacing = outgoingAgent.transform.forward;
+        if (!IsFiniteVector(entryPosition) || !IsFiniteVector(entryFacing) ||
+            !IsFiniteVector(incomingAgent.transform.position))
+            return false;
         Vector3 savedFormationPosition = outgoingAgent.FormationPosition;
         Quaternion savedFormationRotation = outgoingAgent.FormationRotation;
         bool outgoingWasControlled = teamHome && activeIndex == controlledIndex;
