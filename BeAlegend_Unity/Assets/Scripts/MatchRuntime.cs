@@ -3545,6 +3545,7 @@ public void Dribble()
 
     void BeginAdvantage(bool awardedHome, Vector3 foulPosition, string disciplinaryNotice = "")
     {
+        if (matchEnded || setPieceActive || !IsFiniteVector(foulPosition)) return;
         advantageActive = true;
         advantageTeamHome = awardedHome;
         advantageTeamTouched = false;
