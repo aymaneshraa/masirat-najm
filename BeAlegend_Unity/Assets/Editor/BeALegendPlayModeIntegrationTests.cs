@@ -115,6 +115,8 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditKickoffPhase", AuditKickoffPhase);
         RunAudit("AuditStadiumAndPitchFoundation", AuditStadiumAndPitchFoundation);
         RunAudit("AuditCareerProgressionState", AuditCareerProgressionState);
+        RunAudit("AuditPlayerSettingsPersistence", AuditPlayerSettingsPersistence);
+        RunAudit("AuditCareerSaveRecovery", AuditCareerSaveRecovery);
         RunAudit("AuditPlayerPhysicsAndFormationSnapshots", AuditPlayerPhysicsAndFormationSnapshots);
         // NEXT AUDIT CALL
 
@@ -974,6 +976,127 @@ public static class BeALegendPlayModeIntegrationTests
         Check(recordedResults <= appearances,
             "Career match record bounds", "Recorded wins, draws and losses (" + recordedResults +
             ") must not exceed total appearances (" + appearances + ").");
+    }
+
+    static void AuditPlayerSettingsPersistence()
+    {
+        string[] keys = {
+            BeALegendPlayerSettings.MasterVolumeKey,
+            BeALegendPlayerSettings.CameraHeightKey,
+            BeALegendPlayerSettings.CameraSidelineKey,
+            BeALegendPlayerSettings.VersionKey
+        };
+        bool[] hadKey = new bool[keys.Length];
+        float[] oldFloats = new float[3];
+        int oldVersion = 0;
+        for (int i = 0; i < keys.Length; i++)
+        {
+            hadKey[i] = PlayerPrefs.HasKey(keys[i]);
+            if (i < 3)
+                oldFloats[i] = PlayerPrefs.GetFloat(keys[i], 0f);
+            else
+                oldVersion = PlayerPrefs.GetInt(keys[i], 0);
+        }
+
+        try
+        {
+            BeALegendPlayerSettings.SetMasterVolume(.37f);
+            BeALegendPlayerSettings.SetCameraHeight(27f);
+            BeALegendPlayerSettings.SetCameraSidelineOffset(-39f);
+            Check(Mathf.Abs(BeALegendPlayerSettings.MasterVolume - .37f) < .001f &&
+                Mathf.Abs(BeALegendPlayerSettings.CameraHeight - 27f) < .001f &&
+                Mathf.Abs(BeALegendPlayerSettings.CameraSidelineOffset + 39f) < .001f,
+                "Player settings round trip", "Volume and both camera values must be written and read back.");
+
+            PlayerPrefs.SetFloat(BeALegendPlayerSettings.MasterVolumeKey, 2f);
+            PlayerPrefs.SetFloat(BeALegendPlayerSettings.CameraHeightKey, float.NaN);
+            PlayerPrefs.SetFloat(BeALegendPlayerSettings.CameraSidelineKey, -100f);
+            BeALegendPlayerSettings.Load();
+            Check(Mathf.Approximately(PlayerPrefs.GetFloat(BeALegendPlayerSettings.MasterVolumeKey), 1f) &&
+                Mathf.Approximately(PlayerPrefs.GetFloat(BeALegendPlayerSettings.CameraHeightKey),
+                    BeALegendPlayerSettings.DefaultCameraHeight) &&
+                Mathf.Approximately(PlayerPrefs.GetFloat(BeALegendPlayerSettings.CameraSidelineKey), -70f),
+                "Player settings value sanitation", "Out-of-range volume/offset and non-finite camera height must be repaired in storage.");
+        }
+        finally
+        {
+            for (int i = 0; i < keys.Length; i++)
+            {
+                if (!hadKey[i])
+                {
+                    PlayerPrefs.DeleteKey(keys[i]);
+                }
+                else if (i < 3)
+                {
+                    PlayerPrefs.SetFloat(keys[i], oldFloats[i]);
+                }
+                else
+                {
+                    PlayerPrefs.SetInt(keys[i], oldVersion);
+                }
+            }
+            PlayerPrefs.Save();
+        }
+    }
+
+    static void AuditCareerSaveRecovery()
+    {
+        const string primaryKey = "BE_A_LEGEND_CAREER_V1";
+        const string backupKey = "BE_A_LEGEND_CAREER_V1_BACKUP";
+        bool hadPrimary = PlayerPrefs.HasKey(primaryKey);
+        bool hadBackup = PlayerPrefs.HasKey(backupKey);
+        string oldPrimary = PlayerPrefs.GetString(primaryKey, "");
+        string oldBackup = PlayerPrefs.GetString(backupKey, "");
+
+        System.Reflection.FieldInfo dataField = typeof(CareerProgression).GetField(
+            "data", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+        System.Reflection.FieldInfo recoveredField = typeof(CareerProgression).GetField(
+            "recoveredFromBackup", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+        object previousData = dataField != null ? dataField.GetValue(null) : null;
+        object previousRecovered = recoveredField != null ? recoveredField.GetValue(null) : null;
+
+        if (dataField == null || recoveredField == null)
+        {
+            Check(false, "Career recovery audit access", "The test must access the cached save state to isolate recovery without replacing the player's actual career.");
+            return;
+        }
+
+        try
+        {
+            const string recoveryPayload = "{\"level\":7,\"experience\":55,\"appearances\":3,\"wins\":2,\"draws\":1,\"losses\":0,\"goals\":4,\"coins\":20,\"shots\":5,\"passes\":6,\"successfulTackles\":1,\"dribbles\":2}";
+            PlayerPrefs.SetString(primaryKey, "{broken");
+            PlayerPrefs.SetString(backupKey, recoveryPayload);
+            dataField.SetValue(null, null);
+
+            CareerProgression.Load();
+            Check(CareerProgression.WasRecoveredFromBackup &&
+                CareerProgression.Data.level == 7 &&
+                CareerProgression.Data.appearances == 3,
+                "Career backup recovery", "A malformed primary payload must recover the level and record from the valid backup.");
+
+            CareerProgression.Save();
+            Check(PlayerPrefs.GetString(backupKey, "") == recoveryPayload &&
+                CareerProgression.Data.level == 7,
+                "Career recovery preserves backup", "Saving recovered data must not rotate the malformed primary over the last good backup.");
+
+            CareerProgression.Data.level = 8;
+            CareerProgression.Save();
+            CareerSaveData rotatedBackup = JsonUtility.FromJson<CareerSaveData>(
+                PlayerPrefs.GetString(backupKey, ""));
+            Check(rotatedBackup != null && rotatedBackup.level == 7 &&
+                CareerProgression.Data.level == 8,
+                "Career backup rotation", "The previous readable primary must become the backup before the new primary is written.");
+        }
+        finally
+        {
+            if (hadPrimary) PlayerPrefs.SetString(primaryKey, oldPrimary);
+            else PlayerPrefs.DeleteKey(primaryKey);
+            if (hadBackup) PlayerPrefs.SetString(backupKey, oldBackup);
+            else PlayerPrefs.DeleteKey(backupKey);
+            dataField.SetValue(null, previousData);
+            recoveredField.SetValue(null, previousRecovered);
+            PlayerPrefs.Save();
+        }
     }
 
     static void AuditPlayerPhysicsAndFormationSnapshots()
