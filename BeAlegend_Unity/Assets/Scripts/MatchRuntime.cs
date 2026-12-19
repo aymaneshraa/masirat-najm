@@ -4156,7 +4156,7 @@ public void Dribble()
         if (!setPieceActive || ball == null || !IsEligibleRestartPlayer(taker) ||
             taker.match != this || taker != setPieceTaker ||
             taker.home != setPieceTeamHome || Time.time < setPieceReadyAt ||
-            IsBallContactPending) return;
+            !IsFiniteVector(impulse) || IsBallContactPending) return;
         pendingBallContactOwner = null;
         ball.isKinematic = false;
         ball.detectCollisions = true;
