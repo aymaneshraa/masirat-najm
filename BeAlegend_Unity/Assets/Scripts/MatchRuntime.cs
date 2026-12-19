@@ -2344,7 +2344,9 @@ public void Dribble()
             (setPieceActive && (source != setPieceTaker || source.home != setPieceTeamHome)) ||
             !source.isActiveAndEnabled || source.IsSentOff ||
             !source.gameObject.activeInHierarchy || source.match != this ||
-            !IsCurrentMatchRosterPlayer(source) || source.IsRecoveringBalance)
+            !IsCurrentMatchRosterPlayer(source) || source.IsRecoveringBalance ||
+            !IsFiniteVector(source.transform.position) || !IsFiniteVector(ball.position) ||
+            !IsFiniteVector(impulse) || (hasContactFoot && !IsFiniteVector(contactPoint)))
             return;
 
         if (timeoutFallback)
