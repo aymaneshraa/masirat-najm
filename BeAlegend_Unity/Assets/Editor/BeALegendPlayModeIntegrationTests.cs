@@ -116,6 +116,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditStadiumAndPitchFoundation", AuditStadiumAndPitchFoundation);
         RunAudit("AuditCareerProgressionState", AuditCareerProgressionState);
         RunAudit("AuditPlayerSettingsPersistence", AuditPlayerSettingsPersistence);
+        RunAudit("AuditTeamCatalogAndMatchPreferences", AuditTeamCatalogAndMatchPreferences);
         RunAudit("AuditCareerSaveRecovery", AuditCareerSaveRecovery);
         RunAudit("AuditMatchHalfAndSideSwitch", AuditMatchHalfAndSideSwitch);
         RunAudit("AuditPlayerPhysicsAndFormationSnapshots", AuditPlayerPhysicsAndFormationSnapshots);
@@ -1034,6 +1035,128 @@ public static class BeALegendPlayModeIntegrationTests
                 else
                 {
                     PlayerPrefs.SetInt(keys[i], oldVersion);
+                }
+            }
+            PlayerPrefs.Save();
+        }
+    }
+
+    static void AuditTeamCatalogAndMatchPreferences()
+    {
+        Check(BeALegendTeamCatalog.TeamCount == 5 &&
+            BeALegendTeamCatalog.SquadSize == 16,
+            "Club catalog dimensions", "The prototype catalog must expose five clubs with 16 players each.");
+
+        for (int team = 0; team < BeALegendTeamCatalog.TeamCount; team++)
+        {
+            string teamName = BeALegendTeamCatalog.GetTeamName(team);
+            Check(!string.IsNullOrEmpty(teamName),
+                "Club name " + team, "Each club must have a visible non-empty name.");
+
+            HashSet<string> squadNames = new HashSet<string>();
+            for (int shirt = 1; shirt <= BeALegendTeamCatalog.SquadSize; shirt++)
+            {
+                string playerName = BeALegendTeamCatalog.GetPlayerName(team, shirt);
+                bool validName = !string.IsNullOrEmpty(playerName) && squadNames.Add(playerName);
+                Check(validName, "Unique player identity " + team + " #" + shirt,
+                    "Every shirt number must resolve to a unique player name within its club.");
+            }
+
+            Check(squadNames.Count == BeALegendTeamCatalog.SquadSize,
+                "Complete club squad " + team, "The full 1-16 player list must be available.");
+            if (team > 0)
+            {
+                Check(teamName != BeALegendTeamCatalog.GetTeamName(team - 1),
+                    "Distinct club names " + team, "Adjacent club entries must not share a name.");
+                Check(BeALegendTeamCatalog.GetTeamColor(team) !=
+                    BeALegendTeamCatalog.GetTeamColor(team - 1),
+                    "Distinct club kits " + team, "Adjacent clubs must use different kit colors.");
+            }
+
+            Check(BeALegendTeamCatalog.IsValidTeamIndex(team),
+                "Valid club index " + team, "Every catalog entry must pass the team-index contract.");
+            Check(BeALegendTeamCatalog.GetFormationName(0) == "4-3-3" &&
+                BeALegendTeamCatalog.GetFormationName(1) == "4-4-2" &&
+                BeALegendTeamCatalog.GetFormationName(2) == "4-2-3-1",
+                "Formation catalog", "All three supported formation names must be present and ordered.");
+        }
+
+        Check(!BeALegendTeamCatalog.AreDistinctTeams(1, 1) &&
+            BeALegendTeamCatalog.AreDistinctTeams(1, 2),
+            "Opposing team uniqueness", "The same club cannot be selected for both match sides.");
+
+        string[] keys = {
+            BeALegendPlayerSettings.SelectedHomeTeamKey,
+            BeALegendPlayerSettings.SelectedAwayTeamKey,
+            BeALegendPlayerSettings.HomeFormationKey,
+            BeALegendPlayerSettings.AwayFormationKey,
+            BeALegendPlayerSettings.MatchDurationMinutesKey,
+            BeALegendPlayerSettings.VersionKey
+        };
+        bool[] hadKey = new bool[keys.Length];
+        int[] oldInts = new int[5];
+        float oldDuration = 0f;
+        for (int i = 0; i < keys.Length; i++)
+        {
+            hadKey[i] = PlayerPrefs.HasKey(keys[i]);
+            if (i < 4)
+                oldInts[i] = PlayerPrefs.GetInt(keys[i], 0);
+            else if (i == 4)
+                oldDuration = PlayerPrefs.GetFloat(keys[i], 0f);
+            else
+                oldInts[4] = PlayerPrefs.GetInt(keys[i], 0);
+        }
+
+        try
+        {
+            BeALegendPlayerSettings.SetSelectedTeams(2, 2);
+            BeALegendPlayerSettings.SetFormations(9, -3);
+            BeALegendPlayerSettings.SetMatchDurationMinutes(12f);
+            Check(BeALegendPlayerSettings.SelectedHomeTeam == 2 &&
+                BeALegendPlayerSettings.SelectedAwayTeam == 3,
+                "Persisted distinct team selections", "Saving duplicate team picks must automatically select a different away club.");
+            Check(BeALegendPlayerSettings.HomeFormation == 2 &&
+                BeALegendPlayerSettings.AwayFormation == 0,
+                "Persisted formation bounds", "Formation indices must remain within the three supported shapes.");
+            Check(Mathf.Approximately(BeALegendPlayerSettings.MatchDurationMinutes, 12f),
+                "Persisted match duration", "The selected match duration must round-trip through PlayerPrefs.");
+
+            PlayerPrefs.SetInt(BeALegendPlayerSettings.SelectedHomeTeamKey, 4);
+            PlayerPrefs.SetInt(BeALegendPlayerSettings.SelectedAwayTeamKey, 4);
+            PlayerPrefs.SetInt(BeALegendPlayerSettings.HomeFormationKey, 99);
+            PlayerPrefs.SetInt(BeALegendPlayerSettings.AwayFormationKey, -5);
+            PlayerPrefs.SetFloat(BeALegendPlayerSettings.MatchDurationMinutesKey, float.NaN);
+            BeALegendPlayerSettings.Load();
+
+            Check(BeALegendPlayerSettings.SelectedHomeTeam == 4 &&
+                BeALegendPlayerSettings.SelectedAwayTeam == 0,
+                "Repair duplicate stored clubs", "Loading stored duplicate clubs must select a different away team.");
+            Check(BeALegendPlayerSettings.HomeFormation == 2 &&
+                BeALegendPlayerSettings.AwayFormation == 0,
+                "Repair invalid stored formations", "Out-of-range formation values must be clamped on load.");
+            Check(Mathf.Approximately(BeALegendPlayerSettings.MatchDurationMinutes,
+                BeALegendPlayerSettings.DefaultMatchDurationMinutes),
+                "Repair invalid stored duration", "A non-finite saved duration must return to the safe default.");
+        }
+        finally
+        {
+            for (int i = 0; i < keys.Length; i++)
+            {
+                if (!hadKey[i])
+                {
+                    PlayerPrefs.DeleteKey(keys[i]);
+                }
+                else if (i < 4)
+                {
+                    PlayerPrefs.SetInt(keys[i], oldInts[i]);
+                }
+                else if (i == 4)
+                {
+                    PlayerPrefs.SetFloat(keys[i], oldDuration);
+                }
+                else
+                {
+                    PlayerPrefs.SetInt(keys[i], oldInts[4]);
                 }
             }
             PlayerPrefs.Save();
