@@ -415,7 +415,8 @@ public class BeALegendBootstrap : MonoBehaviour
             teamNames[teamIndex] = BeALegendTeamCatalog.GetTeamName(teamIndex);
             teamColors[teamIndex] = BeALegendTeamCatalog.GetTeamColor(teamIndex);
         }
-        int homeChoice = 0, awayChoice = 1;
+        int homeChoice = BeALegendPlayerSettings.SelectedHomeTeam;
+        int awayChoice = BeALegendPlayerSettings.SelectedAwayTeam;
         var homeTeamLabel = CreateMenuText(menu.transform, "HOME: " + teamNames[homeChoice],
             new Vector2(.12f,.49f), new Vector2(.48f,.57f), 22);
         var awayTeamLabel = CreateMenuText(menu.transform, "AWAY: " + teamNames[awayChoice],
