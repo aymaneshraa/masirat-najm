@@ -3622,6 +3622,13 @@ public void Dribble()
         return currentScore == int.MaxValue ? int.MaxValue : currentScore + 1;
     }
 
+    public bool IsHomeScoringAtLeftGoal => teamsSwitchedEnds;
+
+    public void GoalAtGoalLine(bool isLeftGoal)
+    {
+        Goal(isLeftGoal == teamsSwitchedEnds);
+    }
+
     public void Goal(bool homeScored)
     {
         if (matchEnded || restartDelay > 0f) return;
