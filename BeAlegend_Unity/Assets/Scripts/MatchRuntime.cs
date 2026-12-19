@@ -1361,6 +1361,13 @@ public class MatchRuntime : MonoBehaviour
         // UI callbacks can arrive during stoppages as well as after full time.
         // Do not retain stick input that would move the controlled player as
         // soon as a kickoff or set-piece lock is released.
+        // Ignore malformed UI input instead of allowing NaN values to poison player movement.
+        if (float.IsNaN(v.x) || float.IsNaN(v.y) ||
+            float.IsInfinity(v.x) || float.IsInfinity(v.y))
+        {
+            mobileMove = Vector2.zero;
+            return;
+        }
         mobileMove = IsPlayerInputLocked ? Vector2.zero : Vector2.ClampMagnitude(v, 1f);
     }
 
