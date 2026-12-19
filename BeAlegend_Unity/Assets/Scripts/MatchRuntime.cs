@@ -2603,13 +2603,16 @@ public void Dribble()
     bool IsEligiblePassReceiver(FootballerAgent passer, Transform candidate)
     {
         if (passer == null || passer.match != this ||
+            !IsCurrentMatchRosterPlayer(passer) ||
             !passer.isActiveAndEnabled || !passer.gameObject.activeInHierarchy ||
+            !IsFiniteVector(passer.transform.position) ||
             candidate == null || candidate == passer.transform ||
-            !candidate.gameObject.activeInHierarchy)
+            !candidate.gameObject.activeInHierarchy || !IsFiniteVector(candidate.position))
             return false;
 
         FootballerAgent receiver = candidate.GetComponent<FootballerAgent>();
         return receiver != null && receiver.match == this &&
+            IsCurrentMatchRosterPlayer(receiver) &&
             receiver.isActiveAndEnabled && receiver.gameObject.activeInHierarchy &&
             !receiver.IsSentOff && !receiver.IsRecoveringBalance &&
             receiver.home == passer.home && receiver.number != 1;
