@@ -3975,7 +3975,7 @@ public void Dribble()
 
     bool TryReassignSetPieceTaker()
     {
-        if (!setPieceActive || ball == null)
+        if (!setPieceActive || ball == null || !IsFiniteVector(ball.position))
             return false;
 
         Transform[] team = setPieceTeamHome ? home : away;
