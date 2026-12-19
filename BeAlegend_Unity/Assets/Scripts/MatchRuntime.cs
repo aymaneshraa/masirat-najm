@@ -388,20 +388,27 @@ public class MatchRuntime : MonoBehaviour
         if (player == null) return 0;
         return yellowCards.TryGetValue(player, out int count) ? count : 0;
     }
+    bool IsCurrentMatchRosterPlayer(FootballerAgent player)
+    {
+        if (player == null || player.match != this)
+            return false;
+        Transform[] roster = player.home ? home : away;
+        if (roster == null)
+            return false;
+        for (int i = 0; i < roster.Length; i++)
+            if (roster[i] == player.transform)
+                return true;
+        return false;
+    }
+
     bool IsEligibleRestartPlayer(FootballerAgent player)
     {
         // Restart roles must be owned by this match instance. A stale player
         // reference left in a team array after a roster change cannot take or
         // receive a kickoff, free kick, throw-in, or occupy the defensive wall.
-        if (player == null || player.match != this || !player.isActiveAndEnabled ||
-            !player.gameObject.activeInHierarchy || player.IsSentOff ||
-            player.IsRecoveringBalance)
-            return false;
-        Transform[] roster = player.home ? home : away;
-        if (roster == null) return false;
-        for (int i = 0; i < roster.Length; i++)
-            if (roster[i] == player.transform) return true;
-        return false;
+        return IsCurrentMatchRosterPlayer(player) && player.isActiveAndEnabled &&
+            player.gameObject.activeInHierarchy && !player.IsSentOff &&
+            !player.IsRecoveringBalance;
     }
 
     public bool IsKickoffPlayer(FootballerAgent player)
