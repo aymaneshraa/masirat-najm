@@ -2803,6 +2803,7 @@ public void Dribble()
             // Their component must remain enabled, but activeInHierarchy is not
             // an eligibility requirement for a reserve waiting on the bench.
             if (agent == null || agent.match != this || !agent.enabled ||
+                agent.gameObject.activeInHierarchy ||
                 agent.home != expectedHome || agent.number == 1 || agent.IsSentOff)
                 continue;
 
@@ -2829,6 +2830,7 @@ public void Dribble()
                 FootballerAgent otherAgent = other != null
                     ? other.GetComponent<FootballerAgent>() : null;
                 if (otherAgent == null || otherAgent.match != this || !otherAgent.enabled ||
+                    otherAgent.gameObject.activeInHierarchy ||
                     otherAgent.number != agent.number ||
                     otherAgent.home != expectedHome || otherAgent.number == 1 ||
                     otherAgent.IsSentOff)
@@ -2920,7 +2922,7 @@ public void Dribble()
                 ? benchPlayer.GetComponent<FootballerAgent>() : null;
             if (candidate == null || candidate.match != this ||
                 candidate.number != incomingNumber || !candidate.enabled ||
-                candidate.home != teamHome ||
+                candidate.gameObject.activeInHierarchy || candidate.home != teamHome ||
                 candidate.number == 1 || candidate.IsSentOff)
                 continue;
 
