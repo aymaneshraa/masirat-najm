@@ -270,7 +270,7 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
         line.SetPosition(1, end);
         line.startWidth = 0.025f;
         line.endWidth = 0.025f;
-        line.material = MakeMaterial(new Color(0.88f, 0.91f, 0.92f));
+        line.sharedMaterial = MakeMaterial(new Color(0.88f, 0.91f, 0.92f));
         line.shadowCastingMode = ShadowCastingMode.Off;
         line.receiveShadows = false;
     }
