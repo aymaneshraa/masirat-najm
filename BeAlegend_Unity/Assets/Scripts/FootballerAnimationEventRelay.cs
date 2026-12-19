@@ -13,6 +13,9 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
     Transform leftContactFoot;
     Transform leftContactToe;
     Animator cachedAnimator;
+    Transform cachedHierarchyRoot;
+    Avatar cachedAvatar;
+    bool contactBoneSearchCompleted;
 
     public bool HasContactFoot
     {
@@ -41,14 +44,49 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
         CacheContactFoot();
     }
 
+    void OnEnable()
+    {
+        contactBoneSearchCompleted = false;
+    }
+
+    void OnTransformChildrenChanged()
+    {
+        contactFoot = null;
+        contactToe = null;
+        leftContactFoot = null;
+        leftContactToe = null;
+        cachedAnimator = null;
+        cachedAvatar = null;
+        cachedHierarchyRoot = null;
+        contactBoneSearchCompleted = false;
+    }
+
     void CacheContactFoot()
     {
-        if (contactFoot != null && leftContactFoot != null)
-            return;
-
         Transform hierarchyRoot = transform.root;
         if (hierarchyRoot == null)
             return;
+
+        if (cachedHierarchyRoot != hierarchyRoot)
+        {
+            contactFoot = null;
+            contactToe = null;
+            leftContactFoot = null;
+            leftContactToe = null;
+            cachedAnimator = null;
+            cachedAvatar = null;
+            cachedHierarchyRoot = hierarchyRoot;
+            contactBoneSearchCompleted = false;
+        }
+
+        if (contactBoneSearchCompleted &&
+            (cachedAnimator == null || cachedAnimator.avatar == cachedAvatar))
+            return;
+
+        contactFoot = null;
+        contactToe = null;
+        leftContactFoot = null;
+        leftContactToe = null;
 
         if (cachedAnimator == null)
             cachedAnimator = hierarchyRoot.GetComponentInChildren<Animator>(true);
@@ -59,7 +97,12 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
             leftContactFoot = cachedAnimator.GetBoneTransform(HumanBodyBones.LeftFoot);
             leftContactToe = cachedAnimator.GetBoneTransform(HumanBodyBones.LeftToes);
             if ((contactFoot != null || contactToe != null) &&
-                (leftContactFoot != null || leftContactToe != null)) return;
+                (leftContactFoot != null || leftContactToe != null))
+            {
+                cachedAvatar = cachedAnimator.avatar;
+                contactBoneSearchCompleted = true;
+                return;
+            }
         }
 
         Transform[] hierarchy = hierarchyRoot.GetComponentsInChildren<Transform>(true);
@@ -98,6 +141,9 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
                 }
             }
         }
+
+        cachedAvatar = cachedAnimator != null ? cachedAnimator.avatar : null;
+        contactBoneSearchCompleted = true;
     }
 
     FootballerAgent GetEligibleAgent()
