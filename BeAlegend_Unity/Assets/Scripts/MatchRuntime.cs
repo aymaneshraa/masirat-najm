@@ -1569,8 +1569,10 @@ public class MatchRuntime : MonoBehaviour
             Transform player = team[i];
             if (player == null) continue;
             FootballerAgent agent = player.GetComponent<FootballerAgent>();
-            if (!player.gameObject.activeInHierarchy || agent == null ||
-                !agent.isActiveAndEnabled || agent.IsSentOff || agent.IsRecoveringBalance ||
+            // Only reposition players owned by this match. Team arrays can
+            // outlive a roster handoff; a foreign/stale Transform must not be
+            // pulled into this match's kickoff formation.
+            if (!IsEligibleRestartPlayer(agent) ||
                 agent.home != isHome || IsKickoffPlayer(agent)) continue;
 
             Vector3 position = player.position;
