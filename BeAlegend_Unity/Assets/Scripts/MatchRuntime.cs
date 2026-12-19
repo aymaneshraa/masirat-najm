@@ -3237,6 +3237,7 @@ public void Dribble()
                 otherAgent.number == 1) continue;
 
             Vector3 otherPosition = other.position;
+            if (!IsFiniteVector(otherPosition)) continue;
             float dx = otherPosition.x - ballPosition.x;
             float dz = otherPosition.z - ballPosition.z;
             float otherDistanceSquared = dx * dx + dz * dz;
