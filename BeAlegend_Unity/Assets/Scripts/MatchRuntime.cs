@@ -2492,7 +2492,10 @@ public void Dribble()
 
     void ApplyBallImpulse(Vector3 impulse, bool shot, bool registerCareerStat)
     {
-        if (ball == null || restartDelay > 0f || matchEnded) return;
+        if (ball == null || restartDelay > 0f || matchEnded ||
+            float.IsNaN(impulse.x) || float.IsNaN(impulse.y) || float.IsNaN(impulse.z) ||
+            float.IsInfinity(impulse.x) || float.IsInfinity(impulse.y) ||
+            float.IsInfinity(impulse.z)) return;
 
         ball.velocity = Vector3.zero;
         ball.angularVelocity = Vector3.zero;
