@@ -2662,3 +2662,8 @@
 ### الدفعة 581 — تصحيح اختبار واجهة اللمس وفق نظام IMGUI
 
 تم تصحيح اختبار واجهة المباراة بعد مطابقة التنفيذ: أزرار اللعب الفعلية (Shoot/Pass/Switch/Tackle/Skill/Shield/Run) تُرسم عبر `OnGUI` باستخدام `GUI.Button` و`GUI.RepeatButton` داخل `TouchMatchControls`، وليست مكونات `UnityEngine.UI.Button`. أصبح الاختبار يتحقق من نشاط TouchMatchControls وارتباطه بـMatchRuntime ووجوده أسفل HUD Canvas، ويتأكد من EventSystem وInputModule وGraphicRaycaster. وأصبح عدّ UGUI Buttons موصوفًا صراحةً كاختبار لأزرار القائمة والإيقاف فقط، لا كدليل على أزرار اللعب المحمولة.
+
+
+### الدفعة 582 — فحص مجموعة الحركات الأصلية المستوردة من GLB
+
+أُضيف فحص مستقل للمقاطع العشرة الأصلية المطلوبة من GLB: idle وidle_2 وidle_3 وwalk وrun وcheer وclap وdancing وtalk وwave. يتحقق من وجود نسخة واحدة فقط بالاسم الصحيح لكل مقطع، وصلاحيته كـAnimationClip غير Legacy ومدته الرقمية الموجبة، ووجود منحنيات Transform صالحة تشير إلى مسارات موجودة داخل Hierarchy النموذج المستورد. هذا يختبر المصدر الذي يعتمد عليه بناء الحركة قبل فحص المقاطع المولّدة.
