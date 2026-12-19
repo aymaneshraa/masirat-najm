@@ -9,6 +9,13 @@ public static class BeALegendGlbAudit
     private const int ExpectedBonesPerSkin = 80;
     private const int ExpectedFingerBonesPerHand = 15;
 
+    private static bool IsFiniteVector(Vector3 value)
+    {
+        return !float.IsNaN(value.x) && !float.IsInfinity(value.x) &&
+            !float.IsNaN(value.y) && !float.IsInfinity(value.y) &&
+            !float.IsNaN(value.z) && !float.IsInfinity(value.z);
+    }
+
     [MenuItem("Be A Legend/Character Tools/Audit GLB Character")]
     public static void AuditCharacter()
     {
@@ -108,6 +115,25 @@ public static class BeALegendGlbAudit
             else
             {
                 Mesh mesh = skin.sharedMesh;
+                Vector3[] meshVertices = mesh.vertices;
+                int invalidVertices = 0;
+                if (meshVertices == null || meshVertices.Length != mesh.vertexCount)
+                {
+                    errors++;
+                    report.AppendLine("  ERROR: Mesh vertex data length does not match vertexCount.");
+                }
+                else
+                {
+                    for (int vertex = 0; vertex < meshVertices.Length; vertex++)
+                        if (!IsFiniteVector(meshVertices[vertex]))
+                            invalidVertices++;
+                }
+                if (invalidVertices > 0)
+                {
+                    errors++;
+                    report.AppendLine("  ERROR: Mesh contains " + invalidVertices +
+                        " vertices with NaN or Infinity coordinates.");
+                }
                 int invalidIndices = 0;
                 int emptySubMeshes = 0;
                 long totalIndices = 0;
