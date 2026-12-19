@@ -109,6 +109,7 @@ public static class BeALegendPlayModeIntegrationTests
             AuditGeneratedAnimationEvents();
             AuditBallPhysicsAndGoals();
             AuditTouchControlsAndUi();
+            AuditRuntimeClosureAndBench();
             // NEXT AUDIT CALL
         }
         catch (Exception exception)
@@ -528,6 +529,67 @@ public static class BeALegendPlayModeIntegrationTests
         Check(canvases.Length >= 1, "Gameplay canvas", "At least one Canvas must be present for the match interface.");
         Check(raycasters.Length >= 1, "UI raycaster", "At least one GraphicRaycaster must be present for interactive UI.");
         Check(buttons.Length >= 6, "Gameplay buttons", "Expected six or more UI buttons for match actions; found " + buttons.Length + ".");
+    }
+
+    static void AuditRuntimeClosureAndBench()
+    {
+        MatchRuntime[] matches = FindActiveSceneObjects<MatchRuntime>();
+        if (matches.Length != 1)
+            return;
+
+        MatchRuntime match = matches[0];
+        FootballerAgent[] agents = FindActiveSceneObjects<FootballerAgent>();
+        HashSet<FootballerAgent> startingPlayers = new HashSet<FootballerAgent>();
+        if (match.home != null)
+            for (int i = 0; i < match.home.Length; i++)
+                if (match.home[i] != null)
+                {
+                    FootballerAgent agent = match.home[i].GetComponent<FootballerAgent>();
+                    if (agent != null) startingPlayers.Add(agent);
+                }
+        if (match.away != null)
+            for (int i = 0; i < match.away.Length; i++)
+                if (match.away[i] != null)
+                {
+                    FootballerAgent agent = match.away[i].GetComponent<FootballerAgent>();
+                    if (agent != null) startingPlayers.Add(agent);
+                }
+
+        int linkedAgents = 0;
+        int benchAgents = 0;
+        int unlinkedAgents = 0;
+        for (int i = 0; i < agents.Length; i++)
+        {
+            FootballerAgent agent = agents[i];
+            if (agent == null)
+                continue;
+            if (agent.match == match)
+                linkedAgents++;
+            else
+                unlinkedAgents++;
+
+            if (!startingPlayers.Contains(agent) && !agent.gameObject.activeInHierarchy)
+                benchAgents++;
+        }
+
+        Check(agents.Length == 32, "Full squad population", "Expected 22 starters plus 10 substitutes; found " + agents.Length + " FootballerAgent components.");
+        Check(linkedAgents == 32 && unlinkedAgents == 0,
+            "No orphaned match agents", "Every starter and substitute must retain the current MatchRuntime; linked=" + linkedAgents + ", orphaned=" + unlinkedAgents + ".");
+        Check(benchAgents == 10, "Inactive substitute bench", "The 10 substitute players should be present but inactive until selected; found " + benchAgents + ".");
+        Check(!match.IsMatchEnded, "Fresh match state", "The newly bootstrapped match must not already be finished.");
+        Check(match.homeScore == 0 && match.awayScore == 0,
+            "Initial score state", "Both score counters should begin at zero.");
+
+        if (match.ball != null)
+        {
+            Vector3 position = match.ball.position;
+            bool nearKickoff = IsFiniteVector(position) &&
+                Mathf.Abs(position.x) < 0.25f &&
+                Mathf.Abs(position.z) < 0.25f &&
+                Mathf.Abs(position.y - 0.35f) < 0.25f;
+            Check(nearKickoff, "Kickoff ball placement",
+                "Ball should begin near the center spot (0, 0.35, 0); position=" + position + ".");
+        }
     }
 
     // NEXT AUDIT METHOD
