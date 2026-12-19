@@ -4059,6 +4059,9 @@ public void Dribble()
             facing = new Vector3(-setPieceGoalSign, 0f, 0f);
         }
 
+        if (!IsFiniteVector(takerPosition) || !IsFiniteVector(facing) ||
+            facing.sqrMagnitude < 0.001f)
+            return false;
         setPieceTaker = replacement;
         replacement.transform.position = takerPosition;
         replacement.transform.rotation = Quaternion.LookRotation(facing, Vector3.up);
