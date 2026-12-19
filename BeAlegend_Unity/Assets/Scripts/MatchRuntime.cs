@@ -1743,8 +1743,8 @@ public void Dribble()
         {
             if (opponent == null || !opponent.gameObject.activeInHierarchy) continue;
             FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
-            if (opponentAgent == null || !opponentAgent.isActiveAndEnabled ||
-                opponentAgent.home || opponentAgent.IsSentOff)
+            if (opponentAgent == null || !IsEligibleRestartPlayer(opponentAgent) ||
+                opponentAgent.home || !IsFiniteVector(opponent.position))
                 continue;
             Vector3 opponentToBall = ball.position - opponent.position;
             opponentToBall.y = 0f;
