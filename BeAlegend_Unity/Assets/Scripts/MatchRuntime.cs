@@ -1017,6 +1017,34 @@ public class MatchRuntime : MonoBehaviour
         }
     }
 
+    void SwitchTeamsEndsForSecondHalf()
+    {
+        // Preserve each team's identity while mirroring its saved tactical
+        // formation and facing direction across the halfway line.
+        if (home != null)
+        {
+            for (int i = 0; i < home.Length; i++)
+            {
+                FootballerAgent agent = home[i] != null
+                    ? home[i].GetComponent<FootballerAgent>() : null;
+                if (agent != null && agent.match == this && agent.home &&
+                    !agent.IsSentOff)
+                    agent.SwitchFormationEnds();
+            }
+        }
+        if (away != null)
+        {
+            for (int i = 0; i < away.Length; i++)
+            {
+                FootballerAgent agent = away[i] != null
+                    ? away[i].GetComponent<FootballerAgent>() : null;
+                if (agent != null && agent.match == this && !agent.home &&
+                    !agent.IsSentOff)
+                    agent.SwitchFormationEnds();
+            }
+        }
+    }
+
     public bool StartSecondHalf()
     {
         if (!halfTimeActive || matchEnded || secondHalfStarted)
@@ -1026,6 +1054,7 @@ public class MatchRuntime : MonoBehaviour
         secondHalfStarted = true;
         teamsSwitchedEnds = true;
         kickoffTeamHome = !openingKickoffTeamHome;
+        SwitchTeamsEndsForSecondHalf();
         restartDelay = 0f;
         ResetForKickoff();
         Time.timeScale = 1f;
