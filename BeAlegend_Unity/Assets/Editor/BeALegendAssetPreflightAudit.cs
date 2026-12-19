@@ -44,6 +44,7 @@ public static class BeALegendAssetPreflightAudit
         RunCheck("Player prefab asset", AuditPlayerPrefabAsset, report, ref passed, ref failed);
         RunCheck("Animator controller and Generic Avatar", AuditAnimatorAssets, report, ref passed, ref failed);
         RunCheck("Generated action clips", AuditGeneratedActionClips, report, ref passed, ref failed);
+        RunCheck("Animator parameter contract", AuditAnimatorParameterContract, report, ref passed, ref failed);
         // NEXT PREFLIGHT CALLS
 
         report.AppendLine();
@@ -187,6 +188,48 @@ public static class BeALegendAssetPreflightAudit
         }
         return "All " + uniqueClips.Count +
             " generated football and goalkeeper action clips are unique and have valid lengths.";
+    }
+
+    static string AuditAnimatorParameterContract()
+    {
+        AnimatorController controller =
+            AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+        Require(controller != null, "The generated Animator Controller is unavailable.");
+
+        AnimatorControllerParameter[] parameters = controller.parameters;
+        for (int requiredIndex = 0; requiredIndex < 3; requiredIndex++)
+        {
+            string requiredName = requiredIndex == 0 ? "Speed" :
+                requiredIndex == 1 ? "Sprint" : "Moving";
+            AnimatorControllerParameterType requiredType = requiredIndex == 0
+                ? AnimatorControllerParameterType.Float
+                : AnimatorControllerParameterType.Bool;
+            int matches = 0;
+            for (int i = 0; i < parameters.Length; i++)
+                if (parameters[i].name == requiredName && parameters[i].type == requiredType)
+                    matches++;
+            Require(matches == 1,
+                "Expected exactly one " + requiredType + " locomotion parameter named " +
+                requiredName + "; valid matches=" + matches + ".");
+        }
+
+        int validTriggers = 0;
+        for (int requiredIndex = 0; requiredIndex < ActionTriggerNames.Length; requiredIndex++)
+        {
+            string requiredName = ActionTriggerNames[requiredIndex] + "Trigger";
+            int matches = 0;
+            for (int i = 0; i < parameters.Length; i++)
+                if (parameters[i].name == requiredName &&
+                    parameters[i].type == AnimatorControllerParameterType.Trigger)
+                    matches++;
+            Require(matches == 1,
+                "Expected exactly one Trigger parameter named " + requiredName +
+                "; valid matches=" + matches + ".");
+            validTriggers++;
+        }
+
+        return "Speed/Sprint/Moving types are correct and all " +
+            validTriggers + " action triggers are present exactly once.";
     }
 
     // NEXT PREFLIGHT METHODS
