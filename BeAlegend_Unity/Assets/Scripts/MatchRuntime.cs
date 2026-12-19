@@ -3635,7 +3635,8 @@ public void Dribble()
         {
             foreach (Transform member in opponents)
             {
-                if (member == null || !member.gameObject.activeInHierarchy) continue;
+                if (member == null || !member.gameObject.activeInHierarchy ||
+                    !IsFiniteVector(member.position)) continue;
                 FootballerAgent agent = member.GetComponent<FootballerAgent>();
                 if (agent == null || agent.match != this ||
                     !agent.isActiveAndEnabled || agent.IsSentOff ||
