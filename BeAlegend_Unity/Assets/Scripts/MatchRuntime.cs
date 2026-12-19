@@ -42,6 +42,10 @@ public class MatchRuntime : MonoBehaviour
     int controlledIndex = -1;
     Vector2 mobileMove;
     bool sprintHeld, shieldHeld, matchEnded;
+    bool halfTimeActive;
+    bool secondHalfStarted;
+    bool teamsSwitchedEnds;
+    bool openingKickoffTeamHome = true;
     bool kickoffTeamHome = true;
     bool kickoffPending;
     FootballerAgent kickoffTaker;
@@ -91,7 +95,17 @@ public class MatchRuntime : MonoBehaviour
         (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
     public bool IsShieldHeld => !IsPlayerInputLocked && shieldHeld;
     public bool IsMatchEnded => matchEnded;
-    public bool IsRestarting => restartDelay > 0f || matchEnded;
+    public bool IsHalfTime => halfTimeActive;
+    public bool IsSecondHalf => secondHalfStarted && !matchEnded;
+    public bool AreTeamsSwitchedEnds => teamsSwitchedEnds;
+    public int CurrentHalf => secondHalfStarted ? 2 : 1;
+    public float MatchClockMinutes => Mathf.Clamp(elapsed / 60f, 0f, GetSafeMatchLengthMinutes());
+    public float MatchClockSeconds => Mathf.Max(0f, elapsed);
+    public float MatchClockHalfDurationSeconds => GetSafeMatchLengthMinutes() * 30f;
+    public float MatchClockFullDurationSeconds => GetSafeMatchLengthMinutes() * 60f;
+    public string MatchPeriodText => matchEnded ? "FULL TIME" :
+        halfTimeActive ? "HALF TIME" : secondHalfStarted ? "2ND HALF" : "1ST HALF";
+    public bool IsRestarting => restartDelay > 0f || matchEnded || halfTimeActive;
     public bool IsKickoffPending => kickoffPending;
     public bool IsSetPiecePending => setPieceActive;
     public bool IsOffsideCandidate(FootballerAgent player) =>
@@ -122,6 +136,19 @@ public class MatchRuntime : MonoBehaviour
     public bool IsSetPieceTaker(FootballerAgent player) =>
         setPieceActive && IsEligibleRestartPlayer(player) &&
         player.home == setPieceTeamHome && setPieceTaker == player;
+    float GetSafeMatchLengthMinutes()
+    {
+        if (float.IsNaN(matchLengthMinutes) || float.IsInfinity(matchLengthMinutes))
+            return 90f;
+        return Mathf.Clamp(matchLengthMinutes, 1f, 120f);
+    }
+
+    public float GetAttackDirection(bool teamHome)
+    {
+        float direction = teamHome ? 1f : -1f;
+        return teamsSwitchedEnds ? -direction : direction;
+    }
+
     public void SetBroadcastCamera(BroadcastCamera camera)
     {
         broadcastCamera = camera;
@@ -741,6 +768,10 @@ public class MatchRuntime : MonoBehaviour
         kickoffTaker = null;
         restartDelay = 0f;
         elapsed = 0f;
+        halfTimeActive = false;
+        secondHalfStarted = false;
+        teamsSwitchedEnds = false;
+        openingKickoffTeamHome = kickoffTeamHome;
         homeSubstitutionsUsed = 0;
         awaySubstitutionsUsed = 0;
         matchEnded = false;
