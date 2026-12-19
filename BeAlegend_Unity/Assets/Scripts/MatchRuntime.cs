@@ -4052,7 +4052,8 @@ public void Dribble()
         for (int i = 0; i < team.Length; i++)
         {
             Transform candidate = team[i];
-            if (candidate == null || !candidate.gameObject.activeInHierarchy) continue;
+            if (candidate == null || !candidate.gameObject.activeInHierarchy ||
+                !IsFiniteVector(candidate.position)) continue;
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
             if (!IsEligibleRestartPlayer(agent) || agent.home != expectedHome) continue;
             if (goalkeeper)
