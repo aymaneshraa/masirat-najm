@@ -2197,7 +2197,7 @@ public class FootballerAgent : MonoBehaviour
         float nearestBody = 2.25f;
         foreach (Transform opponent in opponents)
         {
-            if (!IsActiveOpponent(opponent)) continue;
+            if (!IsTacticallyAvailableOpponent(opponent)) continue;
             Vector3 bodyOffset = opponent.position - transform.position;
             bodyOffset.y = 0f;
             float bodyDistance = bodyOffset.magnitude;
@@ -2306,6 +2306,17 @@ public class FootballerAgent : MonoBehaviour
             agent.home != home;
     }
 
+    // Tactical possession, pressing and marking require an opponent who
+    // can currently move and compete. Keep IsActiveOpponent broader for
+    // physical-space and offside queries where a recovering player still exists.
+    bool IsTacticallyAvailableOpponent(Transform candidate)
+    {
+        if (!IsActiveOpponent(candidate))
+            return false;
+        FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+        return agent != null && !agent.IsRecoveringBalance;
+    }
+
     bool IsOpponentInPossession(Vector3 ballPos)
     {
         if (match == null || match.ball == null || this.match != match ||
@@ -2317,7 +2328,7 @@ public class FootballerAgent : MonoBehaviour
         float nearestOpponent = float.MaxValue;
         foreach (Transform opponent in opponents)
         {
-            if (!IsActiveOpponent(opponent)) continue;
+            if (!IsTacticallyAvailableOpponent(opponent)) continue;
             Vector3 offset = opponent.position - ballPos;
             offset.y = 0f;
             nearestOpponent = Mathf.Min(nearestOpponent, offset.magnitude);
@@ -2340,7 +2351,7 @@ public class FootballerAgent : MonoBehaviour
         {
             foreach (Transform opponent in opponents)
             {
-                if (!IsActiveOpponent(opponent)) continue;
+                if (!IsTacticallyAvailableOpponent(opponent)) continue;
                 Vector3 offset = opponent.position - ballPos;
                 offset.y = 0f;
                 float distance = offset.magnitude;
@@ -2380,7 +2391,7 @@ public class FootballerAgent : MonoBehaviour
         {
             foreach (Transform opponent in opponents)
             {
-                if (!IsActiveOpponent(opponent)) continue;
+                if (!IsTacticallyAvailableOpponent(opponent)) continue;
                 FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
                 if (opponentAgent.number == 1) continue;
 
