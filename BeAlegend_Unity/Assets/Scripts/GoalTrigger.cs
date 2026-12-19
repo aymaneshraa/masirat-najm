@@ -28,6 +28,19 @@ public class GoalTrigger : MonoBehaviour
     {
         if (other == null || other.GetComponent<BallMarker>() == null) return;
 
+        Rigidbody ballBody = other.attachedRigidbody;
+        if (ballBody == null || !IsFiniteVector(ballBody.velocity))
+            return;
+
+        // A BallMarker can exist on another practice object or a previous
+        // match. Goal sensors only score the exact Rigidbody owned by the
+        // MatchRuntime in this active scene.
+        if (cachedMatch == null)
+            cachedMatch = FindAnyObjectByType<MatchRuntime>();
+        if (cachedMatch == null || cachedMatch.IsMatchEnded ||
+            cachedMatch.ball != ballBody)
+            return;
+
         Bounds ballBounds = other.bounds;
         Vector3 center = ballBounds.center;
         Vector3 extents = ballBounds.extents;
@@ -40,10 +53,6 @@ public class GoalTrigger : MonoBehaviour
 
         // A goal counts only after the complete ball has crossed the line
         // and fits inside the posts and beneath the crossbar.
-        Rigidbody ballBody = other.attachedRigidbody;
-        if (ballBody == null || !IsFiniteVector(ballBody.velocity))
-            return;
-
         // Reject a ball that is returning from behind the goal into the
         // sensor; a valid crossing must be moving out of the field.
         bool movingThroughGoal = homeGoal
@@ -59,9 +68,6 @@ public class GoalTrigger : MonoBehaviour
         if (!movingThroughGoal || !completelyAcross || !insidePosts || !belowCrossbar || !aboveGround)
             return;
 
-        if (cachedMatch == null)
-            cachedMatch = FindAnyObjectByType<MatchRuntime>();
-        if (cachedMatch != null)
-            cachedMatch.Goal(!homeGoal);
+        cachedMatch.Goal(!homeGoal);
     }
 }
