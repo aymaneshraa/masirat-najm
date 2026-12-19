@@ -2457,9 +2457,10 @@ public void Dribble()
                 float.IsNaN(contactPoint.y) || float.IsNaN(contactPoint.z) ||
                 float.IsInfinity(contactPoint.x) || float.IsInfinity(contactPoint.y) ||
                 float.IsInfinity(contactPoint.z))) ||
-            source.match != this || !source.isActiveAndEnabled ||
-            source.IsSentOff || !source.gameObject.activeInHierarchy ||
-            target == null || !target.gameObject.activeInHierarchy)
+            source.match != this || !IsEligibleRestartPlayer(source) ||
+            target == null || !target.gameObject.activeInHierarchy ||
+            !IsFiniteVector(source.transform.position) ||
+            !IsFiniteVector(target.position) || !IsFiniteVector(ball.position))
             return;
 
         FootballerAgent targetAgentAtContact = target.GetComponent<FootballerAgent>();
