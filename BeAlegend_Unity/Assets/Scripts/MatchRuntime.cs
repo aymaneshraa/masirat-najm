@@ -365,6 +365,7 @@ public class MatchRuntime : MonoBehaviour
         // This blend feeds close-control decisions; reject agents retained
         // by another match so stale callbacks cannot influence their movement.
         if (player == null || player.match != this ||
+            !IsCurrentMatchRosterPlayer(player) ||
             !player.isActiveAndEnabled || !player.gameObject.activeInHierarchy ||
             player.IsSentOff || player.home == lastTouchHome)
             return 0f;
