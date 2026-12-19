@@ -7,7 +7,21 @@ using UnityEngine;
 public static class BeALegendPlayerSettings
 {
     public const string VersionKey = "BE_A_LEGEND_SETTINGS_VERSION";
-    const int CurrentVersion = 1;
+    const int CurrentVersion = 2;
+
+    public const string SelectedHomeTeamKey = "BE_A_LEGEND_SETTINGS_HOME_TEAM";
+    public const string SelectedAwayTeamKey = "BE_A_LEGEND_SETTINGS_AWAY_TEAM";
+    public const string HomeFormationKey = "BE_A_LEGEND_SETTINGS_HOME_FORMATION";
+    public const string AwayFormationKey = "BE_A_LEGEND_SETTINGS_AWAY_FORMATION";
+    public const string MatchDurationMinutesKey = "BE_A_LEGEND_SETTINGS_MATCH_DURATION_MINUTES";
+
+    public const int DefaultHomeTeam = 0;
+    public const int DefaultAwayTeam = 1;
+    public const int DefaultHomeFormation = 0;
+    public const int DefaultAwayFormation = 0;
+    public const float DefaultMatchDurationMinutes = 5f;
+    public const float MinimumMatchDurationMinutes = 2f;
+    public const float MaximumMatchDurationMinutes = 90f;
 
     public const string MasterVolumeKey = "BE_A_LEGEND_SETTINGS_MASTER_VOLUME";
     public const string CameraHeightKey = "BE_A_LEGEND_SETTINGS_CAMERA_HEIGHT";
@@ -16,6 +30,33 @@ public static class BeALegendPlayerSettings
     public const float DefaultMasterVolume = 1f;
     public const float DefaultCameraHeight = 20f;
     public const float DefaultCameraSideline = -48f;
+
+    public static int SelectedHomeTeam =>
+        Mathf.Clamp(PlayerPrefs.GetInt(SelectedHomeTeamKey, DefaultHomeTeam),
+            0, BeALegendTeamCatalog.TeamCount - 1);
+
+    public static int SelectedAwayTeam
+    {
+        get
+        {
+            int home = SelectedHomeTeam;
+            int away = Mathf.Clamp(PlayerPrefs.GetInt(SelectedAwayTeamKey, DefaultAwayTeam),
+                0, BeALegendTeamCatalog.TeamCount - 1);
+            return away == home ? (home + 1) % BeALegendTeamCatalog.TeamCount : away;
+        }
+    }
+
+    public static int HomeFormation =>
+        Mathf.Clamp(PlayerPrefs.GetInt(HomeFormationKey, DefaultHomeFormation),
+            0, BeALegendTeamCatalog.FormationCount - 1);
+
+    public static int AwayFormation =>
+        Mathf.Clamp(PlayerPrefs.GetInt(AwayFormationKey, DefaultAwayFormation),
+            0, BeALegendTeamCatalog.FormationCount - 1);
+
+    public static float MatchDurationMinutes =>
+        Normalize(PlayerPrefs.GetFloat(MatchDurationMinutesKey, DefaultMatchDurationMinutes),
+            DefaultMatchDurationMinutes, MinimumMatchDurationMinutes, MaximumMatchDurationMinutes);
 
     public static float MasterVolume =>
         Normalize(PlayerPrefs.GetFloat(MasterVolumeKey, DefaultMasterVolume),
@@ -48,6 +89,25 @@ public static class BeALegendPlayerSettings
     public static void Load()
     {
         bool changed = false;
+        changed |= NormalizeStoredInt(SelectedHomeTeamKey, DefaultHomeTeam, 0,
+            BeALegendTeamCatalog.TeamCount - 1);
+        changed |= NormalizeStoredInt(SelectedAwayTeamKey, DefaultAwayTeam, 0,
+            BeALegendTeamCatalog.TeamCount - 1);
+        changed |= NormalizeStoredInt(HomeFormationKey, DefaultHomeFormation, 0,
+            BeALegendTeamCatalog.FormationCount - 1);
+        changed |= NormalizeStoredInt(AwayFormationKey, DefaultAwayFormation, 0,
+            BeALegendTeamCatalog.FormationCount - 1);
+        changed |= NormalizeStoredFloat(MatchDurationMinutesKey, DefaultMatchDurationMinutes,
+            MinimumMatchDurationMinutes, MaximumMatchDurationMinutes);
+        if (PlayerPrefs.GetInt(SelectedHomeTeamKey, DefaultHomeTeam) ==
+            PlayerPrefs.GetInt(SelectedAwayTeamKey, DefaultAwayTeam))
+        {
+            int nextAway = (PlayerPrefs.GetInt(SelectedHomeTeamKey, DefaultHomeTeam) + 1) %
+                BeALegendTeamCatalog.TeamCount;
+            PlayerPrefs.SetInt(SelectedAwayTeamKey, nextAway);
+            changed = true;
+        }
+
         changed |= NormalizeStoredFloat(MasterVolumeKey, DefaultMasterVolume, 0f, 1f);
         changed |= NormalizeStoredFloat(CameraHeightKey, DefaultCameraHeight, 12f, 35f);
         changed |= NormalizeStoredFloat(CameraSidelineKey, DefaultCameraSideline, -70f, -30f);
@@ -60,6 +120,52 @@ public static class BeALegendPlayerSettings
 
         if (changed)
             PlayerPrefs.Save();
+    }
+
+    static bool NormalizeStoredInt(string key, int fallback, int minimum, int maximum)
+    {
+        if (!PlayerPrefs.HasKey(key))
+        {
+            PlayerPrefs.SetInt(key, fallback);
+            return true;
+        }
+
+        int stored = PlayerPrefs.GetInt(key, fallback);
+        int normalized = Mathf.Clamp(stored, minimum, maximum);
+        if (stored == normalized)
+            return false;
+
+        PlayerPrefs.SetInt(key, normalized);
+        return true;
+    }
+
+    public static void SetSelectedTeams(int homeIndex, int awayIndex)
+    {
+        int home = Mathf.Clamp(homeIndex, 0, BeALegendTeamCatalog.TeamCount - 1);
+        int away = Mathf.Clamp(awayIndex, 0, BeALegendTeamCatalog.TeamCount - 1);
+        if (away == home)
+            away = (home + 1) % BeALegendTeamCatalog.TeamCount;
+        PlayerPrefs.SetInt(SelectedHomeTeamKey, home);
+        PlayerPrefs.SetInt(SelectedAwayTeamKey, away);
+        PlayerPrefs.Save();
+    }
+
+    public static void SetFormations(int homeIndex, int awayIndex)
+    {
+        PlayerPrefs.SetInt(HomeFormationKey,
+            Mathf.Clamp(homeIndex, 0, BeALegendTeamCatalog.FormationCount - 1));
+        PlayerPrefs.SetInt(AwayFormationKey,
+            Mathf.Clamp(awayIndex, 0, BeALegendTeamCatalog.FormationCount - 1));
+        PlayerPrefs.Save();
+    }
+
+    public static void SetMatchDurationMinutes(float value)
+    {
+        if (!IsFinite(value))
+            return;
+        PlayerPrefs.SetFloat(MatchDurationMinutesKey,
+            Mathf.Clamp(value, MinimumMatchDurationMinutes, MaximumMatchDurationMinutes));
+        PlayerPrefs.Save();
     }
 
     static bool NormalizeStoredFloat(string key, float fallback, float minimum, float maximum)
