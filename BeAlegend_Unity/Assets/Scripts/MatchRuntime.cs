@@ -1544,7 +1544,7 @@ public class MatchRuntime : MonoBehaviour
 
         // The ball is held in front of the keeper's chest. Team direction is
         // used rather than the player's local axes so both goals behave alike.
-        float towardPitch = goalkeeperBallHolder.home ? 1f : -1f;
+        float towardPitch = GetAttackDirection(goalkeeperBallHolder.home);
         Vector3 holdPosition = goalkeeperBallHolder.transform.position +
             new Vector3(towardPitch * 0.34f, 0.56f, 0.04f);
         ball.position = holdPosition;
@@ -1601,7 +1601,7 @@ public class MatchRuntime : MonoBehaviour
             !IsFiniteVector(keeper.transform.position) || !IsFiniteVector(ball.position))
             return Vector3.zero;
 
-        float attack = keeper.home ? 1f : -1f;
+        float attack = GetAttackDirection(keeper.home);
         Transform[] teammates = keeper.home ? home : away;
         Transform[] opponents = keeper.home ? away : home;
         Vector3 origin = ball != null ? ball.position : keeper.transform.position;
@@ -1705,7 +1705,7 @@ public class MatchRuntime : MonoBehaviour
 
         if (releaseBall && ball != null)
         {
-            Vector3 releaseDirection = new Vector3(keeper != null && keeper.home ? 1f : -1f,
+            Vector3 releaseDirection = new Vector3(keeper != null ? GetAttackDirection(keeper.home) : 1f,
                 0.24f, 0f).normalized;
             ball.AddForce(releaseDirection * 5.5f, ForceMode.VelocityChange);
         }
@@ -1839,7 +1839,7 @@ public class MatchRuntime : MonoBehaviour
         Vector3 passDirection = receiver.position - kicker.transform.position;
         passDirection.y = 0f;
         if (passDirection.sqrMagnitude < 0.01f)
-            passDirection = new Vector3(kickoffTeamHome ? 1f : -1f, 0f, 0f);
+            passDirection = new Vector3(GetAttackDirection(kickoffTeamHome), 0f, 0f);
 
         Vector3 impulse = passDirection.normalized * 9.6f + Vector3.up * 0.75f;
         PlayBallContactAction(
@@ -1913,9 +1913,9 @@ public class MatchRuntime : MonoBehaviour
             return;
         }
 
-        float direction = kickoffTeamHome ? 1f : -1f;
+        float direction = GetAttackDirection(kickoffTeamHome);
         Transform kicker = kickoffTaker.transform;
-        kicker.position = new Vector3(kickoffTeamHome ? -0.82f : 0.82f, 0.9f, 0f);
+        kicker.position = new Vector3(-direction * 0.82f, 0.9f, 0f);
         kicker.rotation = Quaternion.LookRotation(new Vector3(direction, 0f, 0f), Vector3.up);
 
         Transform receiver = null;
@@ -1948,7 +1948,7 @@ public class MatchRuntime : MonoBehaviour
 
         if (receiver != null)
         {
-            receiver.position = new Vector3(kickoffTeamHome ? -10.4f : 10.4f, 0.9f, 0f);
+            receiver.position = new Vector3(-direction * 10.4f, 0.9f, 0f);
             receiver.rotation = Quaternion.LookRotation(new Vector3(direction, 0f, 0f), Vector3.up);
         }
 
@@ -1975,8 +1975,8 @@ public class MatchRuntime : MonoBehaviour
 
             Vector3 position = player.position;
             if (!IsFiniteVector(position)) continue;
-            float ownHalfSign = isHome ? -1f : 1f;
-            bool onWrongHalf = isHome ? position.x > -9.6f : position.x < 9.6f;
+            float ownHalfSign = -GetAttackDirection(isHome);
+            bool onWrongHalf = GetAttackDirection(isHome) > 0f ? position.x > -9.6f : position.x < 9.6f;
             if (onWrongHalf)
             {
                 float depth = Mathf.Lerp(10.0f, 14.5f,
@@ -1989,7 +1989,7 @@ public class MatchRuntime : MonoBehaviour
             position.z = Mathf.Clamp(position.z, -33f, 33f);
             player.position = position;
             player.rotation = Quaternion.LookRotation(
-                new Vector3(isHome ? 1f : -1f, 0f, 0f), Vector3.up);
+                new Vector3(GetAttackDirection(isHome), 0f, 0f), Vector3.up);
         }
     }
 public void Dribble()
@@ -2004,7 +2004,7 @@ public void Dribble()
         if (toBall.sqrMagnitude > 2.15f * 2.15f) return;
 
         FootballerAgent agent = player.GetComponent<FootballerAgent>();
-        float attack = agent != null && !agent.home ? -1f : 1f;
+        float attack = agent != null ? GetAttackDirection(agent.home) : 1f;
         Vector2 input = ReadMoveInput();
         Vector3 direction = input.sqrMagnitude > .04f
             ? new Vector3(input.x, 0f, input.y).normalized
@@ -2100,8 +2100,8 @@ public void Dribble()
         bool poke = duelQuality >= 0.34f && nearestBallDistance < 1.85f;
         nextTackleTime = Time.time + (cleanWin ? 0.92f : poke ? 1.05f : 1.18f);
 
-        float attack = tackler.GetComponent<FootballerAgent>() != null &&
-            !tackler.GetComponent<FootballerAgent>().home ? -1f : 1f;
+        FootballerAgent tacklerAgentForDirection = tackler.GetComponent<FootballerAgent>();
+        float attack = tacklerAgentForDirection != null ? GetAttackDirection(tacklerAgentForDirection.home) : 1f;
         FootballerAgent targetAgent = target.GetComponent<FootballerAgent>();
         FootballerAnimationDriver tackleAnimation = tackler.GetComponent<FootballerAnimationDriver>();
 
@@ -2192,7 +2192,7 @@ public void Dribble()
             return;
 
         if (actor.IsWaitingForBallContact) return;
-        float attackDirection = actor != null && !actor.home ? -1f : 1f;
+        float attackDirection = actor != null ? GetAttackDirection(actor.home) : 1f;
         Vector3 aim;
         float finalPower = power;
         float finalLift = lift;
@@ -2970,7 +2970,7 @@ public void Dribble()
 
         Transform[] teammates = passer.home ? home : away;
         Transform[] opponents = passer.home ? away : home;
-        float attack = passer.home ? 1f : -1f;
+        float attack = GetAttackDirection(passer.home);
         Transform best = null;
         float bestScore = float.MaxValue;
         Vector3 origin = p.position;
@@ -3066,7 +3066,7 @@ public void Dribble()
     {
         if (p == null) return Vector3.forward;
         FootballerAgent passer = p.GetComponent<FootballerAgent>();
-        float attack = passer != null && !passer.home ? -1f : 1f;
+        float attack = passer != null ? GetAttackDirection(passer.home) : 1f;
 
         Transform[] teammates = passer != null && !passer.home ? away : home;
         Transform[] opponents = passer != null && !passer.home ? home : away;
@@ -3848,7 +3848,7 @@ public void Dribble()
              setPieceKind == SetPieceKind.GoalKick))
             return;
 
-        float attackSign = passer.home ? 1f : -1f;
+        float attackSign = GetAttackDirection(passer.home);
         Transform[] defenders = passer.home ? away : home;
         Transform[] attackers = passer.home ? home : away;
         if (defenders == null || attackers == null) return;
@@ -3918,7 +3918,7 @@ public void Dribble()
         ClearOffsideState();
 
         bool awardedHome = !offendingTeamHome;
-        int attackSign = awardedHome ? 1 : -1;
+        int attackSign = Mathf.RoundToInt(GetAttackDirection(awardedHome));
         ShowRefereeStatus("OFFSIDE - " + (offendingTeamHome ? "HOME" : "AWAY"), 2.7f);
         Debug.Log("[Be A Legend] Offside offence by " +
             (offendingTeamHome ? "Home" : "Away") + " #" + player.number +
@@ -3938,7 +3938,7 @@ public void Dribble()
         carrierToBall.y = 0f;
         if (carrierToBall.magnitude > 2.5f)
             return false;
-        float attackSign = fouledPlayer.home ? 1f : -1f;
+        float attackSign = GetAttackDirection(fouledPlayer.home);
         float forwardSpeed = ball.velocity.x * attackSign;
         return forwardSpeed > -1.25f || ball.velocity.sqrMagnitude < 4f;
     }
@@ -4049,7 +4049,7 @@ public void Dribble()
             !attackerAgent.isActiveAndEnabled || attackerAgent.IsSentOff ||
             attackerAgent.IsRecoveringBalance || attackerAgent.home == offender.home)
             return false;
-        float attackSign = attackerAgent.home ? 1f : -1f;
+        float attackSign = GetAttackDirection(attackerAgent.home);
         float goalDistance = 52.5f - attackSign * attacker.position.x;
         if (goalDistance < 0f || goalDistance > 22f || Mathf.Abs(attacker.position.z) > 19f)
             return false;
@@ -4193,7 +4193,7 @@ public void Dribble()
         foulPosition.y = 0.22f;
         foulPosition.x = Mathf.Clamp(foulPosition.x, -49.8f, 49.8f);
         foulPosition.z = Mathf.Clamp(foulPosition.z, -32.8f, 32.8f);
-        int attackSign = tackler.home ? -1 : 1;
+        int attackSign = -Mathf.RoundToInt(GetAttackDirection(tackler.home));
         bool dogso = IsDenialOfObviousGoalScoringOpportunity(tackler, carrier);
         bool excessiveForce = bodyDistance <= 0.48f && behindDot < -0.78f;
         bool directRed = dogso || excessiveForce;
@@ -4508,7 +4508,7 @@ public void Dribble()
             !IsFiniteVector(taker.transform.position) ||
             !IsFiniteVector(taker.transform.forward) || IsBallContactPending) return;
 
-        float attack = setPieceTeamHome ? 1f : -1f;
+        float attack = GetAttackDirection(setPieceTeamHome);
         Vector3 impulse;
         if (setPieceKind == SetPieceKind.ThrowIn)
         {
