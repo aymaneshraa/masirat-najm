@@ -40,8 +40,21 @@ public class BroadcastCamera : MonoBehaviour
         if (GetComponent<AudioListener>() == null) gameObject.AddComponent<AudioListener>();
     }
 
+    static bool IsFiniteVector(Vector3 value)
+    {
+        return !float.IsNaN(value.x) && !float.IsInfinity(value.x) &&
+            !float.IsNaN(value.y) && !float.IsInfinity(value.y) &&
+            !float.IsNaN(value.z) && !float.IsInfinity(value.z);
+    }
+
     void LateUpdate()
     {
+        if (restartViewActive &&
+            (!IsFiniteVector(restartFocus) || !IsFiniteVector(restartOffset)))
+        {
+            restartViewActive = false;
+            velocity = Vector3.zero;
+        }
         if (!restartViewActive && !target) return;
 
         Vector3 focus;
@@ -54,6 +67,8 @@ public class BroadcastCamera : MonoBehaviour
         else
         {
             focus = target.position;
+            if (!IsFiniteVector(focus))
+                return;
             // Follow aerial balls, but never let an out-of-play ball falling below
             // the pitch drag the broadcast camera toward the ground indefinitely.
             focus.y = Mathf.Clamp(focus.y, 0.35f, 5.0f);
@@ -61,6 +76,9 @@ public class BroadcastCamera : MonoBehaviour
             focus.z = Mathf.Clamp(focus.z * .22f, -8f, 8f);
             desired = focus + new Vector3(0f, height, sidelineOffset);
         }
+
+        if (!IsFiniteVector(focus) || !IsFiniteVector(desired))
+            return;
 
         transform.position = Vector3.SmoothDamp(transform.position, desired, ref velocity,
             restartViewActive ? 0.32f : followSmooth);
