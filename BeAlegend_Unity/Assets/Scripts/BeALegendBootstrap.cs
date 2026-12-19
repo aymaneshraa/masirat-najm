@@ -424,8 +424,11 @@ public class BeALegendBootstrap : MonoBehaviour
         var homeCycle = CreateMenuButton(menu.transform, "CHANGE HOME", new Vector2(.15f,.42f), new Vector2(.43f,.49f));
         var awayCycle = CreateMenuButton(menu.transform, "CHANGE AWAY", new Vector2(.57f,.42f), new Vector2(.85f,.49f));
 
-        string[] formationNames = { "4-3-3", "4-4-2", "4-2-3-1" };
-        int homeFormation = 0, awayFormation = 0;
+        string[] formationNames = new string[BeALegendTeamCatalog.FormationCount];
+        for (int formationIndex = 0; formationIndex < formationNames.Length; formationIndex++)
+            formationNames[formationIndex] = BeALegendTeamCatalog.GetFormationName(formationIndex);
+        int homeFormation = BeALegendPlayerSettings.HomeFormation;
+        int awayFormation = BeALegendPlayerSettings.AwayFormation;
         var homeFormationLabel = CreateMenuText(menu.transform, "HOME FORMATION: " + formationNames[homeFormation],
             new Vector2(.08f,.345f), new Vector2(.48f,.405f), 19);
         var awayFormationLabel = CreateMenuText(menu.transform, "AWAY FORMATION: " + formationNames[awayFormation],
@@ -437,12 +440,14 @@ public class BeALegendBootstrap : MonoBehaviour
         homeFormationButton.onClick.AddListener(() => {
             homeFormation = (homeFormation + 1) % formationNames.Length;
             homeFormationLabel.text = "HOME FORMATION: " + formationNames[homeFormation];
+            BeALegendPlayerSettings.SetFormations(homeFormation, awayFormation);
             ApplyTeamFormation(homeTeam, homeFormation, true);
             game.RefreshKickoffFormationPositions();
         });
         awayFormationButton.onClick.AddListener(() => {
             awayFormation = (awayFormation + 1) % formationNames.Length;
             awayFormationLabel.text = "AWAY FORMATION: " + formationNames[awayFormation];
+            BeALegendPlayerSettings.SetFormations(homeFormation, awayFormation);
             ApplyTeamFormation(awayTeam, awayFormation, false);
             game.RefreshKickoffFormationPositions();
         });
