@@ -546,6 +546,7 @@ public class BeALegendBootstrap : MonoBehaviour
         squadPanel.SetActive(false);
         squadButton.onClick.AddListener(() => { refreshRoster(); squadPanel.SetActive(true); });
 
+        Slider matchDurationSlider = null;
         var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.35f,.115f), new Vector2(.65f,.185f));
         startButton.onClick.AddListener(() => {
             matchDurationSlider.interactable = false;
@@ -574,7 +575,7 @@ public class BeALegendBootstrap : MonoBehaviour
         CreateSettingSlider(settingsPanel.transform, "CAMERA SIDELINE", .08f, .28f, broadcastCamera.sidelineOffset,
             value => { broadcastCamera.sidelineOffset = value; BeALegendPlayerSettings.SetCameraSidelineOffset(value); },
             value => "CAMERA SIDELINE  " + value.ToString("0.0") + "m", -70f, -30f);
-        Slider matchDurationSlider = CreateSettingSlider(settingsPanel.transform, "MATCH DURATION", .08f, .10f,
+        matchDurationSlider = CreateSettingSlider(settingsPanel.transform, "MATCH DURATION", .08f, .10f,
             game.matchLengthMinutes,
             value => {
                 if (game.TrySetMatchDurationMinutes(value))
