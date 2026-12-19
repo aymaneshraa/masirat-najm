@@ -449,8 +449,8 @@ public class BeALegendBootstrap : MonoBehaviour
                 roster.AppendLine((a.isCaptain ? "★ " : "   ") + a.number.ToString("00") + "  " + a.displayName);
             }
             roster.AppendLine();
-            roster.AppendLine("HOME SUBSTITUTES: " + string.Join("  ", homeBench.ConvertAll(p => p.GetComponent<FootballerAgent>().number.ToString("00"))));
-            roster.AppendLine("AWAY SUBSTITUTES: " + string.Join("  ", awayBench.ConvertAll(p => p.GetComponent<FootballerAgent>().number.ToString("00"))));
+            roster.AppendLine("HOME SUBSTITUTES: " + FormatSubstituteNumbers(homeBench));
+            roster.AppendLine("AWAY SUBSTITUTES: " + FormatSubstituteNumbers(awayBench));
             roster.AppendLine();
             roster.AppendLine("AWAY CAPTAIN: #" + awayCaptain.ToString("00"));
             roster.AppendLine("HOME CAPTAIN: #" + homeCaptain.ToString("00"));
@@ -523,6 +523,25 @@ public class BeALegendBootstrap : MonoBehaviour
         // The game world is ready behind the title screen; simulation begins
         // only after the player presses Kick Off.
         Time.timeScale = 0f;
+    }
+
+    static string FormatSubstituteNumbers(List<Transform> bench)
+    {
+        if (bench == null || bench.Count == 0)
+            return "NONE";
+
+        List<string> numbers = new List<string>();
+        foreach (Transform substitute in bench)
+        {
+            if (substitute == null)
+                continue;
+            FootballerAgent agent = substitute.GetComponent<FootballerAgent>();
+            if (agent == null)
+                continue;
+            numbers.Add(agent.number.ToString("00"));
+        }
+
+        return numbers.Count > 0 ? string.Join("  ", numbers.ToArray()) : "NONE";
     }
 
     void ApplyTeamFormation(List<Transform> players, int formation, bool isHome)
