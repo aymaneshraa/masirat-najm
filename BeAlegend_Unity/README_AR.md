@@ -2622,3 +2622,8 @@
 ### الدفعة 573 — التحقق من تحميل Prefab اللاعب المحفوظ
 
 أُضيف فحص AssetDatabase وPrefabUtility للتأكد من أن `BeALegendPlayer.prefab` موجود كأصل GameObject ويمكن تحميل محتوياته من دون تلف. يحرص الفحص على استدعاء `UnloadPrefabContents` داخل `finally` حتى لا يترك نسخة Prefab مفتوحة في مشهد التحرير عند النجاح أو الفشل. الفحص لا يفتح المشهد ولا يحفظ أي تعديل.
+
+
+### الدفعة 574 — فحص ربط Animator Controller وGeneric Avatar
+
+أُضيف تدقيق لملفي `BeALegend.controller` و`BeALegendAvatar.asset`، مع تحميل Prefab اللاعب وفحص Animator الموجود بداخله. يشترط أن يوجد Animator واحد، وأن يشير إلى الـController المحفوظ نفسه وإلى Avatar صالح من نوع Generic، لا Avatar بشريًا. يعالج ذلك حالة وجود ملفات أصول سليمة ظاهريًا بينما Prefab ما زال يشير إلى Controller أو Avatar مختلف.
