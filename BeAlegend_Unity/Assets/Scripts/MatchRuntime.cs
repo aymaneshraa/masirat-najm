@@ -1171,7 +1171,7 @@ public class MatchRuntime : MonoBehaviour
         return keeper != null && keeper.number == 1 &&
             keeper.isActiveAndEnabled && !keeper.IsSentOff &&
             keeper.gameObject.activeInHierarchy && keeper.match == this &&
-            !keeper.IsRecoveringBalance;
+            IsCurrentMatchRosterPlayer(keeper) && !keeper.IsRecoveringBalance;
     }
 
     public bool TryBeginGoalkeeperBallHold(FootballerAgent keeper, float holdDuration)
