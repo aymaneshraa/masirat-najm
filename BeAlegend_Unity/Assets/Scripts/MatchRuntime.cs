@@ -4192,7 +4192,9 @@ public void Dribble()
         // Revalidate the same restart eligibility used when choosing the taker.
         // A player can enter balance recovery or become detached from this match
         // after the throw animation was queued but before its contact event arrives.
-        if (source.match != this || !IsEligibleRestartPlayer(source))
+        if (source.match != this || !IsEligibleRestartPlayer(source) ||
+            !IsFiniteVector(source.transform.position) ||
+            !IsFiniteVector(source.transform.forward))
         {
             CompleteSetPieceLaunch();
             return;
