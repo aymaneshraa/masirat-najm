@@ -45,6 +45,7 @@ public static class BeALegendAssetPreflightAudit
         RunCheck("Animator controller and Generic Avatar", AuditAnimatorAssets, report, ref passed, ref failed);
         RunCheck("Generated action clips", AuditGeneratedActionClips, report, ref passed, ref failed);
         RunCheck("Animator parameter contract", AuditAnimatorParameterContract, report, ref passed, ref failed);
+        RunCheck("Animator action state graph", AuditAnimatorActionStates, report, ref passed, ref failed);
         // NEXT PREFLIGHT CALLS
 
         report.AppendLine();
@@ -230,6 +231,109 @@ public static class BeALegendAssetPreflightAudit
 
         return "Speed/Sprint/Moving types are correct and all " +
             validTriggers + " action triggers are present exactly once.";
+    }
+
+    static string AuditAnimatorActionStates()
+    {
+        AnimatorController controller =
+            AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+        Require(controller != null && controller.layers != null && controller.layers.Length > 0,
+            "The Animator Controller must contain at least one layer.");
+
+        AnimatorStateMachine machine = controller.layers[0].stateMachine;
+        Require(machine != null, "The first Animator layer has no StateMachine.");
+        AnimatorState locomotion = machine.defaultState;
+        Require(locomotion != null && locomotion.name == "Locomotion" &&
+            locomotion.motion is BlendTree,
+            "The default Animator state must be the Locomotion BlendTree.");
+
+        System.Collections.Generic.Dictionary<string, string> sourceActions =
+            new System.Collections.Generic.Dictionary<string, string>
+            {
+                { "IdleVariant2", "idle_2" },
+                { "IdleVariant3", "idle_3" },
+                { "Cheer", "cheer" },
+                { "Clap", "clap" },
+                { "Dance", "dancing" },
+                { "Talk", "talk" },
+                { "Wave", "wave" }
+            };
+
+        ChildAnimatorState[] states = machine.states;
+        int verifiedStates = 0;
+        for (int actionIndex = 0; actionIndex < ActionTriggerNames.Length; actionIndex++)
+        {
+            string actionName = ActionTriggerNames[actionIndex];
+            AnimationClip expectedClip = null;
+            if (sourceActions.ContainsKey(actionName))
+            {
+                Object[] sourceAssets = AssetDatabase.LoadAllAssetsAtPath(ModelPath);
+                for (int assetIndex = 0; assetIndex < sourceAssets.Length; assetIndex++)
+                {
+                    AnimationClip candidate = sourceAssets[assetIndex] as AnimationClip;
+                    if (candidate != null && string.Equals(candidate.name.Trim(),
+                        sourceActions[actionName], StringComparison.OrdinalIgnoreCase))
+                    {
+                        expectedClip = candidate;
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                expectedClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(
+                    GeneratedActionFolder + "/" + actionName + "_Generic.anim");
+            }
+            Require(expectedClip != null,
+                "The source or generated AnimationClip for action " + actionName + " is missing.");
+
+            AnimatorState actionState = null;
+            for (int stateIndex = 0; stateIndex < states.Length; stateIndex++)
+                if (states[stateIndex].state != null &&
+                    states[stateIndex].state.name == actionName)
+                {
+                    actionState = states[stateIndex].state;
+                    break;
+                }
+            Require(actionState != null && actionState.motion == expectedClip,
+                "Animator state " + actionName + " must play its matching clip asset.");
+
+            bool hasEntry = false;
+            AnimatorStateTransition[] entryTransitions = machine.anyStateTransitions;
+            for (int transitionIndex = 0; transitionIndex < entryTransitions.Length; transitionIndex++)
+            {
+                AnimatorStateTransition transition = entryTransitions[transitionIndex];
+                if (transition == null || transition.destinationState != actionState ||
+                    transition.hasExitTime)
+                    continue;
+
+                AnimatorCondition[] conditions = transition.conditions;
+                for (int conditionIndex = 0; conditionIndex < conditions.Length; conditionIndex++)
+                    if (conditions[conditionIndex].parameter == actionName + "Trigger" &&
+                        conditions[conditionIndex].mode == AnimatorConditionMode.If)
+                        hasEntry = true;
+            }
+            Require(hasEntry,
+                "Animator state " + actionName + " has no Any State entry driven by " +
+                actionName + "Trigger.");
+
+            bool returnsToLocomotion = false;
+            AnimatorStateTransition[] exits = actionState.transitions;
+            for (int transitionIndex = 0; transitionIndex < exits.Length; transitionIndex++)
+            {
+                AnimatorStateTransition transition = exits[transitionIndex];
+                if (transition != null && transition.destinationState == locomotion &&
+                    transition.hasExitTime && transition.exitTime >= 0.9f)
+                    returnsToLocomotion = true;
+            }
+            Require(returnsToLocomotion,
+                "Animator state " + actionName +
+                " must return to Locomotion through an exit-time transition.");
+            verifiedStates++;
+        }
+
+        return "Verified " + verifiedStates +
+            " action states, matching motions, trigger entry transitions and timed returns.";
     }
 
     // NEXT PREFLIGHT METHODS
