@@ -3911,7 +3911,7 @@ public void Dribble()
                     continue;
                 FootballerAgent candidate = defender.GetComponent<FootballerAgent>();
                 if (!IsEligibleRestartPlayer(candidate) || candidate.home != defendingHome ||
-                    candidate.number == 1)
+                    candidate.number == 1 || !IsFiniteVector(defender.position))
                     continue;
                 Vector2 defenderGroundPosition = new Vector2(defender.position.x, defender.position.z);
                 Vector2 wallGroundPosition = new Vector2(wallCenter.x, wallCenter.z);
