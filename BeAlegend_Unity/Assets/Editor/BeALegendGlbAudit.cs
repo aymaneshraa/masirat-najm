@@ -157,6 +157,34 @@ public static class BeALegendGlbAudit
                 Vector4[] meshTangents = mesh.tangents;
                 int invalidNormals = 0;
                 int invalidTangents = 0;
+                int invalidBlendShapeFrames = 0;
+                int duplicateBlendShapeNames = 0;
+                var blendShapeNames = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+                for (int shapeIndex = 0; shapeIndex < mesh.blendShapeCount; shapeIndex++)
+                {
+                    string shapeName = mesh.GetBlendShapeName(shapeIndex);
+                    if (string.IsNullOrEmpty(shapeName))
+                        invalidBlendShapeFrames++;
+                    else if (!blendShapeNames.Add(shapeName))
+                        duplicateBlendShapeNames++;
+
+                    int frameCount = mesh.GetBlendShapeFrameCount(shapeIndex);
+                    if (frameCount <= 0)
+                    {
+                        invalidBlendShapeFrames++;
+                        continue;
+                    }
+
+                    float previousFrameWeight = float.NegativeInfinity;
+                    for (int frameIndex = 0; frameIndex < frameCount; frameIndex++)
+                    {
+                        float frameWeight = mesh.GetBlendShapeFrameWeight(shapeIndex, frameIndex);
+                        if (float.IsNaN(frameWeight) || float.IsInfinity(frameWeight) ||
+                            frameWeight <= previousFrameWeight)
+                            invalidBlendShapeFrames++;
+                        previousFrameWeight = frameWeight;
+                    }
+                }
                 if (meshNormals.Length > 0 && meshNormals.Length != mesh.vertexCount)
                 {
                     errors++;
@@ -191,6 +219,18 @@ public static class BeALegendGlbAudit
                     report.AppendLine("  ERROR: Mesh contains non-finite normal vectors (" +
                         invalidNormals + ") or tangent vectors (" + invalidTangents + ").");
                 }
+                if (invalidBlendShapeFrames > 0)
+                {
+                    errors++;
+                    report.AppendLine("  ERROR: Mesh contains " + invalidBlendShapeFrames +
+                        " invalid blend-shape names, frame lists, or frame weights.");
+                }
+                if (duplicateBlendShapeNames > 0)
+                {
+                    warnings++;
+                    report.AppendLine("  WARNING: Mesh contains " + duplicateBlendShapeNames +
+                        " duplicate blend-shape names; animation bindings may be ambiguous.");
+                }
 
                 int invalidIndices = 0;
                 int emptySubMeshes = 0;
@@ -216,6 +256,9 @@ public static class BeALegendGlbAudit
 
                 report.AppendLine("  Mesh attributes: normals=" + meshNormals.Length +
                     ", tangents=" + meshTangents.Length +
+                    ", blend shapes=" + mesh.blendShapeCount +
+                    ", invalid blend-shape frames=" + invalidBlendShapeFrames +
+                    ", duplicate blend-shape names=" + duplicateBlendShapeNames +
                     ", invalid normals=" + invalidNormals +
                     ", invalid tangents=" + invalidTangents);
                 report.AppendLine("  Mesh geometry: vertices=" + mesh.vertexCount +
