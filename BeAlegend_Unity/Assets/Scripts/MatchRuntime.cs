@@ -184,6 +184,10 @@ public class MatchRuntime : MonoBehaviour
             return false;
 
         Vector3 incoming = ball.velocity;
+        if (float.IsNaN(incoming.x) || float.IsNaN(incoming.y) || float.IsNaN(incoming.z) ||
+            float.IsInfinity(incoming.x) || float.IsInfinity(incoming.y) ||
+            float.IsInfinity(incoming.z))
+            return false;
         Vector3 horizontalIncoming = new Vector3(incoming.x, 0f, incoming.z);
         float speed = horizontalIncoming.magnitude;
         if (speed < 0.65f || speed > 12.0f)
