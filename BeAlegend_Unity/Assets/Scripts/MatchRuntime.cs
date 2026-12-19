@@ -104,8 +104,8 @@ public class MatchRuntime : MonoBehaviour
     public float MatchClockSeconds => MatchClockMinutes * 60f;
     public float MatchClockHalfDurationSeconds => GetSafeMatchLengthMinutes() * 30f;
     public float MatchClockFullDurationSeconds => GetSafeMatchLengthMinutes() * 60f;
-    public bool CanChangeMatchDuration => !matchEnded && !halfTimeActive &&
-        !secondHalfStarted && elapsed <= 0.001f;
+    public bool CanChangeMatchDuration => kickoffPending && !matchEnded &&
+        !halfTimeActive && !secondHalfStarted && elapsed <= 0.001f;
     public string MatchPeriodText => matchEnded ? "FULL TIME" :
         halfTimeActive ? "HALF TIME" : secondHalfStarted ? "2ND HALF" : "1ST HALF";
     public bool IsRestarting => restartDelay > 0f || matchEnded || halfTimeActive;
