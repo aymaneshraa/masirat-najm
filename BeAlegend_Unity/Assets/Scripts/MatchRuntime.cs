@@ -595,6 +595,33 @@ public class MatchRuntime : MonoBehaviour
         return true;
     }
 
+    bool TryValidateIncomingPlayerPhysics(
+        List<Transform> players,
+        string rosterName,
+        out string reason)
+    {
+        reason = null;
+        if (players == null)
+            return true;
+
+        for (int i = 0; i < players.Count; i++)
+        {
+            Transform player = players[i];
+            if (player == null)
+                continue;
+            Rigidbody body = player.GetComponent<Rigidbody>();
+            if (body == null || !body.isKinematic || !body.detectCollisions ||
+                !IsFiniteValue(body.mass) || body.mass <= 0f ||
+                !IsFiniteVector(player.position))
+            {
+                reason = rosterName + " player '" + player.name +
+                    "' requires a kinematic collision-enabled Rigidbody, positive finite mass and finite position.";
+                return false;
+            }
+        }
+        return true;
+    }
+
     bool TryValidateIncomingRosters(
         List<Transform> h,
         List<Transform> a,
@@ -618,6 +645,12 @@ public class MatchRuntime : MonoBehaviour
             !TryValidateIncomingTeamNumbers(homeSubstitutes, homeNumbers, "Home", out reason) ||
             !TryValidateIncomingTeamNumbers(a, awayNumbers, "Away", out reason) ||
             !TryValidateIncomingTeamNumbers(awaySubstitutes, awayNumbers, "Away", out reason))
+            return false;
+
+        if (!TryValidateIncomingPlayerPhysics(h, "Home starters", out reason) ||
+            !TryValidateIncomingPlayerPhysics(a, "Away starters", out reason) ||
+            !TryValidateIncomingPlayerPhysics(homeSubstitutes, "Home substitutes", out reason) ||
+            !TryValidateIncomingPlayerPhysics(awaySubstitutes, "Away substitutes", out reason))
             return false;
         return true;
     }
