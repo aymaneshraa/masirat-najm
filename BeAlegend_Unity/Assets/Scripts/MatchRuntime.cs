@@ -559,6 +559,42 @@ public class MatchRuntime : MonoBehaviour
         return true;
     }
 
+    bool TryValidateIncomingTeamNumbers(
+        List<Transform> players,
+        HashSet<int> usedNumbers,
+        string teamName,
+        out string reason)
+    {
+        reason = null;
+        if (players == null)
+            return true;
+
+        for (int i = 0; i < players.Count; i++)
+        {
+            Transform player = players[i];
+            if (player == null)
+                continue;
+            FootballerAgent agent = player.GetComponent<FootballerAgent>();
+            if (agent == null)
+            {
+                reason = teamName + " player '" + player.name + "' has no FootballerAgent.";
+                return false;
+            }
+            if (agent.number < 1 || agent.number > 99)
+            {
+                reason = teamName + " player '" + player.name +
+                    "' has a shirt number outside the supported range 1-99.";
+                return false;
+            }
+            if (!usedNumbers.Add(agent.number))
+            {
+                reason = teamName + " contains duplicate shirt number " + agent.number + ".";
+                return false;
+            }
+        }
+        return true;
+    }
+
     bool TryValidateIncomingRosters(
         List<Transform> h,
         List<Transform> a,
@@ -574,6 +610,14 @@ public class MatchRuntime : MonoBehaviour
         if (!TryValidateIncomingTeam(homeSubstitutes, true, "Home substitutes", false, false, seen, out reason))
             return false;
         if (!TryValidateIncomingTeam(awaySubstitutes, false, "Away substitutes", false, false, seen, out reason))
+            return false;
+
+        HashSet<int> homeNumbers = new HashSet<int>();
+        HashSet<int> awayNumbers = new HashSet<int>();
+        if (!TryValidateIncomingTeamNumbers(h, homeNumbers, "Home", out reason) ||
+            !TryValidateIncomingTeamNumbers(homeSubstitutes, homeNumbers, "Home", out reason) ||
+            !TryValidateIncomingTeamNumbers(a, awayNumbers, "Away", out reason) ||
+            !TryValidateIncomingTeamNumbers(awaySubstitutes, awayNumbers, "Away", out reason))
             return false;
         return true;
     }
