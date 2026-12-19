@@ -1017,6 +1017,22 @@ public class MatchRuntime : MonoBehaviour
         }
     }
 
+    public bool StartSecondHalf()
+    {
+        if (!halfTimeActive || matchEnded || secondHalfStarted)
+            return false;
+
+        halfTimeActive = false;
+        secondHalfStarted = true;
+        teamsSwitchedEnds = true;
+        kickoffTeamHome = !openingKickoffTeamHome;
+        restartDelay = 0f;
+        ResetForKickoff();
+        Time.timeScale = 1f;
+        ShowRefereeStatus("SECOND HALF — " + (kickoffTeamHome ? homeTeamName : awayTeamName) + " KICK OFF", 3f);
+        return true;
+    }
+
     void EnterHalfTime()
     {
         if (matchEnded || halfTimeActive || secondHalfStarted)
