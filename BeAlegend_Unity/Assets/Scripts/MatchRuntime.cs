@@ -3381,9 +3381,8 @@ public void Dribble()
         if (ball == null || ball.isKinematic || matchEnded)
             return;
         Vector3 position = ball.position;
-        if (float.IsNaN(position.x) || float.IsNaN(position.y) || float.IsNaN(position.z) ||
-            float.IsInfinity(position.x) || float.IsInfinity(position.y) ||
-            float.IsInfinity(position.z))
+        if (!IsFiniteVector(position) ||
+            (hasPreviousBallPosition && !IsFiniteVector(previousBallPosition)))
             return;
         bool crossedTouchline = Mathf.Abs(position.z) > 34.18f;
         bool crossedGoalLine = Mathf.Abs(position.x) > 52.68f;
