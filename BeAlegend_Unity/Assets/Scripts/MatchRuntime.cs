@@ -3463,7 +3463,8 @@ public void Dribble()
     {
         // A delayed pass callback from another match must not erase this
         // match's existing offside phase before its ownership is validated.
-        if (passer == null || passer.match != this || !passer.isActiveAndEnabled ||
+        if (passer == null || passer.match != this ||
+            !IsCurrentMatchRosterPlayer(passer) || !passer.isActiveAndEnabled ||
             !passer.gameObject.activeInHierarchy || passer.IsSentOff)
             return;
 
