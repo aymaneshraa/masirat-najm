@@ -3522,12 +3522,15 @@ public void Dribble()
 
     bool IsDenialOfObviousGoalScoringOpportunity(FootballerAgent offender, Transform attacker)
     {
-        if (offender == null || !offender.isActiveAndEnabled ||
-            !offender.gameObject.activeInHierarchy || offender.IsSentOff ||
+        if (offender == null || offender.match != this ||
+            !offender.isActiveAndEnabled || !offender.gameObject.activeInHierarchy ||
+            offender.IsSentOff || offender.IsRecoveringBalance ||
             attacker == null || !attacker.gameObject.activeInHierarchy) return false;
         FootballerAgent attackerAgent = attacker.GetComponent<FootballerAgent>();
-        if (attackerAgent == null || !attackerAgent.isActiveAndEnabled ||
-            attackerAgent.IsSentOff) return false;
+        if (attackerAgent == null || attackerAgent.match != this ||
+            !attackerAgent.isActiveAndEnabled || attackerAgent.IsSentOff ||
+            attackerAgent.IsRecoveringBalance || attackerAgent.home == offender.home)
+            return false;
         float attackSign = attackerAgent.home ? 1f : -1f;
         float goalDistance = 52.5f - attackSign * attacker.position.x;
         if (goalDistance < 0f || goalDistance > 22f || Mathf.Abs(attacker.position.z) > 19f)
@@ -3542,8 +3545,13 @@ public void Dribble()
             if (defender == null || defender == offender.transform ||
                 !defender.gameObject.activeInHierarchy) continue;
             FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
-            if (defenderAgent == null || !defenderAgent.isActiveAndEnabled ||
-                defenderAgent.IsSentOff || defenderAgent.number == 1)
+            // Only an available, active outfield defender from this match can
+            // count as covering the attacker. A recovering player cannot cover
+            // the lane, and a stale roster object must not suppress a DOGSO red.
+            if (defenderAgent == null || defenderAgent.match != this ||
+                !defenderAgent.isActiveAndEnabled || defenderAgent.IsSentOff ||
+                defenderAgent.IsRecoveringBalance || defenderAgent.home != offender.home ||
+                defenderAgent.number == 1)
                 continue;
             float defenderProgress = attackSign * defender.position.x;
             if (defenderProgress > attackerProgress + 0.6f &&
@@ -3610,14 +3618,16 @@ public void Dribble()
     {
         // A delayed tackle callback must not award a foul or card after
         // either participant has left active play.
-        if (tackler == null || !tackler.isActiveAndEnabled ||
-            !tackler.gameObject.activeInHierarchy || tackler.IsSentOff ||
+        if (tackler == null || tackler.match != this ||
+            !tackler.isActiveAndEnabled || !tackler.gameObject.activeInHierarchy ||
+            tackler.IsSentOff || tackler.IsRecoveringBalance ||
             carrier == null || !carrier.gameObject.activeInHierarchy ||
             ball == null || setPieceActive || matchEnded)
             return false;
         FootballerAgent fouledPlayer = carrier.GetComponent<FootballerAgent>();
-        if (fouledPlayer == null || !fouledPlayer.isActiveAndEnabled ||
-            fouledPlayer.IsSentOff)
+        if (fouledPlayer == null || fouledPlayer.match != this ||
+            !fouledPlayer.isActiveAndEnabled || fouledPlayer.IsSentOff ||
+            fouledPlayer.IsRecoveringBalance || fouledPlayer.home == tackler.home)
             return false;
 
         Vector3 carrierToTackler = tackler.transform.position - carrier.position;
