@@ -1988,6 +1988,11 @@ public void Dribble()
         bool registerCareerStat)
     {
         if (ball == null || source == null || source.match != this ||
+            float.IsNaN(targetVelocity.x) || float.IsNaN(targetVelocity.y) ||
+            float.IsNaN(targetVelocity.z) || float.IsInfinity(targetVelocity.x) ||
+            float.IsInfinity(targetVelocity.y) || float.IsInfinity(targetVelocity.z) ||
+            float.IsNaN(blend) || float.IsInfinity(blend) ||
+            float.IsNaN(contactTimeout) || float.IsInfinity(contactTimeout) || contactTimeout <= 0f ||
             !source.isActiveAndEnabled || !source.gameObject.activeInHierarchy ||
             source.IsSentOff || restartDelay > 0f || matchEnded ||
             IsBallContactPending || source.IsWaitingForBallContact)
