@@ -1814,12 +1814,10 @@ public void Dribble()
             {
                 foreach (Transform opponent in opponents)
                 {
-                    if (opponent == null || !opponent.gameObject.activeInHierarchy)
-                        continue;
-
-                    FootballerAgent defender = opponent.GetComponent<FootballerAgent>();
-                    if (defender == null || !defender.isActiveAndEnabled ||
-                        defender.IsSentOff)
+                    // Shot quality must use only defenders from this live match
+                    // and the opposing side, matching the eligibility rules used
+                    // by pass-lane and receiver-pressure evaluation.
+                    if (!IsEligiblePassOpponent(actor, opponent))
                         continue;
 
                     Vector3 offset = opponent.position - p.position;
