@@ -403,9 +403,21 @@ public class MatchRuntime : MonoBehaviour
         if (candidate == null || !candidate.gameObject.activeInHierarchy)
             return false;
         FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+        // Temporary balance recovery does not revoke player ownership. The
+        // selected player must remain the controlled player while MoveUser()
+        // applies its recovery lock, rather than silently falling through to AI.
         return agent != null && agent.isActiveAndEnabled && agent.home &&
-            agent.number != 1 && !agent.IsSentOff && !agent.IsRecoveringBalance &&
-            agent.match == this;
+            agent.number != 1 && !agent.IsSentOff && agent.match == this;
+    }
+
+    bool CanSelectManualControlPlayer(Transform candidate)
+    {
+        if (!IsEligibleManualControlPlayer(candidate))
+            return false;
+        FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+        // A recovering teammate may remain selected, but cannot be the target
+        // of a new automatic or manual control handoff until recovery completes.
+        return agent != null && !agent.IsRecoveringBalance;
     }
 
     public bool IsControlled(FootballerAgent p) =>
@@ -2698,7 +2710,7 @@ public void Dribble()
         {
             if (excludeCurrent && i == controlledIndex) continue;
             Transform candidate = home[i];
-            if (!IsEligibleManualControlPlayer(candidate)) continue;
+            if (!CanSelectManualControlPlayer(candidate)) continue;
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
 
             Vector2 candidateGroundPosition = new Vector2(candidate.position.x, candidate.position.z);
@@ -2716,7 +2728,7 @@ public void Dribble()
             for (int i = 0; i < home.Length; i++)
             {
                 Transform fallback = home[i];
-                if (!IsEligibleManualControlPlayer(fallback)) continue;
+                if (!CanSelectManualControlPlayer(fallback)) continue;
                 best = i;
                 break;
             }
@@ -3037,7 +3049,7 @@ public void Dribble()
         {
             int candidateIndex = (start + step) % home.Length;
             Transform candidate = home[candidateIndex];
-            if (!IsEligibleManualControlPlayer(candidate))
+            if (!CanSelectManualControlPlayer(candidate))
                 continue;
 
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
