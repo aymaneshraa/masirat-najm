@@ -62,6 +62,7 @@ public static class BeALegendAssetPreflightAudit
         RunCheck("Player skinned-mesh bounds", AuditPlayerSkinnedMeshBounds, report, ref passed, ref failed);
         RunCheck("Generated AnimationEvent relay contract", AuditGeneratedAnimationEventContract, report, ref passed, ref failed);
         RunCheck("Generated action clip curve bindings", AuditGeneratedActionClipBindings, report, ref passed, ref failed);
+        RunCheck("Recovery action event isolation", AuditRecoveryActionEventIsolation, report, ref passed, ref failed);
         // NEXT PREFLIGHT CALLS
 
         report.AppendLine();
@@ -890,6 +891,29 @@ public static class BeALegendAssetPreflightAudit
             if (contents != null)
                 PrefabUtility.UnloadPrefabContents(contents);
         }
+    }
+
+    static string AuditRecoveryActionEventIsolation()
+    {
+        string[] recoveryActions = { "Stumble", "Fall", "GetUp" };
+        int inspected = 0;
+        for (int i = 0; i < recoveryActions.Length; i++)
+        {
+            string actionName = recoveryActions[i];
+            string clipPath = GeneratedActionFolder + "/" + actionName + "_Generic.anim";
+            AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
+            Require(clip != null, "Recovery action clip is missing: " + clipPath + ".");
+
+            AnimationEvent[] events = AnimationUtility.GetAnimationEvents(clip);
+            int eventCount = events == null ? 0 : events.Length;
+            Require(eventCount == 0,
+                "Recovery action '" + actionName +
+                "' must not dispatch gameplay contact AnimationEvents; found " +
+                eventCount + ".");
+            inspected++;
+        }
+
+        return "Verified that Stumble, Fall and GetUp contain no gameplay contact events.";
     }
 
     // NEXT PREFLIGHT METHODS
