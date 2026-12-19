@@ -4032,6 +4032,12 @@ public void Dribble()
     void UpdateSetPiece()
     {
         if (!setPieceActive || Time.time < setPieceReadyAt) return;
+        if (ball == null || !IsFiniteVector(ball.position))
+        {
+            Debug.LogWarning("[Be A Legend] Set piece cancelled because the match ball is unavailable or has an invalid position.");
+            CompleteSetPieceLaunch();
+            return;
+        }
         if (!IsEligibleRestartPlayer(setPieceTaker) ||
             setPieceTaker.home != setPieceTeamHome)
         {
