@@ -46,6 +46,7 @@ public static class BeALegendAssetPreflightAudit
         RunCheck("Generated action clips", AuditGeneratedActionClips, report, ref passed, ref failed);
         RunCheck("Animator parameter contract", AuditAnimatorParameterContract, report, ref passed, ref failed);
         RunCheck("Animator action state graph", AuditAnimatorActionStates, report, ref passed, ref failed);
+        RunCheck("Player prefab component integrity", AuditPlayerPrefabComponents, report, ref passed, ref failed);
         // NEXT PREFLIGHT CALLS
 
         report.AppendLine();
@@ -334,6 +335,50 @@ public static class BeALegendAssetPreflightAudit
 
         return "Verified " + verifiedStates +
             " action states, matching motions, trigger entry transitions and timed returns.";
+    }
+
+    static string AuditPlayerPrefabComponents()
+    {
+        GameObject contents = null;
+        try
+        {
+            contents = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+            Require(contents != null, "Could not load player Prefab contents.");
+
+            Transform[] hierarchy = contents.GetComponentsInChildren<Transform>(true);
+            int missingScripts = 0;
+            for (int i = 0; i < hierarchy.Length; i++)
+                missingScripts += GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(
+                    hierarchy[i].gameObject);
+            Require(missingScripts == 0,
+                "The player Prefab hierarchy contains " + missingScripts +
+                " missing MonoBehaviour script reference(s).");
+
+            FootballerAgent agent = contents.GetComponent<FootballerAgent>();
+            FootballerAnimationDriver driver =
+                contents.GetComponent<FootballerAnimationDriver>();
+            Rigidbody body = contents.GetComponent<Rigidbody>();
+            Animator[] animators = contents.GetComponentsInChildren<Animator>(true);
+            SkinnedMeshRenderer[] skins =
+                contents.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+
+            Require(agent != null, "FootballerAgent must be attached to the Prefab root.");
+            Require(driver != null, "FootballerAnimationDriver must be attached to the Prefab root.");
+            Require(body != null, "A Rigidbody must be attached to the Prefab root.");
+            Require(animators.Length == 1,
+                "Expected exactly one Animator in the Prefab hierarchy; found " +
+                animators.Length + ".");
+            Require(skins.Length > 0,
+                "The generated player Prefab must contain a SkinnedMeshRenderer; found none.");
+
+            return "No missing scripts; root has FootballerAgent, AnimationDriver and Rigidbody; " +
+                "Animator count=" + animators.Length + ", skinned renderers=" + skins.Length + ".";
+        }
+        finally
+        {
+            if (contents != null)
+                PrefabUtility.UnloadPrefabContents(contents);
+        }
     }
 
     // NEXT PREFLIGHT METHODS
