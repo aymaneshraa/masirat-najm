@@ -98,6 +98,7 @@ public static class BeALegendPlayModeIntegrationTests
         try
         {
             AuditBootstrapAndMatch();
+            AuditRosterOwnership();
             // NEXT AUDIT CALL
         }
         catch (Exception exception)
@@ -165,6 +166,73 @@ public static class BeALegendPlayModeIntegrationTests
         Check(match.away != null && match.away.Length == 11,
             "Away starting roster", "Expected 11 away-player slots; found " +
             (match.away == null ? "null" : match.away.Length.ToString()) + ".");
+    }
+
+    static void AuditRosterOwnership()
+    {
+        MatchRuntime[] matches = FindActiveSceneObjects<MatchRuntime>();
+        if (matches.Length != 1)
+            return;
+
+        MatchRuntime match = matches[0];
+        HashSet<Transform> seenPlayers = new HashSet<Transform>();
+        int controlledHomePlayers = 0;
+        int validHome = AuditStartingTeam(match, match.home, true, seenPlayers, ref controlledHomePlayers);
+        int validAway = AuditStartingTeam(match, match.away, false, seenPlayers, ref controlledHomePlayers);
+
+        Check(validHome == 11, "Home roster ownership", "11 active home players should belong to this match; valid=" + validHome + ".");
+        Check(validAway == 11, "Away roster ownership", "11 active away players should belong to this match; valid=" + validAway + ".");
+        Check(seenPlayers.Count == 22, "Roster uniqueness", "The two starting teams should contain 22 distinct player transforms; found " + seenPlayers.Count + ".");
+        Check(controlledHomePlayers == 1, "Manual player selection", "Exactly one eligible home player should be selected; found " + controlledHomePlayers + ".");
+    }
+
+    static int AuditStartingTeam(
+        MatchRuntime match,
+        Transform[] team,
+        bool expectedHome,
+        HashSet<Transform> seenPlayers,
+        ref int controlledHomePlayers)
+    {
+        if (team == null)
+            return 0;
+
+        HashSet<int> shirtNumbers = new HashSet<int>();
+        int valid = 0;
+        for (int i = 0; i < team.Length; i++)
+        {
+            Transform player = team[i];
+            if (player == null)
+            {
+                Check(false, (expectedHome ? "Home" : "Away") + " player slot " + i,
+                    "Starting roster contains a null transform.");
+                continue;
+            }
+
+            bool uniqueTransform = seenPlayers.Add(player);
+            FootballerAgent agent = player.GetComponent<FootballerAgent>();
+            bool validAgent = agent != null && agent.match == match &&
+                agent.home == expectedHome && agent.isActiveAndEnabled &&
+                player.gameObject.activeInHierarchy && !agent.IsSentOff;
+            bool validNumber = agent != null && agent.number >= 1 &&
+                agent.number <= 11 && shirtNumbers.Add(agent.number);
+
+            Check(uniqueTransform, (expectedHome ? "Home" : "Away") + " roster uniqueness " + (i + 1),
+                "Player transform must appear in only one starting-roster slot.");
+            Check(validAgent, (expectedHome ? "Home" : "Away") + " player ownership " + (i + 1),
+                "Player must be active, eligible, assigned to this MatchRuntime, and on the expected team.");
+            Check(validNumber, (expectedHome ? "Home" : "Away") + " shirt number " + (i + 1),
+                "Starting shirt number must be unique and between 1 and 11.");
+
+            if (validAgent && validNumber)
+                valid++;
+
+            if (agent != null && expectedHome && match.IsControlled(agent))
+                controlledHomePlayers++;
+            if (agent != null && !expectedHome)
+                Check(!match.IsControlled(agent), "Away player AI ownership " + (i + 1),
+                    "An away player must never be selected as the human-controlled home player.");
+        }
+        return valid;
     }
 
     // NEXT AUDIT METHOD
