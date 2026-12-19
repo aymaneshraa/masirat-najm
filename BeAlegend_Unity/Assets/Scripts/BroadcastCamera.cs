@@ -47,6 +47,11 @@ public class BroadcastCamera : MonoBehaviour
             !float.IsNaN(value.z) && !float.IsInfinity(value.z);
     }
 
+    static bool IsFiniteValue(float value)
+    {
+        return !float.IsNaN(value) && !float.IsInfinity(value);
+    }
+
     void LateUpdate()
     {
         if (restartViewActive &&
@@ -77,11 +82,30 @@ public class BroadcastCamera : MonoBehaviour
             desired = focus + new Vector3(0f, height, sidelineOffset);
         }
 
-        if (!IsFiniteVector(focus) || !IsFiniteVector(desired))
+        if (!IsFiniteVector(focus))
             return;
 
-        transform.position = Vector3.SmoothDamp(transform.position, desired, ref velocity,
-            restartViewActive ? 0.32f : followSmooth);
+        float safeHeight = IsFiniteValue(height) ? Mathf.Clamp(height, 6f, 60f) : 20f;
+        float safeSidelineOffset = IsFiniteValue(sidelineOffset)
+            ? Mathf.Clamp(sidelineOffset, -120f, -8f) : -48f;
+        float safeFollowSmooth = IsFiniteValue(followSmooth)
+            ? Mathf.Clamp(followSmooth, 0.05f, 3f) : 0.55f;
+
+        if (!restartViewActive)
+            desired = focus + new Vector3(0f, safeHeight, safeSidelineOffset);
+        if (!IsFiniteVector(desired))
+            return;
+
+        if (!IsFiniteVector(transform.position))
+        {
+            transform.position = desired;
+            velocity = Vector3.zero;
+        }
+        else
+        {
+            transform.position = Vector3.SmoothDamp(transform.position, desired, ref velocity,
+                restartViewActive ? 0.32f : safeFollowSmooth);
+        }
         Vector3 lookPoint = focus + Vector3.up * .1f;
         transform.rotation = Quaternion.Slerp(transform.rotation,
             Quaternion.LookRotation(lookPoint - transform.position, Vector3.up),
