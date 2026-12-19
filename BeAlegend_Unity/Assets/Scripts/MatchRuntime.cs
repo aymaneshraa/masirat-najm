@@ -4154,6 +4154,13 @@ public void Dribble()
 
     bool TryPlayThrowInContactAction(FootballerAgent taker, Vector3 impulse)
     {
+        if (!setPieceActive || setPieceKind != SetPieceKind.ThrowIn ||
+            taker == null || taker != setPieceTaker || taker.match != this ||
+            !IsEligibleRestartPlayer(taker) || taker.home != setPieceTeamHome ||
+            ball == null || !IsFiniteVector(impulse) ||
+            !IsFiniteVector(taker.transform.position) ||
+            !IsFiniteVector(taker.transform.forward) || IsBallContactPending)
+            return false;
         FootballerAnimationDriver animation = taker.GetComponent<FootballerAnimationDriver>();
         if (animation == null) animation = taker.GetComponentInChildren<FootballerAnimationDriver>(true);
         if (animation != null)
