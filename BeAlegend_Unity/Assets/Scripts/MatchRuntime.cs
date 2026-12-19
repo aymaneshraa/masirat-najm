@@ -1156,7 +1156,8 @@ public class MatchRuntime : MonoBehaviour
     public bool TryBeginGoalkeeperBallHold(FootballerAgent keeper, float holdDuration)
     {
         if (!IsEligibleGoalkeeperBallHolder(keeper) || ball == null ||
-            IsRestarting || IsBallContactPending || holdDuration <= 0f)
+            IsRestarting || IsBallContactPending ||
+            !IsFiniteValue(holdDuration) || holdDuration <= 0f)
             return false;
 
         Vector3 flatOffset = ball.position - keeper.transform.position;
