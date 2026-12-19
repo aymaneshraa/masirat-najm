@@ -1997,7 +1997,8 @@ public class FootballerAgent : MonoBehaviour
     {
         target = Vector3.zero;
         if (match == null || match.ball == null ||
-            !isActiveAndEnabled || !gameObject.activeInHierarchy || sentOff)
+            !isActiveAndEnabled || !gameObject.activeInHierarchy || sentOff ||
+            IsBalanceRecovering())
             return false;
         Vector3 velocity = match.ball.velocity;
         velocity.y = 0f;
@@ -2025,7 +2026,8 @@ public class FootballerAgent : MonoBehaviour
             FootballerAgent agent = teammate.GetComponent<FootballerAgent>();
             if (agent == null || agent.match != match ||
                 !agent.isActiveAndEnabled || !teammate.gameObject.activeInHierarchy ||
-                agent.IsSentOff || agent.home != home || agent.number == 1) continue;
+                agent.IsSentOff || agent.IsRecoveringBalance ||
+                agent.home != home || agent.number == 1) continue;
             float otherScore = agent.EstimateAITravelTimeToPoint(
                 predicted, match.ball.position);
             if (otherScore <= 0.60f && otherScore + 0.08f < myScore)
@@ -2694,7 +2696,8 @@ public class FootballerAgent : MonoBehaviour
     {
         receptionTarget = Vector3.zero;
         if (match == null || match.ball == null ||
-            !isActiveAndEnabled || !gameObject.activeInHierarchy || sentOff)
+            !isActiveAndEnabled || !gameObject.activeInHierarchy || sentOff ||
+            IsBalanceRecovering())
             return false;
         Vector3 ballPosition = match.ball.position;
         Vector3 ballVelocity = match.ball.velocity;
@@ -2732,7 +2735,8 @@ public class FootballerAgent : MonoBehaviour
             FootballerAgent agent = teammate.GetComponent<FootballerAgent>();
             if (agent == null || agent.match != match ||
                 !agent.isActiveAndEnabled || !teammate.gameObject.activeInHierarchy ||
-                agent.IsSentOff || agent.home != home || agent.number == 1) continue;
+                agent.IsSentOff || agent.IsRecoveringBalance ||
+                agent.home != home || agent.number == 1) continue;
 
             Vector3 offset = landingPoint - teammate.position;
             offset.y = 0f;
