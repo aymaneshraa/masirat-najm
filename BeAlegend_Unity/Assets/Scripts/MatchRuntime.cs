@@ -184,9 +184,11 @@ public class MatchRuntime : MonoBehaviour
         // A reception callback may arrive after a player has changed matches;
         // never let a foreign receiver modify this match's ball velocity.
         if (receiver == null || receiver.match != this ||
+            !IsCurrentMatchRosterPlayer(receiver) ||
             !receiver.isActiveAndEnabled || !receiver.gameObject.activeInHierarchy ||
-            receiver.IsSentOff || ball == null ||
+            receiver.IsSentOff || receiver.IsRecoveringBalance || ball == null ||
             !IsFiniteVector(receiver.transform.position) || !IsFiniteVector(ball.position) ||
+            !IsFiniteVector(receiver.transform.forward) ||
             restartDelay > 0f || matchEnded || setPieceActive ||
             IsBallContactPending || ball.position.y < -0.1f || ball.position.y > 0.48f)
             return false;
