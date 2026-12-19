@@ -58,6 +58,7 @@ public static class BeALegendAssetPreflightAudit
         RunCheck("Player prefab component integrity", AuditPlayerPrefabComponents, report, ref passed, ref failed);
         RunCheck("Player prefab materials", AuditPlayerPrefabMaterials, report, ref passed, ref failed);
         RunCheck("Player prefab skin and mesh integrity", AuditPlayerPrefabSkins, report, ref passed, ref failed);
+        RunCheck("Player skinned-mesh bounds", AuditPlayerSkinnedMeshBounds, report, ref passed, ref failed);
         RunCheck("Generated AnimationEvent relay contract", AuditGeneratedAnimationEventContract, report, ref passed, ref failed);
         // NEXT PREFLIGHT CALLS
 
@@ -711,6 +712,49 @@ public static class BeALegendAssetPreflightAudit
             return "Validated " + renderers.Length +
                 " Renderer component(s) and " + materialSlots +
                 " assigned material slot(s).";
+        }
+        finally
+        {
+            if (contents != null)
+                PrefabUtility.UnloadPrefabContents(contents);
+        }
+    }
+
+    static bool IsFiniteVector(Vector3 value)
+    {
+        return !float.IsNaN(value.x) && !float.IsInfinity(value.x) &&
+            !float.IsNaN(value.y) && !float.IsInfinity(value.y) &&
+            !float.IsNaN(value.z) && !float.IsInfinity(value.z);
+    }
+
+    static string AuditPlayerSkinnedMeshBounds()
+    {
+        GameObject contents = null;
+        try
+        {
+            contents = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+            Require(contents != null, "Could not load player Prefab contents.");
+            SkinnedMeshRenderer[] skins =
+                contents.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            Require(skins.Length > 0, "Player Prefab has no SkinnedMeshRenderer.");
+
+            for (int i = 0; i < skins.Length; i++)
+            {
+                SkinnedMeshRenderer skin = skins[i];
+                Require(skin != null && skin.sharedMesh != null,
+                    "Skinned renderer " + i + " has no valid Mesh.");
+                Bounds bounds = skin.localBounds;
+                Vector3 center = bounds.center;
+                Vector3 size = bounds.size;
+                Require(IsFiniteVector(center) && IsFiniteVector(size) &&
+                    size.x > 0.001f && size.y > 0.001f && size.z > 0.001f,
+                    "Skinned renderer '" + skin.name +
+                    "' has non-finite, empty, or flat localBounds: center=" +
+                    center + ", size=" + size + ".");
+            }
+
+            return "All " + skins.Length +
+                " SkinnedMeshRenderer local bounds have finite centers and positive dimensions.";
         }
         finally
         {
