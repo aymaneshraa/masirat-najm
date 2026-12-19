@@ -1627,6 +1627,7 @@ public class MatchRuntime : MonoBehaviour
                 agent.home != isHome || IsKickoffPlayer(agent)) continue;
 
             Vector3 position = player.position;
+            if (!IsFiniteVector(position)) continue;
             float ownHalfSign = isHome ? -1f : 1f;
             bool onWrongHalf = isHome ? position.x > -9.6f : position.x < 9.6f;
             if (onWrongHalf)
