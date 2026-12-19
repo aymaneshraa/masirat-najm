@@ -48,33 +48,65 @@ public static class CareerProgression
         data.successfulTackles = Mathf.Max(0, data.successfulTackles);
         data.dribbles = Mathf.Max(0, data.dribbles);
     }
+    static int AddSaturated(int current, int amount)
+    {
+        long total = (long)Math.Max(0, current) + Math.Max(0, amount);
+        return total >= int.MaxValue ? int.MaxValue : (int)total;
+    }
+
     public static void RegisterGoal()
     {
-        Load(); data.goals++; data.experience += 35; data.coins += 10; RecalculateLevel(); Save();
+        Load();
+        data.goals = AddSaturated(data.goals, 1);
+        data.experience = AddSaturated(data.experience, 35);
+        data.coins = AddSaturated(data.coins, 10);
+        RecalculateLevel();
+        Save();
     }
     public static void RegisterShot()
     {
-        Load(); data.shots++; Save();
+        Load(); data.shots = AddSaturated(data.shots, 1); Save();
     }
     public static void RegisterPass()
     {
-        Load(); data.passes++; Save();
+        Load(); data.passes = AddSaturated(data.passes, 1); Save();
     }
     public static void RegisterDribble()
     {
-        Load(); data.dribbles++; Save();
+        Load(); data.dribbles = AddSaturated(data.dribbles, 1); Save();
     }
     public static void RegisterSuccessfulTackle()
     {
-        Load(); data.successfulTackles++; data.experience += 5; RecalculateLevel(); Save();
+        Load();
+        data.successfulTackles = AddSaturated(data.successfulTackles, 1);
+        data.experience = AddSaturated(data.experience, 5);
+        RecalculateLevel();
+        Save();
     }
     public static void RegisterMatch(int homeGoals, int awayGoals)
     {
-        Load(); data.appearances++; data.experience += 100; data.coins += 25;
-        if (homeGoals > awayGoals) { data.wins++; data.experience += 100; data.coins += 50; }
-        else if (homeGoals == awayGoals) { data.draws++; data.experience += 40; data.coins += 20; }
-        else data.losses++;
-        RecalculateLevel(); Save();
+        Load();
+        data.appearances = AddSaturated(data.appearances, 1);
+        data.experience = AddSaturated(data.experience, 100);
+        data.coins = AddSaturated(data.coins, 25);
+        if (homeGoals > awayGoals)
+        {
+            data.wins = AddSaturated(data.wins, 1);
+            data.experience = AddSaturated(data.experience, 100);
+            data.coins = AddSaturated(data.coins, 50);
+        }
+        else if (homeGoals == awayGoals)
+        {
+            data.draws = AddSaturated(data.draws, 1);
+            data.experience = AddSaturated(data.experience, 40);
+            data.coins = AddSaturated(data.coins, 20);
+        }
+        else
+        {
+            data.losses = AddSaturated(data.losses, 1);
+        }
+        RecalculateLevel();
+        Save();
     }
     static void RecalculateLevel()
     {
