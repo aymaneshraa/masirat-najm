@@ -1351,6 +1351,9 @@ public class MatchRuntime : MonoBehaviour
 
         Vector2 keyboard = new Vector2(
             Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+        if (float.IsNaN(keyboard.x) || float.IsNaN(keyboard.y) ||
+            float.IsInfinity(keyboard.x) || float.IsInfinity(keyboard.y))
+            return Vector2.zero;
         return Vector2.ClampMagnitude(keyboard, 1f);
     }
     bool IsPlayerInputLocked =>
