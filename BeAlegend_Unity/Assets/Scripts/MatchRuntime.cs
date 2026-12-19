@@ -3808,7 +3808,10 @@ public void Dribble()
         int goalSign,
         bool indirectFreeKick = false)
     {
-        if (setPieceActive || matchEnded || ball == null) return;
+        if (setPieceActive || matchEnded || ball == null ||
+            float.IsNaN(ballPosition.x) || float.IsNaN(ballPosition.y) || float.IsNaN(ballPosition.z) ||
+            float.IsInfinity(ballPosition.x) || float.IsInfinity(ballPosition.y) ||
+            float.IsInfinity(ballPosition.z)) return;
         ClearOffsideState();
         advantageActive = false;
         advantageTeamTouched = false;
