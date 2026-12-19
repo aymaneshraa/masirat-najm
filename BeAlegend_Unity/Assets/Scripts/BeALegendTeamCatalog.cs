@@ -75,6 +75,22 @@ public static class BeALegendTeamCatalog
             homeIndex != awayIndex;
     }
 
+    public static int GetNextDistinctTeamIndex(int currentIndex, int otherIndex, int direction)
+    {
+        if (!IsValidTeamIndex(currentIndex))
+            currentIndex = 0;
+        int stepDirection = direction < 0 ? -1 : 1;
+        for (int step = 1; step <= TeamCount; step++)
+        {
+            int candidate = (currentIndex + stepDirection * step) % TeamCount;
+            if (candidate < 0)
+                candidate += TeamCount;
+            if (candidate != otherIndex)
+                return candidate;
+        }
+        return currentIndex;
+    }
+
     public static string GetTeamName(int index)
     {
         return IsValidTeamIndex(index) ? teamNames[index] : teamNames[0];
