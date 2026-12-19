@@ -1,0 +1,600 @@
+# جرد دفعات Be A Legend من 1 إلى 520
+
+- الفرع الذي جرى جرده: `be-a-legend-full-unity-build`
+- تاريخ الجرد: 19 ديسمبر 2026.
+- حجم الجرد: 520 رقمًا من 1 إلى 520، دون فجوات في أرقام القائمة.
+- مصادر العناوين: خطة النقل للدفعات المبكرة، README للدفعات التي تحمل عناوين مرقمة، ورسائل Commit للكود/التوثيق لاستكمال العناوين غير الموجودة في README.
+- هذا جرد للعناوين ومجموعات العمل مع مراجعة فروق منتقاة، وليس تدقيقًا سطرًا بسطر لكل Commit تاريخي.
+- README الحالي لا يسجل العناوين المرقمة بصورة متصلة: توجد عناوين 377–417 و471–520، بينما عناوين 418–470 استعيدت من سجل Commit. خطة النقل تغطي المراحل المبكرة حتى 141.
+
+## منهج منع التكرار
+
+- لا توجد عناوين متطابقة حرفيًا بعد تطبيع المسافات والحروف في الجرد المستعاد.
+- توجد مجموعات متقاربة موضوعيًا. تشابه العنوان لا يعني أن التنفيذ مكرر؛ لذلك تُذكر الأزواج أدناه كتحذيرات مراجعة لا كأخطاء مؤكدة.
+- قبل أي دفعة جديدة: افحص الدالة ومسارات الاستدعاء والـCommit diff السابق، ثم دوّن ما يختلف سلوكيًا. لا تقبل إعادة صياغة شرط موجود باعتباره دفعة جديدة.
+
+## تغطية المجالات
+
+| المجال | عدد العناوين المطابقة بالكلمات المفتاحية* |
+|---|---:|
+| الواجهة والعرض والكاميرا | 5 |
+| القوائم والتبديلات والأهلية | 120 |
+| الذكاء الاصطناعي والتمركز | 16 |
+| متنوع/مراجعة مصدر | 88 |
+| التحكم بالكرة واللمسة | 149 |
+| الالتحام والافتكاك والتصادم | 20 |
+| حارس المرمى | 28 |
+| الاستئنافات والكرات الثابتة | 45 |
+| المدخلات واللمس المتعدد | 9 |
+| دورة المباراة والوقت | 12 |
+| التحكيم والتسلل والانضباط | 13 |
+| الأداء والتحسين | 1 |
+| سلامة الفيزياء والقيم | 14 |
+
+*التصنيفات آلية ومتداخلة دلاليًا؛ عدد العناوين المطابقة للمجالات ليس تقسيمًا حصريًا، وقد يحمل العنوان أكثر من سمة.
+
+## عناوين متقاربة تستدعي مراجعة diff قبل التطوير
+
+- 11 ↔ 15: معايرة حدث ملامسة القدم — مسارات قريبة؛ راجع اختلاف نطاق المعايرة قبل أي تعديل.
+- 33 ↔ 35: استقبال أرضي/تهدئة التوقف — نفس منظومة السيطرة لكن نقطة السلوك مختلفة.
+- 45 ↔ 88 ↔ 111: ثبات اللمسة بعد تغيير الاتجاه — راجع فروق الجري العادي/السرعة العالية/الاستعادة.
+- 52 ↔ 54: تبديل القدم أثناء المراوغة — نفس الميزة لكن الأولى اختيار القدم والثانية استقرار التبديل.
+- 58 ↔ 83: ثبات اللمسة مع تغيير الاتجاه — راجع سياق السرعة ونوع الحركة.
+- 69 ↔ 90 ↔ 134: انتقال الاستلام إلى المراوغة/الجري — سياقات انتقال متقاربة.
+- 73 ↔ 103: استعادة التحكم بعد ترك العصا/استئناف الحركة — لا تكرر reset عام للمدخلات دون حالة جديدة.
+- 88 ↔ 111: توجيه اللمسة بعد تغيير الاتجاه — تشابه موضوعي عالٍ.
+- 104 ↔ 105: انتقال الجري الأمامي إلى الجانبي والعودة — مرحلتان متكاملتان.
+- 109 ↔ 114: تقليل ابتعاد الكرة خلال المشي/الجري — سياقان متقابلان.
+- 113 ↔ 132: أول لمسة بعد استئناف الحركة — 113 يخفف سرعة اللمسة الأولى، و132 ينعّم منحنى زمن الاستئناف؛ ليسا تعديلًا واحدًا.
+- 127 ↔ 141: الخروج من الانعطاف — 127 يستقرر اتجاه مسار اللمسة، و141 ينعّم استعادة سرعة/حمل الكرة.
+- 153 ↔ 155: تهدئة الكرة عند السرعات المنخفضة — يلزم مراجعة فروق التوقيت وترتيب تطبيق التهدئة.
+- 271 ↔ 355: ملكية منفذ الكرة الثابتة — diffs التي تمت مراجعتها تخص فحوصًا مختلفة (الفريق مقابل مرجع المباراة)، فلا تُكرر دون حالة جديدة.
+- 417 ↔ 494: أحداث الأنيميشن وملكية المنفذ — 417 يراجع فريق منفذ رمية التماس، و494 عضوية مصدر حدث ملامسة الكرة.
+- 478 ↔ 479: لقطة التسلل — استبعاد مدافع مقابل استبعاد مهاجم؛ إصلاحان متكاملان.
+- 491 ↔ 496 ↔ 506: عضوية اللاعب في قائمة المباراة — فحوص مختلفة (الأساس، لقطة التسلل، أهلية المرشح) لكنها نفس فئة الحماية.
+- 499 ↔ 509 ↔ 510: سلامة حالة الكرة في مسارات الحارس — بدء الإمساك، حجز الحركة، ثم حدث التصدي المؤجل؛ لا تضف فحصًا عامًا مكررًا.
+
+## القائمة الكاملة
+
+| الدفعة | عنوان الإصلاح أو Commit المستعاد | المجال التقريبي | مصدر العنوان | عدد الرسائل المرقمة في سجل Git |
+|---:|---|---|---|---:|
+| 1 | الملعب والاستاد | الواجهة والعرض والكاميرا | MIGRATION_PLAN_AR | 0 |
+| 2 | أساس اللاعب والكرة | القوائم والتبديلات والأهلية | MIGRATION_PLAN_AR | 0 |
+| 3 | تنظيم الذكاء الاصطناعي | الذكاء الاصطناعي والتمركز | MIGRATION_PLAN_AR | 0 |
+| 4 | التحكيم ومرحلة اللعب | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 0 |
+| 5 | واجهة بداية المباراة والإيقاف | الواجهة والعرض والكاميرا | MIGRATION_PLAN_AR | 0 |
+| 6 | إعدادات المباراة والكاميرا | الواجهة والعرض والكاميرا | MIGRATION_PLAN_AR | 0 |
+| 7 | اختيار الفريق قبل المباراة | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 0 |
+| 8 | تشكيلات الفريقين | القوائم والتبديلات والأهلية | MIGRATION_PLAN_AR | 0 |
+| 9 | إدارة هوية التشكيلة والقائد | القوائم والتبديلات والأهلية | MIGRATION_PLAN_AR | 0 |
+| 10 | البدلاء والتبديل أثناء المباراة | القوائم والتبديلات والأهلية | MIGRATION_PLAN_AR | 0 |
+| 11 | معايرة حدث ملامسة القدم | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 0 |
+| 12 | منع اللمس والتمرير من مسافة بعيدة | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 0 |
+| 13 | ضبط نطاق مطاردة الذكاء الاصطناعي | الذكاء الاصطناعي والتمركز | MIGRATION_PLAN_AR | 0 |
+| 14 | إصلاح أدوار دعم الكرة والتغطية | الذكاء الاصطناعي والتمركز | MIGRATION_PLAN_AR | 0 |
+| 15 | معايرة ملامسة القدم والمراوغة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 0 |
+| 16 | تحسين قابلية الوصول للكرات الهوائية | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 0 |
+| 17 | توجيه التمرير اليدوي | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 0 |
+| 18 | التمريرات البينية والعرضيات | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 0 |
+| 19 | تدقيق الالتحامات والانزلاق | الالتحام والافتكاك والتصادم | MIGRATION_PLAN_AR | 0 |
+| 20 | توزيع حارس المرمى بعد الإمساك | حارس المرمى | MIGRATION_PLAN_AR | 0 |
+| 21 | تمركز الحارس وتغطية زاوية التسديد | حارس المرمى | MIGRATION_PLAN_AR | 0 |
+| 22 | واقعية مدى رد فعل الحارس والتصدي | حارس المرمى | MIGRATION_PLAN_AR | 0 |
+| 23 | الالتحامات وحماية الكرة | الالتحام والافتكاك والتصادم | MIGRATION_PLAN_AR | 0 |
+| 24 | تنظيم الضغط والتغطية الدفاعية | الذكاء الاصطناعي والتمركز | MIGRATION_PLAN_AR | 0 |
+| 25 | توقيت الانطلاقات الهجومية | الذكاء الاصطناعي والتمركز | MIGRATION_PLAN_AR | 0 |
+| 26 | دعم الوسط وبناء الهجمة | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 0 |
+| 27 | تنويع التحركات داخل منطقة الجزاء | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 0 |
+| 28 | اختيار مستقبل الكرات الهوائية تحت الضغط | الذكاء الاصطناعي والتمركز | MIGRATION_PLAN_AR | 0 |
+| 29 | تحسين اللمسة الأولى والتحكم الاتجاهي بالكرة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 0 |
+| 30 | تثبيت اللمسة أثناء المراوغة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 0 |
+| 31 | التحقق من ملامسة القدم أثناء المراوغة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 0 |
+| 32 | ثبات حمل الكرة عند تغيير اتجاه الجري | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 0 |
+| 33 | تهدئة استقبال التمريرة الأرضية | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 1 |
+| 34 | مقاومة انزلاق الكرة عند تغيير الاتجاه | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 1 |
+| 35 | تهدئة الكرة عند توقف اللاعب | القوائم والتبديلات والأهلية | MIGRATION_PLAN_AR | 1 |
+| 36 | توجيه اللمسة الأولى أثناء الاستلام | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 37 | تقديم الكرة حسب سرعة الجري | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 38 | تثبيت الكرة عند التوقف والانعطاف الحاد | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 39 | مزامنة اللمسة مع أول خطوات الجري | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 40 | انتقال تدريجي إلى حمل الكرة أثناء الركض السريع | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 41 | ربط لمسة الكرة بزخم اللاعب أثناء تغيير الاتجاه | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 42 | استلام التمريرة أثناء تغيير الاتجاه | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 43 | الحفاظ على سرعة التمريرات القوية عند الاستلام | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 44 | استقبال الكرة أثناء الجري السريع | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 45 | تثبيت اللمسة عند تغيير الاتجاه بعد الجري | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 46 | انتقال سلس من الاستلام إلى أول لمسة مراوغة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 47 | ثبات اللمسات المتتابعة أثناء المراوغة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 48 | استجابة المراوغة لتغيير الاتجاه | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 49 | قرب الكرة أثناء المشي والجري البطيء | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 50 | استئناف الحركة بعد التوقف | الاستئنافات والكرات الثابتة | MIGRATION_PLAN_AR | 1 |
+| 51 | التحكم في المساحات الضيقة | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 1 |
+| 52 | التبديل بين القدمين في لمسة المراوغة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 53 | دقة توقيت لمسة المراوغة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 54 | ثبات التبديل بين القدمين أثناء المراوغة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 55 | مزامنة اللمسات المتتابعة مع زخم الكرة | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 1 |
+| 56 | الانتقال من الجري إلى المشي مع الاحتفاظ بالكرة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 57 | استعادة اللمسة القريبة للكرة البطيئة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 58 | ثبات اللمسة عند تغيير الاتجاه بسرعة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 59 | حماية الكرة من الانحراف الجانبي في المساحات الضيقة | الالتحام والافتكاك والتصادم | MIGRATION_PLAN_AR | 1 |
+| 60 | تهدئة اللمسة الأولى أثناء الحركة العرضية | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 61 | اللمسة الأولى للاعب المتوقف أو في أول خطوة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 62 | استلام التمريرة مع زخم معاكس | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 63 | استباق تغيير اتجاه المستلم في اللمسة الأولى | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 64 | استلام التمريرات القوية أثناء منتصف تغيير الاتجاه | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 65 | استقبال الكرة بجانب القدم أو خلفها | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 1 |
+| 66 | استقبال التمريرات الأرضية الحادة من الجانب | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 1 |
+| 67 | تهدئة الارتداد المنخفض عند الاستلام | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 68 | استلام الكرة الأرضية البطيئة بالقرب من القدم | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 69 | انتقال سلس من الاستلام إلى المراوغة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 70 | توجيه أول لمسة عند تغيير الاتجاه بعد الاستلام | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 71 | احتفاظ أفضل بالكرة أثناء الجري السريع والانعطاف | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 72 | التحكم بالكرة عند تخفيف السرعة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 73 | استعادة التحكم بعد ترك عصا الحركة | المدخلات واللمس المتعدد | MIGRATION_PLAN_AR | 1 |
+| 74 | اللمسة الأولى عند عكس اتجاه الحركة بعد الاستلام | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 75 | الاحتفاظ بالكرة أثناء تغيير الاتجاه مرتين بسرعة | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 2 |
+| 76 | تحسين اللمسة تحت الضغط الدفاعي القريب | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 77 | حماية لمسة الكرة من الضغط الجانبي | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 78 | استعادة الكرة بعد اللمسة الدفاعية غير الحاسمة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 3 |
+| 79 | انتقال أسرع من استعادة الكرة إلى أول لمسة مراوغة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 80 | ثبات الاحتفاظ بالكرة أثناء المراوغة المتعرجة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 81 | انتقال أكثر ثباتًا من الجري السريع إلى المراوغة القصيرة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 82 | انتقال سلس من المراوغة القصيرة إلى الجري العادي | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 83 | ثبات اللمسة عند تغيير الاتجاه أثناء الجري العادي | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 84 | استعادة اللمسة الأمامية بعد الخروج من الانعطاف | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 85 | انتقال أكثر ثباتًا من الجري إلى المراوغة عند تغيير الاتجاه | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 86 | استعادة اللمسة الطبيعية بعد التباطؤ والخروج من المراوغة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 87 | توجيه اللمسة مع الانعطاف الخفيف أثناء الجري | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 88 | تثبيت اللمسة بعد تغيير الاتجاه السريع | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 89 | فصل التحكم بالمراوغة عن التمرير والتسديد | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 3 |
+| 90 | انتقال سلس من الاستلام إلى الجري | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 91 | دعم التسارع بعد استلام تمريرة بطيئة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 92 | تثبيت الكرة أثناء تخفيف السرعة | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 2 |
+| 93 | تهدئة الكرة عند الوصول إلى الوقوف | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 2 |
+| 94 | منع التحكم المستمر بالكرة دون إدخال المستخدم | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 2 |
+| 95 | حراسة ملكية قرار التمرير والتسديد | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 2 |
+| 96 | الحفاظ على اختيار اللاعب اليدوي | القوائم والتبديلات والأهلية | MIGRATION_PLAN_AR | 2 |
+| 97 | فصل سجل إدخال الحركة عند تبديل اللاعب | القوائم والتبديلات والأهلية | MIGRATION_PLAN_AR | 3 |
+| 98 | استجابة الوقوف بعد ترك عصا الحركة | المدخلات واللمس المتعدد | MIGRATION_PLAN_AR | 2 |
+| 99 | تدرّج الاستجابة عند بدء تحريك العصا | المدخلات واللمس المتعدد | MIGRATION_PLAN_AR | 2 |
+| 100 | تهدئة لمسة الكرة في أول خطوات الجري | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 101 | احتواء تقدم الكرة أثناء الركض المستقيم | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 2 |
+| 102 | احتواء الكرة عند تخفيف السرعة بعد الركض السريع | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 2 |
+| 103 | استعادة التحكم بعد التوقف الكامل | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 2 |
+| 104 | ثبات الكرة عند الانتقال من الجري للأمام إلى الحركة الجانبية | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 105 | استعادة حمل الكرة عند العودة من الحركة الجانبية إلى الجري للأمام | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 106 | تقليل الانحراف الجانبي أثناء الجري المستقيم | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 107 | استعادة مسافة اللمسة الأمامية أثناء الجري المستقيم | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 108 | تنعيم انتقال السرعة بين لمسات الجري المتتالية | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 109 | تقليل ابتعاد الكرة عند الانتقال من الجري إلى المشي | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 110 | تثبيت مسار اللمسة عند تغيّر سرعة الحركة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 111 | استعادة توجيه اللمسة بعد تغيير الاتجاه السريع | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 112 | تهدئة الانحراف الجانبي بعد إفلات العصا | المدخلات واللمس المتعدد | MIGRATION_PLAN_AR | 2 |
+| 113 | تنعيم أول لمسة بعد استئناف الحركة | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 114 | احتواء مسافة الكرة عند الانتقال من المشي إلى الجري | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 115 | تنعيم تدرج اللمسة مع زيادة سرعة الجري | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 1 |
+| 116 | تثبيت اتجاه اللمسة أثناء تسارع الجري | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 117 | تنعيم اللمسات عند الانتقال من الجري إلى التباطؤ | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 118 | استعادة استجابة اللمسة مع زيادة السرعة بعد التباطؤ | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 119 | منع تراكم تصحيحات اللمسة أثناء التباطؤ | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 120 | تثبيت مسافة الكرة عند تتابع اللمسات | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 2 |
+| 121 | تحسين انتقال اللمسة عند تغيير الاتجاه | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 122 | تثبيت انتقال الكرة من الانعطاف إلى الجري المستقيم | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 123 | تهدئة التصحيحات الجانبية الصغيرة أثناء الجري المستقيم | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 124 | تحرير التصحيح الجانبي عند بداية تغيير الاتجاه | متنوع/مراجعة مصدر | MIGRATION_PLAN_AR | 2 |
+| 125 | تنعيم عودة مسار اللمسة بعد الانعطاف | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 126 | منع رجوع مسار الكرة القديم أثناء الانعطاف المتكرر | التحكم بالكرة واللمسة | MIGRATION_PLAN_AR | 2 |
+| 127 | Stabilize touch lane after repeated turns in Be A Legend batch 127 | التحكم بالكرة واللمسة | code commit | 2 |
+| 128 | Smooth normal-run turn touch handoff in Be A Legend batch 128 | التحكم بالكرة واللمسة | code commit | 2 |
+| 129 | Stabilize sprint re-entry after turns in Be A Legend batch 129 | التحكم بالكرة واللمسة | code commit | 2 |
+| 130 | Restore close control after sprint exit in Be A Legend batch 130 | التحكم بالكرة واللمسة | code commit | 2 |
+| 131 | Batch 131: sprint-to-stop ball settling | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 132 | Batch 132: smooth movement-resume first touch | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 133 | Batch 133: reception carry handoff smoothing | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 134 | batch 134: smooth reception run handoff | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 135 | batch 135: reception near-lane correction settle | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 136 | batch 136: smooth lateral lane recovery | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 137 | batch 137: smooth outer touch-radius recovery | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 138 | batch 138 ball-touch recovery overlap | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 139 | batch 139 near-lane touch settling | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 140 | smooth turn-exit carry handoff | التحكم بالكرة واللمسة | code commit | 2 |
+| 141 | smooth post-turn pace recovery | التحكم بالكرة واللمسة | code commit | 2 |
+| 142 | Smooth gradual run-to-turn dribble handoff | التحكم بالكرة واللمسة | code commit | 2 |
+| 143 | Limit overlapping turn-exit recovery assists | التحكم بالكرة واللمسة | code commit | 2 |
+| 144 | reduce overlapping post-turn touch lane carry | التحكم بالكرة واللمسة | code commit | 2 |
+| 145 | smooth post-turn straight-run lane settling | التحكم بالكرة واللمسة | code commit | 2 |
+| 146 | smooth post-turn lane settle into sprint | التحكم بالكرة واللمسة | code commit | 2 |
+| 147 | fade old ball lane during sprint handoff | التحكم بالكرة واللمسة | code commit | 2 |
+| 148 | balance turn recovery with near-lane correction | التحكم بالكرة واللمسة | code commit | 2 |
+| 149 | limit overlap of lateral and directional touch recovery | التحكم بالكرة واللمسة | code commit | 2 |
+| 150 | bound accumulated ball touch correction | التحكم بالكرة واللمسة | code commit | 2 |
+| 151 | smooth accumulated touch correction cap | التحكم بالكرة واللمسة | code commit | 2 |
+| 152 | preserve ball speed ceiling after touch handoffs | التحكم بالكرة واللمسة | code commit | 2 |
+| 153 | smooth low-speed ball stop settling | متنوع/مراجعة مصدر | code commit | 2 |
+| 154 | Smooth idle ball lane settling fade | التحكم بالكرة واللمسة | code commit | 2 |
+| 155 | Smooth low-speed stop settling blend | متنوع/مراجعة مصدر | code commit | 2 |
+| 156 | Order low-speed settling after reception handoff | التحكم بالكرة واللمسة | code commit | 2 |
+| 157 | Remove redundant second easing from stop settle blend | متنوع/مراجعة مصدر | code commit | 2 |
+| 158 | Reset held mobile controls when touch HUD disables | التحكم بالكرة واللمسة | code commit | 2 |
+| 159 | Release mobile controls on app focus loss and pause | دورة المباراة والوقت | code commit | 2 |
+| 160 | Recover joystick after interrupted touch tracking | التحكم بالكرة واللمسة | code commit | 2 |
+| 161 | Make joystick multi-touch handoff order-independent | التحكم بالكرة واللمسة | code commit | 2 |
+| 162 | Allow waiting touch to take over joystick after release | التحكم بالكرة واللمسة | code commit | 2 |
+| 163 | Batch 163 mobile control shutdown cleanup | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 164 | Batch 164 shield and sprint input priority | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 165 | multi-touch joystick ownership fix (Batch 165) | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 166 | independent Android multi-touch action controls (Batch 166) | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 167 | same-button multi-touch debounce (Batch 167) | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 168 | app focus and pause input suspension (Batch 168) | دورة المباراة والوقت | commit documentation | 2 |
+| 169 | once-per-frame joystick input update (Batch 169) | المدخلات واللمس المتعدد | commit documentation | 2 |
+| 170 | independent joystick and action input paths (Batch 170) | المدخلات واللمس المتعدد | commit documentation | 2 |
+| 171 | stale match input cleanup (Batch 171) | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 172 | match initialization input reset (Batch 172) | دورة المباراة والوقت | commit documentation | 2 |
+| 173 | lock movement controls during restarts | الاستئنافات والكرات الثابتة | code commit | 2 |
+| 174 | reset virtual movement after restart contact | الاستئنافات والكرات الثابتة | code commit | 2 |
+| 175 | validate manual player control continuity | الواجهة والعرض والكاميرا | code commit | 2 |
+| 176 | select only active eligible replacement players | القوائم والتبديلات والأهلية | code commit | 2 |
+| 177 | reset substitute control-session movement history | القوائم والتبديلات والأهلية | code commit | 2 |
+| 178 | clear held movement at match phase resets | دورة المباراة والوقت | code commit | 2 |
+| 179 | reset dribble turn history on stick release | التحكم بالكرة واللمسة | code commit | 2 |
+| 180 | clear prior side dribble history on opponent touch + reset former side close-control session | التحكم بالكرة واللمسة | code commit | 3 |
+| 181 | clear stale reception blend after opponent touch | التحكم بالكرة واللمسة | code commit | 2 |
+| 182 | prevent overlapping ball recovery assists | متنوع/مراجعة مصدر | code commit | 2 |
+| 183 | Refine first dribble turn after loose-ball recovery | التحكم بالكرة واللمسة | adjacent code commit | 1 |
+| 184 | Refine player braking after recovering possession | متنوع/مراجعة مصدر | adjacent code commit | 1 |
+| 185 | Apply clean momentum handoff to switched player | متنوع/مراجعة مصدر | adjacent code commit | 1 |
+| 186 | Clear stale locomotion pose on manual switch | متنوع/مراجعة مصدر | adjacent code commit | 1 |
+| 187 | Reset control session on automatic player reassignment | متنوع/مراجعة مصدر | adjacent code commit | 1 |
+| 188 | Clear outgoing player control history during substitution | القوائم والتبديلات والأهلية | adjacent code commit | 1 |
+| 189 | Reset returning substitute transient gameplay state | التحكم بالكرة واللمسة | adjacent code commit | 1 |
+| 190 | Remove substituted player from offside snapshot | القوائم والتبديلات والأهلية | adjacent code commit | 1 |
+| 191 | Validate manual control handoff after substitution | القوائم والتبديلات والأهلية | adjacent code commit | 1 |
+| 192 | Cancel pending keeper contact immediately on disable | حارس المرمى | adjacent code commit | 1 |
+| 193 | Restore held ball physics when keeper leaves play | حارس المرمى | adjacent code commit | 1 |
+| 194 | Normalize goalkeeper ball hold release state | حارس المرمى | adjacent code commit | 1 |
+| 195 | Clear previous goalkeeper hold before match reinitialization | حارس المرمى | adjacent code commit | 1 |
+| 196 | Clear pending ball and tackle contacts before match reuse | الالتحام والافتكاك والتصادم | adjacent code commit | 1 |
+| 197 | Reset referee and restart state when initializing a new match | الاستئنافات والكرات الثابتة | adjacent code commit | 1 |
+| 198 | Reset all roster players during match initialization | القوائم والتبديلات والأهلية | adjacent code commit | 1 |
+| 199 | Capture player spawn formation before first match reset | دورة المباراة والوقت | adjacent code commit | 1 |
+| 200 | Keep active and substitute rosters mutually exclusive | القوائم والتبديلات والأهلية | adjacent code commit | 1 |
+| 201 | Validate unique shirt numbers during substitutions | القوائم والتبديلات والأهلية | adjacent code commit | 1 |
+| 202 | Remove dismissed players from offside snapshots | القوائم والتبديلات والأهلية | adjacent code commit | 1 |
+| 203 | Fix Be A Legend red-card reset defaults for inactive players | التحكيم والتسلل والانضباط | adjacent code commit | 1 |
+| 204 | Clear stale animation actions when a new match starts | دورة المباراة والوقت | adjacent code commit | 1 |
+| 205 | reset substitute animation after activation + clear substitute transient movement and animation state | القوائم والتبديلات والأهلية | code commit | 3 |
+| 206 | clear player transient state on disable | متنوع/مراجعة مصدر | code commit | 2 |
+| 207 | clear stale offside candidate on substitution | القوائم والتبديلات والأهلية | code commit | 2 |
+| 208 | batch 208: dismissed player control reset | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 209 | batch 209: ignore dismissed player animation events | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 210 | batch 210: guard animation relay before contact processing | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 211 | batch 211: validate dribble relay before foot caching | التحكم بالكرة واللمسة | commit documentation | 1 |
+| 212 | batch 212: ignore inactive players in body contacts | الالتحام والافتكاك والتصادم | commit documentation | 1 |
+| 213 | batch 213: reject slide tackles against inactive players | الالتحام والافتكاك والتصادم | commit documentation | 1 |
+| 214 | batch 214: validate delayed ball contacts | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 215 | batch 215: guard delayed dribble and throw-in contacts | التحكم بالكرة واللمسة | commit documentation | 1 |
+| 216 | batch 216: guard delayed goalkeeper contacts | حارس المرمى | commit documentation | 1 |
+| 217 | batch 217 goalkeeper hold lifecycle | حارس المرمى | commit documentation | 2 |
+| 218 | batch 218 goalkeeper distribution eligibility | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 219 | batch 219 goalkeeper rebound threat scan | حارس المرمى | commit documentation | 2 |
+| 220 | batch 220 restart eligibility guards | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 221 | batch 221 set-piece taker and wall guards | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 222 | batch 222 offside participant eligibility | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 223 | batch 223 ball touch eligibility | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 224 | batch 224 advantage eligibility | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 225 | batch 225 DOGSO eligibility | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 226 | batch 226 active-player touch recovery | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 227 | batch 227 stale foul callback guards | التحكيم والتسلل والانضباط | commit documentation | 2 |
+| 228 | batch 228 eligible controlled-player actions | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 229 | batch 229 active defender shot pressure | الذكاء الاصطناعي والتمركز | commit documentation | 1 |
+| 230 | batch 230 ball action owner validation | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 231 | batch 231 dribble actor eligibility guards | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 232 | batch 232 header actor eligibility guard | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 233 | batch 233 goalkeeper eligibility guard | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 234 | batch 234 goalkeeper hold cancellation fix | حارس المرمى | commit documentation | 1 |
+| 235 | batch 235 goalkeeper pose guard | حارس المرمى | commit documentation | 1 |
+| 236 | batch 236 goalkeeper state query guards | حارس المرمى | commit documentation | 1 |
+| 237 | batch 237 stale goalkeeper contact cleanup | حارس المرمى | commit documentation | 1 |
+| 238 | batch 238 stale slide tackle cleanup | الالتحام والافتكاك والتصادم | commit documentation | 1 |
+| 239 | batch 239 slide tackle queue validation | الالتحام والافتكاك والتصادم | commit documentation | 1 |
+| 240 | batch 240 regular ball contact lock cleanup | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 241 | batch 241 throw-in cancellation physics recovery | الاستئنافات والكرات الثابتة | commit documentation | 1 |
+| 242 | batch 242 pending ball contact eligibility | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 243 | batch 243 ball contact queue preparation ordering | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 244 | batch 244 full-time pending contact cleanup | دورة المباراة والوقت | commit documentation | 2 |
+| 245 | batch 245 full-time restart cleanup | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 246 | batch 246 full-time transient state cleanup | دورة المباراة والوقت | commit documentation | 2 |
+| 247 | batch 247 full-time timer and referee cleanup | التحكيم والتسلل والانضباط | commit documentation | 2 |
+| 248 | batch 248 goalkeeper pending contact cleanup | حارس المرمى | commit documentation | 2 |
+| 249 | batch 249 synchronous slide tackle cleanup | الالتحام والافتكاك والتصادم | commit documentation | 3 |
+| 250 | batch 250 full-time player movement reset | دورة المباراة والوقت | commit documentation | 3 |
+| 251 | batch 251 stop player simulation after full time | دورة المباراة والوقت | commit documentation | 3 |
+| 252 | batch 252 freeze late collision resolution after full time | الالتحام والافتكاك والتصادم | commit documentation | 2 |
+| 253 | batch 253 full-time ball physics freeze | دورة المباراة والوقت | commit documentation | 1 |
+| 254 | batch 254 reset kickoff ball position on initialization | الاستئنافات والكرات الثابتة | commit documentation | 1 |
+| 255 | batch 255 camera target rebinding | الواجهة والعرض والكاميرا | commit documentation | 1 |
+| 256 | batch 256 whole-ball goal validation | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 257 | batch 257 reverse goal crossing guard | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 258 | batch 258 goal contact cancellation | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 259 | batch 259 goal ball freeze | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 260 | batch 260 kickoff receiver validation | الاستئنافات والكرات الثابتة | commit documentation | 1 |
+| 261 | batch 261 kickoff formation eligibility | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 262 | batch 262 player separation eligibility | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 263 | batch 263 eligible goal celebrations | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 264 | batch 264 pause match clock after goals | دورة المباراة والوقت | commit documentation | 2 |
+| 265 | batch 265 active kickoff formation reset | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 266 | batch 266 home-team control selection validation | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 267 | batch 267 manual player switching ownership guard | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 268 | batch 268 nearest teammate eligibility checks | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 269 | batch 269 team membership validation for nearest player | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 270 | batch 270 advantage proximity fix | التحكيم والتسلل والانضباط | commit documentation | 2 |
+| 271 | batch 271 set-piece team ownership validation | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 272 | batch 272 set-piece taker team filtering | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 273 | batch 273 free-kick wall team validation | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 274 | batch 274 free-kick wall duplicate prevention | الاستئنافات والكرات الثابتة | commit documentation | 1 |
+| 275 | batch 275 free-kick wall touchline spacing | التحكم بالكرة واللمسة | commit documentation | 1 |
+| 276 | batch 276 ground-distance wall selection | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 277 | batch 277 ground-plane restart taker selection | الاستئنافات والكرات الثابتة | commit documentation | 1 |
+| 278 | batch 278 kickoff receiver ground distance | الاستئنافات والكرات الثابتة | commit documentation | 1 |
+| 279 | batch 279 kickoff player grounding | الاستئنافات والكرات الثابتة | commit documentation | 1 |
+| 280 | batch 280 kickoff team ownership validation | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 281 | batch 281 kickoff formation ownership checks | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 282 | batch 282 kickoff participant ownership validation | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 283 | batch 283 ground-plane controlled player selection | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 284 | batch 284 substitute eligibility validation | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 285 | batch 285 outgoing player substitution guard | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 286 | batch 286 substitute re-entry eligibility fix | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 287 | batch 287 unique substitute number selection | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 288 | batch 288 previous roster detachment | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 289 | batch 289 final whistle substitution guard | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 290 | batch 290 post-match input guard | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 291 | batch 291 post-match gameplay action guards | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 292 | batch 292 active opponent tackle targeting | الالتحام والافتكاك والتصادم | commit documentation | 1 |
+| 293 | batch 293 deferred tackle target validation | الالتحام والافتكاك والتصادم | commit documentation | 1 |
+| 294 | batch 294 AI screening eligibility | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 295 | batch 295 interception eligibility | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 296 | batch 296 defensive opponent eligibility | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 297 | batch 297 spatial AI distance validation | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 298 | batch 298 attacking support eligibility fix | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 299 | batch 299 attacking lane eligibility fix | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 300 | batch 300 manual control recovery | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 301 | batch 301 ball control pressure eligibility | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 302 | batch 302 input deadzone fix | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 303 | batch 303 dribble input edge fix | التحكم بالكرة واللمسة | commit documentation | 1 |
+| 304 | batch 304 sprint stamina deadzone fix | التحكم بالكرة واللمسة | commit documentation | 1 |
+| 305 | batch 305 recovery stamina gate | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 306 | batch 306 sprint stoppage gating | التحكم بالكرة واللمسة | commit documentation | 1 |
+| 307 | batch 307 kickoff contact guards | الاستئنافات والكرات الثابتة | commit documentation | 1 |
+| 308 | batch 308 kick action guards | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 309 | batch 309 tackle stoppage guards | الالتحام والافتكاك والتصادم | commit documentation | 3 |
+| 310 | batch 310 restart eligibility recovery guard | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 311 | batch 311 set-piece taker recovery | الاستئنافات والكرات الثابتة | commit documentation | 1 |
+| 312 | batch 312 kickoff taker recovery | الاستئنافات والكرات الثابتة | commit documentation | 1 |
+| 313 | batch 313 kickoff recovery placement safeguard | الاستئنافات والكرات الثابتة | commit documentation | 1 |
+| 314 | batch 314 recovery input tracking | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 315 | batch 315 centralized input sampling | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 316 | batch 316 dribble input reset | التحكم بالكرة واللمسة | commit documentation | 1 |
+| 317 | batch 317 unified movement input snapshot | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 318 | batch 318 ball control compile fix | التحكم بالكرة واللمسة | commit documentation | 1 |
+| 319 | batch 319: clear cached stick sample on handoff | الأداء والتحسين | commit documentation | 1 |
+| 320 | batch 320: align movement input deadzones | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 321 | batch 321: include exact mobile input threshold boundary | المدخلات واللمس المتعدد | commit documentation | 1 |
+| 322 | batch 322: enforce ball action ownership and recovery eligibility | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 323 | batch 323: revalidate delayed ball contacts | متنوع/مراجعة مصدر | commit documentation | 1 |
+| 324 | batch 324: stale ball-contact lock release | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 325 | batch 325: stale pending contact owner cleanup | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 326 | batch 326 throw-in cancellation fix | الاستئنافات والكرات الثابتة | commit documentation | 1 |
+| 327 | batch 327 goalkeeper eligibility guards | القوائم والتبديلات والأهلية | commit documentation | 1 |
+| 328 | batch 328: AI action eligibility guards | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 329 | batch 329: manual selection eligibility | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 330 | batch 330: safe manual player switching | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 331 | batch 331: exclude recovering players from manual control | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 332 | batch 332: clear stale controls when roster unavailable | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 333 | batch 333: validate control ownership for ball actions | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 334 | batch 334: prevent sprint and shield carryover | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 335 | batch 335: reset action buttons on automatic player recovery | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 336 | batch 336: recover control with missing ball or roster | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 337 | batch 337: reject invalid match initialization safely | سلامة الفيزياء والقيم | commit documentation | 2 |
+| 338 | batch 338: retire player actions on missing ball | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 339 | batch 339: cleanup detached player state | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 340 | batch 340: reset player control history at formation | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 341 | batch 341: reset queued action animations at kickoff | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 342 | batch 342: clear triggers on active animator controller | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 343 | batch 343: clear mobile controls during stoppages | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 344 | batch 344: lock keyboard and mobile movement during stoppages | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 345 | batch 345: guard player switching during restart delay | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 346 | batch 346: gate shield state during stoppages | الالتحام والافتكاك والتصادم | commit documentation | 2 |
+| 347 | batch 347: guard duel impacts during kickoff | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 348 | batch 348: gate collision touch events during stoppages | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 349 | batch 349: cancel keeper dives during kickoff | حارس المرمى | commit documentation | 2 |
+| 350 | batch 350: cancel pending ball contacts on set-piece entry | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 351 | batch 351: reject delayed ball contacts during set pieces | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 352 | batch 352: preserve throw-in contacts during set-piece state | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 353 | batch 353: revalidate throw-in taker at animation contact | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 354 | batch 354 throw-in final eligibility guard | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 355 | batch 355 set-piece ownership validation | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 356 | batch 356 throw-in fallback launch guard | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 357 | batch 357 ball-touch ownership guard | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 358 | batch 358 offside callback ownership guard | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 359 | batch 359 offside whistle ownership guard | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 360 | batch 360 offside roster ownership checks | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 361 | batch 361 match-scoped possession notifications | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 362 | batch 362 ground reception ownership guard | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 363 | batch 363 opponent-touch blend ownership check | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 364 | batch 364: guard queued dribble and header ownership | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 365 | batch 365: slide-tackle match ownership guards | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 366 | batch 366: nearest teammate ownership validation | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 367 | batch 367: current-match opponent validation | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 368 | batch 368: validate pass and aerial receivers | متنوع/مراجعة مصدر | commit documentation | 3 |
+| 369 | batch 369: validate goalkeeper distribution | حارس المرمى | commit documentation | 2 |
+| 370 | batch 370: filter stale AI movement participants | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 371 | batch 371: validate opponent possession detection | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 372 | batch 372: validate defensive marking teammate roster | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 373 | batch 373: validate defensive screen assignment | الذكاء الاصطناعي والتمركز | commit documentation | 2 |
+| 374 | batch 374 defensive marking distance refinement | الذكاء الاصطناعي والتمركز | commit documentation | 2 |
+| 375 | batch 375 pass interception ranking refinement | الذكاء الاصطناعي والتمركز | commit documentation | 2 |
+| 376 | batch 376 aerial reception selection optimization | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 377 | منع التمرير العشوائي عند غياب الخيار | متنوع/مراجعة مصدر | README_AR | 1 |
+| 378 | تقييم مسارات المراوغة بالمدافعين النشطين فقط | التحكم بالكرة واللمسة | README_AR | 1 |
+| 379 | اختيار مستقبل التمريرة من زملاء الفريق النشطين | متنوع/مراجعة مصدر | README_AR | 1 |
+| 380 | ضبط سرعة لمسة المراوغة حسب مرمى الهجوم | التحكم بالكرة واللمسة | README_AR | 1 |
+| 381 | ضبط سرعة تحرك الذكاء الاصطناعي مع الكرات الهوائية | الذكاء الاصطناعي والتمركز | README_AR | 2 |
+| 382 | منع لاعبي مباراة أخرى من تشويه تمركز الدعم | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 383 | جعل اختيار مستقبِل الكرات الهوائية واقعيًا حسب القدرة على الوصول | متنوع/مراجعة مصدر | README_AR | 1 |
+| 384 | تصحيح تقدير تسارع مستقبل الكرة الهوائية | متنوع/مراجعة مصدر | README_AR | 1 |
+| 385 | توحيد فحص ضغط المهاجمين عند التقاط الحارس للكرة | حارس المرمى | README_AR | 1 |
+| 386 | ضبط خط التسلل في انطلاقات المهاجمين | التحكيم والتسلل والانضباط | README_AR | 1 |
+| 387 | توحيد تقييم المساحة في مسارات انطلاق المهاجمين | متنوع/مراجعة مصدر | README_AR | 1 |
+| 388 | مطابقة تقدير اعتراض التمريرة لسرعة تحرك الذكاء الاصطناعي | الذكاء الاصطناعي والتمركز | README_AR | 1 |
+| 389 | احتساب زخم اللاعب وتسارعه عند اختيار معترض التمريرة | القوائم والتبديلات والأهلية | README_AR | 1 |
+| 390 | منع مطاردة نقاط اعتراض غير قابلة للوصول | الذكاء الاصطناعي والتمركز | README_AR | 1 |
+| 391 | تحسين اعتراض المدافع للمهاجم المتحرك | الذكاء الاصطناعي والتمركز | README_AR | 1 |
+| 392 | إصلاح فحص نطاق اعتراض التمريرات | الذكاء الاصطناعي والتمركز | README_AR | 1 |
+| 393 | منع تصحيحات تصادم اللاعبين القادمين من مباراة أخرى | القوائم والتبديلات والأهلية | README_AR | 1 |
+| 394 | الحد من اهتزاز اللاعبين وسط الزحام | القوائم والتبديلات والأهلية | README_AR | 1 |
+| 395 | منع تخصيص مصفوفات تصادم جديدة كل إطار | الالتحام والافتكاك والتصادم | README_AR | 1 |
+| 396 | تخزين مراجع اللاعبين لتقليل فحوص المكونات المتكررة | القوائم والتبديلات والأهلية | README_AR | 1 |
+| 397 | تقليل حسابات الجذر التربيعي في تصادمات اللاعبين | القوائم والتبديلات والأهلية | README_AR | 1 |
+| 398 | تثبيت التحكم اليدوي أثناء استعادة توازن اللاعب | المدخلات واللمس المتعدد | README_AR | 1 |
+| 399 | منع اللاعبين غير المشاركين من التأثير على حماية الكرة | القوائم والتبديلات والأهلية | README_AR | 1 |
+| 400 | عدم تعطيل المراوغة عند غياب الخصم القريب | التحكم بالكرة واللمسة | README_AR | 1 |
+| 401 | منع توجيه التمريرات إلى لاعبين غير مؤهلين | القوائم والتبديلات والأهلية | README_AR | 1 |
+| 402 | منع اللاعب المتعافي من تعطيل أدوار الاعتراض | القوائم والتبديلات والأهلية | README_AR | 1 |
+| 403 | توحيد أهلية اللاعبين في حساب أقرب فريق للكرة | القوائم والتبديلات والأهلية | README_AR | 1 |
+| 404 | تصحيح احتساب المدافعين في فرصة الهدف المحققة | متنوع/مراجعة مصدر | README_AR | 1 |
+| 405 | توحيد أهلية المدافعين في حساب ضغط التسديد | القوائم والتبديلات والأهلية | README_AR | 1 |
+| 406 | استبعاد اللاعبين المتعافين من خيارات التمرير والضغط | القوائم والتبديلات والأهلية | README_AR | 1 |
+| 407 | تحسين اختيار مستقبلي توزيع الحارس | حارس المرمى | README_AR | 1 |
+| 408 | منع اللاعبين المتعافين من حجز الأدوار الدفاعية | القوائم والتبديلات والأهلية | README_AR | 1 |
+| 409 | منع لاعبي المباريات السابقة من حسم الأفضلية | القوائم والتبديلات والأهلية | README_AR | 1 |
+| 410 | تقييم مساحة استقبال الكرة الهوائية بدقة | متنوع/مراجعة مصدر | README_AR | 1 |
+| 411 | منع اعتبار اللاعب المتعافي حاملًا للكرة أو هدفًا للضغط | القوائم والتبديلات والأهلية | README_AR | 1 |
+| 412 | توحيد قرارات الحماية والمراوغة واختيار التمرير | التحكم بالكرة واللمسة | README_AR | 1 |
+| 413 | حماية منفذي ومستقبلي ضربة البداية والكرات الثابتة | الاستئنافات والكرات الثابتة | README_AR | 1 |
+| 414 | منع نقل لاعبين أجانب أثناء ترتيب ضربة البداية | القوائم والتبديلات والأهلية | README_AR | 1 |
+| 415 | قصر اختيار البدلاء على لاعبي المباراة الحالية | القوائم والتبديلات والأهلية | README_AR | 1 |
+| 416 | منع إدخال لاعب نشط من قائمة الاحتياط | القوائم والتبديلات والأهلية | README_AR | 1 |
+| 417 | إعادة فحص فريق منفذ رمية التماس عند وصول حدث الأنيميشن | الاستئنافات والكرات الثابتة | README_AR | 1 |
+| 418 | batch 418 offside reception check | التحكم بالكرة واللمسة | commit documentation | 1 |
+| 419 | batch 419 delayed header offside recheck | التحكيم والتسلل والانضباط | commit documentation | 1 |
+| 420 | batch 420 validated kickoff contact | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 421 | batch 421 goalkeeper catch height guard | حارس المرمى | commit documentation | 1 |
+| 422 | batch 422: حماية عصا التحكم من القيم غير الرقمية | المدخلات واللمس المتعدد | commit documentation | 2 |
+| 423 | batch 423: تنقية إدخال لوحة المفاتيح قبل حساب الحركة | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 424 | batch 424: رفض التسديد والتمرير عندما تكون الكرة أسفل أرضية اللعب | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 425 | batch 425: رفض طلب التحام منزلق ببيانات اتجاه أو قوة غير صالحة | الالتحام والافتكاك والتصادم | commit documentation | 2 |
+| 426 | batch 426: التحقق من نقطة ملامسة قدم الالتحام قبل حسم النتيجة | الالتحام والافتكاك والتصادم | commit documentation | 2 |
+| 427 | batch 427: منع إطلاق الكرة بدفعة فيزيائية غير رقمية | سلامة الفيزياء والقيم | commit documentation | 2 |
+| 428 | batch 428: حماية حساب نقطة عبور حدود الملعب من الإحداثيات غير الصالحة | سلامة الفيزياء والقيم | commit documentation | 2 |
+| 429 | batch 429: منع إحداثيات الكرة غير الصالحة من إطلاق إعادة لعب | سلامة الفيزياء والقيم | commit documentation | 2 |
+| 430 | batch 430: تصفير مدخلات اللاعب فور انتهاء المباراة | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 431 | batch 431: رفض نصف قطر مشاركة تسلل غير صالح | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 432 | batch 432: منع استقبال الكرة الأرضية بعد سقوطها أسفل الملعب | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 433 | batch 433: فحص دفعة الكرة قبل حجز حدث ملامسة الأنيميشن | سلامة الفيزياء والقيم | commit documentation | 2 |
+| 434 | batch 434: رفض موضع إعادة لعب غير صالح قبل تغيير حالة المباراة | سلامة الفيزياء والقيم | commit documentation | 2 |
+| 435 | batch 435: حماية احتساب المخالفة من اتجاه التحام غير صالح | التحكيم والتسلل والانضباط | commit documentation | 2 |
+| 436 | batch 436: حماية تحديد مرشحي التسلل من موضع تمرير غير صالح | التحكيم والتسلل والانضباط | commit documentation | 2 |
+| 437 | batch 437: رفض صافرة التسلل عند موضع لاعب أو كرة غير صالح | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 438 | batch 438: رفض استقبال تمريرة بسرعة فيزيائية غير صالحة | سلامة الفيزياء والقيم | commit documentation | 2 |
+| 439 | batch 439: تنقية طلب المراوغة قبل حجز ملامسة الأنيميشن | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 440 | batch 440: حماية اللمسة النهائية للمراوغة من بيانات حركة غير صالحة | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 441 | batch 441: إضافة بوابة موحدة لصحة القيم العددية في مسارات الحارس والكرات الثابتة | حارس المرمى | commit documentation | 2 |
+| 442 | batch 442: رفض طلب إنقاذ الحارس ذي الدفع أو التوقيت غير الصالح | حارس المرمى | commit documentation | 2 |
+| 443 | batch 443: منع حدث تصدي الحارس المؤجل من إطلاق دفعة غير صالحة | حارس المرمى | commit documentation | 2 |
+| 444 | batch 444: رفض مدة إمساك الحارس غير المحدودة قبل تغيير فيزياء الكرة | حارس المرمى | commit documentation | 2 |
+| 445 | batch 445: حماية اختيار منفذ الكرة الثابتة من مرجع مكاني غير صالح | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 446 | batch 446: منع إعادة تعيين منفذ الكرة الثابتة من موضع كرة تالف | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 447 | batch 447: إنهاء آمن للكرة الثابتة عند فقدان الكرة أو فساد موضعها | متنوع/مراجعة مصدر | commit documentation | 2 |
+| 448 | batch 448: رفض تنفيذ الكرة الثابتة من إحداثيات كرة غير صالحة | سلامة الفيزياء والقيم | commit documentation | 2 |
+| 449 | batch 449: حماية حدث رمية التماس المؤجل من دفعة غير صالحة | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 450 | batch 450: منع مسار رمية التماس الاحتياطي من تطبيق دفعة غير صالحة | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 451 | batch 451: منع لاعب خارج قائمة الفريق من تولي أدوار الاستئناف | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 452 | batch 452: رفض التحام المخالفة عند مواضع لاعبين غير صالحة | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 453 | batch 453: منع تنفيذ حركة اللاعب من موضع لاعب غير صالح | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 454 | batch 454: حماية حدث رمية التماس من مصدر غير نشط أو موضع تالف | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 455 | batch 455: رفض مهلة التحام لا نهائية قبل حجز الاتصال | الالتحام والافتكاك والتصادم | commit documentation | 2 |
+| 456 | batch 456: التحقق من نوع الاستئناف وإشارات الملعب قبل بدء الكرة الثابتة | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 457 | batch 457: منع تغيير منفذ الكرة الثابتة عند اتجاه لاعب غير صالح | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 458 | batch 458: حماية دفعة الكرة من مقدار متجه غير محدود | سلامة الفيزياء والقيم | commit documentation | 2 |
+| 459 | batch 459: منع تنفيذ الركلة الثابتة من اتجاه لاعب غير صالح | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 460 | batch 460: حماية موضع الكرة عند إنهاء الاستئناف المؤجل | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 461 | batch 461: منع تسجيل لمسة الكرة للاعب خارج قوائم المباراة | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 462 | batch 462: حماية استقبال الكرة الأرضية من مواضع استقبال غير صالحة | التحكم بالكرة واللمسة | commit documentation | 2 |
+| 463 | batch 463: حماية فحص التسلل من موضع لاعب رأسي غير صالح | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 464 | batch 464: منع تطبيق أفضلية اللعب عند بيانات حامل كرة غير صالحة | التحكيم والتسلل والانضباط | commit documentation | 2 |
+| 465 | batch 465: رفض بدء أفضلية اللعب من نقطة مخالفة غير صالحة | التحكيم والتسلل والانضباط | commit documentation | 2 |
+| 466 | batch 466: حماية تقييم فرصة الهدف المحققة من إحداثيات مهاجم غير صالحة | سلامة الفيزياء والقيم | commit documentation | 2 |
+| 467 | batch 467: رفض حساب أفضلية الفريق عند موضع كرة غير صالح | التحكيم والتسلل والانضباط | commit documentation | 2 |
+| 468 | batch 468: منع إعادة تمركز لاعب عند إحداثيات بداية غير صالحة | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 469 | batch 469: حماية إطلاق رمية التماس الاحتياطي من موضع إطلاق غير صالح | الاستئنافات والكرات الثابتة | commit documentation | 2 |
+| 470 | batch 470: إعادة التحقق من أهلية منفذ رمية التماس قبل حجز حدث الأنيميشن | القوائم والتبديلات والأهلية | commit documentation | 2 |
+| 471 | منع تنفيذ تمريرة ضربة البداية من موضع لاعب غير صالح | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 472 | رفض تنفيذ الرأس عند بيانات حركة أو مهلة غير صالحة | سلامة الفيزياء والقيم | README_AR | 2 |
+| 473 | إلغاء حدث الرأس المؤجل إذا أصبحت الكرة أو دفعة الرأس غير صالحة | سلامة الفيزياء والقيم | README_AR | 2 |
+| 474 | منع حجز التحام انزلاقي من إحداثيات لاعب أو خصم غير صالحة | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 475 | إعادة التحقق من أهلية طرفي الالتحام عند وصول حدث الأنيميشن | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 476 | حماية بدء فعل الكرة من موضع غير صالح قبل حساب مسافة الأنيميشن | سلامة الفيزياء والقيم | README_AR | 2 |
+| 477 | منع اختيار منفذ كرة ثابتة ببيانات سرعة غير صالحة | الاستئنافات والكرات الثابتة | README_AR | 2 |
+| 478 | استبعاد مدافع ذي إحداثيات غير صالحة من حساب خط التسلل | التحكيم والتسلل والانضباط | README_AR | 2 |
+| 479 | استبعاد مهاجم ذي إحداثيات غير صالحة من لقطة التسلل | التحكيم والتسلل والانضباط | README_AR | 2 |
+| 480 | منع تنفيذ التبديل من مواضع دخول أو خروج غير صالحة | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 481 | منع بدء المراوغة من مواضع لاعب أو كرة غير صالحة | التحكم بالكرة واللمسة | README_AR | 2 |
+| 482 | إعادة فحص بيانات المراوغة عند وصول حدث الأنيميشن | التحكم بالكرة واللمسة | README_AR | 2 |
+| 483 | حماية لمسة المراوغة من سرعة كرة أو حركة لاعب غير صالحة | التحكم بالكرة واللمسة | README_AR | 2 |
+| 484 | منع بدء الرأس من لاعب خارج قائمة المشاركين النشطين | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 485 | إعادة التحقق من أهلية منفذ الرأس عند لحظة التلامس | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 486 | منع احتساب مخالفة ضد لاعب لم يعد مشاركًا بالمباراة | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 487 | حماية اختيار أقرب زميل من إحداثيات غير صالحة | سلامة الفيزياء والقيم | README_AR | 2 |
+| 488 | منع احتساب خروج الكرة اعتمادًا على عينة حركة سابقة تالفة | متنوع/مراجعة مصدر | README_AR | 2 |
+| 489 | التحقق من موضع واتجاه البديل قبل إعادة تعيين منفذ الكرة الثابتة | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 490 | استبعاد زميل ذي موضع تالف من مقارنة أقرب لاعب | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 491 | توحيد التحقق من انتماء اللاعب إلى قائمة المباراة الحالية | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 492 | ربط أهلية حارس المرمى بقائمة فريقه الحالية | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 493 | منع اللاعب غير المدرج من حجز تنفيذ تمريرة أو تسديدة | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 494 | إعادة فحص عضوية منفذ الكرة عند وصول حدث الأنيميشن | الاستئنافات والكرات الثابتة | README_AR | 2 |
+| 495 | قصر أفضلية اللعب على لاعب من قائمة المباراة الحالية | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 496 | منع اللاعب المستبعد من إنشاء لقطة تسلل جديدة | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 497 | استبعاد إحداثيات اللاعبين التالفة من تقييم أفضلية اللعب | القوائم والتبديلات والأهلية | README_AR | 3 |
+| 498 | حماية اختيار مستقبل تمريرة ضربة البداية من المواضع التالفة | الاستئنافات والكرات الثابتة | README_AR | 2 |
+| 499 | رفض التقاط الحارس للكرة عند فساد حالة الكرة أو الموضع | حارس المرمى | README_AR | 2 |
+| 500 | حماية توزيع الحارس من مستقبل أو دفع غير صالح | حارس المرمى | README_AR | 2 |
+| 501 | حماية استقبال الكرة الأرضية من اللاعب الخارج عن التشكيلة | التحكم بالكرة واللمسة | README_AR | 2 |
+| 502 | منع تأثير لمسة خصم قديمة على حركة لاعب غير مشارك | التحكم بالكرة واللمسة | README_AR | 2 |
+| 503 | قصر اختيار اللاعب الذي يتحكم به المستخدم على التشكيلة الحالية | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 504 | التحقق من انتماء مستلم التمريرة إلى التشكيلة الفعلية | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 505 | استبعاد الخصم غير المسجل من تقييم ضغط مسار التمرير | الذكاء الاصطناعي والتمركز | README_AR | 2 |
+| 506 | إعادة التحقق من أهلية مرشح التسلل وقت المشاركة | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 507 | ربط حجز الالتحام الانزلاقي بقائمتي الفريقين الحاليتين | الالتحام والافتكاك والتصادم | README_AR | 2 |
+| 508 | منع احتساب مخالفة التحام بواسطة لاعب خارج التشكيلة | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 509 | إعادة فحص حالة الكرة قبل حجز حركة إنقاذ الحارس | حارس المرمى | README_AR | 2 |
+| 510 | حماية تنفيذ حدث تصدي الحارس من تغيّر بيانات الكرة أثناء الأنيميشن | حارس المرمى | README_AR | 2 |
+| 511 | منع اللاعب في حالة الاستشفاء من تسجيل لمسة كرة جديدة | التحكم بالكرة واللمسة | README_AR | 2 |
+| 512 | استبعاد منفذ الكرة الثابتة ذي الموضع غير الصالح | الاستئنافات والكرات الثابتة | README_AR | 2 |
+| 513 | حماية حساب مواقع حائط الصد من إحداثيات مدافع تالفة | الاستئنافات والكرات الثابتة | README_AR | 2 |
+| 514 | إعادة فحص عضوية الخصم عند لحظة ملامسة الالتحام | الالتحام والافتكاك والتصادم | README_AR | 2 |
+| 515 | منع التدخل على خصم غير مشارك أو ذي موضع تالف | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 516 | فحص سلامة حالة الكرة قبل بدء التدخل | متنوع/مراجعة مصدر | README_AR | 2 |
+| 517 | رفض حدث التمرير إذا فسدت نقطة القدم أو موضع الكرة | متنوع/مراجعة مصدر | README_AR | 2 |
+| 518 | إلغاء رمية التماس المؤجلة عند فساد حالة الكرة | الاستئنافات والكرات الثابتة | README_AR | 2 |
+| 519 | قصر تقييم فرصة الهدف المحققة على لاعبي التشكيلة الحالية | القوائم والتبديلات والأهلية | README_AR | 2 |
+| 520 | منع إصدار بطاقة للاعب لم يعد مشاركًا بالمباراة | القوائم والتبديلات والأهلية | README_AR | 2 |
+
+## مناطق سبق العمل عليها بكثافة — لا تُعاد بلا حالة اختبار أو ثغرة جديدة
+
+- 29–157: ضبط اللمسة الأولى، حمل الكرة، المراوغة، الاستلام، الجري، الانعطاف، التهدئة والتسارع؛ وهي أكبر كتلة تكرارية في العناوين.
+- 158–179: عصا التحكم واللمس المتعدد والتوقف/الاستئناف وتبديل جلسة التحكم.
+- 183–210: تبديل اللاعبين، حالة البديل، snapshots التسلل، تهيئة المباراة، وحالة أحداث الأنيميشن.
+- 211–250: relay الأنيميشن واللمسات المؤجلة والالتحام والحارس وتنظيف الأقفال.
+- 251–330: نهاية المباراة، الأهداف وضربة البداية والتشكيلات والكرات الثابتة والبدلاء ومراحل التوقف والمدخلات.
+- 331–376: الذكاء الاصطناعي، التغطية، اعتراض التمريرات، اختيار مستقبلي الكرة الهوائية والأداء.
+- 377–417: اختيار التمرير والتمركز وأهلية لاعبي المباراة والكرات الثابتة والاستبدال.
+- 418–520: سلامة القيم والكرة والملكية والأهلية والأحداث المؤجلة والتسلل والالتحام والحارس والانضباط.
+
+## قواعد العمل بعد هذا الجرد
+
+1. اختر ثغرة من مسار لم يُعالج بعد أو أثبت أن الحالة الجديدة غير مغطاة في دفعة سابقة.
+2. قارن التغيير المقترح بأقرب 3–5 دفعات سابقة عبر Commit diff، وليس الاسم فقط.
+3. اكتب اختبارًا أو حالة تحقق محددة لكل إصلاح، ونفّذ فحص البناء عندما يتاح Unity Editor.
+4. حافظ على دفعتين منفصلتين لكل إصلاح: Commit للكود وCommit للتوثيق، ولا تدمج في `main` إلا بطلب صريح.
+
+ملاحظة: لم يُجرَ Compile شامل أو تشغيل فعلي أثناء إعداد هذا الجرد. أرقام العناوين والـCommits مستعادة من بيانات GitHub المتاحة وقت الإنشاء.
