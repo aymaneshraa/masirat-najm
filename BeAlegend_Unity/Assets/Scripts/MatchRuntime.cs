@@ -3454,7 +3454,14 @@ public void Dribble()
             float.IsNaN(involvementRadius) || float.IsInfinity(involvementRadius) ||
             involvementRadius <= 0f)
             return false;
-        Vector3 horizontalToBall = player.transform.position - ball.position;
+        Vector3 playerPosition = player.transform.position;
+        Vector3 ballPosition = ball.position;
+        if (float.IsNaN(playerPosition.x) || float.IsNaN(playerPosition.z) ||
+            float.IsInfinity(playerPosition.x) || float.IsInfinity(playerPosition.z) ||
+            float.IsNaN(ballPosition.x) || float.IsNaN(ballPosition.z) ||
+            float.IsInfinity(ballPosition.x) || float.IsInfinity(ballPosition.z))
+            return false;
+        Vector3 horizontalToBall = playerPosition - ballPosition;
         horizontalToBall.y = 0f;
         if (horizontalToBall.magnitude > involvementRadius)
             return false;
