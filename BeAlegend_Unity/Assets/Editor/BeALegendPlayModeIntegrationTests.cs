@@ -100,6 +100,7 @@ public static class BeALegendPlayModeIntegrationTests
             AuditBootstrapAndMatch();
             AuditRosterOwnership();
             AuditAiParticipation();
+            AuditBroadcastCamera();
             // NEXT AUDIT CALL
         }
         catch (Exception exception)
@@ -280,6 +281,38 @@ public static class BeALegendPlayModeIntegrationTests
                 aiOwners++;
         }
         Check(aiOwners >= 21, "AI roster ownership", "Active non-user agents should retain the current match reference; count=" + aiOwners + ".");
+    }
+
+    static void AuditBroadcastCamera()
+    {
+        MatchRuntime[] matches = FindActiveSceneObjects<MatchRuntime>();
+        BroadcastCamera[] cameras = FindActiveSceneObjects<BroadcastCamera>();
+        Check(cameras.Length == 1, "Broadcast camera count", "Expected one broadcast follow camera; found " + cameras.Length + ".");
+        if (matches.Length != 1 || cameras.Length != 1)
+            return;
+
+        MatchRuntime match = matches[0];
+        BroadcastCamera broadcast = cameras[0];
+        Camera camera = broadcast.GetComponent<Camera>();
+        Check(camera != null, "Camera component", "BroadcastCamera must share its GameObject with a Camera.");
+        Check(match.ball != null && broadcast.target == match.ball.transform,
+            "Camera ball target", "The broadcast camera must follow the current match ball, not a previous match object.");
+        if (camera != null)
+        {
+            Check(camera.enabled && camera.fieldOfView >= 30f && camera.fieldOfView <= 100f,
+                "Camera projection", "Camera must be enabled with a practical field of view; current=" + camera.fieldOfView + ".");
+            Check(IsFiniteVector(broadcast.transform.position) && IsFiniteVector(broadcast.transform.forward),
+                "Camera transform", "Camera position and forward direction must contain only finite values.");
+        }
+        Check(IsFiniteVector(broadcast.target != null ? broadcast.target.position : Vector3.zero),
+            "Camera target transform", "The tracked ball position must be finite.");
+    }
+
+    static bool IsFiniteVector(Vector3 value)
+    {
+        return !float.IsNaN(value.x) && !float.IsInfinity(value.x) &&
+            !float.IsNaN(value.y) && !float.IsInfinity(value.y) &&
+            !float.IsNaN(value.z) && !float.IsInfinity(value.z);
     }
 
     // NEXT AUDIT METHOD
