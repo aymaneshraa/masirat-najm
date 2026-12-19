@@ -2261,9 +2261,8 @@ public void Dribble()
             return;
         if (restartDelay > 0f || matchEnded ||
             (setPieceActive && (source != setPieceTaker || source.home != setPieceTeamHome)) ||
-            !source.isActiveAndEnabled || source.IsSentOff ||
-            !source.gameObject.activeInHierarchy || source.match != this ||
-            source.IsRecoveringBalance)
+            !IsEligibleRestartPlayer(source) ||
+            !IsFiniteVector(source.transform.position))
             return;
 
         Vector3 horizontalOffset = ball.position - source.transform.position;
