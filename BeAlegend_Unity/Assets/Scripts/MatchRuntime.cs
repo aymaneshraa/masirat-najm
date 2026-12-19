@@ -816,8 +816,11 @@ public class MatchRuntime : MonoBehaviour
 
                 Vector3 offset = player.position - other.position;
                 offset.y = 0f;
-                float distance = offset.magnitude;
-                if (distance >= desiredSpacing) continue;
+                // Most roster pairs are not in contact range. Compare squared
+                // distance first and pay for a square root only for actual overlaps.
+                float distanceSqr = offset.sqrMagnitude;
+                if (distanceSqr >= desiredSpacing * desiredSpacing) continue;
+                float distance = Mathf.Sqrt(distanceSqr);
 
                 Vector3 direction;
                 if (distance > 0.001f)
