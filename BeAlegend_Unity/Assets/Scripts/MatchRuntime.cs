@@ -399,6 +399,16 @@ public class MatchRuntime : MonoBehaviour
         pendingSlideTackleOwner != null || goalkeeperBallHoldActive;
     const float MaximumFootContactDistance = 1.35f;
     const float MaximumAnimatedBallActionDistance = 1.85f;
+    private static bool IsFiniteValue(float value)
+    {
+        return !float.IsNaN(value) && !float.IsInfinity(value);
+    }
+
+    private static bool IsFiniteVector(Vector3 value)
+    {
+        return IsFiniteValue(value.x) && IsFiniteValue(value.y) && IsFiniteValue(value.z);
+    }
+
     LineRenderer controlledPlayerRing;
     TextMesh controlledPlayerLabel;
     public void SetShield(bool value)
