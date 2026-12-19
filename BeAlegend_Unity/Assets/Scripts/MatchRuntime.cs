@@ -2431,6 +2431,7 @@ public void Dribble()
         float timeout)
     {
         if (source == null || source.match != this ||
+            !IsCurrentMatchRosterPlayer(source) ||
             !source.isActiveAndEnabled || source.IsSentOff ||
             !source.gameObject.activeInHierarchy || target == null ||
             !target.gameObject.activeInHierarchy || ball == null || IsRestarting ||
@@ -2445,6 +2446,7 @@ public void Dribble()
 
         FootballerAgent targetAgent = target.GetComponent<FootballerAgent>();
         if (targetAgent == null || targetAgent.match != this ||
+            !IsCurrentMatchRosterPlayer(targetAgent) ||
             !targetAgent.isActiveAndEnabled || targetAgent.IsSentOff ||
             !targetAgent.gameObject.activeInHierarchy || targetAgent.home == source.home ||
             !IsFiniteVector(source.transform.position) ||
