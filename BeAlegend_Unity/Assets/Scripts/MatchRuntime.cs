@@ -1438,9 +1438,10 @@ public class MatchRuntime : MonoBehaviour
 
         Vector3 horizontalOffset = ball.position - keeper.transform.position;
         horizontalOffset.y = 0f;
-        bool ballStillInField = keeper.home
-            ? ball.position.x > -51.45f
-            : ball.position.x < 51.45f;
+        float ownGoalX = -GetAttackDirection(keeper.home) * 51.45f;
+        bool ballStillInField = ownGoalX < 0f
+            ? ball.position.x > ownGoalX
+            : ball.position.x < ownGoalX;
         if (!ballStillInField || horizontalOffset.magnitude > 5.8f ||
             ball.position.y < -0.1f || ball.position.y > 5.6f)
         {
@@ -1668,7 +1669,7 @@ public class MatchRuntime : MonoBehaviour
 
         Vector3 safeDirection = new Vector3(attack, 0.30f,
             Mathf.Abs(keeper.transform.position.z) < 2f
-                ? (keeper.home ? 0.68f : -0.68f)
+                ? (GetAttackDirection(keeper.home) * 0.68f)
                 : -Mathf.Sign(keeper.transform.position.z) * 0.55f).normalized;
         return safeDirection * 7.8f;
     }
@@ -3017,7 +3018,7 @@ public void Dribble()
     {
         FootballerAgent passer = p != null ? p.GetComponent<FootballerAgent>() : null;
         if (passer == null) return PassDirection(p);
-        float attack = passer.home ? 1f : -1f;
+        float attack = GetAttackDirection(passer.home);
         Transform[] teammates = passer.home ? home : away;
         Transform[] opponents = passer.home ? away : home;
         Vector3 origin = p.position;
