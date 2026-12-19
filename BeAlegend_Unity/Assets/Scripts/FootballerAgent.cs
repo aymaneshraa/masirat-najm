@@ -2758,7 +2758,7 @@ public class FootballerAgent : MonoBehaviour
         if (teammates == null) return false;
         Transform bestPlayer = null;
         float bestScore = float.MaxValue;
-        float attack = home ? 1f : -1f;
+        float attack = AttackDirection;
         // Opponent spacing at the shared drop point is identical for every
         // candidate receiver, so evaluate it once rather than rescanning the
         // opposing roster for each teammate.
@@ -2876,7 +2876,7 @@ public class FootballerAgent : MonoBehaviour
         }
 
         if (toBall.magnitude > 1.65f || !match.IsNearestTeammate(this)) return;
-        float attack = home ? 1f : -1f;
+        float attack = AttackDirection;
 
         float distanceToGoal = Mathf.Abs((attack * 52.5f) - transform.position.x);
         Transform[] opponents = home ? match.away : match.home;
