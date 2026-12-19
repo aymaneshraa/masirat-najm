@@ -2683,7 +2683,7 @@ public class FootballerAgent : MonoBehaviour
             FootballerAgent agent = player.GetComponent<FootballerAgent>();
             if (agent == null || agent.match != match ||
                 !agent.isActiveAndEnabled || agent.IsSentOff ||
-                agent.home != expectedHome) continue;
+                agent.IsRecoveringBalance || agent.home != expectedHome) continue;
             Vector3 offset = player.position - ballPos;
             offset.y = 0f;
             float distance = offset.magnitude;
