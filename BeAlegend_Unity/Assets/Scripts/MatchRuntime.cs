@@ -3603,7 +3603,8 @@ public void Dribble()
         {
             foreach (Transform member in ownTeam)
             {
-                if (member == null || !member.gameObject.activeInHierarchy) continue;
+                if (member == null || !member.gameObject.activeInHierarchy ||
+                    !IsFiniteVector(member.position)) continue;
                 FootballerAgent agent = member.GetComponent<FootballerAgent>();
                 // Advantage belongs to an active participant actually registered
                 // on the awarded side; ball height must not distort ground proximity.
