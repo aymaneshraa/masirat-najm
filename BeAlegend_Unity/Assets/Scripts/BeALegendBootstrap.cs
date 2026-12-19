@@ -633,17 +633,37 @@ public class BeALegendBootstrap : MonoBehaviour
         }
     }
 
+    static readonly int BaseColorPropertyId = Shader.PropertyToID("_BaseColor");
+    static readonly int ColorPropertyId = Shader.PropertyToID("_Color");
+
     void ApplyTeamKit(List<Transform> players, Color kitColor)
     {
         if (players == null) return;
+        MaterialPropertyBlock propertyBlock = new MaterialPropertyBlock();
         foreach (Transform player in players)
         {
             if (player == null) continue;
             foreach (Renderer visual in player.GetComponentsInChildren<Renderer>(true))
             {
                 if (visual is SkinnedMeshRenderer) continue;
-                if (visual.sharedMaterial == null) continue;
-                visual.material.color = kitColor;
+                Material shared = visual.sharedMaterial;
+                if (shared == null) continue;
+
+                propertyBlock.Clear();
+                visual.GetPropertyBlock(propertyBlock);
+                bool hasColorProperty = false;
+                if (shared.HasProperty(BaseColorPropertyId))
+                {
+                    propertyBlock.SetColor(BaseColorPropertyId, kitColor);
+                    hasColorProperty = true;
+                }
+                if (shared.HasProperty(ColorPropertyId))
+                {
+                    propertyBlock.SetColor(ColorPropertyId, kitColor);
+                    hasColorProperty = true;
+                }
+                if (hasColorProperty)
+                    visual.SetPropertyBlock(propertyBlock);
             }
         }
     }
