@@ -3,6 +3,14 @@ using UnityEngine;
 public class GoalTrigger : MonoBehaviour
 {
     public bool homeGoal;
+    MatchRuntime cachedMatch;
+
+    static bool IsFiniteVector(Vector3 value)
+    {
+        return !float.IsNaN(value.x) && !float.IsInfinity(value.x) &&
+            !float.IsNaN(value.y) && !float.IsInfinity(value.y) &&
+            !float.IsNaN(value.z) && !float.IsInfinity(value.z);
+    }
 
     void OnTriggerEnter(Collider other)
     {
@@ -23,6 +31,8 @@ public class GoalTrigger : MonoBehaviour
         Bounds ballBounds = other.bounds;
         Vector3 center = ballBounds.center;
         Vector3 extents = ballBounds.extents;
+        if (!IsFiniteVector(center) || !IsFiniteVector(extents))
+            return;
         const float goalLineX = 52.5f;
         const float innerPostZ = 3.57f;
         const float crossbarBottomY = 2.35f;
@@ -31,7 +41,8 @@ public class GoalTrigger : MonoBehaviour
         // A goal counts only after the complete ball has crossed the line
         // and fits inside the posts and beneath the crossbar.
         Rigidbody ballBody = other.attachedRigidbody;
-        if (ballBody == null) return;
+        if (ballBody == null || !IsFiniteVector(ballBody.velocity))
+            return;
 
         // Reject a ball that is returning from behind the goal into the
         // sensor; a valid crossing must be moving out of the field.
@@ -48,7 +59,9 @@ public class GoalTrigger : MonoBehaviour
         if (!movingThroughGoal || !completelyAcross || !insidePosts || !belowCrossbar || !aboveGround)
             return;
 
-        MatchRuntime match = FindAnyObjectByType<MatchRuntime>();
-        if (match != null) match.Goal(!homeGoal);
+        if (cachedMatch == null)
+            cachedMatch = FindAnyObjectByType<MatchRuntime>();
+        if (cachedMatch != null)
+            cachedMatch.Goal(!homeGoal);
     }
 }
