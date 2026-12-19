@@ -110,6 +110,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("Runtime closure and bench", AuditRuntimeClosureAndBench);
         RunAudit("AuditGameplayUiReferences", AuditGameplayUiReferences);
         RunAudit("AuditBenchRosterContract", AuditBenchRosterContract);
+        RunAudit("AuditRuntimeSkinnedMeshIntegrity", AuditRuntimeSkinnedMeshIntegrity);
         // NEXT AUDIT CALL
 
         report.AppendLine();
@@ -682,6 +683,87 @@ public static class BeALegendPlayModeIntegrationTests
         Check(validBench == 10, "Bench contract", "All 10 substitutes must pass ownership, activation, captain and shirt checks; valid=" + validBench + ".");
         Check(match.NextHomeSubstituteNumber == 12 && match.NextAwaySubstituteNumber == 12,
             "First available substitute", "Each team should initially select shirt number 12.");
+    }
+
+    static void AuditRuntimeSkinnedMeshIntegrity()
+    {
+        FootballerAgent[] agents = FindActiveSceneObjects<FootballerAgent>();
+        int inspectedPlayers = 0;
+        int playersWithSkin = 0;
+        int validSkins = 0;
+        int invalidBoneReferences = 0;
+        int invalidBindPoseCounts = 0;
+
+        for (int i = 0; i < agents.Length; i++)
+        {
+            FootballerAgent agent = agents[i];
+            if (agent == null || !agent.gameObject.activeInHierarchy)
+                continue;
+            inspectedPlayers++;
+
+            SkinnedMeshRenderer[] skins = agent.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            if (skins.Length == 0)
+            {
+                Check(false, "Skinned mesh presence " + agent.displayName,
+                    "Active player prefab must contain at least one SkinnedMeshRenderer.");
+                continue;
+            }
+            playersWithSkin++;
+
+            bool playerValid = true;
+            for (int skinIndex = 0; skinIndex < skins.Length; skinIndex++)
+            {
+                SkinnedMeshRenderer skin = skins[skinIndex];
+                if (skin == null || skin.sharedMesh == null ||
+                    skin.sharedMesh.vertexCount <= 0 || skin.rootBone == null)
+                {
+                    playerValid = false;
+                    invalidBoneReferences++;
+                    continue;
+                }
+
+                Transform[] bones = skin.bones;
+                Matrix4x4[] bindPoses = skin.sharedMesh.bindposes;
+                if (bones == null || bones.Length == 0 || bindPoses == null ||
+                    bones.Length != bindPoses.Length)
+                {
+                    playerValid = false;
+                    invalidBindPoseCounts++;
+                    continue;
+                }
+
+                for (int boneIndex = 0; boneIndex < bones.Length; boneIndex++)
+                {
+                    if (bones[boneIndex] == null ||
+                        (bones[boneIndex] != agent.transform &&
+                            !bones[boneIndex].IsChildOf(agent.transform)))
+                    {
+                        playerValid = false;
+                        invalidBoneReferences++;
+                    }
+                }
+
+                if (skin.rootBone != agent.transform &&
+                    !skin.rootBone.IsChildOf(agent.transform))
+                {
+                    playerValid = false;
+                    invalidBoneReferences++;
+                }
+            }
+
+            if (playerValid)
+                validSkins++;
+            Check(playerValid, "Skinned mesh bone bindings " + agent.displayName,
+                "Every skin must have a mesh, root bone, in-hierarchy bone references, and a matching bind-pose count.");
+        }
+
+        Check(inspectedPlayers == 22, "Skinned mesh player coverage",
+            "Expected to inspect 22 active starters; found " + inspectedPlayers + ".");
+        Check(playersWithSkin == 22 && validSkins == 22,
+            "Runtime skin validity",
+            "All active players should have valid skinned meshes; with skin=" + playersWithSkin +
+            ", valid=" + validSkins + "/22, invalid bone refs=" + invalidBoneReferences +
+            ", bind-pose mismatches=" + invalidBindPoseCounts + ".");
     }
 
     // NEXT AUDIT METHOD
