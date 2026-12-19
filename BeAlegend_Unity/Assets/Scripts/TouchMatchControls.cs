@@ -112,6 +112,11 @@ public class TouchMatchControls : MonoBehaviour
     }
 
     enum MobileButton { None, Shoot, Pass, Switch, Tackle, Dribble, Run, Shield, Substitute }
+    static readonly MobileButton[] MobileButtons = {
+        MobileButton.Shoot, MobileButton.Pass, MobileButton.Switch,
+        MobileButton.Run, MobileButton.Tackle, MobileButton.Dribble,
+        MobileButton.Shield, MobileButton.Substitute
+    };
     readonly Dictionary<int, MobileButton> mobileButtonTouches = new Dictionary<int, MobileButton>();
 
     Rect GetMobileButtonRect(MobileButton button)
@@ -133,12 +138,9 @@ public class TouchMatchControls : MonoBehaviour
 
     MobileButton FindMobileButton(Vector2 guiPosition)
     {
-        MobileButton[] buttons = { MobileButton.Shoot, MobileButton.Pass, MobileButton.Switch,
-            MobileButton.Run, MobileButton.Tackle, MobileButton.Dribble, MobileButton.Shield,
-            MobileButton.Substitute };
-        for (int i = 0; i < buttons.Length; i++)
-            if (GetMobileButtonRect(buttons[i]).Contains(guiPosition))
-                return buttons[i];
+        for (int i = 0; i < MobileButtons.Length; i++)
+            if (GetMobileButtonRect(MobileButtons[i]).Contains(guiPosition))
+                return MobileButtons[i];
         return MobileButton.None;
     }
 
