@@ -454,7 +454,8 @@ public class MatchRuntime : MonoBehaviour
         // selected player must remain the controlled player while MoveUser()
         // applies its recovery lock, rather than silently falling through to AI.
         return agent != null && agent.isActiveAndEnabled && agent.home &&
-            agent.number != 1 && !agent.IsSentOff && agent.match == this;
+            agent.number != 1 && !agent.IsSentOff && agent.match == this &&
+            IsCurrentMatchRosterPlayer(agent) && IsFiniteVector(candidate.position);
     }
 
     bool CanSelectManualControlPlayer(Transform candidate)
