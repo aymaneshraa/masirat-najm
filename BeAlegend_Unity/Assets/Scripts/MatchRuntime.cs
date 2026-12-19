@@ -3209,6 +3209,8 @@ public void Dribble()
 
         Vector3 ballPosition = ball.position;
         Vector3 playerPosition = p.transform.position;
+        if (!IsFiniteVector(ballPosition) || !IsFiniteVector(playerPosition))
+            return false;
         Vector2 playerToBall = new Vector2(
             playerPosition.x - ballPosition.x,
             playerPosition.z - ballPosition.z);
