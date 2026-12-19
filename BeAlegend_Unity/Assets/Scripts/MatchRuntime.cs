@@ -3799,18 +3799,26 @@ public void Dribble()
         int cornerSide = position.z >= 0f ? 1 : -1;
         if (position.x > 52.68f)
         {
-            if (lastTouchHome)
-                BeginSetPiece(SetPieceKind.GoalKick, false, new Vector3(47.1f, 0.22f, 0f), 0, 1);
+            // The right goal belongs to AWAY in the first half and HOME
+            // after the teams switch ends at halftime.
+            bool rightDefendingHome = teamsSwitchedEnds;
+            if (lastTouchHome != rightDefendingHome)
+                BeginSetPiece(SetPieceKind.GoalKick, rightDefendingHome,
+                    new Vector3(47.1f, 0.22f, 0f), 0, 1);
             else
-                BeginSetPiece(SetPieceKind.Corner, true,
+                BeginSetPiece(SetPieceKind.Corner, !rightDefendingHome,
                     new Vector3(52.25f, 0.22f, cornerSide * 33.78f), cornerSide, 1);
         }
         else if (position.x < -52.68f)
         {
-            if (!lastTouchHome)
-                BeginSetPiece(SetPieceKind.GoalKick, true, new Vector3(-47.1f, 0.22f, 0f), 0, -1);
+            // The left goal belongs to HOME in the first half and AWAY
+            // after the teams switch ends at halftime.
+            bool leftDefendingHome = !teamsSwitchedEnds;
+            if (lastTouchHome != leftDefendingHome)
+                BeginSetPiece(SetPieceKind.GoalKick, leftDefendingHome,
+                    new Vector3(-47.1f, 0.22f, 0f), 0, -1);
             else
-                BeginSetPiece(SetPieceKind.Corner, false,
+                BeginSetPiece(SetPieceKind.Corner, !leftDefendingHome,
                     new Vector3(-52.25f, 0.22f, cornerSide * 33.78f), cornerSide, -1);
         }
     }
