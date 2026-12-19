@@ -42,6 +42,7 @@ public static class BeALegendAssetPreflightAudit
         RunCheck("Imported source model", AuditImportedSourceModel, report, ref passed, ref failed);
         RunCheck("Match scene registration", AuditMatchSceneRegistration, report, ref passed, ref failed);
         RunCheck("Player prefab asset", AuditPlayerPrefabAsset, report, ref passed, ref failed);
+        RunCheck("Animator controller and Generic Avatar", AuditAnimatorAssets, report, ref passed, ref failed);
         // NEXT PREFLIGHT CALLS
 
         report.AppendLine();
@@ -126,6 +127,39 @@ public static class BeALegendAssetPreflightAudit
             Require(contents != null, "Unity could not load the generated player Prefab contents.");
             Require(contents.transform != null, "The generated player Prefab has no root Transform.");
             return "Loaded Prefab '" + contents.name + "' from " + PlayerPrefabPath + ".";
+        }
+        finally
+        {
+            if (contents != null)
+                PrefabUtility.UnloadPrefabContents(contents);
+        }
+    }
+
+    static string AuditAnimatorAssets()
+    {
+        AnimatorController controllerAsset =
+            AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+        Avatar avatarAsset = AssetDatabase.LoadAssetAtPath<Avatar>(AvatarPath);
+        Require(controllerAsset != null,
+            "The generated Animator Controller is missing or unreadable: " + ControllerPath + ".");
+        Require(avatarAsset != null && avatarAsset.isValid && !avatarAsset.isHuman,
+            "The generated Avatar must exist, be valid, and use the Generic rig: " + AvatarPath + ".");
+
+        GameObject contents = null;
+        try
+        {
+            contents = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+            Require(contents != null, "Could not reload the player Prefab to inspect its Animator.");
+            Animator[] animators = contents.GetComponentsInChildren<Animator>(true);
+            Require(animators.Length == 1,
+                "The player Prefab must contain exactly one Animator; found " + animators.Length + ".");
+
+            Animator animator = animators[0];
+            Require(animator.runtimeAnimatorController == controllerAsset,
+                "The Prefab Animator does not reference the generated BeALegend.controller asset.");
+            Require(animator.avatar == avatarAsset && animator.avatar.isValid && !animator.avatar.isHuman,
+                "The Prefab Animator must reference the saved valid Generic Avatar asset.");
+            return "One Animator references the generated Controller and valid Generic Avatar.";
         }
         finally
         {
