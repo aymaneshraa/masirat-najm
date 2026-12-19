@@ -1908,6 +1908,10 @@ public void Dribble()
         // This is the final execution boundary for pass/shot actions.
         // Reject missing or inactive owners before touching animation or ball state.
         if (ball == null || source == null || source.match != this ||
+            float.IsNaN(impulse.x) || float.IsNaN(impulse.y) || float.IsNaN(impulse.z) ||
+            float.IsInfinity(impulse.x) || float.IsInfinity(impulse.y) ||
+            float.IsInfinity(impulse.z) || float.IsNaN(contactTimeout) ||
+            float.IsInfinity(contactTimeout) || contactTimeout <= 0f ||
             !source.isActiveAndEnabled || !source.gameObject.activeInHierarchy ||
             source.IsSentOff || source.IsRecoveringBalance ||
             restartDelay > 0f || matchEnded ||
