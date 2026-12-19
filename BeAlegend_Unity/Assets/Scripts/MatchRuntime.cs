@@ -3754,7 +3754,10 @@ public void Dribble()
 
     void IssueDisciplinaryCard(FootballerAgent offender, bool straightRed, string reason)
     {
-        if (offender == null || offender.IsSentOff || sentOffPlayers.Contains(offender))
+        if (offender == null || offender.match != this ||
+            !IsCurrentMatchRosterPlayer(offender) || !offender.isActiveAndEnabled ||
+            !offender.gameObject.activeInHierarchy || offender.IsSentOff ||
+            sentOffPlayers.Contains(offender))
             return;
         int previousYellows = GetYellowCardCount(offender);
         bool dismissed = straightRed || previousYellows >= 1;
