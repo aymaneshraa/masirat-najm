@@ -1039,7 +1039,10 @@ public class MatchRuntime : MonoBehaviour
         // Reject stale goalkeeper requests before animation lookup or the
         // immediate compatibility fallback can affect the ball.
         if (!IsEligibleGoalkeeperBallHolder(keeper) ||
-            ball == null || IsRestarting || IsBallContactPending ||
+            ball == null || !IsFiniteVector(keeper.transform.position) ||
+            !IsFiniteVector(ball.position) || !IsFiniteVector(ball.velocity) ||
+            !IsFiniteVector(ball.angularVelocity) ||
+            IsRestarting || IsBallContactPending ||
             string.IsNullOrEmpty(action) || !IsFiniteValue(timeout) || timeout <= 0f ||
             !IsFiniteValue(holdDuration) || !IsFiniteValue(timeToGoal) ||
             !IsFiniteVector(clearanceImpulse))
