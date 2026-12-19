@@ -16,6 +16,12 @@ public static class BeALegendAssetPreflightAudit
     const string GeneratedActionFolder = "Assets/Resources/Players/GeneratedActions";
     const string MatchScenePath = "Assets/Scenes/BeALegendMatch.unity";
 
+    static readonly string[] RequiredSourceAnimationNames =
+    {
+        "idle", "idle_2", "idle_3", "walk", "run",
+        "cheer", "clap", "dancing", "talk", "wave"
+    };
+
     static readonly string[] GeneratedActionNames =
     {
         "Shoot", "Pass", "ThrowIn", "Tackle", "Dribble", "Header", "Catch",
@@ -41,6 +47,7 @@ public static class BeALegendAssetPreflightAudit
 
         RunCheck("Imported source model", AuditImportedSourceModel, report, ref passed, ref failed);
         RunCheck("Match scene registration", AuditMatchSceneRegistration, report, ref passed, ref failed);
+        RunCheck("Imported source animation clips", AuditImportedSourceAnimationClips, report, ref passed, ref failed);
         RunCheck("Player prefab asset", AuditPlayerPrefabAsset, report, ref passed, ref failed);
         RunCheck("Animator controller and Generic Avatar", AuditAnimatorAssets, report, ref passed, ref failed);
         RunCheck("Generated action clips", AuditGeneratedActionClips, report, ref passed, ref failed);
@@ -523,6 +530,64 @@ public static class BeALegendAssetPreflightAudit
 
         return "Verified " + verifiedEvents +
             " AnimationEvents, finite event times and matching public Relay methods.";
+    }
+
+    static string AuditImportedSourceAnimationClips()
+    {
+        GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
+        Require(model != null, "The imported character model could not be loaded.");
+
+        Object[] assets = AssetDatabase.LoadAllAssetsAtPath(ModelPath);
+        int verified = 0;
+        for (int requiredIndex = 0; requiredIndex < RequiredSourceAnimationNames.Length; requiredIndex++)
+        {
+            string requiredName = RequiredSourceAnimationNames[requiredIndex];
+            AnimationClip found = null;
+            int matches = 0;
+            for (int assetIndex = 0; assetIndex < assets.Length; assetIndex++)
+            {
+                AnimationClip candidate = assets[assetIndex] as AnimationClip;
+                if (candidate == null || candidate.name.StartsWith("__preview__"))
+                    continue;
+                if (!string.Equals(candidate.name.Trim(), requiredName,
+                    StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                matches++;
+                found = candidate;
+            }
+
+            Require(matches == 1,
+                "Expected exactly one imported source clip named '" + requiredName +
+                "'; found " + matches + ".");
+            Require(found != null && !found.legacy &&
+                !float.IsNaN(found.length) && !float.IsInfinity(found.length) &&
+                found.length > 0f,
+                "Source clip '" + requiredName + "' must be non-Legacy with a finite positive length.");
+
+            EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(found);
+            int transformBindings = 0;
+            for (int bindingIndex = 0; bindingIndex < bindings.Length; bindingIndex++)
+            {
+                EditorCurveBinding binding = bindings[bindingIndex];
+                if (binding.type != typeof(Transform))
+                    continue;
+
+                transformBindings++;
+                Transform target = string.IsNullOrEmpty(binding.path)
+                    ? model.transform
+                    : model.transform.Find(binding.path);
+                Require(target != null,
+                    "Source clip '" + requiredName + "' references a missing Transform path '" +
+                    binding.path + "'.");
+            }
+            Require(transformBindings > 0,
+                "Source clip '" + requiredName + "' has no Transform animation curves.");
+            verified++;
+        }
+
+        return "Verified " + verified +
+            " unique source clips, finite durations and resolvable Transform curve paths.";
     }
 
     // NEXT PREFLIGHT METHODS
