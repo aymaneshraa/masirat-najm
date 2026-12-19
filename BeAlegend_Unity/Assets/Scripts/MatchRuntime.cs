@@ -1177,12 +1177,17 @@ public class MatchRuntime : MonoBehaviour
     public bool TryBeginGoalkeeperBallHold(FootballerAgent keeper, float holdDuration)
     {
         if (!IsEligibleGoalkeeperBallHolder(keeper) || ball == null ||
+            !IsFiniteVector(keeper.transform.position) ||
+            !IsFiniteVector(ball.position) || !IsFiniteVector(ball.velocity) ||
+            !IsFiniteVector(ball.angularVelocity) ||
             IsRestarting || IsBallContactPending ||
             !IsFiniteValue(holdDuration) || holdDuration <= 0f)
             return false;
 
         Vector3 flatOffset = ball.position - keeper.transform.position;
         flatOffset.y = 0f;
+        if (!IsFiniteVector(flatOffset))
+            return false;
         // A delayed catch contact must not pull a ball back up after it has
         // already dropped below the playable surface.
         if (flatOffset.magnitude > 1.9f || ball.position.y < -0.1f ||
