@@ -729,6 +729,42 @@ public static class BeALegendPlayModeIntegrationTests
         Check(validBench == 10, "Bench contract", "All 10 substitutes must pass ownership, activation, captain and shirt checks; valid=" + validBench + ".");
         Check(match.NextHomeSubstituteNumber == 12 && match.NextAwaySubstituteNumber == 12,
             "First available substitute", "Each team should initially select shirt number 12.");
+        Check(MatchRuntime.MaximumSubstitutionsPerTeam == 5,
+            "Five-substitution rule", "Each team is limited to five successful substitutions per match.");
+        Check(match.HomeSubstitutionsUsed == 0 && match.AwaySubstitutionsUsed == 0 &&
+            match.HomeSubstitutionsRemaining == 5 && match.AwaySubstitutionsRemaining == 5,
+            "Initial substitution allowance", "A new match begins with zero used and five remaining substitutions for each team.");
+
+        System.Reflection.FieldInfo kickoffField = typeof(MatchRuntime).GetField(
+            "kickoffPending", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        System.Reflection.FieldInfo homeCounterField = typeof(MatchRuntime).GetField(
+            "homeSubstitutionsUsed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        System.Reflection.FieldInfo awayCounterField = typeof(MatchRuntime).GetField(
+            "awaySubstitutionsUsed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        bool canProbeLimit = kickoffField != null && homeCounterField != null && awayCounterField != null;
+        Check(canProbeLimit, "Substitution cap audit access", "The smoke test must be able to isolate the cap guard without changing the roster.");
+        if (canProbeLimit)
+        {
+            bool previousKickoff = (bool)kickoffField.GetValue(match);
+            int previousHomeCount = (int)homeCounterField.GetValue(match);
+            int previousAwayCount = (int)awayCounterField.GetValue(match);
+            try
+            {
+                kickoffField.SetValue(match, false);
+                homeCounterField.SetValue(match, MatchRuntime.MaximumSubstitutionsPerTeam);
+                Check(!match.SubstitutePlayer(true, -1, -1),
+                    "Home substitution cap enforcement", "The home side must reject a substitution request once five have been used.");
+                awayCounterField.SetValue(match, MatchRuntime.MaximumSubstitutionsPerTeam);
+                Check(!match.SubstitutePlayer(false, -1, -1),
+                    "Away substitution cap enforcement", "The away side must reject a substitution request once five have been used.");
+            }
+            finally
+            {
+                kickoffField.SetValue(match, previousKickoff);
+                homeCounterField.SetValue(match, previousHomeCount);
+                awayCounterField.SetValue(match, previousAwayCount);
+            }
+        }
     }
 
     static void AuditRuntimeSkinnedMeshIntegrity()
