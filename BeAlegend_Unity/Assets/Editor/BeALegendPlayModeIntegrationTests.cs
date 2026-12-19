@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -103,6 +104,7 @@ public static class BeALegendPlayModeIntegrationTests
             AuditBroadcastCamera();
             AuditAnimationRig();
             AuditAnimatorParameters();
+            AuditGeneratedAnimationEvents();
             // NEXT AUDIT CALL
         }
         catch (Exception exception)
@@ -412,6 +414,48 @@ public static class BeALegendPlayModeIntegrationTests
 
         Check(inspected == 22, "Animator parameter inspection", "Expected 22 active controllers to inspect; found " + inspected + ".");
         Check(completeControllers == 22, "Locomotion and action parameters", "All controllers should expose Speed/ Sprint/ Moving and all 23 action triggers; complete=" + completeControllers + "/22.");
+    }
+
+    static void AuditGeneratedAnimationEvents()
+    {
+        AuditAnimationEventClip("Shoot", "OnFootballBallContact");
+        AuditAnimationEventClip("Pass", "OnFootballBallContact");
+        AuditAnimationEventClip("ThrowIn", "OnFootballThrowInContact");
+        AuditAnimationEventClip("Tackle", "OnFootballTackleContact");
+        AuditAnimationEventClip("Dribble", "OnFootballDribbleContact");
+        AuditAnimationEventClip("Header", "OnFootballHeaderContact");
+        AuditAnimationEventClip("Catch", "OnFootballKeeperContact");
+        AuditAnimationEventClip("SaveCenter", "OnFootballKeeperContact");
+        AuditAnimationEventClip("SaveLeft", "OnFootballKeeperContact");
+        AuditAnimationEventClip("SaveRight", "OnFootballKeeperContact");
+        AuditAnimationEventClip("SaveLowCenter", "OnFootballKeeperContact");
+        AuditAnimationEventClip("SaveLowLeft", "OnFootballKeeperContact");
+        AuditAnimationEventClip("SaveLowRight", "OnFootballKeeperContact");
+    }
+
+    static void AuditAnimationEventClip(string action, string expectedFunction)
+    {
+        string assetPath = "Assets/Resources/Players/GeneratedActions/" + action + "_Generic.anim";
+        AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(assetPath);
+        if (clip == null)
+        {
+            Check(false, "AnimationEvent clip " + action, "Generated clip is missing: " + assetPath + ".");
+            return;
+        }
+
+        AnimationEvent[] events = AnimationUtility.GetAnimationEvents(clip);
+        bool validEvent = events != null && events.Length == 1 &&
+            events[0] != null && events[0].functionName == expectedFunction &&
+            !float.IsNaN(events[0].time) && !float.IsInfinity(events[0].time) &&
+            events[0].time >= 0f && events[0].time <= clip.length;
+        Check(!clip.legacy && clip.length > 0f && validEvent,
+            "AnimationEvent mapping " + action,
+            "Expected one finite in-range " + expectedFunction + " event on a non-legacy clip.");
+
+        MethodInfo receiver = typeof(FootballerAnimationEventRelay).GetMethod(
+            expectedFunction, BindingFlags.Public | BindingFlags.Instance);
+        Check(receiver != null, "AnimationEvent receiver " + action,
+            expectedFunction + " must exist as a public instance method on FootballerAnimationEventRelay.");
     }
 
     // NEXT AUDIT METHOD
