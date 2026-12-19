@@ -7,6 +7,8 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 // Lightweight Play Mode smoke tests that do not require the Unity Test Framework package.
 [InitializeOnLoad]
@@ -106,6 +108,7 @@ public static class BeALegendPlayModeIntegrationTests
             AuditAnimatorParameters();
             AuditGeneratedAnimationEvents();
             AuditBallPhysicsAndGoals();
+            AuditTouchControlsAndUi();
             // NEXT AUDIT CALL
         }
         catch (Exception exception)
@@ -505,6 +508,26 @@ public static class BeALegendPlayModeIntegrationTests
             "Goal trigger volumes", "Both goal sensors must have enabled trigger colliders on their correct pitch ends; valid=" + validGoals + "/2.");
         Check(foundHomeGoal && foundAwayGoal,
             "Goal side mapping", "One sensor must award the home goal and one must award the away goal.");
+    }
+
+    static void AuditTouchControlsAndUi()
+    {
+        MatchRuntime[] matches = FindActiveSceneObjects<MatchRuntime>();
+        TouchMatchControls[] controls = FindActiveSceneObjects<TouchMatchControls>();
+        EventSystem[] eventSystems = FindActiveSceneObjects<EventSystem>();
+        Canvas[] canvases = FindActiveSceneObjects<Canvas>();
+        GraphicRaycaster[] raycasters = FindActiveSceneObjects<GraphicRaycaster>();
+        Button[] buttons = FindActiveSceneObjects<Button>();
+
+        Check(controls.Length == 1, "Touch controls count", "Expected one TouchMatchControls component; found " + controls.Length + ".");
+        if (matches.Length == 1 && controls.Length == 1)
+            Check(controls[0].game == matches[0],
+                "Touch controls match reference", "TouchMatchControls must send input to the current MatchRuntime.");
+
+        Check(eventSystems.Length == 1, "UI EventSystem", "Expected one active-scene EventSystem; found " + eventSystems.Length + ".");
+        Check(canvases.Length >= 1, "Gameplay canvas", "At least one Canvas must be present for the match interface.");
+        Check(raycasters.Length >= 1, "UI raycaster", "At least one GraphicRaycaster must be present for interactive UI.");
+        Check(buttons.Length >= 6, "Gameplay buttons", "Expected six or more UI buttons for match actions; found " + buttons.Length + ".");
     }
 
     // NEXT AUDIT METHOD
