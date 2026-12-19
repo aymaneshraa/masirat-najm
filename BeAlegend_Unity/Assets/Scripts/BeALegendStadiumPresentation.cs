@@ -17,6 +17,7 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
 
     const float HalfLength = 52.5f;
     const float HalfWidth = 34f;
+    readonly Dictionary<Color, Material> materialCache = new Dictionary<Color, Material>();
 
     public void Build()
     {
@@ -340,9 +341,14 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
 
     Material MakeMaterial(Color color)
     {
+        Material cached;
+        if (materialCache.TryGetValue(color, out cached) && cached != null)
+            return cached;
+
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Standard");
-        var material = new Material(shader) { color = color };
+        Material material = new Material(shader) { color = color };
+        materialCache[color] = material;
         return material;
     }
 
