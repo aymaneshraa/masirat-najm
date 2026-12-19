@@ -18,6 +18,7 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
     const float HalfLength = 52.5f;
     const float HalfWidth = 34f;
     readonly Dictionary<Color, Material> materialCache = new Dictionary<Color, Material>();
+    readonly List<Mesh> generatedMeshes = new List<Mesh>();
 
     public void Build()
     {
@@ -71,6 +72,7 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
         }
 
         var combined = new Mesh { name = standName + " Combined Mesh" };
+        generatedMeshes.Add(combined);
         combined.indexFormat = IndexFormat.UInt32;
         combined.CombineMeshes(pieces.ToArray(), true, true);
         var filter = root.AddComponent<MeshFilter>();
@@ -137,6 +139,7 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
         {
             if (groups[group].Count == 0) continue;
             var mesh = new Mesh { name = standName + " Crowd Mesh " + group };
+            generatedMeshes.Add(mesh);
             mesh.indexFormat = IndexFormat.UInt32;
             mesh.CombineMeshes(groups[group].ToArray(), true, true);
             var child = new GameObject("Crowd Color " + group);
@@ -356,7 +359,27 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
     {
         var temporary = GameObject.CreatePrimitive(PrimitiveType.Cube);
         Mesh mesh = Instantiate(temporary.GetComponent<MeshFilter>().sharedMesh);
+        generatedMeshes.Add(mesh);
         Destroy(temporary);
         return mesh;
+    }
+
+    void OnDestroy()
+    {
+        foreach (Mesh mesh in generatedMeshes)
+        {
+            if (mesh == null) continue;
+            if (Application.isPlaying) Destroy(mesh);
+            else DestroyImmediate(mesh);
+        }
+        generatedMeshes.Clear();
+
+        foreach (Material material in materialCache.Values)
+        {
+            if (material == null) continue;
+            if (Application.isPlaying) Destroy(material);
+            else DestroyImmediate(material);
+        }
+        materialCache.Clear();
     }
 }
