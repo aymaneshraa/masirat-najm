@@ -581,6 +581,46 @@ public static class BeALegendCharacterSetup
             new BoneRotationSpec("Bip01_L_Forearm", new Vector3[] { Vector3.zero, new Vector3(0f, 0f, -82f), new Vector3(0f, 0f, -104f), new Vector3(0f, 0f, -52f), Vector3.zero })
         });
 
+        if (normalizedTimes.Length == 0 || normalizedTimes[0] < 0f ||
+            normalizedTimes[normalizedTimes.Length - 1] > 1f)
+        {
+            Debug.LogError("[Be A Legend] Generated action key-time profile is empty or outside normalized clip bounds.", root);
+            return false;
+        }
+
+        foreach (KeyValuePair<string, BoneRotationSpec[]> definition in definitions)
+        {
+            if (definition.Value == null || definition.Value.Length == 0)
+            {
+                Debug.LogError("[Be A Legend] Generated action has an empty bone specification: " + definition.Key, root);
+                return false;
+            }
+
+            var uniqueActionBones = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+            foreach (BoneRotationSpec spec in definition.Value)
+            {
+                if (spec == null || string.IsNullOrEmpty(spec.BoneName) ||
+                    !bones.ContainsKey(spec.BoneName) ||
+                    spec.EulerOffsets == null || spec.EulerOffsets.Length != normalizedTimes.Length ||
+                    !uniqueActionBones.Add(spec.BoneName))
+                {
+                    Debug.LogError("[Be A Legend] Generated action has a missing bone, duplicate bone, or mismatched key count: " +
+                        definition.Key + " / " + (spec == null ? "null" : spec.BoneName), root);
+                    return false;
+                }
+
+                foreach (Vector3 offset in spec.EulerOffsets)
+                {
+                    if (!IsFiniteFloat(offset.x) || !IsFiniteFloat(offset.y) || !IsFiniteFloat(offset.z))
+                    {
+                        Debug.LogError("[Be A Legend] Generated action contains a non-finite Euler offset: " +
+                            definition.Key + " / " + spec.BoneName, root);
+                        return false;
+                    }
+                }
+            }
+        }
+
         if (!AssetDatabase.IsValidFolder(stagingActionFolder))
         {
             Debug.LogError("[Be A Legend] Staging action folder is missing: " + stagingActionFolder, root);
