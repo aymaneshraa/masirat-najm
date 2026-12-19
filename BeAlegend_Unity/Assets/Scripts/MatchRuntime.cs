@@ -983,8 +983,24 @@ public class MatchRuntime : MonoBehaviour
             DetectBallOutOfPlay();
         if (!goalRestartWasActive)
             elapsed += Time.deltaTime;
-        if(scoreText){float minutes=elapsed*matchLengthMinutes/5400f;scoreText.text=$"{homeTeamName}  {homeScore}  -  {awayScore}  {awayTeamName}     {Mathf.FloorToInt(minutes):00}:{Mathf.FloorToInt((minutes%1f)*60f):00}";}
+
+        if (!secondHalfStarted && elapsed >= MatchClockHalfDurationSeconds)
+        {
+            elapsed = MatchClockHalfDurationSeconds;
+            EnterHalfTime();
+        }
+
+        int clockSeconds = Mathf.FloorToInt(Mathf.Max(0f, elapsed));
+        int clockMinutes = clockSeconds / 60;
+        int clockRemainder = clockSeconds % 60;
+        if (scoreText)
+            scoreText.text = $"{homeTeamName}  {homeScore}  -  {awayScore}  {awayTeamName}     " +
+                $"{MatchPeriodText}  {clockMinutes:00}:{clockRemainder:00}";
         if(careerText){CareerSaveData career=CareerProgression.Data;careerText.text=$"CAREER  LV {career.level}   XP {career.experience}   G {career.goals}   SH {career.shots}   P {career.passes}   T {career.successfulTackles}   D {career.dribbles}";}
+
+        if (halfTimeActive)
+            return;
+
         if(Input.GetKeyDown(KeyCode.Space))Shoot();
         if(Input.GetKeyDown(KeyCode.X))Pass();
         if(Input.GetKeyDown(KeyCode.B))ThroughPass();
@@ -992,12 +1008,59 @@ public class MatchRuntime : MonoBehaviour
         if(Input.GetKeyDown(KeyCode.Tab))SwitchPlayer();
         if(Input.GetKeyDown(KeyCode.C))Tackle();
         if(Input.GetKeyDown(KeyCode.V))Dribble();
-        if(elapsed>=5400f)FinishMatch();
+        if (secondHalfStarted && elapsed >= MatchClockFullDurationSeconds)
+            FinishMatch();
         if (ball != null)
         {
             previousBallPosition = ball.position;
             hasPreviousBallPosition = true;
         }
+    }
+
+    void EnterHalfTime()
+    {
+        if (matchEnded || halfTimeActive || secondHalfStarted)
+            return;
+
+        halfTimeActive = true;
+        ClearVirtualMovementInput();
+        CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+        CancelPendingGoalkeeperContact(pendingBallContactOwner);
+        CancelGoalkeeperBallHold(false);
+        if (pendingBallContactOwner != null)
+        {
+            FootballerAgent owner = pendingBallContactOwner;
+            pendingBallContactOwner = null;
+            owner.CancelPendingBallContactFromMatch();
+        }
+
+        kickoffPending = false;
+        kickoffTaker = null;
+        setPieceActive = false;
+        setPieceKind = SetPieceKind.None;
+        setPieceTaker = null;
+        restartDelay = 0f;
+        ClearOffsideState();
+        advantageActive = false;
+        advantageTeamTouched = false;
+        advantageOpponentTouched = false;
+        advantageExpiresAt = 0f;
+
+        if (ball != null)
+        {
+            ball.velocity = Vector3.zero;
+            ball.angularVelocity = Vector3.zero;
+            ball.useGravity = false;
+            ball.detectCollisions = false;
+            ball.isKinematic = true;
+            ball.position = new Vector3(0f, .35f, 0f);
+            previousBallPosition = ball.position;
+            hasPreviousBallPosition = true;
+        }
+
+        if (scoreText)
+            scoreText.text = $"HALF TIME   {homeTeamName} {homeScore} - {awayScore} {awayTeamName}";
+        Time.timeScale = 0f;
     }
 
     void LateUpdate()
