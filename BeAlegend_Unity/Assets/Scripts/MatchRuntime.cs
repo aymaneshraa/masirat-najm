@@ -8,6 +8,12 @@ public class MatchRuntime : MonoBehaviour
     readonly List<Transform> homeBench = new List<Transform>();
     readonly List<Transform> awayBench = new List<Transform>();
     int nextHomeBenchIndex, nextAwayBenchIndex;
+    public const int MaximumSubstitutionsPerTeam = 5;
+    int homeSubstitutionsUsed, awaySubstitutionsUsed;
+    public int HomeSubstitutionsUsed => homeSubstitutionsUsed;
+    public int AwaySubstitutionsUsed => awaySubstitutionsUsed;
+    public int HomeSubstitutionsRemaining => Mathf.Max(0, MaximumSubstitutionsPerTeam - homeSubstitutionsUsed);
+    public int AwaySubstitutionsRemaining => Mathf.Max(0, MaximumSubstitutionsPerTeam - awaySubstitutionsUsed);
     public int NextHomeSubstituteNumber => FindNextAvailableBenchNumber(homeBench, nextHomeBenchIndex, true);
     public int NextAwaySubstituteNumber => FindNextAvailableBenchNumber(awayBench, nextAwayBenchIndex, false);
     public int homeScore, awayScore; public float matchLengthMinutes = 90f;
@@ -735,6 +741,8 @@ public class MatchRuntime : MonoBehaviour
         kickoffTaker = null;
         restartDelay = 0f;
         elapsed = 0f;
+        homeSubstitutionsUsed = 0;
+        awaySubstitutionsUsed = 0;
         matchEnded = false;
         homeScore = 0;
         awayScore = 0;
@@ -3210,6 +3218,12 @@ public void Dribble()
         Transform[] activeTeam = teamHome ? home : away;
         List<Transform> bench = teamHome ? homeBench : awayBench;
         if (activeTeam == null || bench == null) return false;
+        int substitutionsUsed = teamHome ? homeSubstitutionsUsed : awaySubstitutionsUsed;
+        if (substitutionsUsed >= MaximumSubstitutionsPerTeam)
+        {
+            ShowRefereeStatus((teamHome ? "HOME" : "AWAY") + " SUBSTITUTION LIMIT REACHED");
+            return false;
+        }
 
         int activeIndex = -1;
         int outgoingNumberMatches = 0;
@@ -3324,6 +3338,10 @@ public void Dribble()
         // Without this swap, a later substitution could select an active
         // player still referenced by the bench and duplicate them on the pitch.
         bench[benchIndex] = outgoingAgent.transform;
+        if (teamHome)
+            homeSubstitutionsUsed++;
+        else
+            awaySubstitutionsUsed++;
 
         // Offside candidates are captured as player instances at the moment of
         // the pass. A substituted-out player must not remain in that snapshot;
