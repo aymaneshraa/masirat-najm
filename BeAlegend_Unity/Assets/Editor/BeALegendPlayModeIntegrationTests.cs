@@ -102,6 +102,7 @@ public static class BeALegendPlayModeIntegrationTests
             AuditAiParticipation();
             AuditBroadcastCamera();
             AuditAnimationRig();
+            AuditAnimatorParameters();
             // NEXT AUDIT CALL
         }
         catch (Exception exception)
@@ -355,6 +356,62 @@ public static class BeALegendPlayModeIntegrationTests
         Check(validDrivers == 22, "Animation driver integration", "Every active player root should have an enabled FootballerAnimationDriver; found " + validDrivers + "/22.");
         Check(validAnimators == 22, "Generic Animator rigs", "Each active player should have one valid Generic Avatar and a controller; found " + validAnimators + "/22.");
         Check(validRelays == 22, "Animation event relay placement", "Each Relay must be enabled on the exact GameObject that owns its Animator; found " + validRelays + "/22.");
+    }
+
+    static void AuditAnimatorParameters()
+    {
+        FootballerAgent[] agents = FindActiveSceneObjects<FootballerAgent>();
+        int inspected = 0;
+        int completeControllers = 0;
+        string[] expectedTriggers =
+        {
+            "IdleVariant2Trigger", "IdleVariant3Trigger", "CheerTrigger", "ClapTrigger",
+            "DanceTrigger", "TalkTrigger", "WaveTrigger", "ShootTrigger", "PassTrigger",
+            "ThrowInTrigger", "TackleTrigger", "DribbleTrigger", "CatchTrigger",
+            "SaveCenterTrigger", "SaveLeftTrigger", "SaveRightTrigger",
+            "SaveLowCenterTrigger", "SaveLowLeftTrigger", "SaveLowRightTrigger",
+            "StumbleTrigger", "FallTrigger", "GetUpTrigger", "HeaderTrigger"
+        };
+
+        for (int i = 0; i < agents.Length; i++)
+        {
+            FootballerAgent agent = agents[i];
+            if (agent == null || !agent.gameObject.activeInHierarchy)
+                continue;
+
+            Animator animator = agent.GetComponentInChildren<Animator>(true);
+            if (animator == null || animator.runtimeAnimatorController == null)
+                continue;
+            inspected++;
+
+            bool hasSpeed = false;
+            bool hasSprint = false;
+            bool hasMoving = false;
+            HashSet<string> triggerNames = new HashSet<string>(StringComparer.Ordinal);
+            AnimatorControllerParameter[] parameters = animator.parameters;
+            for (int p = 0; p < parameters.Length; p++)
+            {
+                AnimatorControllerParameter parameter = parameters[p];
+                if (parameter.name == "Speed" && parameter.type == AnimatorControllerParameterType.Float)
+                    hasSpeed = true;
+                else if (parameter.name == "Sprint" && parameter.type == AnimatorControllerParameterType.Bool)
+                    hasSprint = true;
+                else if (parameter.name == "Moving" && parameter.type == AnimatorControllerParameterType.Bool)
+                    hasMoving = true;
+                if (parameter.type == AnimatorControllerParameterType.Trigger)
+                    triggerNames.Add(parameter.name);
+            }
+
+            bool complete = hasSpeed && hasSprint && hasMoving;
+            for (int t = 0; t < expectedTriggers.Length; t++)
+                if (!triggerNames.Contains(expectedTriggers[t]))
+                    complete = false;
+            if (complete)
+                completeControllers++;
+        }
+
+        Check(inspected == 22, "Animator parameter inspection", "Expected 22 active controllers to inspect; found " + inspected + ".");
+        Check(completeControllers == 22, "Locomotion and action parameters", "All controllers should expose Speed/ Sprint/ Moving and all 23 action triggers; complete=" + completeControllers + "/22.");
     }
 
     // NEXT AUDIT METHOD
