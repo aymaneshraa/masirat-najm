@@ -2345,7 +2345,11 @@ public void Dribble()
             !source.gameObject.activeInHierarchy || target == null ||
             !target.gameObject.activeInHierarchy || ball == null || IsRestarting ||
             IsKickoffPending || IsSetPiecePending || IsBallContactPending ||
-            timeout <= 0f || direction.sqrMagnitude < 0.001f)
+            timeout <= 0f || float.IsNaN(direction.x) || float.IsNaN(direction.y) ||
+            float.IsNaN(direction.z) || float.IsInfinity(direction.x) ||
+            float.IsInfinity(direction.y) || float.IsInfinity(direction.z) ||
+            float.IsNaN(attack) || float.IsInfinity(attack) ||
+            direction.sqrMagnitude < 0.001f)
             return false;
 
         FootballerAgent targetAgent = target.GetComponent<FootballerAgent>();
