@@ -4599,6 +4599,7 @@ public void Dribble()
             ball.velocity = Vector3.zero;
             ball.angularVelocity = Vector3.zero;
             ball.useGravity = false;
+            ball.detectCollisions = false;
             ball.isKinematic = true;
         }
     }
