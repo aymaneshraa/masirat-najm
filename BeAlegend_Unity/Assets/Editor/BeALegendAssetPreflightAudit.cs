@@ -56,6 +56,7 @@ public static class BeALegendAssetPreflightAudit
         RunCheck("Locomotion BlendTree profile", AuditLocomotionBlendTree, report, ref passed, ref failed);
         RunCheck("Animator layer configuration", AuditAnimatorLayerConfiguration, report, ref passed, ref failed);
         RunCheck("Player prefab component integrity", AuditPlayerPrefabComponents, report, ref passed, ref failed);
+        RunCheck("Player prefab materials", AuditPlayerPrefabMaterials, report, ref passed, ref failed);
         RunCheck("Player prefab skin and mesh integrity", AuditPlayerPrefabSkins, report, ref passed, ref failed);
         RunCheck("Generated AnimationEvent relay contract", AuditGeneratedAnimationEventContract, report, ref passed, ref failed);
         // NEXT PREFLIGHT CALLS
@@ -663,6 +664,59 @@ public static class BeALegendAssetPreflightAudit
             "The Base Layer default weight must be finite and equal to 1.");
 
         return "Single Base Layer is independent and has full default weight.";
+    }
+
+    static string AuditPlayerPrefabMaterials()
+    {
+        GameObject contents = null;
+        try
+        {
+            contents = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+            Require(contents != null, "Could not load the player Prefab.");
+
+            Renderer[] renderers = contents.GetComponentsInChildren<Renderer>(true);
+            Require(renderers.Length > 0, "The player Prefab contains no Renderer components.");
+            int materialSlots = 0;
+
+            for (int rendererIndex = 0; rendererIndex < renderers.Length; rendererIndex++)
+            {
+                Renderer renderer = renderers[rendererIndex];
+                Require(renderer != null,
+                    "Player renderer at index " + rendererIndex + " is missing.");
+                Material[] materials = renderer.sharedMaterials;
+                Require(materials != null && materials.Length > 0,
+                    "Renderer '" + renderer.name + "' has no material slots.");
+
+                if (renderer is SkinnedMeshRenderer)
+                {
+                    SkinnedMeshRenderer skin = (SkinnedMeshRenderer)renderer;
+                    Require(skin.sharedMesh != null &&
+                        materials.Length == skin.sharedMesh.subMeshCount,
+                        "Skinned renderer '" + renderer.name +
+                        "' material slot count must match its Mesh submesh count.");
+                }
+
+                for (int materialIndex = 0; materialIndex < materials.Length; materialIndex++)
+                {
+                    Material material = materials[materialIndex];
+                    Require(material != null,
+                        "Renderer '" + renderer.name + "' has a missing material at slot " +
+                        materialIndex + ".");
+                    Require(material.shader != null,
+                        "Material '" + material.name + "' has no Shader assigned.");
+                    materialSlots++;
+                }
+            }
+
+            return "Validated " + renderers.Length +
+                " Renderer component(s) and " + materialSlots +
+                " assigned material slot(s).";
+        }
+        finally
+        {
+            if (contents != null)
+                PrefabUtility.UnloadPrefabContents(contents);
+        }
     }
 
     // NEXT PREFLIGHT METHODS
