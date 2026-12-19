@@ -53,6 +53,7 @@ public static class BeALegendAssetPreflightAudit
         RunCheck("Generated action clips", AuditGeneratedActionClips, report, ref passed, ref failed);
         RunCheck("Animator parameter contract", AuditAnimatorParameterContract, report, ref passed, ref failed);
         RunCheck("Animator action state graph", AuditAnimatorActionStates, report, ref passed, ref failed);
+        RunCheck("Locomotion BlendTree profile", AuditLocomotionBlendTree, report, ref passed, ref failed);
         RunCheck("Player prefab component integrity", AuditPlayerPrefabComponents, report, ref passed, ref failed);
         RunCheck("Player prefab skin and mesh integrity", AuditPlayerPrefabSkins, report, ref passed, ref failed);
         RunCheck("Generated AnimationEvent relay contract", AuditGeneratedAnimationEventContract, report, ref passed, ref failed);
@@ -588,6 +589,55 @@ public static class BeALegendAssetPreflightAudit
 
         return "Verified " + verified +
             " unique source clips, finite durations and resolvable Transform curve paths.";
+    }
+
+    static string AuditLocomotionBlendTree()
+    {
+        AnimatorController controller =
+            AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+        Require(controller != null && controller.layers.Length > 0,
+            "The Animator Controller has no base layer.");
+
+        AnimatorStateMachine machine = controller.layers[0].stateMachine;
+        AnimatorState locomotion = machine != null ? machine.defaultState : null;
+        BlendTree blend = locomotion != null ? locomotion.motion as BlendTree : null;
+        Require(blend != null, "Locomotion must use a BlendTree.");
+        Require(blend.blendType == BlendTreeType.Simple1D &&
+            blend.blendParameter == "Speed" && !blend.useAutomaticThresholds,
+            "Locomotion BlendTree must be a manual-threshold Simple1D tree driven by Speed.");
+
+        Object[] sourceAssets = AssetDatabase.LoadAllAssetsAtPath(ModelPath);
+        string[] expectedNames = { "idle", "walk", "run" };
+        float[] expectedThresholds = { 0f, 0.45f, 1f };
+        ChildMotion[] children = blend.children;
+        Require(children.Length == expectedNames.Length,
+            "Locomotion BlendTree must contain exactly idle, walk and run; found " +
+            children.Length + " child motion(s).");
+
+        for (int childIndex = 0; childIndex < expectedNames.Length; childIndex++)
+        {
+            AnimationClip expectedClip = null;
+            int matches = 0;
+            for (int assetIndex = 0; assetIndex < sourceAssets.Length; assetIndex++)
+            {
+                AnimationClip candidate = sourceAssets[assetIndex] as AnimationClip;
+                if (candidate != null &&
+                    string.Equals(candidate.name.Trim(), expectedNames[childIndex],
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    expectedClip = candidate;
+                    matches++;
+                }
+            }
+            Require(matches == 1 && children[childIndex].motion == expectedClip,
+                "BlendTree child " + childIndex + " must reference the unique source clip '" +
+                expectedNames[childIndex] + "'.");
+            Require(Mathf.Abs(children[childIndex].threshold - expectedThresholds[childIndex]) < 0.001f,
+                "BlendTree threshold for '" + expectedNames[childIndex] +
+                "' must be " + expectedThresholds[childIndex] + ".");
+        }
+
+        return "Simple1D Speed tree contains idle/walk/run at thresholds 0/0.45/1.";
     }
 
     // NEXT PREFLIGHT METHODS
