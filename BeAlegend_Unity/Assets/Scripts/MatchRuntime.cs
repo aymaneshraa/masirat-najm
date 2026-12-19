@@ -3708,6 +3708,7 @@ public void Dribble()
     bool IsDenialOfObviousGoalScoringOpportunity(FootballerAgent offender, Transform attacker)
     {
         if (offender == null || offender.match != this ||
+            !IsCurrentMatchRosterPlayer(offender) ||
             !offender.isActiveAndEnabled || !offender.gameObject.activeInHierarchy ||
             offender.IsSentOff || offender.IsRecoveringBalance ||
             attacker == null || !attacker.gameObject.activeInHierarchy ||
@@ -3715,6 +3716,7 @@ public void Dribble()
             !IsFiniteVector(attacker.position)) return false;
         FootballerAgent attackerAgent = attacker.GetComponent<FootballerAgent>();
         if (attackerAgent == null || attackerAgent.match != this ||
+            !IsCurrentMatchRosterPlayer(attackerAgent) ||
             !attackerAgent.isActiveAndEnabled || attackerAgent.IsSentOff ||
             attackerAgent.IsRecoveringBalance || attackerAgent.home == offender.home)
             return false;
@@ -3736,9 +3738,10 @@ public void Dribble()
             // count as covering the attacker. A recovering player cannot cover
             // the lane, and a stale roster object must not suppress a DOGSO red.
             if (defenderAgent == null || defenderAgent.match != this ||
+                !IsCurrentMatchRosterPlayer(defenderAgent) ||
                 !defenderAgent.isActiveAndEnabled || defenderAgent.IsSentOff ||
                 defenderAgent.IsRecoveringBalance || defenderAgent.home != offender.home ||
-                defenderAgent.number == 1)
+                defenderAgent.number == 1 || !IsFiniteVector(defender.position))
                 continue;
             float defenderProgress = attackSign * defender.position.x;
             if (defenderProgress > attackerProgress + 0.6f &&
