@@ -202,6 +202,12 @@ public class MatchRuntime : MonoBehaviour
             ballToReceiver.sqrMagnitude < 0.0001f)
             return false;
 
+        // A close first reception is active involvement in play. Check offside
+        // before cushioning the ball so this alternate reception path cannot
+        // bypass the whistle used by ordinary controlled ball actions.
+        if (TryWhistleOffsideInvolvement(receiver, receptionDistance))
+            return false;
+
         Vector3 incomingDirection = horizontalIncoming / speed;
         Vector3 towardReceiver = ballToReceiver.normalized;
         Vector3 facing = Vector3.ProjectOnPlane(receiver.transform.forward, Vector3.up).normalized;
