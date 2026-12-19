@@ -112,6 +112,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditBenchRosterContract", AuditBenchRosterContract);
         RunAudit("AuditRuntimeSkinnedMeshIntegrity", AuditRuntimeSkinnedMeshIntegrity);
         RunAudit("AuditAnimationRelayOwnership", AuditAnimationRelayOwnership);
+        RunAudit("AuditKickoffPhase", AuditKickoffPhase);
         // NEXT AUDIT CALL
 
         report.AppendLine();
@@ -821,6 +822,27 @@ public static class BeALegendPlayModeIntegrationTests
             "Animation event ownership closure",
             "Expected 22 player-to-Animator-to-Relay and root-driver chains; inspected=" + inspected +
             ", valid relays=" + validRelayOwners + ", valid drivers=" + validDriverOwners + ".");
+    }
+
+    static void AuditKickoffPhase()
+    {
+        MatchRuntime[] matches = FindActiveSceneObjects<MatchRuntime>();
+        if (matches.Length != 1)
+            return;
+
+        MatchRuntime match = matches[0];
+        Check(match.IsKickoffPending, "Kickoff phase state",
+            "A newly initialized match should be waiting for the opening kickoff.");
+        Check(!match.IsSetPiecePending, "No inherited set piece",
+            "The new match must not inherit a throw-in, corner, goal kick or free kick.");
+        Check(!match.IsMatchEnded, "Kickoff not ended",
+            "The match must remain active before the first kickoff.");
+        Check(string.IsNullOrEmpty(match.SetPieceStatusText),
+            "Empty set-piece status",
+            "The referee status should not display a stale restart instruction at match start.");
+        Check(match.SetPieceTimeRemaining <= 0f,
+            "No stale set-piece countdown",
+            "There should be no residual set-piece timer at the opening kickoff.");
     }
 
     // NEXT AUDIT METHOD
