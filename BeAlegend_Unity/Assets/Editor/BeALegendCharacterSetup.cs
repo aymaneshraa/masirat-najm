@@ -1617,6 +1617,14 @@ public static class BeALegendCharacterSetup
                         actionName + " / " + binding.path + " / " + binding.propertyName;
                     return false;
                 }
+
+                AnimationCurve curve = AnimationUtility.GetEditorCurve(clip, binding);
+                if (!HasValidCurveKeys(curve, clip.length))
+                {
+                    problem = "Generated action clip contains invalid key times or values: " +
+                        actionName + " / " + binding.path + " / " + binding.propertyName;
+                    return false;
+                }
             }
 
             string requiredTrigger = actionName + "Trigger";
