@@ -186,6 +186,7 @@ public class MatchRuntime : MonoBehaviour
         if (receiver == null || receiver.match != this ||
             !receiver.isActiveAndEnabled || !receiver.gameObject.activeInHierarchy ||
             receiver.IsSentOff || ball == null ||
+            !IsFiniteVector(receiver.transform.position) || !IsFiniteVector(ball.position) ||
             restartDelay > 0f || matchEnded || setPieceActive ||
             IsBallContactPending || ball.position.y < -0.1f || ball.position.y > 0.48f)
             return false;
