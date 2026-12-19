@@ -91,7 +91,7 @@ public class MatchRuntime : MonoBehaviour
     const float SprintRecoveryDelay = 0.65f;
     public float SprintStaminaNormalized => sprintStamina / 100f;
     public bool IsSprintHeld => !shieldHeld && !kickoffPending && !setPieceActive &&
-        restartDelay <= 0f && !matchEnded && sprintStamina > 0.5f &&
+        restartDelay <= 0f && !halfTimeActive && !matchEnded && sprintStamina > 0.5f &&
         (sprintHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
     public bool IsShieldHeld => !IsPlayerInputLocked && shieldHeld;
     public bool IsMatchEnded => matchEnded;
@@ -165,7 +165,7 @@ public class MatchRuntime : MonoBehaviour
     }
     public void RecordBallTouch(FootballerAgent player, bool deliberatePlay = true)
     {
-        if (matchEnded)
+        if (matchEnded || halfTimeActive)
             return;
 
         // This central entry point may be reached by delayed gameplay callbacks;
@@ -1734,7 +1734,7 @@ public class MatchRuntime : MonoBehaviour
         return Vector2.ClampMagnitude(keyboard, 1f);
     }
     bool IsPlayerInputLocked =>
-        matchEnded || restartDelay > 0f || kickoffPending || setPieceActive;
+        matchEnded || halfTimeActive || restartDelay > 0f || kickoffPending || setPieceActive;
 
     public void SetMobileMove(Vector2 v)
     {
@@ -2169,7 +2169,7 @@ public void Dribble()
         bool throughBall = false, bool crossBall = false)
     {
         Transform p = Controlled;
-        if (!p || !ball || matchEnded || restartDelay > 0f || kickoffPending ||
+        if (!p || !ball || matchEnded || halfTimeActive || restartDelay > 0f || kickoffPending ||
             setPieceActive || IsBallContactPending)
             return;
 
@@ -2541,7 +2541,7 @@ public void Dribble()
         Vector3 impulse,
         float contactTimeout)
     {
-        if (ball == null || restartDelay > 0f || matchEnded || IsBallContactPending ||
+        if (ball == null || restartDelay > 0f || halfTimeActive || matchEnded || IsBallContactPending ||
             !IsFiniteVector(ball.position) || !IsFiniteVector(impulse) ||
             !IsFiniteValue(contactTimeout) || contactTimeout <= 0f)
             return;
@@ -3632,7 +3632,7 @@ public void Dribble()
 
     public void Goal(bool homeScored)
     {
-        if (matchEnded || restartDelay > 0f) return;
+        if (matchEnded || halfTimeActive || restartDelay > 0f) return;
         if (advantageActive)
         {
             if (homeScored != advantageTeamHome)
