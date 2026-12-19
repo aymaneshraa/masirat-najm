@@ -3472,7 +3472,7 @@ public void Dribble()
             FootballerAgent defenderAgent = defender.GetComponent<FootballerAgent>();
             if (defenderAgent == null || defenderAgent.match != this ||
                 !defenderAgent.isActiveAndEnabled || defenderAgent.IsSentOff ||
-                defenderAgent.home == passer.home) continue;
+                defenderAgent.home == passer.home || !IsFiniteVector(defender.position)) continue;
             defenderProgress.Add(attackSign * defender.position.x);
         }
         if (defenderProgress.Count < 2) return;
