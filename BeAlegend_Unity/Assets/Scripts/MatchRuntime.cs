@@ -3674,6 +3674,12 @@ public void Dribble()
         // A delayed tackle callback must not award a foul or card after
         // either participant has left active play.
         if (tackler == null || tackler.match != this ||
+            float.IsNaN(tackleDirection.x) || float.IsNaN(tackleDirection.y) ||
+            float.IsNaN(tackleDirection.z) || float.IsInfinity(tackleDirection.x) ||
+            float.IsInfinity(tackleDirection.y) || float.IsInfinity(tackleDirection.z) ||
+            (hasContactFoot && (float.IsNaN(contactPoint.x) || float.IsNaN(contactPoint.y) ||
+                float.IsNaN(contactPoint.z) || float.IsInfinity(contactPoint.x) ||
+                float.IsInfinity(contactPoint.y) || float.IsInfinity(contactPoint.z))) ||
             !tackler.isActiveAndEnabled || !tackler.gameObject.activeInHierarchy ||
             tackler.IsSentOff || tackler.IsRecoveringBalance ||
             carrier == null || !carrier.gameObject.activeInHierarchy ||
