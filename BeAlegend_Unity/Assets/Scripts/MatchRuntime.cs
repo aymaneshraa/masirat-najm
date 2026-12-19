@@ -3863,6 +3863,9 @@ public void Dribble()
         bool indirectFreeKick = false)
     {
         if (setPieceActive || matchEnded || ball == null ||
+            kind == SetPieceKind.None || !System.Enum.IsDefined(typeof(SetPieceKind), kind) ||
+            (sideSign != -1 && sideSign != 0 && sideSign != 1) ||
+            (goalSign != -1 && goalSign != 0 && goalSign != 1) ||
             float.IsNaN(ballPosition.x) || float.IsNaN(ballPosition.y) || float.IsNaN(ballPosition.z) ||
             float.IsInfinity(ballPosition.x) || float.IsInfinity(ballPosition.y) ||
             float.IsInfinity(ballPosition.z)) return;
