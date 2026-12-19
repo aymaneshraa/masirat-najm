@@ -109,6 +109,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("Touch controls and UI", AuditTouchControlsAndUi);
         RunAudit("Runtime closure and bench", AuditRuntimeClosureAndBench);
         RunAudit("AuditGameplayUiReferences", AuditGameplayUiReferences);
+        RunAudit("AuditBenchRosterContract", AuditBenchRosterContract);
         // NEXT AUDIT CALL
 
         report.AppendLine();
@@ -624,6 +625,65 @@ public static class BeALegendPlayModeIntegrationTests
             Check(match.careerText.font != null,
                 "Career panel font", "The career Text must have a valid font assigned.");
     }
+    static void AuditBenchRosterContract()
+    {
+        MatchRuntime[] matches = FindActiveSceneObjects<MatchRuntime>();
+        if (matches.Length != 1)
+            return;
+
+        MatchRuntime match = matches[0];
+        FootballerAgent[] agents = FindActiveSceneObjects<FootballerAgent>();
+        HashSet<FootballerAgent> starters = new HashSet<FootballerAgent>();
+        foreach (Transform player in match.home ?? new Transform[0])
+        {
+            if (player == null) continue;
+            FootballerAgent agent = player.GetComponent<FootballerAgent>();
+            if (agent != null) starters.Add(agent);
+        }
+        foreach (Transform player in match.away ?? new Transform[0])
+        {
+            if (player == null) continue;
+            FootballerAgent agent = player.GetComponent<FootballerAgent>();
+            if (agent != null) starters.Add(agent);
+        }
+
+        HashSet<int> homeNumbers = new HashSet<int>();
+        HashSet<int> awayNumbers = new HashSet<int>();
+        int homeBench = 0;
+        int awayBench = 0;
+        int validBench = 0;
+        for (int i = 0; i < agents.Length; i++)
+        {
+            FootballerAgent agent = agents[i];
+            if (agent == null || starters.Contains(agent))
+                continue;
+
+            if (agent.home) homeBench++;
+            else awayBench++;
+
+            bool uniqueNumber = agent.home
+                ? homeNumbers.Add(agent.number)
+                : awayNumbers.Add(agent.number);
+            bool validNumber = agent.number >= 12 && agent.number <= 16;
+            bool validOwner = agent.match == match && agent.enabled &&
+                !agent.gameObject.activeInHierarchy && !agent.IsSentOff && !agent.isCaptain;
+            if (uniqueNumber && validNumber && validOwner)
+                validBench++;
+            Check(uniqueNumber, "Substitute shirt uniqueness " + (agent.home ? "HOME " : "AWAY ") + agent.number,
+                "Substitute numbers must not be duplicated within a team.");
+            Check(validNumber, "Substitute shirt range " + agent.number,
+                "Bench shirt numbers must be between 12 and 16.");
+            Check(validOwner, "Substitute ownership " + agent.number,
+                "Each substitute must belong to this match, remain inactive before entry, and not be sent off or captain.");
+        }
+
+        Check(homeBench == 5 && awayBench == 5,
+            "Bench side balance", "Expected five substitutes on each side; home=" + homeBench + ", away=" + awayBench + ".");
+        Check(validBench == 10, "Bench contract", "All 10 substitutes must pass ownership, activation, captain and shirt checks; valid=" + validBench + ".");
+        Check(match.NextHomeSubstituteNumber == 12 && match.NextAwaySubstituteNumber == 12,
+            "First available substitute", "Each team should initially select shirt number 12.");
+    }
+
     // NEXT AUDIT METHOD
 }
 #endif
