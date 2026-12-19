@@ -3530,7 +3530,9 @@ public void Dribble()
 
     bool ShouldPlayAdvantage(FootballerAgent fouledPlayer)
     {
-        if (fouledPlayer == null || ball == null || ball.position.y > 2.8f)
+        if (fouledPlayer == null || fouledPlayer.match != this || ball == null ||
+            !IsFiniteVector(fouledPlayer.transform.position) || !IsFiniteVector(ball.position) ||
+            !IsFiniteVector(ball.velocity) || ball.position.y > 2.8f)
             return false;
         Vector3 carrierToBall = ball.position - fouledPlayer.transform.position;
         carrierToBall.y = 0f;
