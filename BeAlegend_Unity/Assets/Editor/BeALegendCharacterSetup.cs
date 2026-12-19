@@ -68,6 +68,13 @@ public static class BeALegendCharacterSetup
 
         foreach (string clipName in RequiredAnimationNames)
         {
+            int matchingClipCount = CountExactClips(assets, clipName);
+            if (matchingClipCount > 1)
+            {
+                invalidClips.Add(clipName + " (duplicate exact-name clips=" + matchingClipCount + ")");
+                continue;
+            }
+
             AnimationClip clip = FindExactClip(assets, clipName);
             if (clip == null)
             {
@@ -147,6 +154,23 @@ public static class BeALegendCharacterSetup
 
         Debug.Log("[Be A Legend] Required source animations validated: 10/10 non-Legacy clips with resolvable Transform paths.", root);
         return true;
+    }
+
+    private static int CountExactClips(Object[] assets, string clipName)
+    {
+        int count = 0;
+        if (assets == null)
+            return count;
+
+        foreach (Object asset in assets)
+        {
+            AnimationClip clip = asset as AnimationClip;
+            if (clip == null || clip.name.StartsWith("__preview__"))
+                continue;
+            if (string.Equals(clip.name.Trim(), clipName, System.StringComparison.OrdinalIgnoreCase))
+                count++;
+        }
+        return count;
     }
 
     private static AnimationClip FindExactClip(Object[] assets, string clipName)
