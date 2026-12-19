@@ -113,6 +113,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditRuntimeSkinnedMeshIntegrity", AuditRuntimeSkinnedMeshIntegrity);
         RunAudit("AuditAnimationRelayOwnership", AuditAnimationRelayOwnership);
         RunAudit("AuditKickoffPhase", AuditKickoffPhase);
+        RunAudit("AuditStadiumAndPitchFoundation", AuditStadiumAndPitchFoundation);
         // NEXT AUDIT CALL
 
         report.AppendLine();
@@ -843,6 +844,37 @@ public static class BeALegendPlayModeIntegrationTests
         Check(match.SetPieceTimeRemaining <= 0f,
             "No stale set-piece countdown",
             "There should be no residual set-piece timer at the opening kickoff.");
+    }
+
+    static void AuditStadiumAndPitchFoundation()
+    {
+        BeALegendStadiumPresentation[] stadiums =
+            FindActiveSceneObjects<BeALegendStadiumPresentation>();
+        Light[] lights = FindActiveSceneObjects<Light>();
+        GameObject pitchBase = GameObject.Find("Pitch Base");
+
+        int directionalLights = 0;
+        for (int i = 0; i < lights.Length; i++)
+            if (lights[i] != null && lights[i].enabled &&
+                lights[i].type == LightType.Directional)
+                directionalLights++;
+
+        Check(stadiums.Length == 1 && stadiums[0].isActiveAndEnabled,
+            "Stadium presentation", "The runtime scene should contain one enabled stadium presentation; found " + stadiums.Length + ".");
+        Check(directionalLights >= 1, "Pitch directional lighting",
+            "At least one enabled directional light should illuminate the playing surface; found " + directionalLights + ".");
+
+        Collider pitchCollider = pitchBase != null ? pitchBase.GetComponent<Collider>() : null;
+        Renderer pitchRenderer = pitchBase != null ? pitchBase.GetComponent<Renderer>() : null;
+        Check(pitchBase != null && pitchCollider != null && pitchCollider.enabled &&
+            pitchRenderer != null && pitchRenderer.enabled,
+            "Pitch base foundation", "Pitch Base must have an enabled renderer and collider so the field is visible and physically bounded.");
+        if (pitchBase != null)
+        {
+            Vector3 size = pitchBase.transform.lossyScale;
+            Check(IsFiniteVector(size) && size.x >= 100f && size.z >= 65f,
+                "Pitch base dimensions", "The pitch foundation should cover the regulation-sized playable area; scale=" + size + ".");
+        }
     }
 
     // NEXT AUDIT METHOD
