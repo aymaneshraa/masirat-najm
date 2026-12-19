@@ -2249,6 +2249,8 @@ public void Dribble()
         // Release the request before checking state that may have changed
         // during the header animation, including a newly active set piece.
         pendingBallContactOwner = null;
+        if (!IsFiniteVector(impulse) || !IsFiniteVector(ball.position))
+            return;
         if (restartDelay > 0f || matchEnded ||
             (setPieceActive && (source != setPieceTaker || source.home != setPieceTeamHome)) ||
             !source.isActiveAndEnabled || source.IsSentOff ||
