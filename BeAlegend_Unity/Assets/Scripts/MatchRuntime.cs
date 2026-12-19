@@ -2507,6 +2507,7 @@ public void Dribble()
 
         FootballerAgent targetAgentAtContact = target.GetComponent<FootballerAgent>();
         if (targetAgentAtContact == null || targetAgentAtContact.match != this ||
+            !IsCurrentMatchRosterPlayer(targetAgentAtContact) ||
             !targetAgentAtContact.isActiveAndEnabled || targetAgentAtContact.IsSentOff ||
             !targetAgentAtContact.gameObject.activeInHierarchy ||
             targetAgentAtContact.home == source.home)
