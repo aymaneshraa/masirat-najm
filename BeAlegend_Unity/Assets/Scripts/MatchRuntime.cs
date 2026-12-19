@@ -1078,7 +1078,8 @@ public class MatchRuntime : MonoBehaviour
         // The pending owner may have been dismissed or deactivated while
         // the keeper animation was waiting for its contact frame.
         if (IsRestarting || ball == null ||
-            !IsEligibleGoalkeeperBallHolder(keeper))
+            !IsEligibleGoalkeeperBallHolder(keeper) ||
+            !IsFiniteVector(clearanceImpulse) || !IsFiniteValue(holdDuration))
             return;
 
         if (isCatch)
