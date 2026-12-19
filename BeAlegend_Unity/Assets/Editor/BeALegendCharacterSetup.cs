@@ -105,11 +105,28 @@ public static class BeALegendCharacterSetup
                     invalidCurveBindings++;
             }
 
-            if (transformBindings == 0 || missingPaths.Count > 0 || invalidCurveBindings > 0)
+            int invalidEvents = 0;
+            AnimationEvent[] sourceEvents = AnimationUtility.GetAnimationEvents(clip);
+            if (sourceEvents != null)
+            {
+                foreach (AnimationEvent animationEvent in sourceEvents)
+                {
+                    if (animationEvent == null ||
+                        string.IsNullOrEmpty(animationEvent.functionName) ||
+                        !IsFiniteFloat(animationEvent.time) ||
+                        animationEvent.time < -0.0001f ||
+                        animationEvent.time > clip.length + 0.001f)
+                        invalidEvents++;
+                }
+            }
+
+            if (transformBindings == 0 || missingPaths.Count > 0 ||
+                invalidCurveBindings > 0 || invalidEvents > 0)
             {
                 invalidClips.Add(clipName + " (Transform bindings=" + transformBindings +
                     ", unresolved paths=" + missingPaths.Count +
-                    ", invalid curves=" + invalidCurveBindings + ")");
+                    ", invalid curves=" + invalidCurveBindings +
+                    ", invalid AnimationEvents=" + invalidEvents + ")");
                 foreach (string missingPath in missingPaths)
                     Debug.LogError("[Be A Legend] Clip '" + clipName +
                         "' references a Transform path absent from the source hierarchy: '" + missingPath + "'.", root);
