@@ -2199,6 +2199,11 @@ public void Dribble()
             return;
         }
 
+        // The player may move into an offside candidate's involvement range
+        // while the header animation is pending; recheck at actual contact.
+        if (TryWhistleOffsideInvolvement(source))
+            return;
+
         if (timeoutFallback)
             Debug.LogWarning("[Be A Legend] Header used the range-checked safety fallback because its AnimationEvent did not arrive.", source);
 
