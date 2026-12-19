@@ -26,16 +26,32 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
         }
     }
 
+    static bool IsFiniteVector(Vector3 value)
+    {
+        return !float.IsNaN(value.x) && !float.IsInfinity(value.x) &&
+            !float.IsNaN(value.y) && !float.IsInfinity(value.y) &&
+            !float.IsNaN(value.z) && !float.IsInfinity(value.z);
+    }
+
     public Vector3 ContactPoint
     {
         get
         {
             CacheContactFoot();
             if (contactToe != null)
-                return contactToe.position + contactToe.forward * 0.06f;
-            return contactFoot != null
-                ? contactFoot.position + contactFoot.forward * 0.18f
-                : transform.position + transform.forward * 0.32f + Vector3.down * 0.55f;
+            {
+                Vector3 toePoint = contactToe.position + contactToe.forward * 0.06f;
+                if (IsFiniteVector(toePoint)) return toePoint;
+            }
+            if (contactFoot != null)
+            {
+                Vector3 footPoint = contactFoot.position + contactFoot.forward * 0.18f;
+                if (IsFiniteVector(footPoint)) return footPoint;
+            }
+
+            Vector3 fallback = transform.position +
+                transform.forward * 0.32f + Vector3.down * 0.55f;
+            return IsFiniteVector(fallback) ? fallback : Vector3.zero;
         }
     }
 
@@ -174,10 +190,16 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
         get
         {
             if (leftContactToe != null)
-                return leftContactToe.position + leftContactToe.forward * 0.06f;
-            return leftContactFoot != null
-                ? leftContactFoot.position + leftContactFoot.forward * 0.18f
-                : ContactPoint;
+            {
+                Vector3 toePoint = leftContactToe.position + leftContactToe.forward * 0.06f;
+                if (IsFiniteVector(toePoint)) return toePoint;
+            }
+            if (leftContactFoot != null)
+            {
+                Vector3 footPoint = leftContactFoot.position + leftContactFoot.forward * 0.18f;
+                if (IsFiniteVector(footPoint)) return footPoint;
+            }
+            return ContactPoint;
         }
     }
 
