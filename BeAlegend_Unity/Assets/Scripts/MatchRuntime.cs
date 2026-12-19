@@ -2081,11 +2081,12 @@ public void Dribble()
         // Release this request even if play state changed while its animation
         // was waiting; otherwise a stale owner can keep ball contact locked.
         pendingBallContactOwner = null;
-        if (restartDelay > 0f || matchEnded ||
+        if (!IsFiniteVector(targetVelocity) || !IsFiniteValue(blend) ||
+            (hasContactFoot && !IsFiniteVector(contactPoint)) ||
+            !IsFiniteVector(source.transform.position) || !IsFiniteVector(ball.position) ||
+            restartDelay > 0f || matchEnded ||
             (setPieceActive && (source != setPieceTaker || source.home != setPieceTeamHome)) ||
-            !source.isActiveAndEnabled || source.IsSentOff ||
-            !source.gameObject.activeInHierarchy || source.match != this ||
-            source.IsRecoveringBalance)
+            !IsEligibleRestartPlayer(source))
             return;
 
         if (timeoutFallback)
