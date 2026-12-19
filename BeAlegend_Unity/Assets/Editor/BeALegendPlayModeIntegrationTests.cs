@@ -882,6 +882,13 @@ public static class BeALegendPlayModeIntegrationTests
     static void AuditCareerProgressionState()
     {
         CareerSaveData data = CareerProgression.Data;
+        if (data == null)
+        {
+            Check(false, "Career progression data",
+                "CareerProgression.Data must return a non-null save model.");
+            return;
+        }
+
         bool countersNonNegative = data.appearances >= 0 && data.wins >= 0 &&
             data.draws >= 0 && data.losses >= 0 && data.goals >= 0 &&
             data.coins >= 0 && data.shots >= 0 && data.passes >= 0 &&
@@ -889,11 +896,17 @@ public static class BeALegendPlayModeIntegrationTests
             data.experience >= 0;
         bool levelValid = data.level >= 1 && data.level <= 1000000;
 
-        Check(data != null, "Career progression data", "CareerProgression.Data must return a non-null save model.");
+        // CareerProgression uses saturated Int32 counters. Promote each value
+        // before summing so a large but valid record cannot wrap negative.
+        long recordedResults = (long)data.wins + (long)data.draws + (long)data.losses;
+        long appearances = data.appearances;
+
+        Check(true, "Career progression data", "CareerProgression.Data returned a non-null save model.");
         Check(levelValid, "Career level range", "Career level must remain between 1 and 1,000,000; level=" + data.level + ".");
         Check(countersNonNegative, "Career counters", "Experience, coins, match record and performance counters must not be negative.");
-        Check(data.appearances >= data.wins + data.draws + data.losses,
-            "Career match record bounds", "Recorded wins, draws and losses must not exceed total appearances.");
+        Check(recordedResults <= appearances,
+            "Career match record bounds", "Recorded wins, draws and losses (" + recordedResults +
+            ") must not exceed total appearances (" + appearances + ").");
     }
 
     static void AuditPlayerPhysicsAndFormationSnapshots()
