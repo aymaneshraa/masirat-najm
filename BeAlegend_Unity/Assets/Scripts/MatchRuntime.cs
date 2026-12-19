@@ -2802,7 +2802,7 @@ public void Dribble()
             // Substituted-out players are intentionally inactive GameObjects.
             // Their component must remain enabled, but activeInHierarchy is not
             // an eligibility requirement for a reserve waiting on the bench.
-            if (agent == null || !agent.enabled ||
+            if (agent == null || agent.match != this || !agent.enabled ||
                 agent.home != expectedHome || agent.number == 1 || agent.IsSentOff)
                 continue;
 
@@ -2828,7 +2828,7 @@ public void Dribble()
                 Transform other = bench[reserve];
                 FootballerAgent otherAgent = other != null
                     ? other.GetComponent<FootballerAgent>() : null;
-                if (otherAgent == null || !otherAgent.enabled ||
+                if (otherAgent == null || otherAgent.match != this || !otherAgent.enabled ||
                     otherAgent.number != agent.number ||
                     otherAgent.home != expectedHome || otherAgent.number == 1 ||
                     otherAgent.IsSentOff)
@@ -2918,8 +2918,9 @@ public void Dribble()
             Transform benchPlayer = bench[i];
             FootballerAgent candidate = benchPlayer != null
                 ? benchPlayer.GetComponent<FootballerAgent>() : null;
-            if (candidate == null || candidate.number != incomingNumber ||
-                !candidate.enabled || candidate.home != teamHome ||
+            if (candidate == null || candidate.match != this ||
+                candidate.number != incomingNumber || !candidate.enabled ||
+                candidate.home != teamHome ||
                 candidate.number == 1 || candidate.IsSentOff)
                 continue;
 
@@ -2955,12 +2956,13 @@ public void Dribble()
                 return false;
         }
 
-        if (activeIndex < 0 || outgoingAgent == null ||
+        if (activeIndex < 0 || outgoingAgent == null || outgoingAgent.match != this ||
             !outgoingAgent.isActiveAndEnabled ||
             !outgoingAgent.gameObject.activeInHierarchy ||
             outgoingAgent.number == 1 || outgoingAgent.IsSentOff ||
             outgoingAgent.IsWaitingForBallContact ||
-            benchIndex < 0 || incomingAgent == null || incomingAgent.number == 1 ||
+            benchIndex < 0 || incomingAgent == null || incomingAgent.match != this ||
+            incomingAgent.number == 1 ||
             incomingAgent.home != teamHome || outgoingAgent.home != teamHome)
             return false;
 
