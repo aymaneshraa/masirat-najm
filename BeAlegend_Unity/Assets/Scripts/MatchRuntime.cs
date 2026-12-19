@@ -2412,7 +2412,9 @@ public void Dribble()
         FootballerAgent targetAgent = target.GetComponent<FootballerAgent>();
         if (targetAgent == null || targetAgent.match != this ||
             !targetAgent.isActiveAndEnabled || targetAgent.IsSentOff ||
-            !targetAgent.gameObject.activeInHierarchy || targetAgent.home == source.home)
+            !targetAgent.gameObject.activeInHierarchy || targetAgent.home == source.home ||
+            !IsFiniteVector(source.transform.position) ||
+            !IsFiniteVector(target.position) || !IsFiniteVector(ball.position))
             return false;
 
         pendingSlideTackleOwner = source;
