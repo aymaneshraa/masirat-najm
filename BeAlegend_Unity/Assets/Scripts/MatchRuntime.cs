@@ -3728,6 +3728,7 @@ public void Dribble()
             !tackler.isActiveAndEnabled || !tackler.gameObject.activeInHierarchy ||
             tackler.IsSentOff || tackler.IsRecoveringBalance ||
             carrier == null || !carrier.gameObject.activeInHierarchy ||
+            !IsFiniteVector(tackler.transform.position) || !IsFiniteVector(carrier.position) ||
             ball == null || setPieceActive || matchEnded)
             return false;
         FootballerAgent fouledPlayer = carrier.GetComponent<FootballerAgent>();
