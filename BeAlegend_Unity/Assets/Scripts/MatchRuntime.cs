@@ -2473,6 +2473,34 @@ public void Dribble()
             else CareerProgression.RegisterPass();
         }
     }
+    bool IsEligiblePassReceiver(FootballerAgent passer, Transform candidate)
+    {
+        if (passer == null || passer.match != this ||
+            !passer.isActiveAndEnabled || !passer.gameObject.activeInHierarchy ||
+            candidate == null || candidate == passer.transform ||
+            !candidate.gameObject.activeInHierarchy)
+            return false;
+
+        FootballerAgent receiver = candidate.GetComponent<FootballerAgent>();
+        return receiver != null && receiver.match == this &&
+            receiver.isActiveAndEnabled && receiver.gameObject.activeInHierarchy &&
+            !receiver.IsSentOff && receiver.home == passer.home &&
+            receiver.number != 1;
+    }
+
+    bool IsEligiblePassOpponent(FootballerAgent passer, Transform candidate)
+    {
+        if (passer == null || passer.match != this ||
+            !passer.isActiveAndEnabled || !passer.gameObject.activeInHierarchy ||
+            candidate == null || !candidate.gameObject.activeInHierarchy)
+            return false;
+
+        FootballerAgent opponent = candidate.GetComponent<FootballerAgent>();
+        return opponent != null && opponent.match == this &&
+            opponent.isActiveAndEnabled && opponent.gameObject.activeInHierarchy &&
+            !opponent.IsSentOff && opponent.home != passer.home;
+    }
+
     Vector3 ThroughPassDirection(Transform p)
     {
         Vector3 direction = PassDirection(p);
@@ -2489,9 +2517,7 @@ public void Dribble()
         if (teammates == null) return direction;
         foreach (Transform mate in teammates)
         {
-            if (mate == null || mate == p) continue;
-            FootballerAgent receiver = mate.GetComponent<FootballerAgent>();
-            if (receiver == null || receiver.IsSentOff || receiver.number == 1) continue;
+            if (!IsEligiblePassReceiver(passer, mate)) continue;
 
             Vector3 lane = mate.position - origin;
             lane.y = 0f;
@@ -2509,9 +2535,7 @@ public void Dribble()
             {
                 foreach (Transform opponent in opponents)
                 {
-                    if (opponent == null) continue;
-                    FootballerAgent defender = opponent.GetComponent<FootballerAgent>();
-                    if (defender != null && defender.IsSentOff) continue;
+                    if (!IsEligiblePassOpponent(passer, opponent)) continue;
                     Vector3 offset = opponent.position - leadPoint;
                     offset.y = 0f;
                     float d = offset.magnitude;
@@ -2553,9 +2577,7 @@ public void Dribble()
         {
             foreach (Transform mate in teammates)
             {
-                if (mate == null || mate == p) continue;
-                FootballerAgent receiver = mate.GetComponent<FootballerAgent>();
-                if (receiver == null || receiver.IsSentOff || receiver.number == 1) continue;
+                if (!IsEligiblePassReceiver(passer, mate)) continue;
                 Vector3 candidate = mate.position;
                 if ((candidate.x * attack) < 31f) continue;
                 float score = Mathf.Abs(candidate.x - attack * 43f) * 0.8f +
@@ -2564,9 +2586,7 @@ public void Dribble()
                 {
                     foreach (Transform opponent in opponents)
                     {
-                        if (opponent == null) continue;
-                        FootballerAgent defender = opponent.GetComponent<FootballerAgent>();
-                        if (defender != null && defender.IsSentOff) continue;
+                        if (!IsEligiblePassOpponent(passer, opponent)) continue;
                         Vector3 offset = opponent.position - candidate;
                         offset.y = 0f;
                         float d = offset.magnitude;
@@ -2605,9 +2625,7 @@ public void Dribble()
 
         foreach (Transform mate in teammates)
         {
-            if (mate == null || mate == p) continue;
-            FootballerAgent mateAgent = mate.GetComponent<FootballerAgent>();
-            if (mateAgent != null && (mateAgent.number == 1 || mateAgent.IsSentOff)) continue;
+            if (!IsEligiblePassReceiver(passer, mate)) continue;
 
             Vector3 receiverPoint = mate.position;
             Vector3 passVector = receiverPoint - origin;
@@ -2625,9 +2643,7 @@ public void Dribble()
             {
                 foreach (Transform opponent in opponents)
                 {
-                    if (opponent == null) continue;
-                    FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
-                    if (opponentAgent != null && opponentAgent.IsSentOff) continue;
+                    if (!IsEligiblePassOpponent(passer, opponent)) continue;
                     Vector3 defenderOffset = opponent.position - receiverPoint;
                     defenderOffset.y = 0f;
                     float defenderDistance = defenderOffset.magnitude;
