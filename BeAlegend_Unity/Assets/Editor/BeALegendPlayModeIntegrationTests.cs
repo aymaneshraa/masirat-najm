@@ -315,6 +315,16 @@ public static class BeALegendPlayModeIntegrationTests
         Check(camera != null, "Camera component", "BroadcastCamera must share its GameObject with a Camera.");
         Check(match.ball != null && broadcast.target == match.ball.transform,
             "Camera ball target", "The broadcast camera must follow the current match ball, not a previous match object.");
+        Camera[] allSceneCameras = FindActiveSceneObjects<Camera>();
+        int mainCameraTags = 0;
+        for (int i = 0; i < allSceneCameras.Length; i++)
+            if (allSceneCameras[i] != null && allSceneCameras[i].CompareTag("MainCamera"))
+                mainCameraTags++;
+
+        Check(camera != null && camera.CompareTag("MainCamera"),
+            "MainCamera tag", "The broadcast Camera must be tagged MainCamera for Camera.main consumers.");
+        Check(camera != null && Camera.main == camera && mainCameraTags == 1,
+            "Camera.main resolution", "Exactly one active-scene camera must carry the MainCamera tag and resolve as Camera.main.");
         if (camera != null)
         {
             Check(camera.enabled && camera.fieldOfView >= 30f && camera.fieldOfView <= 100f,
