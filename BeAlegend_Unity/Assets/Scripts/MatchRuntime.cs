@@ -2386,7 +2386,8 @@ public void Dribble()
             !source.gameObject.activeInHierarchy || target == null ||
             !target.gameObject.activeInHierarchy || ball == null || IsRestarting ||
             IsKickoffPending || IsSetPiecePending || IsBallContactPending ||
-            timeout <= 0f || float.IsNaN(direction.x) || float.IsNaN(direction.y) ||
+            timeout <= 0f || float.IsNaN(timeout) || float.IsInfinity(timeout) ||
+            float.IsNaN(direction.x) || float.IsNaN(direction.y) ||
             float.IsNaN(direction.z) || float.IsInfinity(direction.x) ||
             float.IsInfinity(direction.y) || float.IsInfinity(direction.z) ||
             float.IsNaN(attack) || float.IsInfinity(attack) ||
