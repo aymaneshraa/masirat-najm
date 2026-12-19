@@ -2199,8 +2199,8 @@ public void Dribble()
             return;
         // A null source is retained for non-player scripted headers; real players must still be eligible.
         if (source != null && (source.match != this ||
-            !source.isActiveAndEnabled || !source.gameObject.activeInHierarchy ||
-            source.IsSentOff))
+            !IsEligibleRestartPlayer(source) ||
+            !IsFiniteVector(source.transform.position)))
             return;
         if (TryWhistleOffsideInvolvement(source))
             return;
