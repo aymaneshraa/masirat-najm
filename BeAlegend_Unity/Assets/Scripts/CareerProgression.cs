@@ -78,8 +78,22 @@ public static class CareerProgression
     }
     static void RecalculateLevel()
     {
-        int required = 250 + (data.level - 1) * 100;
-        while (data.experience >= required) { data.experience -= required; data.level++; required = 250 + (data.level - 1) * 100; }
+        const int maxCareerLevel = 1000000;
+        long level = Math.Max(1, Math.Min(data.level, maxCareerLevel));
+        long experience = Math.Max(0, data.experience);
+
+        while (level < maxCareerLevel)
+        {
+            long required = 250L + (level - 1L) * 100L;
+            if (experience < required)
+                break;
+
+            experience -= required;
+            level++;
+        }
+
+        data.level = (int)level;
+        data.experience = (int)Math.Min(int.MaxValue, experience);
     }
     public static void Save()
     {
