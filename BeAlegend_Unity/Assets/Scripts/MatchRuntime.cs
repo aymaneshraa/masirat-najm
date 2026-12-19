@@ -3562,7 +3562,7 @@ public void Dribble()
 
     bool IsTeamClosestToBall(bool teamHome)
     {
-        if (ball == null) return false;
+        if (ball == null || !IsFiniteVector(ball.position)) return false;
         Transform[] ownTeam = teamHome ? home : away;
         Transform[] opponents = teamHome ? away : home;
         Vector2 ballPosition = new Vector2(ball.position.x, ball.position.z);
