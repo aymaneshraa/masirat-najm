@@ -11,7 +11,7 @@ public static class CareerProgression
 {
     const string SaveKey = "BE_A_LEGEND_CAREER_V1";
     static CareerSaveData data;
-    public static CareerSaveData Data { get { Load(); return data; } }
+    public static CareerSaveData Data { get { Load(); NormalizeData(); return data; } }
     public static void Load()
     {
         if (data != null) return;
@@ -30,7 +30,23 @@ public static class CareerProgression
 
         if (data == null)
             data = new CareerSaveData();
-        data.level = Mathf.Max(1, data.level);
+        NormalizeData();
+    }
+    static void NormalizeData()
+    {
+        if (data == null) data = new CareerSaveData();
+        data.level = Mathf.Clamp(data.level, 1, 1000000);
+        data.experience = Mathf.Max(0, data.experience);
+        data.appearances = Mathf.Max(0, data.appearances);
+        data.wins = Mathf.Max(0, data.wins);
+        data.draws = Mathf.Max(0, data.draws);
+        data.losses = Mathf.Max(0, data.losses);
+        data.goals = Mathf.Max(0, data.goals);
+        data.coins = Mathf.Max(0, data.coins);
+        data.shots = Mathf.Max(0, data.shots);
+        data.passes = Mathf.Max(0, data.passes);
+        data.successfulTackles = Mathf.Max(0, data.successfulTackles);
+        data.dribbles = Mathf.Max(0, data.dribbles);
     }
     public static void RegisterGoal()
     {
@@ -65,6 +81,12 @@ public static class CareerProgression
         int required = 250 + (data.level - 1) * 100;
         while (data.experience >= required) { data.experience -= required; data.level++; required = 250 + (data.level - 1) * 100; }
     }
-    public static void Save() { Load(); PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(data)); PlayerPrefs.Save(); }
+    public static void Save()
+    {
+        Load();
+        NormalizeData();
+        PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(data));
+        PlayerPrefs.Save();
+    }
     public static void ResetCareer() { data = new CareerSaveData(); Save(); }
 }
