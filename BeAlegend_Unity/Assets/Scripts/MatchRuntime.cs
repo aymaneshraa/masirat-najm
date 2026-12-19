@@ -1473,7 +1473,7 @@ public class MatchRuntime : MonoBehaviour
         {
             FootballerAgent preferredReceiver = team[8].GetComponent<FootballerAgent>();
             if (IsEligibleRestartPlayer(preferredReceiver) &&
-                preferredReceiver.home == kickoffTeamHome &&
+                IsFiniteVector(team[8].position) && preferredReceiver.home == kickoffTeamHome &&
                 preferredReceiver.number != 1 && preferredReceiver != kicker)
                 receiver = team[8];
         }
@@ -1482,7 +1482,8 @@ public class MatchRuntime : MonoBehaviour
             float nearest = float.MaxValue;
             foreach (Transform candidate in team)
             {
-                if (candidate == null || candidate == kicker.transform) continue;
+                if (candidate == null || candidate == kicker.transform ||
+                    !IsFiniteVector(candidate.position)) continue;
                 FootballerAgent candidateAgent = candidate.GetComponent<FootballerAgent>();
                 if (!IsEligibleRestartPlayer(candidateAgent) ||
                     candidateAgent.home != kickoffTeamHome || candidateAgent.number == 1)
