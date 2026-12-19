@@ -4215,7 +4215,13 @@ public void Dribble()
         ball.isKinematic = false;
         ball.detectCollisions = true;
         ball.useGravity = true;
-        ball.position = source.transform.position + Vector3.up * 2.05f + source.transform.forward * 0.48f;
+        Vector3 releasePosition = source.transform.position + Vector3.up * 2.05f + source.transform.forward * 0.48f;
+        if (!IsFiniteVector(releasePosition))
+        {
+            CompleteSetPieceLaunch();
+            return;
+        }
+        ball.position = releasePosition;
         RecordBallTouch(source);
         ApplyBallImpulse(impulse, false, setPieceTeamHome && IsControlled(source));
         CompleteSetPieceLaunch();
