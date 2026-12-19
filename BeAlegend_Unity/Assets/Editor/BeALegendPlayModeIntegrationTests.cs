@@ -108,6 +108,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("Ball physics and goals", AuditBallPhysicsAndGoals);
         RunAudit("Touch controls and UI", AuditTouchControlsAndUi);
         RunAudit("Runtime closure and bench", AuditRuntimeClosureAndBench);
+        RunAudit("AuditGameplayUiReferences", AuditGameplayUiReferences);
         // NEXT AUDIT CALL
 
         report.AppendLine();
@@ -597,6 +598,32 @@ public static class BeALegendPlayModeIntegrationTests
         }
     }
 
+    static void AuditGameplayUiReferences()
+    {
+        MatchRuntime[] matches = FindActiveSceneObjects<MatchRuntime>();
+        if (matches.Length != 1)
+            return;
+
+        MatchRuntime match = matches[0];
+        bool scoreValid = match.scoreText != null &&
+            match.scoreText.isActiveAndEnabled &&
+            match.scoreText.GetComponentInParent<Canvas>() != null;
+        bool careerValid = match.careerText != null &&
+            match.careerText.isActiveAndEnabled &&
+            match.careerText.GetComponentInParent<Canvas>() != null;
+
+        Check(scoreValid, "Scoreboard reference",
+            "MatchRuntime.scoreText must point to an enabled Text inside a Canvas.");
+        Check(careerValid, "Career panel reference",
+            "MatchRuntime.careerText must point to an enabled Text inside a Canvas.");
+
+        if (match.scoreText != null)
+            Check(!string.IsNullOrEmpty(match.scoreText.text),
+                "Scoreboard initial content", "The score Text should contain an initialized display string.");
+        if (match.careerText != null)
+            Check(match.careerText.font != null,
+                "Career panel font", "The career Text must have a valid font assigned.");
+    }
     // NEXT AUDIT METHOD
 }
 #endif
