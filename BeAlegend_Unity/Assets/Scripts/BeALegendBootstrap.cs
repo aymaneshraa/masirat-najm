@@ -512,11 +512,14 @@ public class BeALegendBootstrap : MonoBehaviour
             new Vector2(.08f,.82f), new Vector2(.92f,.96f), 34);
         settingsTitle.fontStyle = FontStyle.Bold;
         CreateSettingSlider(settingsPanel.transform, "MASTER VOLUME", .08f, .66f, AudioListener.volume,
-            value => AudioListener.volume = value, value => "MASTER VOLUME  " + Mathf.RoundToInt(value * 100f) + "%");
+            value => { AudioListener.volume = value; BeALegendPlayerSettings.SetMasterVolume(value); },
+            value => "MASTER VOLUME  " + Mathf.RoundToInt(value * 100f) + "%");
         CreateSettingSlider(settingsPanel.transform, "CAMERA HEIGHT", .08f, .47f, broadcastCamera.height,
-            value => broadcastCamera.height = value, value => "CAMERA HEIGHT  " + value.ToString("0.0") + "m", 12f, 35f);
+            value => { broadcastCamera.height = value; BeALegendPlayerSettings.SetCameraHeight(value); },
+            value => "CAMERA HEIGHT  " + value.ToString("0.0") + "m", 12f, 35f);
         CreateSettingSlider(settingsPanel.transform, "CAMERA SIDELINE", .08f, .28f, broadcastCamera.sidelineOffset,
-            value => broadcastCamera.sidelineOffset = value, value => "CAMERA SIDELINE  " + value.ToString("0.0") + "m", -70f, -30f);
+            value => { broadcastCamera.sidelineOffset = value; BeALegendPlayerSettings.SetCameraSidelineOffset(value); },
+            value => "CAMERA SIDELINE  " + value.ToString("0.0") + "m", -70f, -30f);
         var closeSettings = CreateMenuButton(settingsPanel.transform, "BACK", new Vector2(.35f,.06f), new Vector2(.65f,.18f));
         closeSettings.onClick.AddListener(() => settingsPanel.SetActive(false));
         settingsButton.onClick.AddListener(() => settingsPanel.SetActive(true));
