@@ -3358,6 +3358,10 @@ public void Dribble()
 
     static float BoundaryCrossingFraction(float previous, float current, float boundary)
     {
+        if (float.IsNaN(previous) || float.IsNaN(current) || float.IsNaN(boundary) ||
+            float.IsInfinity(previous) || float.IsInfinity(current) ||
+            float.IsInfinity(boundary))
+            return 1f;
         float delta = current - previous;
         if (Mathf.Abs(delta) < 0.0001f)
             return 1f;
