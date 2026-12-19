@@ -3455,7 +3455,8 @@ public void Dribble()
                 FootballerAgent agent = member.GetComponent<FootballerAgent>();
                 // Advantage belongs to an active participant actually registered
                 // on the awarded side; ball height must not distort ground proximity.
-                if (agent == null || !agent.isActiveAndEnabled || agent.IsSentOff ||
+                if (agent == null || agent.match != this ||
+                    !agent.isActiveAndEnabled || agent.IsSentOff ||
                     agent.IsRecoveringBalance || agent.home != teamHome)
                     continue;
                 Vector2 playerPosition = new Vector2(member.position.x, member.position.z);
@@ -3468,7 +3469,8 @@ public void Dribble()
             {
                 if (member == null || !member.gameObject.activeInHierarchy) continue;
                 FootballerAgent agent = member.GetComponent<FootballerAgent>();
-                if (agent == null || !agent.isActiveAndEnabled || agent.IsSentOff ||
+                if (agent == null || agent.match != this ||
+                    !agent.isActiveAndEnabled || agent.IsSentOff ||
                     agent.IsRecoveringBalance || agent.home == teamHome)
                     continue;
                 Vector2 playerPosition = new Vector2(member.position.x, member.position.z);
