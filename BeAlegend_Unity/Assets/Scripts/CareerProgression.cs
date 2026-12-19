@@ -10,43 +10,90 @@ public class CareerSaveData
 public static class CareerProgression
 {
     const string SaveKey = "BE_A_LEGEND_CAREER_V1";
+    const string BackupKey = "BE_A_LEGEND_CAREER_V1_BACKUP";
     static CareerSaveData data;
+    static bool recoveredFromBackup;
     public static CareerSaveData Data { get { Load(); NormalizeData(); return data; } }
+    public static bool WasRecoveredFromBackup => recoveredFromBackup;
+
     public static void Load()
     {
         if (data != null) return;
-        string json = PlayerPrefs.GetString(SaveKey, "");
-        try
+        recoveredFromBackup = false;
+
+        string primaryJson = PlayerPrefs.GetString(SaveKey, "");
+        CareerSaveData loaded;
+        if (TryParseSave(primaryJson, out loaded))
         {
-            data = string.IsNullOrEmpty(json)
-                ? new CareerSaveData()
-                : JsonUtility.FromJson<CareerSaveData>(json);
+            data = loaded;
         }
-        catch (Exception exception)
+        else
         {
-            Debug.LogWarning("[Be A Legend] Career save could not be parsed; a clean career was created. " + exception.Message);
-            data = new CareerSaveData();
+            string backupJson = PlayerPrefs.GetString(BackupKey, "");
+            if (TryParseSave(backupJson, out loaded))
+            {
+                data = loaded;
+                recoveredFromBackup = true;
+                Debug.LogWarning("[Be A Legend] The primary career save was invalid. The previous valid backup was restored.");
+            }
+            else
+            {
+                data = new CareerSaveData();
+                if (!string.IsNullOrEmpty(primaryJson) || !string.IsNullOrEmpty(backupJson))
+                    Debug.LogWarning("[Be A Legend] Both career save slots were invalid. A new career was created without modifying the stored slots until the next save.");
+            }
         }
 
-        if (data == null)
-            data = new CareerSaveData();
         NormalizeData();
     }
+
+    static bool TryParseSave(string json, out CareerSaveData parsed)
+    {
+        parsed = null;
+        if (string.IsNullOrEmpty(json))
+            return false;
+
+        string trimmed = json.Trim();
+        if (trimmed.Length < 2 || trimmed[0] != '{' || trimmed[trimmed.Length - 1] != '}')
+            return false;
+
+        try
+        {
+            parsed = JsonUtility.FromJson<CareerSaveData>(trimmed);
+            if (parsed == null)
+                return false;
+            NormalizeData(parsed);
+            return true;
+        }
+        catch (Exception)
+        {
+            parsed = null;
+            return false;
+        }
+    }
+
     static void NormalizeData()
     {
-        if (data == null) data = new CareerSaveData();
-        data.level = Mathf.Clamp(data.level, 1, 1000000);
-        data.experience = Mathf.Max(0, data.experience);
-        data.appearances = Mathf.Max(0, data.appearances);
-        data.wins = Mathf.Max(0, data.wins);
-        data.draws = Mathf.Max(0, data.draws);
-        data.losses = Mathf.Max(0, data.losses);
-        data.goals = Mathf.Max(0, data.goals);
-        data.coins = Mathf.Max(0, data.coins);
-        data.shots = Mathf.Max(0, data.shots);
-        data.passes = Mathf.Max(0, data.passes);
-        data.successfulTackles = Mathf.Max(0, data.successfulTackles);
-        data.dribbles = Mathf.Max(0, data.dribbles);
+        if (data == null)
+            data = new CareerSaveData();
+        NormalizeData(data);
+    }
+
+    static void NormalizeData(CareerSaveData target)
+    {
+        if (target == null) return;
+        target.level = Mathf.Clamp(target.level, 1, 1000000);
+        target.experience = Mathf.Max(0, target.experience);
+        target.appearances = Mathf.Max(0, target.appearances);
+        target.wins = Mathf.Max(0, target.wins);
+        target.draws = Mathf.Max(0, target.draws);
+        target.losses = Mathf.Max(0, target.losses);
+        target.goals = Mathf.Max(0, target.goals);
+        target.coins = Mathf.Max(0, target.coins);
+        target.shots = Mathf.Max(0, target.shots);
+        target.passes = Mathf.Max(0, target.passes);
+        target.successfulTackles = Mathf.Max(0, target.successfulTackles);
+        target.dribbles = Mathf.Max(0, target.dribbles);
     }
     static int AddSaturated(int current, int amount)
     {
