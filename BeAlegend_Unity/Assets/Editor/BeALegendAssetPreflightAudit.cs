@@ -48,6 +48,7 @@ public static class BeALegendAssetPreflightAudit
         RunCheck("Animator action state graph", AuditAnimatorActionStates, report, ref passed, ref failed);
         RunCheck("Player prefab component integrity", AuditPlayerPrefabComponents, report, ref passed, ref failed);
         RunCheck("Player prefab skin and mesh integrity", AuditPlayerPrefabSkins, report, ref passed, ref failed);
+        RunCheck("Generated AnimationEvent relay contract", AuditGeneratedAnimationEventContract, report, ref passed, ref failed);
         // NEXT PREFLIGHT CALLS
 
         report.AppendLine();
@@ -468,6 +469,60 @@ public static class BeALegendAssetPreflightAudit
             if (contents != null)
                 PrefabUtility.UnloadPrefabContents(contents);
         }
+    }
+
+    static string AuditGeneratedAnimationEventContract()
+    {
+        string[,] eventContracts =
+        {
+            { "Shoot", "OnFootballBallContact" },
+            { "Pass", "OnFootballBallContact" },
+            { "ThrowIn", "OnFootballThrowInContact" },
+            { "Tackle", "OnFootballTackleContact" },
+            { "Dribble", "OnFootballDribbleContact" },
+            { "Header", "OnFootballHeaderContact" },
+            { "Catch", "OnFootballKeeperContact" },
+            { "SaveCenter", "OnFootballKeeperContact" },
+            { "SaveLeft", "OnFootballKeeperContact" },
+            { "SaveRight", "OnFootballKeeperContact" },
+            { "SaveLowCenter", "OnFootballKeeperContact" },
+            { "SaveLowLeft", "OnFootballKeeperContact" },
+            { "SaveLowRight", "OnFootballKeeperContact" }
+        };
+
+        int verifiedEvents = 0;
+        for (int contractIndex = 0; contractIndex < eventContracts.GetLength(0); contractIndex++)
+        {
+            string actionName = eventContracts[contractIndex, 0];
+            string methodName = eventContracts[contractIndex, 1];
+            string clipPath = GeneratedActionFolder + "/" + actionName + "_Generic.anim";
+            AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
+            Require(clip != null, "AnimationEvent clip is missing: " + clipPath + ".");
+
+            AnimationEvent[] events = AnimationUtility.GetAnimationEvents(clip);
+            Require(events != null && events.Length == 1,
+                "Clip " + actionName + " must contain exactly one AnimationEvent; found " +
+                (events == null ? 0 : events.Length) + ".");
+            AnimationEvent animationEvent = events[0];
+            Require(animationEvent != null && animationEvent.functionName == methodName,
+                "Clip " + actionName + " must call " + methodName +
+                "; found " + (animationEvent == null ? "null" : animationEvent.functionName) + ".");
+            Require(!float.IsNaN(animationEvent.time) &&
+                !float.IsInfinity(animationEvent.time) &&
+                animationEvent.time >= 0f && animationEvent.time <= clip.length,
+                "Clip " + actionName + " has an AnimationEvent time outside its finite duration.");
+
+            MethodInfo relayMethod = typeof(FootballerAnimationEventRelay).GetMethod(
+                methodName, BindingFlags.Public | BindingFlags.Instance);
+            Require(relayMethod != null && relayMethod.ReturnType == typeof(void) &&
+                relayMethod.GetParameters().Length == 0,
+                "FootballerAnimationEventRelay must expose public void " +
+                methodName + "() for clip " + actionName + ".");
+            verifiedEvents++;
+        }
+
+        return "Verified " + verifiedEvents +
+            " AnimationEvents, finite event times and matching public Relay methods.";
     }
 
     // NEXT PREFLIGHT METHODS
