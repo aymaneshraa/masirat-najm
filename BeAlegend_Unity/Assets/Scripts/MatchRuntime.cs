@@ -3950,7 +3950,7 @@ public void Dribble()
     FootballerAgent FindSetPieceTaker(
         Transform[] team, Vector3 reference, bool goalkeeper, bool expectedHome)
     {
-        if (team == null) return null;
+        if (team == null || !IsFiniteVector(reference)) return null;
         FootballerAgent best = null;
         float bestDistance = float.MaxValue;
         for (int i = 0; i < team.Length; i++)
