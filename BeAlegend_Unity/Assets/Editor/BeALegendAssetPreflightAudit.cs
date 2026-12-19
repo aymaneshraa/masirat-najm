@@ -177,7 +177,9 @@ public static class BeALegendAssetPreflightAudit
                 "The Prefab Animator does not reference the generated BeALegend.controller asset.");
             Require(animator.avatar == avatarAsset && animator.avatar.isValid && !animator.avatar.isHuman,
                 "The Prefab Animator must reference the saved valid Generic Avatar asset.");
-            return "One Animator references the generated Controller and valid Generic Avatar.";
+            Require(!animator.applyRootMotion,
+                "The player Animator must keep Apply Root Motion disabled because FootballerAgent owns gameplay movement.");
+            return "One Animator references the generated Controller and Generic Avatar with root motion disabled.";
         }
         finally
         {
