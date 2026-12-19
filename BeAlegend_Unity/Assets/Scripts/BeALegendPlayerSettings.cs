@@ -6,7 +6,7 @@ using UnityEngine;
 /// </summary>
 public static class BeALegendPlayerSettings
 {
-    const string VersionKey = "BE_A_LEGEND_SETTINGS_VERSION";
+    public const string VersionKey = "BE_A_LEGEND_SETTINGS_VERSION";
     const int CurrentVersion = 1;
 
     public const string MasterVolumeKey = "BE_A_LEGEND_SETTINGS_MASTER_VOLUME";
