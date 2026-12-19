@@ -111,6 +111,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditGameplayUiReferences", AuditGameplayUiReferences);
         RunAudit("AuditBenchRosterContract", AuditBenchRosterContract);
         RunAudit("AuditRuntimeSkinnedMeshIntegrity", AuditRuntimeSkinnedMeshIntegrity);
+        RunAudit("AuditAnimationRelayOwnership", AuditAnimationRelayOwnership);
         // NEXT AUDIT CALL
 
         report.AppendLine();
@@ -764,6 +765,52 @@ public static class BeALegendPlayModeIntegrationTests
             "All active players should have valid skinned meshes; with skin=" + playersWithSkin +
             ", valid=" + validSkins + "/22, invalid bone refs=" + invalidBoneReferences +
             ", bind-pose mismatches=" + invalidBindPoseCounts + ".");
+    }
+
+    static void AuditAnimationRelayOwnership()
+    {
+        FootballerAgent[] agents = FindActiveSceneObjects<FootballerAgent>();
+        int inspected = 0;
+        int validRelayOwners = 0;
+        int validDriverOwners = 0;
+
+        for (int i = 0; i < agents.Length; i++)
+        {
+            FootballerAgent agent = agents[i];
+            if (agent == null || !agent.gameObject.activeInHierarchy)
+                continue;
+            inspected++;
+
+            Animator[] animators = agent.GetComponentsInChildren<Animator>(true);
+            if (animators.Length != 1 || animators[0] == null)
+                continue;
+
+            Animator animator = animators[0];
+            FootballerAnimationEventRelay relay =
+                animator.GetComponent<FootballerAnimationEventRelay>();
+            bool relayOwnsCorrectPlayer = relay != null &&
+                relay.isActiveAndEnabled &&
+                relay.GetComponentInParent<FootballerAgent>() == agent &&
+                animator.gameObject.scene == agent.gameObject.scene;
+            if (relayOwnsCorrectPlayer)
+                validRelayOwners++;
+
+            FootballerAnimationDriver driver = agent.GetComponent<FootballerAnimationDriver>();
+            bool driverOwnsCorrectPlayer = driver != null &&
+                driver.isActiveAndEnabled && driver.gameObject == agent.gameObject;
+            if (driverOwnsCorrectPlayer)
+                validDriverOwners++;
+
+            Check(relayOwnsCorrectPlayer, "Relay ownership " + agent.displayName,
+                "The Animator's AnimationEvent Relay must resolve to this player's FootballerAgent.");
+            Check(driverOwnsCorrectPlayer, "Animation driver ownership " + agent.displayName,
+                "FootballerAnimationDriver must be attached to the player's root GameObject.");
+        }
+
+        Check(inspected == 22 && validRelayOwners == 22 && validDriverOwners == 22,
+            "Animation event ownership closure",
+            "Expected 22 player-to-Animator-to-Relay and root-driver chains; inspected=" + inspected +
+            ", valid relays=" + validRelayOwners + ", valid drivers=" + validDriverOwners + ".");
     }
 
     // NEXT AUDIT METHOD
