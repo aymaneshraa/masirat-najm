@@ -4164,6 +4164,9 @@ public void Dribble()
     void FinishMatch()
     {
         if(matchEnded)return;
+        // Full time is terminal: discard held mobile/keyboard action state immediately.
+        ClearVirtualMovementInput();
+        lastSprintUseTime = 0f;
         CancelPendingSlideTackleContact(pendingSlideTackleOwner);
         // Stop player-owned root movement and recovery timers before the match
         // update loop ends; this includes keepers already moving through a dive.
