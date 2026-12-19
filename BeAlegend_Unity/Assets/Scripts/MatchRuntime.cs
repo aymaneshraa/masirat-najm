@@ -1717,7 +1717,9 @@ public void Dribble()
     {
         Transform tackler = Controlled;
         if (matchEnded || Time.time < nextTackleTime || tackler == null || ball == null ||
-            away == null || restartDelay > 0f || kickoffPending || setPieceActive || IsBallContactPending)
+            away == null || restartDelay > 0f || kickoffPending || setPieceActive || IsBallContactPending ||
+            !IsFiniteVector(tackler.position) || !IsFiniteVector(ball.position) ||
+            !IsFiniteVector(ball.velocity) || !IsFiniteVector(ball.angularVelocity))
             return;
 
         Vector3 playerToBall = ball.position - tackler.position;
