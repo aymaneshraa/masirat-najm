@@ -1953,15 +1953,6 @@ public void Dribble()
         else
             Debug.Log(fallbackMessage);
 
-        // A kickoff is consumed only after the animation contact has passed
-        // every foot/player distance check; rejected callbacks must leave the
-        // restart pending so the taker can retry without a stranded ball.
-        if (isKickoffPass)
-        {
-            kickoffPending = false;
-            ClearVirtualMovementInput();
-        }
-
         RecordBallTouch(source);
         MarkOffsideCandidates(source);
         ApplyBallImpulse(impulse, shot, registerCareerStat);
@@ -2289,6 +2280,15 @@ public void Dribble()
                     footHorizontalDistance.ToString("F2") + "m (limit " +
                     MaximumFootContactDistance.ToString("F2") + "m).", source);
             }
+        }
+
+        // A kickoff is consumed only after the animation contact has passed
+        // every foot/player distance check; rejected callbacks must leave the
+        // restart pending so the taker can retry without a stranded ball.
+        if (isKickoffPass)
+        {
+            kickoffPending = false;
+            ClearVirtualMovementInput();
         }
 
         RecordBallTouch(source);
