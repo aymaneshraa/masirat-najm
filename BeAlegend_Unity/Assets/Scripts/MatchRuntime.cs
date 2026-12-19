@@ -3486,7 +3486,7 @@ public void Dribble()
             FootballerAgent attackerAgent = attacker.GetComponent<FootballerAgent>();
             if (attackerAgent == null || attackerAgent.match != this ||
                 !attackerAgent.isActiveAndEnabled || attackerAgent.IsSentOff ||
-                attackerAgent.home != passer.home) continue;
+                attackerAgent.home != passer.home || !IsFiniteVector(attacker.position)) continue;
             float progress = attackSign * attacker.position.x;
             if (progress > 0.05f && progress > offsideLine + 0.05f)
                 offsideCandidates.Add(attackerAgent);
