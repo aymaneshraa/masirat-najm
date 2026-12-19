@@ -98,25 +98,17 @@ public static class BeALegendPlayModeIntegrationTests
         failed = 0;
         report.Length = 0;
 
-        try
-        {
-            AuditBootstrapAndMatch();
-            AuditRosterOwnership();
-            AuditAiParticipation();
-            AuditBroadcastCamera();
-            AuditAnimationRig();
-            AuditAnimatorParameters();
-            AuditGeneratedAnimationEvents();
-            AuditBallPhysicsAndGoals();
-            AuditTouchControlsAndUi();
-            AuditRuntimeClosureAndBench();
-            // NEXT AUDIT CALL
-        }
-        catch (Exception exception)
-        {
-            failed++;
-            report.AppendLine("FAIL | Runner exception | " + exception);
-        }
+        RunAudit("Bootstrap and match", AuditBootstrapAndMatch);
+        RunAudit("Roster ownership", AuditRosterOwnership);
+        RunAudit("AI participation", AuditAiParticipation);
+        RunAudit("Broadcast camera", AuditBroadcastCamera);
+        RunAudit("Animation rig", AuditAnimationRig);
+        RunAudit("Animator parameters", AuditAnimatorParameters);
+        RunAudit("Generated animation events", AuditGeneratedAnimationEvents);
+        RunAudit("Ball physics and goals", AuditBallPhysicsAndGoals);
+        RunAudit("Touch controls and UI", AuditTouchControlsAndUi);
+        RunAudit("Runtime closure and bench", AuditRuntimeClosureAndBench);
+        // NEXT AUDIT CALL
 
         report.AppendLine();
         report.AppendLine("PLAY MODE INTEGRATION RESULT: " +
@@ -126,6 +118,19 @@ public static class BeALegendPlayModeIntegrationTests
         SessionState.SetBool(PendingKey, false);
         SessionState.SetBool(ReportPendingKey, true);
         EditorApplication.isPlaying = false;
+    }
+
+    static void RunAudit(string name, Action audit)
+    {
+        try
+        {
+            audit();
+        }
+        catch (Exception exception)
+        {
+            failed++;
+            report.AppendLine("FAIL | " + name + " audit threw an exception | " + exception);
+        }
     }
 
     static void Check(bool condition, string name, string detail)
