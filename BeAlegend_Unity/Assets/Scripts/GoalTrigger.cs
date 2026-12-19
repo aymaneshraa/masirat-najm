@@ -37,8 +37,11 @@ public class GoalTrigger : MonoBehaviour
         // MatchRuntime in this active scene.
         if (cachedMatch == null)
             cachedMatch = FindAnyObjectByType<MatchRuntime>();
-        if (cachedMatch == null || cachedMatch.IsMatchEnded ||
+        if (cachedMatch == null || !cachedMatch.isActiveAndEnabled ||
             cachedMatch.ball != ballBody)
+            cachedMatch = FindAnyObjectByType<MatchRuntime>();
+        if (cachedMatch == null || !cachedMatch.isActiveAndEnabled ||
+            cachedMatch.IsMatchEnded || cachedMatch.ball != ballBody)
             return;
 
         Bounds ballBounds = other.bounds;
