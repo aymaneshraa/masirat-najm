@@ -2117,6 +2117,10 @@ public void Dribble()
             restartDelay > 0f || matchEnded)
             return false;
 
+        if (!IsFiniteVector(source.transform.position) || !IsFiniteVector(ball.position) ||
+            !IsFiniteVector(ball.velocity) ||
+            !IsFiniteVector(source.CurrentPlanarMovementVelocity))
+            return false;
         Vector3 playerToBall = ball.position - source.transform.position;
         playerToBall.y = 0f;
         Vector3 intendedDirection = targetVelocity;
