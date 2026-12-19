@@ -4778,5 +4778,8 @@ public void Dribble()
             ball.detectCollisions = false;
             ball.isKinematic = true;
         }
+        // Full time is a terminal presentation state; stop the match clock,
+        // physics simulation and animations after the final score is displayed.
+        Time.timeScale = 0f;
     }
 }
