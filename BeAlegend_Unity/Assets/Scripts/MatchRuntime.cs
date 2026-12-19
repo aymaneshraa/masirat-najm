@@ -90,6 +90,7 @@ public class MatchRuntime : MonoBehaviour
     public bool IsSetPiecePending => setPieceActive;
     public bool IsOffsideCandidate(FootballerAgent player) =>
         offsideCheckActive && player != null && player.match == this &&
+        IsCurrentMatchRosterPlayer(player) &&
         player.isActiveAndEnabled && player.gameObject.activeInHierarchy &&
         !player.IsSentOff && player.home == offsideTeamHome &&
         offsideCandidates.Contains(player);
