@@ -1,0 +1,118 @@
+#if UNITY_EDITOR
+using System;
+using System.Text;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+// Read-only checks for generated Unity assets. This audit does not build or modify assets.
+public static class BeALegendAssetPreflightAudit
+{
+    const string ModelPath = "Assets/Art/Characters/Sports_Male_01_animations.glb";
+    const string PlayerPrefabPath = "Assets/Resources/Players/BeALegendPlayer.prefab";
+    const string ControllerPath = "Assets/Resources/Players/BeALegend.controller";
+    const string AvatarPath = "Assets/Resources/Players/BeALegendAvatar.asset";
+    const string GeneratedActionFolder = "Assets/Resources/Players/GeneratedActions";
+    const string MatchScenePath = "Assets/Scenes/BeALegendMatch.unity";
+
+    static readonly string[] GeneratedActionNames =
+    {
+        "Shoot", "Pass", "ThrowIn", "Tackle", "Dribble", "Header", "Catch",
+        "SaveCenter", "SaveLeft", "SaveRight", "SaveLowCenter", "SaveLowLeft",
+        "SaveLowRight", "Stumble", "Fall", "GetUp"
+    };
+
+    static readonly string[] ActionTriggerNames =
+    {
+        "IdleVariant2", "IdleVariant3", "Cheer", "Clap", "Dance", "Talk", "Wave",
+        "Shoot", "Pass", "ThrowIn", "Tackle", "Dribble", "Header", "Catch",
+        "SaveCenter", "SaveLeft", "SaveRight", "SaveLowCenter", "SaveLowLeft",
+        "SaveLowRight", "Stumble", "Fall", "GetUp"
+    };
+
+    [MenuItem("Be A Legend/Integration Tests/Run Asset Preflight")]
+    public static void RunAssetPreflight()
+    {
+        StringBuilder report = new StringBuilder();
+        int passed = 0;
+        int failed = 0;
+        report.AppendLine("=== BE A LEGEND READ-ONLY ASSET PREFLIGHT ===");
+
+        RunCheck("Imported source model", AuditImportedSourceModel, report, ref passed, ref failed);
+        RunCheck("Match scene registration", AuditMatchSceneRegistration, report, ref passed, ref failed);
+        // NEXT PREFLIGHT CALLS
+
+        report.AppendLine();
+        report.AppendLine("ASSET PREFLIGHT RESULT: " +
+            (failed == 0 ? "PASS" : "FAIL") +
+            " | Passed=" + passed + " | Failed=" + failed);
+        Debug.Log(report.ToString());
+        if (failed > 0)
+            Debug.LogError("[Be A Legend] Asset preflight found " + failed +
+                " issue(s). Review the detailed report above.");
+        else
+            Debug.Log("[Be A Legend] Asset preflight passed all " + passed + " checks.");
+    }
+
+    static void RunCheck(
+        string name,
+        Func<string> audit,
+        StringBuilder report,
+        ref int passed,
+        ref int failed)
+    {
+        try
+        {
+            string detail = audit();
+            passed++;
+            report.AppendLine("PASS | " + name + " | " + detail);
+        }
+        catch (Exception exception)
+        {
+            failed++;
+            report.AppendLine("FAIL | " + name + " | " + exception.Message);
+        }
+    }
+
+    static void Require(bool condition, string message)
+    {
+        if (!condition)
+            throw new InvalidOperationException(message);
+    }
+
+    static string AuditImportedSourceModel()
+    {
+        GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
+        Require(model != null, "The imported GLB root could not be loaded at " + ModelPath + ".");
+        SkinnedMeshRenderer[] skins = model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        Require(skins.Length > 0,
+            "The source GLB must import at least one SkinnedMeshRenderer; found " + skins.Length + ".");
+        return "Loaded " + model.name + " with " + skins.Length + " skinned mesh renderer(s).";
+    }
+
+    static string AuditMatchSceneRegistration()
+    {
+        SceneAsset scene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MatchScenePath);
+        Require(scene != null, "The generated match scene is missing: " + MatchScenePath + ".");
+
+        EditorBuildSettingsScene[] buildScenes = EditorBuildSettings.scenes ??
+            new EditorBuildSettingsScene[0];
+        bool enabled = false;
+        for (int i = 0; i < buildScenes.Length; i++)
+        {
+            if (buildScenes[i] != null &&
+                string.Equals(buildScenes[i].path, MatchScenePath, StringComparison.Ordinal) &&
+                buildScenes[i].enabled)
+            {
+                enabled = true;
+                break;
+            }
+        }
+        Require(enabled, "The match scene exists but is not enabled in Build Settings.");
+        return "Match scene exists and is enabled in Build Settings.";
+    }
+
+    // NEXT PREFLIGHT METHODS
+}
+#endif
