@@ -3444,7 +3444,9 @@ public void Dribble()
         // candidate query; delayed callbacks must never award this match's FK
         // for a player belonging to another MatchRuntime.
         if (player == null || player.match != this ||
-            !IsOffsideCandidate(player) || ball == null)
+            !IsOffsideCandidate(player) || ball == null ||
+            float.IsNaN(involvementRadius) || float.IsInfinity(involvementRadius) ||
+            involvementRadius <= 0f)
             return false;
         Vector3 horizontalToBall = player.transform.position - ball.position;
         horizontalToBall.y = 0f;
