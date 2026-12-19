@@ -180,8 +180,25 @@ public static class CareerProgression
     {
         Load();
         NormalizeData();
+
+        // Rotate only a readable primary save into the backup slot. A corrupt
+        // primary must never overwrite the last known-good backup during recovery.
+        string previousJson = PlayerPrefs.GetString(SaveKey, "");
+        CareerSaveData previousData;
+        if (TryParseSave(previousJson, out previousData))
+            PlayerPrefs.SetString(BackupKey, JsonUtility.ToJson(previousData));
+
         PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(data));
         PlayerPrefs.Save();
     }
-    public static void ResetCareer() { data = new CareerSaveData(); Save(); }
+
+    public static void ResetCareer()
+    {
+        data = new CareerSaveData();
+        recoveredFromBackup = false;
+        // An explicit player reset must not be undone by automatic recovery.
+        PlayerPrefs.DeleteKey(SaveKey);
+        PlayerPrefs.DeleteKey(BackupKey);
+        Save();
+    }
 }
