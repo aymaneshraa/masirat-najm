@@ -1014,7 +1014,9 @@ public class MatchRuntime : MonoBehaviour
         // immediate compatibility fallback can affect the ball.
         if (!IsEligibleGoalkeeperBallHolder(keeper) ||
             ball == null || IsRestarting || IsBallContactPending ||
-            string.IsNullOrEmpty(action) || timeout <= 0f)
+            string.IsNullOrEmpty(action) || !IsFiniteValue(timeout) || timeout <= 0f ||
+            !IsFiniteValue(holdDuration) || !IsFiniteValue(timeToGoal) ||
+            !IsFiniteVector(clearanceImpulse))
             return false;
 
         bool isCatch = action == "Catch";
