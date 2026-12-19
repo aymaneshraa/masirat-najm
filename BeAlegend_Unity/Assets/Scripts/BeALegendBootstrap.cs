@@ -466,10 +466,12 @@ public class BeALegendBootstrap : MonoBehaviour
         };
         homeCycle.onClick.AddListener(() => {
             homeChoice = BeALegendTeamCatalog.GetNextDistinctTeamIndex(homeChoice, awayChoice, 1);
+            BeALegendPlayerSettings.SetSelectedTeams(homeChoice, awayChoice);
             refreshTeams(true);
         });
         awayCycle.onClick.AddListener(() => {
             awayChoice = BeALegendTeamCatalog.GetNextDistinctTeamIndex(awayChoice, homeChoice, 1);
+            BeALegendPlayerSettings.SetSelectedTeams(homeChoice, awayChoice);
             refreshTeams(false);
         });
         refreshTeams(true); refreshTeams(false);
