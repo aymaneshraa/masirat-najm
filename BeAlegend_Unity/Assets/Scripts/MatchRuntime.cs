@@ -2482,8 +2482,8 @@ public void Dribble()
         FootballerAgent receiver = candidate.GetComponent<FootballerAgent>();
         return receiver != null && receiver.match == this &&
             receiver.isActiveAndEnabled && receiver.gameObject.activeInHierarchy &&
-            !receiver.IsSentOff && receiver.home == passer.home &&
-            receiver.number != 1;
+            !receiver.IsSentOff && !receiver.IsRecoveringBalance &&
+            receiver.home == passer.home && receiver.number != 1;
     }
 
     bool IsEligiblePassOpponent(FootballerAgent passer, Transform candidate)
@@ -2496,7 +2496,8 @@ public void Dribble()
         FootballerAgent opponent = candidate.GetComponent<FootballerAgent>();
         return opponent != null && opponent.match == this &&
             opponent.isActiveAndEnabled && opponent.gameObject.activeInHierarchy &&
-            !opponent.IsSentOff && opponent.home != passer.home;
+            !opponent.IsSentOff && !opponent.IsRecoveringBalance &&
+            opponent.home != passer.home;
     }
 
     Vector3 ThroughPassDirection(Transform p)
