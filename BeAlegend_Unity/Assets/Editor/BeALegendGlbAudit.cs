@@ -152,6 +152,46 @@ public static class BeALegendGlbAudit
                     report.AppendLine("  ERROR: Mesh contains " + invalidVertices +
                         " vertices with NaN or Infinity coordinates.");
                 }
+
+                Vector3[] meshNormals = mesh.normals;
+                Vector4[] meshTangents = mesh.tangents;
+                int invalidNormals = 0;
+                int invalidTangents = 0;
+                if (meshNormals.Length > 0 && meshNormals.Length != mesh.vertexCount)
+                {
+                    errors++;
+                    report.AppendLine("  ERROR: Mesh normal count does not match vertexCount.");
+                }
+                else
+                {
+                    for (int normalIndex = 0; normalIndex < meshNormals.Length; normalIndex++)
+                        if (!IsFiniteVector(meshNormals[normalIndex]))
+                            invalidNormals++;
+                }
+                if (meshTangents.Length > 0 && meshTangents.Length != mesh.vertexCount)
+                {
+                    errors++;
+                    report.AppendLine("  ERROR: Mesh tangent count does not match vertexCount.");
+                }
+                else
+                {
+                    for (int tangentIndex = 0; tangentIndex < meshTangents.Length; tangentIndex++)
+                    {
+                        Vector4 tangent = meshTangents[tangentIndex];
+                        if (float.IsNaN(tangent.x) || float.IsInfinity(tangent.x) ||
+                            float.IsNaN(tangent.y) || float.IsInfinity(tangent.y) ||
+                            float.IsNaN(tangent.z) || float.IsInfinity(tangent.z) ||
+                            float.IsNaN(tangent.w) || float.IsInfinity(tangent.w))
+                            invalidTangents++;
+                    }
+                }
+                if (invalidNormals > 0 || invalidTangents > 0)
+                {
+                    errors++;
+                    report.AppendLine("  ERROR: Mesh contains non-finite normal vectors (" +
+                        invalidNormals + ") or tangent vectors (" + invalidTangents + ").");
+                }
+
                 int invalidIndices = 0;
                 int emptySubMeshes = 0;
                 long totalIndices = 0;
@@ -174,6 +214,10 @@ public static class BeALegendGlbAudit
                             invalidIndices++;
                 }
 
+                report.AppendLine("  Mesh attributes: normals=" + meshNormals.Length +
+                    ", tangents=" + meshTangents.Length +
+                    ", invalid normals=" + invalidNormals +
+                    ", invalid tangents=" + invalidTangents);
                 report.AppendLine("  Mesh geometry: vertices=" + mesh.vertexCount +
                     ", submeshes=" + mesh.subMeshCount +
                     ", indices=" + totalIndices +
