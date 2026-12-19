@@ -132,6 +132,9 @@ public class MatchRuntime : MonoBehaviour
     }
     public void RecordBallTouch(FootballerAgent player, bool deliberatePlay = true)
     {
+        if (matchEnded)
+            return;
+
         // This central entry point may be reached by delayed gameplay callbacks;
         // only an active, enabled, non-dismissed participant can change touch state.
         if (player == null || player.match != this || !player.isActiveAndEnabled ||
