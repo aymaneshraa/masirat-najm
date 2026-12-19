@@ -34,6 +34,29 @@ public static class BeALegendCharacterSetup
         "cheer", "clap", "dancing", "talk", "wave"
     };
 
+    private static bool IsFiniteFloat(float value)
+    {
+        return !float.IsNaN(value) && !float.IsInfinity(value);
+    }
+
+    private static bool HasValidCurveKeys(AnimationCurve curve, float clipLength)
+    {
+        if (curve == null || curve.length == 0 || !IsFiniteFloat(clipLength) || clipLength <= 0f)
+            return false;
+
+        Keyframe[] keys = curve.keys;
+        float previousTime = float.NegativeInfinity;
+        for (int i = 0; i < keys.Length; i++)
+        {
+            if (!IsFiniteFloat(keys[i].time) || !IsFiniteFloat(keys[i].value) ||
+                keys[i].time < -0.0001f || keys[i].time > clipLength + 0.001f ||
+                keys[i].time <= previousTime)
+                return false;
+            previousTime = keys[i].time;
+        }
+        return true;
+    }
+
     private static bool ValidateRequiredAnimationClips(
         GameObject root,
         out Dictionary<string, AnimationClip> requiredClips)
@@ -61,6 +84,7 @@ public static class BeALegendCharacterSetup
 
             EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
             int transformBindings = 0;
+            int invalidCurveBindings = 0;
             var missingPaths = new HashSet<string>();
 
             foreach (EditorCurveBinding binding in bindings)
@@ -75,12 +99,17 @@ public static class BeALegendCharacterSetup
 
                 if (target == null)
                     missingPaths.Add(binding.path);
+
+                AnimationCurve curve = AnimationUtility.GetEditorCurve(clip, binding);
+                if (!HasValidCurveKeys(curve, clip.length))
+                    invalidCurveBindings++;
             }
 
-            if (transformBindings == 0 || missingPaths.Count > 0)
+            if (transformBindings == 0 || missingPaths.Count > 0 || invalidCurveBindings > 0)
             {
                 invalidClips.Add(clipName + " (Transform bindings=" + transformBindings +
-                    ", unresolved paths=" + missingPaths.Count + ")");
+                    ", unresolved paths=" + missingPaths.Count +
+                    ", invalid curves=" + invalidCurveBindings + ")");
                 foreach (string missingPath in missingPaths)
                     Debug.LogError("[Be A Legend] Clip '" + clipName +
                         "' references a Transform path absent from the source hierarchy: '" + missingPath + "'.", root);
