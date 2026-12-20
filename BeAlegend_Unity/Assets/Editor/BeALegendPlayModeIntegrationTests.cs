@@ -2598,8 +2598,8 @@ public static class BeALegendPlayModeIntegrationTests
                     incoming.gameObject.activeInHierarchy && incoming.match == runtime,
                     "Incoming substitute returns to active lineup",
                     "The saved incoming player must be active in the same lineup slot.");
-                Check(runtime.homeBench.Count == 1 &&
-                    runtime.homeBench[0] == outgoing.transform &&
+                Check(bench.Count == 1 &&
+                    bench[0] == outgoing.transform &&
                     !outgoing.gameObject.activeInHierarchy && outgoing.match == null,
                     "Outgoing player returns to retired bench state",
                     "The substituted-out player must remain inactive and detached.");
@@ -2609,7 +2609,9 @@ public static class BeALegendPlayModeIntegrationTests
                     runtime.NextHomeSubstituteNumber == -1,
                     "Substitution allowance and re-entry lock restored",
                     "The used allowance remains one and the outgoing player cannot re-enter.");
-                Check(runtime.Controlled == teammate.transform,
+                Check(controlledIndexField != null &&
+                    (int)controlledIndexField.GetValue(runtime) >= 0 &&
+                    runtime.home[(int)controlledIndexField.GetValue(runtime)] == teammate.transform,
                     "Controlled player identity survives substituted save",
                     "Manual control remains assigned to the saved active home player.");
             }
