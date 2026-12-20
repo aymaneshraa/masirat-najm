@@ -158,6 +158,74 @@ public static class BeALegendTeamCatalog
         return false;
     }
 
+    public const int MatchTeamCount = TeamCount + SecondDivisionTeamCount;
+
+    public static bool IsValidMatchTeamIndex(int index)
+    {
+        return index >= 0 && index < MatchTeamCount;
+    }
+
+    public static bool AreDistinctMatchTeams(int homeIndex, int awayIndex)
+    {
+        return IsValidMatchTeamIndex(homeIndex) && IsValidMatchTeamIndex(awayIndex) &&
+            homeIndex != awayIndex;
+    }
+
+    public static int GetNextDistinctMatchTeamIndex(int currentIndex, int otherIndex, int direction)
+    {
+        if (!IsValidMatchTeamIndex(currentIndex)) currentIndex = 0;
+        int stepDirection = direction < 0 ? -1 : 1;
+        for (int step = 1; step <= MatchTeamCount; step++)
+        {
+            int candidate = (currentIndex + stepDirection * step) % MatchTeamCount;
+            if (candidate < 0) candidate += MatchTeamCount;
+            if (candidate != otherIndex) return candidate;
+        }
+        return currentIndex;
+    }
+
+    public static string GetMatchTeamName(int index)
+    {
+        if (IsValidTeamIndex(index)) return teamNames[index];
+        int secondIndex = index - TeamCount;
+        return IsValidSecondDivisionTeamIndex(secondIndex)
+            ? secondDivisionTeamNames[secondIndex] : "UNKNOWN CLUB";
+    }
+
+    public static string GetMatchTeamStableId(int index)
+    {
+        if (IsValidTeamIndex(index)) return teamStableIds[index];
+        int secondIndex = index - TeamCount;
+        return IsValidSecondDivisionTeamIndex(secondIndex)
+            ? secondDivisionTeamIds[secondIndex] : string.Empty;
+    }
+
+    public static Color GetMatchTeamColor(int index)
+    {
+        if (IsValidTeamIndex(index)) return teamColors[index];
+        int secondIndex = index - TeamCount;
+        return IsValidSecondDivisionTeamIndex(secondIndex)
+            ? secondDivisionTeamColors[secondIndex] : Color.white;
+    }
+
+    public static string GetMatchStablePlayerId(int teamIndex, int shirtNumber)
+    {
+        if (!IsValidMatchTeamIndex(teamIndex) || shirtNumber < 1 || shirtNumber > SquadSize)
+            return string.Empty;
+        return teamIndex < TeamCount
+            ? GetStablePlayerId(teamIndex, shirtNumber)
+            : GetSecondDivisionStablePlayerId(teamIndex - TeamCount, shirtNumber);
+    }
+
+    public static string GetMatchPlayerName(int teamIndex, int shirtNumber)
+    {
+        if (!IsValidMatchTeamIndex(teamIndex) || shirtNumber < 1 || shirtNumber > SquadSize)
+            return "UNKNOWN PLAYER";
+        return teamIndex < TeamCount
+            ? GetPlayerName(teamIndex, shirtNumber)
+            : GetSecondDivisionPlayerName(teamIndex - TeamCount, shirtNumber);
+    }
+
     public static bool IsValidTeamIndex(int index)
     {
         return index >= 0 && index < TeamCount;
