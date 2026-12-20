@@ -1143,3 +1143,12 @@
 - **اختبار الانحدار:** إضافة `AuditBootstrapMaterialReuse` إلى مشغل Play Mode، ويستدعي مصنع الخامة مرتين للون نفسه ويتأكد من تطابق مرجع الخامتين.
 - **الملفات المعدلة:** `BeALegendBootstrap.cs` و`BeALegendPlayModeIntegrationTests.cs`.
 - **التحقق الساكن:** تأكدت من وجود مخزن اللون والخامة، ومن عدم بقاء إسنادات `.material = Mat(...)`، ومن تسجيل اختبار تطابق المراجع. لم يتم تشغيل Unity Editor أو Compile أو Play Mode؛ الاختبار أُضيف ولم يُنفذ.
+
+
+## الدفعة 705 — تحميل Prefab اللاعبين مرة واحدة عند بدء المباراة
+
+- **الفجوة:** كان `MakeTeam` يستدعي `Resources.Load<GameObject>("Players/BeALegendPlayer")` داخل حلقة إنشاء 11 لاعبًا، وكان `MakeBenchTeam` يكرر الطلب داخل حلقة البدلاء. كل العناصر تستخدم نفس أصل اللاعب.
+- **الإصلاح:** تحميل Prefab مرة واحدة في `BuildGame` إلى `cachedPlayerPrefab` قبل إنشاء الفريقين والبدلاء، ثم استخدام المرجع المحمّل في حلقات الإنشاء الأربع. يظل مسار الكبسولة الاحتياطي كما هو إذا لم يوجد Prefab.
+- **اختبار الانحدار:** إضافة `AuditPlayerPrefabLoadCache` إلى مشغل Play Mode للتحقق من أن Bootstrap يحتفظ بمرجع الأصل نفسه الذي تحله Resources.
+- **الملفات المعدلة:** `BeALegendBootstrap.cs` و`BeALegendPlayModeIntegrationTests.cs`.
+- **التحقق الساكن:** يوجد استدعاء تحميل واحد في Bootstrap قبل بناء التشكيل، ولا يوجد تحميل داخل حلقتي الفريق والبدلاء. لم يتم تشغيل Unity Editor أو Compile أو Play Mode؛ الاختبار أُضيف ولم يُنفذ.
