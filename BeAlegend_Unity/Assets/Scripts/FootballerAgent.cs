@@ -2258,12 +2258,24 @@ public class FootballerAgent : MonoBehaviour
     public void ApplyDuelContact(Vector3 direction, float severity)
     {
         if (sentOff || match == null || match.IsRestarting ||
-            match.IsKickoffPending || match.IsSetPiecePending)
+            match.IsKickoffPending || match.IsSetPiecePending ||
+            float.IsNaN(severity) || float.IsInfinity(severity) ||
+            float.IsNaN(direction.x) || float.IsInfinity(direction.x) ||
+            float.IsNaN(direction.y) || float.IsInfinity(direction.y) ||
+            float.IsNaN(direction.z) || float.IsInfinity(direction.z) ||
+            float.IsNaN(transform.position.x) || float.IsInfinity(transform.position.x) ||
+            float.IsNaN(transform.position.y) || float.IsInfinity(transform.position.y) ||
+            float.IsNaN(transform.position.z) || float.IsInfinity(transform.position.z))
             return;
 
         direction.y = 0f;
         if (direction.sqrMagnitude < 0.001f)
             direction = transform.forward;
+        direction.y = 0f;
+        if (float.IsNaN(direction.x) || float.IsInfinity(direction.x) ||
+            float.IsNaN(direction.z) || float.IsInfinity(direction.z) ||
+            direction.sqrMagnitude < 0.001f)
+            direction = Vector3.forward;
         direction.Normalize();
 
         float strength = Mathf.Clamp01(severity);
