@@ -3448,7 +3448,7 @@ public void Dribble()
             // an eligibility requirement for a reserve waiting on the bench.
             if (agent == null || agent.match != this || !agent.enabled ||
                 agent.gameObject.activeInHierarchy ||
-                agent.home != expectedHome || agent.number == 1 || agent.IsSentOff ||
+                agent.home != expectedHome || agent.number == 1 || agent.IsGoalkeeper || agent.IsSentOff ||
                 substitutedOutPlayers.Contains(agent))
                 continue;
 
@@ -3477,7 +3477,7 @@ public void Dribble()
                 if (otherAgent == null || otherAgent.match != this || !otherAgent.enabled ||
                     otherAgent.gameObject.activeInHierarchy ||
                     otherAgent.number != agent.number ||
-                    otherAgent.home != expectedHome || otherAgent.number == 1 ||
+                    otherAgent.home != expectedHome || otherAgent.number == 1 || otherAgent.IsGoalkeeper ||
                     otherAgent.IsSentOff || substitutedOutPlayers.Contains(otherAgent))
                     continue;
 
@@ -3510,7 +3510,7 @@ public void Dribble()
 
         Transform outgoing = home[controlledIndex];
         FootballerAgent outgoingAgent = outgoing != null ? outgoing.GetComponent<FootballerAgent>() : null;
-        if (outgoingAgent == null || outgoingAgent.number == 1 || outgoingAgent.IsSentOff ||
+        if (outgoingAgent == null || outgoingAgent.number == 1 || outgoingAgent.IsGoalkeeper || outgoingAgent.IsSentOff ||
             outgoingAgent.IsWaitingForBallContact)
         {
             ShowRefereeStatus("SELECT AN AVAILABLE OUTFIELD PLAYER BEFORE SUBSTITUTING");
@@ -3574,7 +3574,7 @@ public void Dribble()
             if (candidate == null || candidate.match != this ||
                 candidate.number != incomingNumber || !candidate.enabled ||
                 candidate.gameObject.activeInHierarchy || candidate.home != teamHome ||
-                candidate.number == 1 || candidate.IsSentOff ||
+                candidate.number == 1 || candidate.IsGoalkeeper || candidate.IsSentOff ||
                 substitutedOutPlayers.Contains(candidate))
                 continue;
 
@@ -3613,10 +3613,10 @@ public void Dribble()
         if (activeIndex < 0 || outgoingAgent == null || outgoingAgent.match != this ||
             !outgoingAgent.isActiveAndEnabled ||
             !outgoingAgent.gameObject.activeInHierarchy ||
-            outgoingAgent.number == 1 || outgoingAgent.IsSentOff ||
+            outgoingAgent.number == 1 || outgoingAgent.IsGoalkeeper || outgoingAgent.IsSentOff ||
             outgoingAgent.IsWaitingForBallContact ||
             benchIndex < 0 || incomingAgent == null || incomingAgent.match != this ||
-            incomingAgent.number == 1 ||
+            incomingAgent.number == 1 || incomingAgent.IsGoalkeeper ||
             incomingAgent.home != teamHome || outgoingAgent.home != teamHome)
             return false;
 
