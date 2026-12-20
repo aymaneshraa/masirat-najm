@@ -106,6 +106,60 @@ public class CareerSaveData
 
 public static class CareerProgression
 {
+    /// <summary>
+    /// Returns a transparent event-based estimate (5.0 base, capped at 10.0).
+    /// Returns -1 when the row contains no recorded performance events.
+    /// This is not a minutes-adjusted or official match rating.
+    /// </summary>
+    public static float CalculatePerformanceRating(CareerMatchPlayerStats stats)
+    {
+        if (stats == null) return -1f;
+        int goals = Mathf.Max(0, stats.goals);
+        int shotsOnTarget = Mathf.Max(0, stats.shotsOnTarget);
+        int attempts = Mathf.Max(0, stats.completedPasses) + Mathf.Max(0, stats.failedPasses);
+        int completed = Mathf.Max(0, stats.completedPasses);
+        int tackles = Mathf.Max(0, stats.successfulTackles);
+        int interceptions = Mathf.Max(0, stats.interceptions);
+        int recoveries = Mathf.Max(0, stats.ballRecoveries);
+        int dribbles = Mathf.Max(0, stats.dribbles);
+        if (goals + shotsOnTarget + attempts + tackles + interceptions +
+            recoveries + dribbles == 0)
+            return -1f;
+        float score = 5f + goals * 1.2f + shotsOnTarget * 0.25f +
+            tackles * 0.25f + interceptions * 0.3f +
+            recoveries * 0.2f + dribbles * 0.25f;
+        if (attempts > 0)
+            score += 0.75f * Mathf.Clamp01(completed / (float)attempts);
+        return Mathf.Clamp(score, 5f, 10f);
+    }
+
+    /// <summary>Returns the highest-rated eligible player; ties prefer goals then shots on target.</summary>
+    public static CareerMatchPlayerStats GetBestRatedPlayer(
+        IList<CareerMatchPlayerStats> playerStats, out int eligibleCount)
+    {
+        eligibleCount = 0;
+        if (playerStats == null) return null;
+        CareerMatchPlayerStats best = null;
+        float bestRating = -1f;
+        for (int i = 0; i < playerStats.Count; i++)
+        {
+            CareerMatchPlayerStats candidate = playerStats[i];
+            float rating = CalculatePerformanceRating(candidate);
+            if (rating < 0f) continue;
+            eligibleCount++;
+            if (best == null || rating > bestRating ||
+                (Mathf.Approximately(rating, bestRating) &&
+                    (candidate.goals > best.goals ||
+                    (candidate.goals == best.goals &&
+                        candidate.shotsOnTarget > best.shotsOnTarget))))
+            {
+                best = candidate;
+                bestRating = rating;
+            }
+        }
+        return best;
+    }
+
     const string SaveKey = "BE_A_LEGEND_CAREER_V1";
     const string BackupKey = "BE_A_LEGEND_CAREER_V1_BACKUP";
     static CareerSaveData data;
