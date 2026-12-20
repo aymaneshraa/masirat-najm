@@ -836,7 +836,7 @@ public class BeALegendBootstrap : MonoBehaviour
                         ? "SECOND DIVISION" : "FIRST DIVISION"));
                 bool playerInSecondDivision = CareerProgression.IsSecondDivisionTeam(clubId);
                 seasonText.AppendLine(playerInSecondDivision
-                    ? "2 ROUNDS  /  2 FIXTURES"
+                    ? "10 ROUNDS  /  10 FIXTURES"
                     : "10 ROUNDS  /  20 FIXTURES");
                 seasonText.AppendLine();
                 seasonText.AppendLine("YOUR DIVISION FIXTURES");
