@@ -859,6 +859,9 @@ public class BeALegendBootstrap : MonoBehaviour
                 continue;
 
             string playerName = BeALegendTeamCatalog.GetPlayerName(teamIndex, agent.number);
+            string stableId = BeALegendTeamCatalog.GetStablePlayerId(teamIndex, agent.number);
+            if (!agent.SetStablePlayerId(stableId))
+                Debug.LogError("Could not assign stable roster identity to " + player.name, player);
             agent.displayName = playerName;
             player.gameObject.name = side + " " + clubName + " #" +
                 agent.number.ToString("00") + " - " + playerName;
