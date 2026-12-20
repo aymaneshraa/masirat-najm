@@ -859,11 +859,23 @@ public class BeALegendBootstrap : MonoBehaviour
         var advanceScoutingButton = CreateMenuButton(careerPanel.transform,
             "SCOUT NEXT TARGET", new Vector2(.59f,.14f), new Vector2(.91f,.22f));
         advanceScoutingButton.gameObject.SetActive(false);
+        var createTransferOfferButton = CreateMenuButton(careerPanel.transform,
+            "MAKE OFFER", new Vector2(.04f,.14f), new Vector2(.34f,.22f));
+        var acceptTransferOfferButton = CreateMenuButton(careerPanel.transform,
+            "ACCEPT", new Vector2(.36f,.14f), new Vector2(.63f,.22f));
+        var rejectTransferOfferButton = CreateMenuButton(careerPanel.transform,
+            "REJECT", new Vector2(.65f,.14f), new Vector2(.95f,.22f));
+        createTransferOfferButton.gameObject.SetActive(false);
+        acceptTransferOfferButton.gameObject.SetActive(false);
+        rejectTransferOfferButton.gameObject.SetActive(false);
         Action<int> showCareerPage = page => {
             playSeasonFixtureButton.gameObject.SetActive(false);
             startNewSeasonButton.gameObject.SetActive(false);
             advanceScoutingButton.gameObject.SetActive(false);
-            careerPageBody.fontSize = page == 6 ? 15 : ((page == 5 || page == 8) ? 14 : ((page == 3 || page == 7) ? 15 : 20));
+            createTransferOfferButton.gameObject.SetActive(false);
+            acceptTransferOfferButton.gameObject.SetActive(false);
+            rejectTransferOfferButton.gameObject.SetActive(false);
+            careerPageBody.fontSize = page == 6 ? 15 : ((page == 5 || (page == 8 || page == 9)) ? 14 : ((page == 3 || page == 7) ? 15 : 20));
             if (page == 0) {
                 careerPageTitle.text = "CAREER OVERVIEW";
                 CareerSaveData overviewCareer = CareerProgression.Data;
@@ -1068,6 +1080,77 @@ public class BeALegendBootstrap : MonoBehaviour
                 scouting.AppendLine("NO TRANSFER AVAILABILITY OR CONTRACT OFFER IS IMPLIED BY THIS SHORTLIST.");
                 advanceScoutingButton.gameObject.SetActive(hasUnfinishedTarget);
                 careerPageBody.text = scouting.ToString();
+            } else if (page == 9) {
+                careerPageTitle.text = "TRANSFER MARKET";
+                careerPageBody.fontSize = 14;
+                CareerSaveData transferData = CareerProgression.Data;
+                string buyingClubId = !string.IsNullOrWhiteSpace(transferData.seasonTeamId)
+                    ? transferData.seasonTeamId
+                    : BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
+                System.Text.StringBuilder market = new System.Text.StringBuilder();
+                market.AppendLine("CLUB TRANSFER BUDGET: " +
+                    transferData.clubTransferBudget + " CREDITS");
+                market.AppendLine("PROTOTYPE TERMS: 250 FEE  |  15 WEEKLY WAGE  |  2 SEASONS");
+                market.AppendLine("TERMS ARE FIXED TEST VALUES, NOT PLAYER VALUATIONS.");
+                market.AppendLine();
+                int pendingCount = 0;
+                bool hasEligibleProspect = false;
+                if (transferData.scoutingTargets != null)
+                {
+                    foreach (CareerScoutingTarget prospect in transferData.scoutingTargets)
+                    {
+                        if (prospect == null || prospect.scoutingStage < 2 ||
+                            prospect.clubId == buyingClubId ||
+                            transferData.transferOffers.Exists(o => o != null &&
+                                o.playerId == prospect.playerId && o.status == 0) ||
+                            transferData.playerContracts.Exists(c => c != null &&
+                                c.playerId == prospect.playerId && c.active))
+                            continue;
+                        hasEligibleProspect = true;
+                        break;
+                    }
+                }
+                int shownOffers = 0;
+                if (transferData.transferOffers != null)
+                {
+                    foreach (CareerTransferOffer offer in transferData.transferOffers)
+                    {
+                        if (offer == null) continue;
+                        if (offer.status == 0) pendingCount++;
+                        if (shownOffers >= 4) continue;
+                        shownOffers++;
+                        market.AppendLine(offer.playerName + "  |  " +
+                            CareerProgression.GetTransferOfferStatusLabel(offer.status));
+                        market.AppendLine(CareerProgression.GetTeamNameById(offer.sellingClubId) +
+                            " -> " + CareerProgression.GetTeamNameById(offer.buyingClubId));
+                        market.AppendLine("FEE " + offer.transferFee + "  |  WAGE " +
+                            offer.weeklyWage + "/WEEK  |  " + offer.contractSeasons + " SEASONS");
+                        market.AppendLine();
+                    }
+                }
+                int shownContracts = 0;
+                if (transferData.playerContracts != null)
+                {
+                    market.AppendLine("AGREED CONTRACTS");
+                    foreach (CareerPlayerContract contract in transferData.playerContracts)
+                    {
+                        if (contract == null || !contract.active || shownContracts >= 4) continue;
+                        shownContracts++;
+                        market.AppendLine(contract.playerName + "  |  " +
+                            CareerProgression.GetTeamNameById(contract.clubId));
+                        market.AppendLine("FROM " +
+                            CareerProgression.GetTeamNameById(contract.previousClubId) +
+                            "  |  REMAINING " + contract.remainingSeasons + " SEASONS");
+                    }
+                }
+                if (shownOffers == 0 && shownContracts == 0)
+                    market.AppendLine("NO OFFERS OR CONTRACTS YET. COMPLETE A SCOUTING REPORT FIRST.");
+                market.AppendLine();
+                market.AppendLine("CONTRACTS ARE SAVED AS CAREER AGREEMENTS. LIVE MATCH SQUAD TRANSFER INTEGRATION IS THE NEXT STEP.");
+                createTransferOfferButton.gameObject.SetActive(hasEligibleProspect);
+                acceptTransferOfferButton.gameObject.SetActive(pendingCount > 0);
+                rejectTransferOfferButton.gameObject.SetActive(pendingCount > 0);
+                careerPageBody.text = market.ToString();
             } else if (page == 5) {
                 careerPageTitle.text = "MATCH HISTORY";
                 CareerSaveData historyData = CareerProgression.Data;
@@ -1432,6 +1515,37 @@ public class BeALegendBootstrap : MonoBehaviour
         careerOverviewTab.onClick.AddListener(() => showCareerPage(0));
         careerSquadTab.onClick.AddListener(() => showCareerPage(1));
         careerTacticsTab.onClick.AddListener(() => showCareerPage(2));
+        createTransferOfferButton.onClick.AddListener(() => {
+            CareerSaveData transferData = CareerProgression.Data;
+            string buyingClubId = !string.IsNullOrWhiteSpace(transferData.seasonTeamId)
+                ? transferData.seasonTeamId
+                : BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
+            CareerScoutingTarget prospect = transferData.scoutingTargets.Find(x =>
+                x != null && x.scoutingStage >= 2 && x.clubId != buyingClubId &&
+                !transferData.transferOffers.Exists(o => o != null &&
+                    o.playerId == x.playerId && o.status == 0) &&
+                !transferData.playerContracts.Exists(c => c != null &&
+                    c.playerId == x.playerId && c.active));
+            if (prospect != null)
+                CareerProgression.CreateTransferOffer(prospect.playerId, buyingClubId);
+            showCareerPage(9);
+        });
+        acceptTransferOfferButton.onClick.AddListener(() => {
+            CareerSaveData transferData = CareerProgression.Data;
+            CareerTransferOffer pending = transferData.transferOffers.Find(x =>
+                x != null && x.status == 0);
+            if (pending != null)
+                CareerProgression.RespondToTransferOffer(pending.playerId, true);
+            showCareerPage(9);
+        });
+        rejectTransferOfferButton.onClick.AddListener(() => {
+            CareerSaveData transferData = CareerProgression.Data;
+            CareerTransferOffer pending = transferData.transferOffers.Find(x =>
+                x != null && x.status == 0);
+            if (pending != null)
+                CareerProgression.RespondToTransferOffer(pending.playerId, false);
+            showCareerPage(9);
+        });
         advanceScoutingButton.onClick.AddListener(() => {
             CareerSaveData scoutingData = CareerProgression.Data;
             string scoutingClubId = !string.IsNullOrWhiteSpace(scoutingData.seasonTeamId)
@@ -1466,6 +1580,9 @@ public class BeALegendBootstrap : MonoBehaviour
         var scoutingTab = CreateMenuButton(careerPanel.transform, "SCOUT",
             new Vector2(.63f,.035f), new Vector2(.735f,.115f));
         scoutingTab.onClick.AddListener(() => showCareerPage(8));
+        var transferMarketTab = CreateMenuButton(careerPanel.transform, "TRANSFERS",
+            new Vector2(.74f,.035f), new Vector2(.88f,.115f));
+        transferMarketTab.onClick.AddListener(() => showCareerPage(9));
         var closeCareer = CreateMenuButton(careerPanel.transform, "BACK",
             new Vector2(.38f,.035f), new Vector2(.62f,.115f));
         closeCareer.onClick.AddListener(() => careerPanel.SetActive(false));
