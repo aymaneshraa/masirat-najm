@@ -537,6 +537,15 @@ public static class CareerProgression
                     selection.substituteRoles[roleIndex] >= Enum.GetValues(typeof(FootballerTacticalRole)).Length)
                     selection.substituteRoles[roleIndex] = -1;
             NormalizeSquadSelectionIds(selection.startingXI, selection.substitutes, selection.startingRoles, selection.substituteRoles);
+            HashSet<string> retainedFormationPlayers = new HashSet<string>(
+                selection.startingXI, StringComparer.Ordinal);
+            for (int substituteIndex = 0; substituteIndex < selection.substitutes.Count; substituteIndex++)
+                retainedFormationPlayers.Add(selection.substitutes[substituteIndex]);
+            for (int positionIndex = selection.formationPositions.Count - 1;
+                positionIndex >= 0; positionIndex--)
+                if (!retainedFormationPlayers.Contains(
+                    selection.formationPositions[positionIndex].playerId))
+                    selection.formationPositions.RemoveAt(positionIndex);
             i++;
         }
         HashSet<string> seenOffers = new HashSet<string>(StringComparer.Ordinal);
