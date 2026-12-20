@@ -82,11 +82,24 @@ public class CareerSeasonArchive
 }
 
 [Serializable]
+public class CareerScoutingTarget
+{
+    public string playerId;
+    public string playerName;
+    public string clubId;
+    public int shirtNumber;
+    // 0 = unobserved, 1 = identity checked, 2 = roster context checked,
+    // 3 = report completed. No ability/potential score is invented.
+    public int scoutingStage;
+}
+
+[Serializable]
 public class CareerSaveData
 {
     public int level = 1, experience, appearances, wins, draws, losses, goals, coins, shots, passes, successfulTackles, dribbles;
     public List<CareerMatchResult> recentMatches = new List<CareerMatchResult>();
     public List<CareerPlayerCareerStats> playerCareerStats = new List<CareerPlayerCareerStats>();
+    public List<CareerScoutingTarget> scoutingTargets = new List<CareerScoutingTarget>();
     public List<string> registeredMatchIds = new List<string>();
     public string seasonTeamId;
     public int seasonCurrentRound = 1;
@@ -388,6 +401,27 @@ public static class CareerProgression
             target.recentMatches = new List<CareerMatchResult>();
         if (target.playerCareerStats == null)
             target.playerCareerStats = new List<CareerPlayerCareerStats>();
+        if (target.scoutingTargets == null)
+            target.scoutingTargets = new List<CareerScoutingTarget>();
+        HashSet<string> seenScoutingPlayers = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < target.scoutingTargets.Count;)
+        {
+            CareerScoutingTarget prospect = target.scoutingTargets[i];
+            if (prospect == null || string.IsNullOrWhiteSpace(prospect.playerId) ||
+                string.IsNullOrWhiteSpace(prospect.clubId) ||
+                !seenScoutingPlayers.Add(prospect.playerId.Trim()))
+            {
+                target.scoutingTargets.RemoveAt(i);
+                continue;
+            }
+            prospect.playerId = prospect.playerId.Trim();
+            prospect.playerName = string.IsNullOrWhiteSpace(prospect.playerName)
+                ? prospect.playerId : prospect.playerName.Trim();
+            prospect.clubId = prospect.clubId.Trim();
+            prospect.shirtNumber = Mathf.Clamp(prospect.shirtNumber, 1, BeALegendTeamCatalog.SquadSize);
+            prospect.scoutingStage = Mathf.Clamp(prospect.scoutingStage, 0, 3);
+            i++;
+        }
         HashSet<string> seenCareerPlayers = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < target.playerCareerStats.Count;)
         {
@@ -1298,6 +1332,69 @@ public static class CareerProgression
         data.level = (int)level;
         data.experience = (int)Math.Min(int.MaxValue, experience);
     }
+    /// <summary>
+    /// Builds a deterministic observation board from real catalogued players at
+    /// other clubs. These are scouting targets, not free agents or transfer offers.
+    /// </summary>
+    public static void EnsureScoutingBoard(string currentClubId)
+    {
+        Load();
+        NormalizeData();
+        if (string.IsNullOrWhiteSpace(currentClubId) || data.scoutingTargets.Count > 0)
+            return;
+        for (int clubIndex = 0; clubIndex < BeALegendTeamCatalog.MatchTeamCount; clubIndex++)
+        {
+            string clubId = BeALegendTeamCatalog.GetMatchTeamStableId(clubIndex);
+            if (string.IsNullOrWhiteSpace(clubId) ||
+                string.Equals(clubId, currentClubId, StringComparison.Ordinal))
+                continue;
+            // Two fixed squad slots per rival club keep the initial board compact
+            // and reproducible. The player ID comes from the catalog, never the list index.
+            int[] observedShirts = { 9, 11 };
+            for (int slot = 0; slot < observedShirts.Length; slot++)
+            {
+                int shirt = observedShirts[slot];
+                string playerId = BeALegendTeamCatalog.GetMatchStablePlayerId(clubIndex, shirt);
+                if (string.IsNullOrWhiteSpace(playerId) ||
+                    data.scoutingTargets.Exists(x => x != null && x.playerId == playerId))
+                    continue;
+                data.scoutingTargets.Add(new CareerScoutingTarget
+                {
+                    playerId = playerId,
+                    playerName = BeALegendTeamCatalog.GetMatchPlayerName(clubIndex, shirt),
+                    clubId = clubId,
+                    shirtNumber = shirt,
+                    scoutingStage = 0
+                });
+            }
+        }
+        Save();
+    }
+
+    public static bool AdvanceScoutingReport(string playerId)
+    {
+        Load();
+        NormalizeData();
+        if (string.IsNullOrWhiteSpace(playerId)) return false;
+        CareerScoutingTarget target = data.scoutingTargets.Find(x =>
+            x != null && string.Equals(x.playerId, playerId, StringComparison.Ordinal));
+        if (target == null || target.scoutingStage >= 3) return false;
+        target.scoutingStage++;
+        Save();
+        return true;
+    }
+
+    public static string GetScoutingStageLabel(int stage)
+    {
+        switch (Mathf.Clamp(stage, 0, 3))
+        {
+            case 0: return "NOT SCOUTED";
+            case 1: return "IDENTITY VERIFIED";
+            case 2: return "SQUAD CONTEXT CHECKED";
+            default: return "REPORT COMPLETE";
+        }
+    }
+
     public static void Save()
     {
         Load();
