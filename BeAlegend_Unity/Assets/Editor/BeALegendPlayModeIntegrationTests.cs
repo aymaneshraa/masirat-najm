@@ -1784,7 +1784,11 @@ public static class BeALegendPlayModeIntegrationTests
                     BeALegendTeamCatalog.GetStablePlayerId(0, 9) &&
                 BeALegendTeamCatalog.GetMatchStablePlayerId(0, 16) == targetId &&
                 BeALegendTeamCatalog.IsPlayerProjectedInMatchRoster(targetId, "cairo-falcons") &&
-                !BeALegendTeamCatalog.IsPlayerProjectedInMatchRoster(targetId, "alexandria-mariners");
+                !BeALegendTeamCatalog.IsPlayerProjectedInMatchRoster(targetId, "alexandria-mariners") &&
+                BeALegendTeamCatalog.IsPlayerProjectedInMatchRoster(
+                    BeALegendTeamCatalog.GetStablePlayerId(0, 9), "cairo-falcons") &&
+                BeALegendTeamCatalog.IsPlayerProjectedInMatchRoster(
+                    BeALegendTeamCatalog.GetStablePlayerId(2, 16), "delta-rovers");
             CareerSaveData restored = JsonUtility.FromJson<CareerSaveData>(
                 JsonUtility.ToJson(agreed));
             bool persisted = restored != null && restored.transferOffers != null &&
