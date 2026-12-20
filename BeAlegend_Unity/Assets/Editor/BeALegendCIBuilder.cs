@@ -60,11 +60,14 @@ public static class BeALegendCIBuilder
             string androidAudit = BeALegendAndroidBuildSetup.AuditAndroidBuildSettings();
             Debug.Log("[Be A Legend CI] Android settings validated.\n" + androidAudit);
 
-            Directory.CreateDirectory(OutputDirectory);
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            string outputDirectory = Path.Combine(projectRoot, OutputDirectory);
+            string outputPath = Path.Combine(projectRoot, OutputPath);
+            Directory.CreateDirectory(outputDirectory);
             BuildPlayerOptions options = new BuildPlayerOptions
             {
                 scenes = new[] { MatchScenePath },
-                locationPathName = OutputPath,
+                locationPathName = outputPath,
                 target = BuildTarget.Android,
                 options = BuildOptions.None
             };
@@ -78,12 +81,12 @@ public static class BeALegendCIBuilder
                     ", warnings=" + report.summary.totalWarnings;
                 throw new InvalidOperationException("Android APK build failed. " + result);
             }
-            Require(File.Exists(OutputPath) && new FileInfo(OutputPath).Length > 1024,
+            Require(File.Exists(outputPath) && new FileInfo(outputPath).Length > 1024,
                 "Unity reported success but the APK output is missing or unexpectedly small.");
 
             Debug.Log("[Be A Legend CI] APK BUILD SUCCEEDED: " +
-                Path.GetFullPath(OutputPath) + " (" +
-                new FileInfo(OutputPath).Length + " bytes).");
+                Path.GetFullPath(outputPath) + " (" +
+                new FileInfo(outputPath).Length + " bytes).");
         }
         catch (Exception exception)
         {
