@@ -138,6 +138,9 @@ public class CareerClubSquadSelection
     public string clubId;
     public List<string> startingXI = new List<string>();
     public List<string> substitutes = new List<string>();
+    // -1 keeps the role supplied by the active formation; otherwise this stores
+    // a FootballerTacticalRole enum value for the player at the matching XI index.
+    public List<int> startingRoles = new List<int>();
 }
 
 [Serializable]
@@ -479,6 +482,15 @@ public static class CareerProgression
             }
             if (selection.startingXI == null) selection.startingXI = new List<string>();
             if (selection.substitutes == null) selection.substitutes = new List<string>();
+            if (selection.startingRoles == null) selection.startingRoles = new List<int>();
+            while (selection.startingRoles.Count < selection.startingXI.Count)
+                selection.startingRoles.Add(-1);
+            while (selection.startingRoles.Count > selection.startingXI.Count)
+                selection.startingRoles.RemoveAt(selection.startingRoles.Count - 1);
+            for (int roleIndex = 0; roleIndex < selection.startingRoles.Count; roleIndex++)
+                if (selection.startingRoles[roleIndex] < -1 ||
+                    selection.startingRoles[roleIndex] >= Enum.GetValues(typeof(FootballerTacticalRole)).Length)
+                    selection.startingRoles[roleIndex] = -1;
             NormalizeSquadSelectionIds(selection.startingXI, selection.substitutes);
             i++;
         }
@@ -1683,7 +1695,9 @@ public static class CareerProgression
             startingXI = source.startingXI != null
                 ? new List<string>(source.startingXI) : new List<string>(),
             substitutes = source.substitutes != null
-                ? new List<string>(source.substitutes) : new List<string>()
+                ? new List<string>(source.substitutes) : new List<string>(),
+            startingRoles = source.startingRoles != null
+                ? new List<int>(source.startingRoles) : new List<int>()
         };
     }
 
@@ -1746,6 +1760,42 @@ public static class CareerProgression
         return CloneSquadSelection(selection);
     }
 
+    public static int GetCareerSquadRole(string clubId, int starterIndex)
+    {
+        CareerClubSquadSelection selection = GetCareerSquadSelection(clubId);
+        if (selection == null || selection.startingRoles == null ||
+            starterIndex < 0 || starterIndex >= selection.startingRoles.Count)
+            return -1;
+        return selection.startingRoles[starterIndex];
+    }
+
+    public static bool SetCareerSquadRole(string clubId, int starterIndex, int role)
+    {
+        Load();
+        NormalizeData();
+        if (!BeALegendTeamCatalog.IsKnownMatchTeamId(clubId) ||
+            role < -1 || role >= Enum.GetValues(typeof(FootballerTacticalRole)).Length)
+            return false;
+        CareerClubSquadSelection selection = data.clubSquadSelections.Find(x =>
+            x != null && x.clubId == clubId);
+        if (selection == null)
+        {
+            GetCareerSquadSelection(clubId);
+            selection = data.clubSquadSelections.Find(x => x != null && x.clubId == clubId);
+        }
+        if (selection == null || starterIndex < 0 ||
+            starterIndex >= selection.startingXI.Count) return false;
+        if (starterIndex == 0 && role != (int)FootballerTacticalRole.Goalkeeper)
+            return false;
+        if (starterIndex > 0 && role == (int)FootballerTacticalRole.Goalkeeper)
+            return false;
+        while (selection.startingRoles.Count < selection.startingXI.Count)
+            selection.startingRoles.Add(-1);
+        selection.startingRoles[starterIndex] = role;
+        Save();
+        return true;
+    }
+
     public static bool SwapCareerSquadPlayers(string clubId, int starterIndex, int substituteIndex)
     {
         Load();
@@ -1772,6 +1822,11 @@ public static class CareerProgression
             return false;
         selection.startingXI[starterIndex] = substituteId;
         selection.substitutes[substituteIndex] = starterId;
+        while (selection.startingRoles.Count < selection.startingXI.Count)
+            selection.startingRoles.Add(-1);
+        // The tactical role belongs to the player, so carry it with the player
+        // when exchanging a starter and a substitute.
+        selection.startingRoles[starterIndex] = -1;
         Save();
         return true;
     }
