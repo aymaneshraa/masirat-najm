@@ -11,6 +11,8 @@ public class CareerMatchPlayerStats
     public int goals;
     public int shots;
     public int shotsOnTarget;
+    public int interceptions;
+    public int ballRecoveries;
     public int passes;
     public int completedPasses;
     public int failedPasses;
@@ -1059,6 +1061,8 @@ public static class CareerProgression
                 goals = Mathf.Max(0, source.goals),
                 shots = Mathf.Max(0, source.shots),
                 shotsOnTarget = Mathf.Clamp(source.shotsOnTarget, 0, Mathf.Max(0, source.shots)),
+                interceptions = Mathf.Max(0, source.interceptions),
+                ballRecoveries = Mathf.Max(0, source.ballRecoveries),
                 passes = Mathf.Max(0, source.passes),
                 completedPasses = Mathf.Clamp(source.completedPasses, 0, Mathf.Max(0, source.passes)),
                 failedPasses = Mathf.Clamp(source.failedPasses, 0, Mathf.Max(0, source.passes) - Mathf.Clamp(source.completedPasses, 0, Mathf.Max(0, source.passes))),
