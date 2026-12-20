@@ -34,7 +34,7 @@ public static class BeALegendPlayerSettings
 
     public static int SelectedHomeTeam =>
         Mathf.Clamp(PlayerPrefs.GetInt(SelectedHomeTeamKey, DefaultHomeTeam),
-            0, BeALegendTeamCatalog.TeamCount - 1);
+            0, BeALegendTeamCatalog.MatchTeamCount - 1);
 
     public static int SelectedAwayTeam
     {
@@ -42,8 +42,8 @@ public static class BeALegendPlayerSettings
         {
             int home = SelectedHomeTeam;
             int away = Mathf.Clamp(PlayerPrefs.GetInt(SelectedAwayTeamKey, DefaultAwayTeam),
-                0, BeALegendTeamCatalog.TeamCount - 1);
-            return away == home ? (home + 1) % BeALegendTeamCatalog.TeamCount : away;
+                0, BeALegendTeamCatalog.MatchTeamCount - 1);
+            return away == home ? (home + 1) % BeALegendTeamCatalog.MatchTeamCount : away;
         }
     }
 
@@ -91,9 +91,9 @@ public static class BeALegendPlayerSettings
     {
         bool changed = false;
         changed |= NormalizeStoredInt(SelectedHomeTeamKey, DefaultHomeTeam, 0,
-            BeALegendTeamCatalog.TeamCount - 1);
+            BeALegendTeamCatalog.MatchTeamCount - 1);
         changed |= NormalizeStoredInt(SelectedAwayTeamKey, DefaultAwayTeam, 0,
-            BeALegendTeamCatalog.TeamCount - 1);
+            BeALegendTeamCatalog.MatchTeamCount - 1);
         changed |= NormalizeStoredInt(HomeFormationKey, DefaultHomeFormation, 0,
             BeALegendTeamCatalog.FormationCount - 1);
         changed |= NormalizeStoredInt(AwayFormationKey, DefaultAwayFormation, 0,
@@ -104,7 +104,7 @@ public static class BeALegendPlayerSettings
             PlayerPrefs.GetInt(SelectedAwayTeamKey, DefaultAwayTeam))
         {
             int nextAway = (PlayerPrefs.GetInt(SelectedHomeTeamKey, DefaultHomeTeam) + 1) %
-                BeALegendTeamCatalog.TeamCount;
+                BeALegendTeamCatalog.MatchTeamCount;
             PlayerPrefs.SetInt(SelectedAwayTeamKey, nextAway);
             changed = true;
         }
@@ -142,10 +142,10 @@ public static class BeALegendPlayerSettings
 
     public static void SetSelectedTeams(int homeIndex, int awayIndex)
     {
-        int home = Mathf.Clamp(homeIndex, 0, BeALegendTeamCatalog.TeamCount - 1);
-        int away = Mathf.Clamp(awayIndex, 0, BeALegendTeamCatalog.TeamCount - 1);
+        int home = Mathf.Clamp(homeIndex, 0, BeALegendTeamCatalog.MatchTeamCount - 1);
+        int away = Mathf.Clamp(awayIndex, 0, BeALegendTeamCatalog.MatchTeamCount - 1);
         if (away == home)
-            away = (home + 1) % BeALegendTeamCatalog.TeamCount;
+            away = (home + 1) % BeALegendTeamCatalog.MatchTeamCount;
         PlayerPrefs.SetInt(SelectedHomeTeamKey, home);
         PlayerPrefs.SetInt(SelectedAwayTeamKey, away);
         PlayerPrefs.Save();
