@@ -3023,7 +3023,8 @@ public void Dribble()
             IsCurrentMatchRosterPlayer(receiver) &&
             receiver.isActiveAndEnabled && receiver.gameObject.activeInHierarchy &&
             !receiver.IsSentOff && !receiver.IsRecoveringBalance &&
-            receiver.home == passer.home && receiver.number != 1;
+            receiver.home == passer.home && receiver.number != 1 &&
+            !IsOffsideCandidate(receiver);
     }
 
     bool IsEligiblePassOpponent(FootballerAgent passer, Transform candidate)
