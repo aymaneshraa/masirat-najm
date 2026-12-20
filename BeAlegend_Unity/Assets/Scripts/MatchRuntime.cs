@@ -978,7 +978,10 @@ public class MatchRuntime : MonoBehaviour
             awaySubstitutionsUsed = awaySubstitutionsUsed,
             ballPosition = ball.position,
             ballVelocity = ball.velocity,
-            hasBallSnapshot = true
+            hasBallSnapshot = true,
+            controlledHomePlayerId = Controlled != null
+                ? Controlled.GetComponent<FootballerAgent>().StablePlayerId
+                : string.Empty
         };
 
         HashSet<string> capturedIds = new HashSet<string>(System.StringComparer.Ordinal);
@@ -1221,7 +1224,24 @@ public class MatchRuntime : MonoBehaviour
         nextDribbleTime = 0f;
         lastSprintUseTime = Time.time;
         controlledIndex = -1;
-        SelectNearestHomeOutfieldPlayer();
+        for (int i = 0; i < home.Length; i++)
+        {
+            FootballerAgent candidate = home[i] != null
+                ? home[i].GetComponent<FootballerAgent>() : null;
+            if (candidate != null && candidate.StablePlayerId == data.controlledHomePlayerId &&
+                CanSelectManualControlPlayer(home[i]))
+            {
+                controlledIndex = i;
+                break;
+            }
+        }
+        if (controlledIndex < 0)
+        {
+            // Compatibility validation guarantees the saved identity exists and
+            // is eligible; this fallback protects against a runtime component
+            // becoming unavailable during scene application.
+            SelectNearestHomeOutfieldPlayer();
+        }
         CreateControlledPlayerIndicator();
         Time.timeScale = (matchEnded || halfTimeActive) ? 0f : 1f;
 
