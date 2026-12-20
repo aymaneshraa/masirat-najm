@@ -2055,28 +2055,48 @@ public class BeALegendBootstrap : MonoBehaviour
     void ApplyTeamIdentity(List<Transform> starters, List<Transform> substitutes,
         int teamIndex, bool isHome)
     {
-        ApplyRosterIdentity(starters, teamIndex, isHome);
-        ApplyRosterIdentity(substitutes, teamIndex, isHome);
+        IList<string> selectedStarters = null;
+        IList<string> selectedSubstitutes = null;
+        if (isHome)
+        {
+            CareerClubSquadSelection selection = CareerProgression.GetCareerSquadSelection(
+                BeALegendTeamCatalog.GetMatchTeamStableId(teamIndex));
+            if (selection != null)
+            {
+                selectedStarters = selection.startingXI;
+                selectedSubstitutes = selection.substitutes;
+            }
+        }
+        ApplyRosterIdentity(starters, teamIndex, isHome, selectedStarters);
+        ApplyRosterIdentity(substitutes, teamIndex, isHome, selectedSubstitutes);
     }
 
-    static void ApplyRosterIdentity(List<Transform> players, int teamIndex, bool isHome)
+    static void ApplyRosterIdentity(List<Transform> players, int teamIndex, bool isHome,
+        IList<string> selectedPlayerIds)
     {
         if (players == null)
             return;
 
         string side = isHome ? "HOME" : "AWAY";
         string clubName = BeALegendTeamCatalog.GetMatchTeamName(teamIndex);
-        foreach (Transform player in players)
+        for (int i = 0; i < players.Count; i++)
         {
+            Transform player = players[i];
             if (player == null)
                 continue;
             FootballerAgent agent = player.GetComponent<FootballerAgent>();
             if (agent == null)
                 continue;
 
-            string playerName = BeALegendTeamCatalog.GetMatchPlayerName(teamIndex, agent.number);
-            string stableId = BeALegendTeamCatalog.GetMatchStablePlayerId(teamIndex, agent.number);
-            if (string.IsNullOrWhiteSpace(stableId))
+            string stableId = selectedPlayerIds != null && i < selectedPlayerIds.Count
+                ? selectedPlayerIds[i]
+                : BeALegendTeamCatalog.GetMatchStablePlayerId(teamIndex, agent.number);
+            int rosterShirt = BeALegendTeamCatalog.GetMatchRosterSlotForPlayer(stableId, teamIndex);
+            string playerName = rosterShirt > 0
+                ? BeALegendTeamCatalog.GetMatchPlayerName(teamIndex, rosterShirt)
+                : string.Empty;
+            if (string.IsNullOrWhiteSpace(stableId) || rosterShirt < 1 ||
+                string.IsNullOrWhiteSpace(playerName))
             {
                 agent.displayName = "VACANT ROSTER SLOT";
                 player.gameObject.name = side + " " + clubName + " #" +
@@ -2090,7 +2110,7 @@ public class BeALegendBootstrap : MonoBehaviour
                 Debug.LogError("Could not assign stable roster identity to " + player.name, player);
             agent.displayName = playerName;
             player.gameObject.name = side + " " + clubName + " #" +
-                agent.number.ToString("00") + " - " + playerName;
+                rosterShirt.ToString("00") + " - " + playerName;
         }
     }
 
