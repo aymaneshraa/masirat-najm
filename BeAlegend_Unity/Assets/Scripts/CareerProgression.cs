@@ -121,6 +121,18 @@ public class CareerPlayerContract
 }
 
 [Serializable]
+public class CareerRosterAssignment
+{
+    public string playerId;
+    public string playerName;
+    public string originalClubId;
+    public string currentClubId;
+    public int originalShirtNumber;
+    public int preferredShirtNumber;
+    public bool active;
+}
+
+[Serializable]
 public class CareerSaveData
 {
     public int level = 1, experience, appearances, wins, draws, losses, goals, coins, shots, passes, successfulTackles, dribbles;
@@ -131,6 +143,7 @@ public class CareerSaveData
     public int clubTransferBudget = 5000;
     public List<CareerTransferOffer> transferOffers = new List<CareerTransferOffer>();
     public List<CareerPlayerContract> playerContracts = new List<CareerPlayerContract>();
+    public List<CareerRosterAssignment> rosterAssignments = new List<CareerRosterAssignment>();
     public List<string> registeredMatchIds = new List<string>();
     public string seasonTeamId;
     public int seasonCurrentRound = 1;
@@ -441,6 +454,8 @@ public static class CareerProgression
             target.transferOffers = new List<CareerTransferOffer>();
         if (target.playerContracts == null)
             target.playerContracts = new List<CareerPlayerContract>();
+        if (target.rosterAssignments == null)
+            target.rosterAssignments = new List<CareerRosterAssignment>();
         HashSet<string> seenOffers = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < target.transferOffers.Count;)
         {
@@ -483,6 +498,30 @@ public static class CareerProgression
             contract.transferFee = Mathf.Clamp(contract.transferFee, 0, 100000000);
             contract.weeklyWage = Mathf.Clamp(contract.weeklyWage, 0, 10000000);
             contract.remainingSeasons = Mathf.Clamp(contract.remainingSeasons, 0, 10);
+            i++;
+        }
+        HashSet<string> seenRosterAssignments = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < target.rosterAssignments.Count;)
+        {
+            CareerRosterAssignment assignment = target.rosterAssignments[i];
+            if (assignment == null || string.IsNullOrWhiteSpace(assignment.playerId) ||
+                string.IsNullOrWhiteSpace(assignment.originalClubId) ||
+                string.IsNullOrWhiteSpace(assignment.currentClubId) ||
+                assignment.originalClubId == assignment.currentClubId ||
+                !seenRosterAssignments.Add(assignment.playerId.Trim()))
+            {
+                target.rosterAssignments.RemoveAt(i);
+                continue;
+            }
+            assignment.playerId = assignment.playerId.Trim();
+            assignment.playerName = string.IsNullOrWhiteSpace(assignment.playerName)
+                ? assignment.playerId : assignment.playerName.Trim();
+            assignment.originalClubId = assignment.originalClubId.Trim();
+            assignment.currentClubId = assignment.currentClubId.Trim();
+            assignment.originalShirtNumber = Mathf.Clamp(assignment.originalShirtNumber, 1,
+                BeALegendTeamCatalog.SquadSize);
+            assignment.preferredShirtNumber = Mathf.Clamp(assignment.preferredShirtNumber, 1,
+                BeALegendTeamCatalog.SquadSize);
             i++;
         }
         HashSet<string> seenScoutingPlayers = new HashSet<string>(StringComparer.Ordinal);
@@ -1537,6 +1576,31 @@ public static class CareerProgression
                 remainingSeasons = offer.contractSeasons,
                 active = true
             });
+            CareerScoutingTarget source = data.scoutingTargets.Find(x =>
+                x != null && x.playerId == playerId);
+            if (source == null || source.clubId != offer.sellingClubId)
+                return false;
+            CareerRosterAssignment assignment = data.rosterAssignments.Find(x =>
+                x != null && x.playerId == playerId);
+            if (assignment == null)
+            {
+                assignment = new CareerRosterAssignment
+                {
+                    playerId = offer.playerId,
+                    playerName = offer.playerName,
+                    originalClubId = offer.sellingClubId,
+                    currentClubId = offer.buyingClubId,
+                    originalShirtNumber = source.shirtNumber,
+                    preferredShirtNumber = source.shirtNumber,
+                    active = true
+                };
+                data.rosterAssignments.Add(assignment);
+            }
+            else
+            {
+                assignment.currentClubId = offer.buyingClubId;
+                assignment.active = true;
+            }
             offer.status = 1;
         }
         else
@@ -1554,6 +1618,22 @@ public static class CareerProgression
         CareerPlayerContract contract = data.playerContracts.Find(x =>
             x != null && x.playerId == playerId && x.active);
         return contract != null ? contract.clubId : string.Empty;
+    }
+
+    public static CareerRosterAssignment GetRosterAssignment(string playerId)
+    {
+        Load();
+        if (string.IsNullOrWhiteSpace(playerId)) return null;
+        CareerRosterAssignment assignment = data.rosterAssignments.Find(x =>
+            x != null && x.playerId == playerId && x.active);
+        return assignment == null ? null : JsonUtility.FromJson<CareerRosterAssignment>(
+            JsonUtility.ToJson(assignment));
+    }
+
+    public static string GetEffectiveRosterClubId(string playerId, string fallbackClubId)
+    {
+        CareerRosterAssignment assignment = GetRosterAssignment(playerId);
+        return assignment != null ? assignment.currentClubId : fallbackClubId;
     }
 
     public static string GetTransferOfferStatusLabel(int status)
