@@ -631,6 +631,30 @@ public class BeALegendBootstrap : MonoBehaviour
         careerPageBody.alignment = TextAnchor.UpperLeft;
         careerPageBody.horizontalOverflow = HorizontalWrapMode.Wrap;
         careerPageBody.verticalOverflow = VerticalWrapMode.Overflow;
+        CareerSeasonFixture selectedSeasonFixture = null;
+        var playSeasonFixtureButton = CreateMenuButton(careerPanel.transform,
+            "PLAY NEXT FIXTURE", new Vector2(.59f,.48f), new Vector2(.91f,.57f));
+        playSeasonFixtureButton.gameObject.SetActive(false);
+        playSeasonFixtureButton.onClick.AddListener(() => {
+            if (selectedSeasonFixture == null || selectedSeasonFixture.played)
+                return;
+            int fixtureHomeIndex = -1, fixtureAwayIndex = -1;
+            for (int i = 0; i < BeALegendTeamCatalog.TeamCount; i++) {
+                string id = BeALegendTeamCatalog.GetTeamStableId(i);
+                if (id == selectedSeasonFixture.homeTeamId) fixtureHomeIndex = i;
+                if (id == selectedSeasonFixture.awayTeamId) fixtureAwayIndex = i;
+            }
+            if (!BeALegendTeamCatalog.AreDistinctTeams(fixtureHomeIndex, fixtureAwayIndex))
+                return;
+            homeChoice = fixtureHomeIndex;
+            awayChoice = fixtureAwayIndex;
+            BeALegendPlayerSettings.SetSelectedTeams(homeChoice, awayChoice);
+            refreshTeams(true);
+            refreshTeams(false);
+            careerPanel.SetActive(false);
+            subtitle.text = "ROUND " + selectedSeasonFixture.round +
+                " SELECTED: PRESS KICK OFF TO PLAY.";
+        });
 
         Action showPlayerProfile = null;
         Action<int> showCareerPage = page => {
@@ -639,7 +663,7 @@ public class BeALegendBootstrap : MonoBehaviour
                 careerPageBody.text =
                     "CLUB: " + teamNames[homeChoice] + "\n" +
                     "SELECTED MATCH: " + teamNames[homeChoice] + "  vs  " + teamNames[awayChoice] + "\n" +
-                    "FIXTURE SCHEDULING: NOT YET AVAILABLE\n\n" +
+                    "SEASON FIXTURES: AVAILABLE IN THE SEASON TAB\n\n" +
                     "SQUAD SIZE: " + homeTeam.Count + " PLAYERS\n" +
                     "BENCH: " + (homeBench == null ? 0 : homeBench.Count) + " PLAYERS\n\n" +
                     "Your career hub is connected to the selected club and current squad. " +
@@ -717,6 +741,21 @@ public class BeALegendBootstrap : MonoBehaviour
                     return;
                 }
                 CareerSaveData season = CareerProgression.Data;
+                selectedSeasonFixture = null;
+                foreach (CareerSeasonFixture candidate in season.seasonFixtures) {
+                    if (candidate != null && !candidate.played &&
+                        (candidate.homeTeamId == clubId || candidate.awayTeamId == clubId)) {
+                        selectedSeasonFixture = candidate;
+                        break;
+                    }
+                }
+                playSeasonFixtureButton.gameObject.SetActive(selectedSeasonFixture != null);
+                if (selectedSeasonFixture != null) {
+                    playSeasonFixtureButton.GetComponentInChildren<Text>().text =
+                        "PLAY R" + selectedSeasonFixture.round.ToString("00") +
+                        "  " + CareerProgression.GetTeamNameById(selectedSeasonFixture.homeTeamId) +
+                        " vs " + CareerProgression.GetTeamNameById(selectedSeasonFixture.awayTeamId);
+                }
                 System.Text.StringBuilder seasonText = new System.Text.StringBuilder();
                 seasonText.AppendLine("LEAGUE: " + BeALegendTeamCatalog.TeamCount +
                     " CLUBS  /  DOUBLE ROUND ROBIN");
@@ -891,6 +930,14 @@ public class BeALegendBootstrap : MonoBehaviour
             activeHomeTeamId = BeALegendTeamCatalog.GetTeamStableId(homeChoice);
             activeAwayTeamId = BeALegendTeamCatalog.GetTeamStableId(awayChoice);
             activeMatchId = "match-" + activeHomeTeamId + "-" + activeAwayTeamId + "-" + DateTime.UtcNow.Ticks;
+            if (selectedSeasonFixture != null &&
+                selectedSeasonFixture.homeTeamId == activeHomeTeamId &&
+                selectedSeasonFixture.awayTeamId == activeAwayTeamId &&
+                !selectedSeasonFixture.played &&
+                game.SetCareerFixtureIdentity(selectedSeasonFixture.fixtureId)) {
+                activeMatchId = selectedSeasonFixture.fixtureId;
+                selectedSeasonFixture = null;
+            }
             BeALegendPlayerSettings.SavePendingChanges();
             matchDurationSlider.interactable = false;
             homeCycle.interactable = false;
