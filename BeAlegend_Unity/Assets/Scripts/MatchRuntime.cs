@@ -4482,6 +4482,8 @@ public void Dribble()
         if (team == null || !IsFiniteVector(reference)) return null;
         FootballerAgent best = null;
         float bestDistance = float.MaxValue;
+        FootballerAgent outfieldGoalKickFallback = null;
+        float fallbackDistance = float.MaxValue;
         for (int i = 0; i < team.Length; i++)
         {
             Transform candidate = team[i];
@@ -4489,18 +4491,28 @@ public void Dribble()
                 !IsFiniteVector(candidate.position)) continue;
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
             if (!IsEligibleRestartPlayer(agent) || agent.home != expectedHome) continue;
-            if (goalkeeper)
-            {
-                if (agent.number == 1) return agent;
-                continue;
-            }
+            if (goalkeeper && agent.number == 1)
+                return agent;
+
             if (agent.number == 1) continue;
             Vector2 candidateGroundPosition = new Vector2(candidate.position.x, candidate.position.z);
             Vector2 referenceGroundPosition = new Vector2(reference.x, reference.z);
             float distance = (candidateGroundPosition - referenceGroundPosition).sqrMagnitude;
+            if (goalkeeper)
+            {
+                // A goal kick remains playable after the goalkeeper is dismissed
+                // or unavailable; prefer the keeper, otherwise use the nearest
+                // eligible outfield teammate instead of cancelling the restart.
+                if (distance < fallbackDistance)
+                {
+                    fallbackDistance = distance;
+                    outfieldGoalKickFallback = agent;
+                }
+                continue;
+            }
             if (distance < bestDistance) { bestDistance = distance; best = agent; }
         }
-        return best;
+        return goalkeeper ? outfieldGoalKickFallback : best;
     }
 
     bool TryReassignSetPieceTaker()
