@@ -1,0 +1,133 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+[Serializable]
+public sealed class MatchSaveData
+{
+    public const int CurrentSchemaVersion = 1;
+    public int schemaVersion = CurrentSchemaVersion;
+    public string matchId;
+    public long savedUtcTicks;
+    public string homeTeamId;
+    public string awayTeamId;
+    public string homeTeamName;
+    public string awayTeamName;
+    public int homeScore;
+    public int awayScore;
+    public float elapsedSeconds;
+    public float matchLengthMinutes;
+    public bool secondHalfStarted;
+    public bool halfTimeActive;
+    public bool matchEnded;
+    public int homeSubstitutionsUsed;
+    public int awaySubstitutionsUsed;
+    public List<MatchSavePlayerData> players = new List<MatchSavePlayerData>();
+    public Vector3 ballPosition;
+    public Vector3 ballVelocity;
+    public bool hasBallSnapshot;
+
+    public bool IsValid(out string reason)
+    {
+        if (schemaVersion != CurrentSchemaVersion) return Fail("Unsupported save schema version.", out reason);
+        if (string.IsNullOrWhiteSpace(matchId)) return Fail("Missing match identifier.", out reason);
+        if (string.IsNullOrWhiteSpace(homeTeamId) || string.IsNullOrWhiteSpace(awayTeamId) || homeTeamId == awayTeamId)
+            return Fail("Invalid or duplicate team identifiers.", out reason);
+        if (homeScore < 0 || awayScore < 0) return Fail("Negative score.", out reason);
+        if (!IsFinite(elapsedSeconds) || elapsedSeconds < 0f) return Fail("Invalid elapsed time.", out reason);
+        if (!IsFinite(matchLengthMinutes) || matchLengthMinutes < 2f || matchLengthMinutes > 90f)
+            return Fail("Invalid match duration.", out reason);
+        if (elapsedSeconds > matchLengthMinutes * 60f + 0.1f) return Fail("Elapsed time exceeds match duration.", out reason);
+        if (homeSubstitutionsUsed < 0 || homeSubstitutionsUsed > MatchRuntime.MaximumSubstitutionsPerTeam ||
+            awaySubstitutionsUsed < 0 || awaySubstitutionsUsed > MatchRuntime.MaximumSubstitutionsPerTeam)
+            return Fail("Invalid substitution counters.", out reason);
+        if (players == null || players.Count == 0) return Fail("Missing player roster.", out reason);
+        HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < players.Count; i++)
+        {
+            MatchSavePlayerData player = players[i];
+            if (player == null || string.IsNullOrWhiteSpace(player.stablePlayerId) || !ids.Add(player.stablePlayerId))
+                return Fail("Missing or duplicate player identity.", out reason);
+            if (player.shirtNumber < 1 || player.shirtNumber > BeALegendTeamCatalog.SquadSize)
+                return Fail("Invalid player shirt number.", out reason);
+            if (player.yellowCards < 0 || player.yellowCards > 2)
+                return Fail("Invalid yellow card count.", out reason);
+            if (!IsFinite(player.position.x) || !IsFinite(player.position.y) || !IsFinite(player.position.z))
+                return Fail("Invalid player position.", out reason);
+        }
+        if (hasBallSnapshot && (!IsFinite(ballPosition.x) || !IsFinite(ballPosition.y) || !IsFinite(ballPosition.z) ||
+            !IsFinite(ballVelocity.x) || !IsFinite(ballVelocity.y) || !IsFinite(ballVelocity.z)))
+            return Fail("Invalid ball snapshot.", out reason);
+        reason = string.Empty;
+        return true;
+    }
+
+    static bool Fail(string message, out string reason) { reason = message; return false; }
+    static bool IsFinite(float value) { return !float.IsNaN(value) && !float.IsInfinity(value); }
+}
+
+[Serializable]
+public sealed class MatchSavePlayerData
+{
+    public string stablePlayerId;
+    public bool isHome;
+    public int shirtNumber;
+    public bool isActive;
+    public bool isSentOff;
+    public bool wasSubstitutedOut;
+    public int yellowCards;
+    public Vector3 position;
+    public Quaternion rotation = Quaternion.identity;
+}
+
+/// <summary>Versioned two-slot local persistence for validated match snapshots.</summary>
+public static class MatchSaveStore
+{
+    public const string PrimaryKey = "BE_A_LEGEND_MATCH_SAVE_V1";
+    public const string BackupKey = "BE_A_LEGEND_MATCH_SAVE_V1_BACKUP";
+
+    public static bool Save(MatchSaveData data, out string reason)
+    {
+        if (data == null || !data.IsValid(out reason)) return false;
+        data.savedUtcTicks = DateTime.UtcNow.Ticks;
+        string json = JsonUtility.ToJson(data);
+        if (string.IsNullOrEmpty(json)) { reason = "Serialization returned empty data."; return false; }
+        string previous = PlayerPrefs.GetString(PrimaryKey, string.Empty);
+        if (!string.IsNullOrEmpty(previous)) PlayerPrefs.SetString(BackupKey, previous);
+        PlayerPrefs.SetString(PrimaryKey, json);
+        PlayerPrefs.Save();
+        reason = string.Empty;
+        return true;
+    }
+
+    public static bool TryLoad(out MatchSaveData data, out string reason)
+    {
+        data = null;
+        string primaryReason;
+        if (TryParse(PlayerPrefs.GetString(PrimaryKey, string.Empty), out data, out primaryReason))
+        { reason = string.Empty; return true; }
+        string backupReason;
+        if (TryParse(PlayerPrefs.GetString(BackupKey, string.Empty), out data, out backupReason))
+        { reason = "Primary save rejected; restored validated backup."; return true; }
+        reason = "No valid match save. Primary: " + primaryReason + " Backup: " + backupReason;
+        data = null;
+        return false;
+    }
+
+    static bool TryParse(string json, out MatchSaveData data, out string reason)
+    {
+        data = null;
+        if (string.IsNullOrEmpty(json)) { reason = "Save slot is empty."; return false; }
+        try { data = JsonUtility.FromJson<MatchSaveData>(json); }
+        catch (Exception exception) { reason = "Invalid JSON: " + exception.GetType().Name; data = null; return false; }
+        if (data == null || !data.IsValid(out reason)) { data = null; return false; }
+        return true;
+    }
+
+    public static void Delete()
+    {
+        PlayerPrefs.DeleteKey(PrimaryKey);
+        PlayerPrefs.DeleteKey(BackupKey);
+        PlayerPrefs.Save();
+    }
+}
