@@ -126,6 +126,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditCareerProgressionState", AuditCareerProgressionState);
         RunAudit("Career match result idempotency", AuditCareerMatchResultIdempotency);
         RunAudit("Career season round-robin integrity", AuditCareerSeasonRoundRobinIntegrity);
+        RunAudit("Career season fixture result registration", AuditCareerSeasonFixtureResultRegistration);
         RunAudit("AuditPlayerSettingsPersistence", AuditPlayerSettingsPersistence);
         RunAudit("AuditTeamCatalogAndMatchPreferences", AuditTeamCatalogAndMatchPreferences);
         RunAudit("AuditCareerSaveRecovery", AuditCareerSaveRecovery);
@@ -1697,6 +1698,69 @@ public static class BeALegendPlayModeIntegrationTests
         catch (Exception exception)
         {
             Check(false, "Career season round-robin integrity",
+                "The audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (hadPrimary) PlayerPrefs.SetString(primaryKey, oldPrimary);
+            else PlayerPrefs.DeleteKey(primaryKey);
+            if (hadBackup) PlayerPrefs.SetString(backupKey, oldBackup);
+            else PlayerPrefs.DeleteKey(backupKey);
+            dataField.SetValue(null, previousData);
+            PlayerPrefs.Save();
+        }
+    }
+
+    static void AuditCareerSeasonFixtureResultRegistration()
+    {
+        const string primaryKey = "BE_A_LEGEND_CAREER_V1";
+        const string backupKey = "BE_A_LEGEND_CAREER_V1_BACKUP";
+        bool hadPrimary = PlayerPrefs.HasKey(primaryKey);
+        bool hadBackup = PlayerPrefs.HasKey(backupKey);
+        string oldPrimary = PlayerPrefs.GetString(primaryKey, "");
+        string oldBackup = PlayerPrefs.GetString(backupKey, "");
+        FieldInfo dataField = typeof(CareerProgression).GetField(
+            "data", BindingFlags.Static | BindingFlags.NonPublic);
+        if (dataField == null)
+        {
+            Check(false, "Career season result audit setup",
+                "The audit could not isolate the cached career save.");
+            return;
+        }
+        object previousData = dataField.GetValue(null);
+        try
+        {
+            PlayerPrefs.DeleteKey(primaryKey);
+            PlayerPrefs.DeleteKey(backupKey);
+            dataField.SetValue(null, null);
+            string clubId = BeALegendTeamCatalog.GetTeamStableId(0);
+            bool created = CareerProgression.EnsureSeason(clubId);
+            CareerSaveData season = CareerProgression.Data;
+            CareerSeasonFixture fixture = null;
+            foreach (CareerSeasonFixture candidate in season.seasonFixtures)
+                if (candidate != null && !candidate.played)
+                { fixture = candidate; break; }
+            bool registered = false, duplicateRejected = false;
+            if (created && fixture != null)
+            {
+                string matchId = fixture.fixtureId;
+                season.registeredMatchIds.Add(matchId);
+                registered = CareerProgression.RegisterSeasonFixtureResult(
+                    fixture.fixtureId, matchId, 3, 1);
+                duplicateRejected = !CareerProgression.RegisterSeasonFixtureResult(
+                    fixture.fixtureId, matchId, 3, 1);
+            }
+            CareerSaveData result = CareerProgression.Data;
+            bool saved = fixture != null && result.seasonFixtures.Exists(x =>
+                x != null && x.fixtureId == fixture.fixtureId && x.played &&
+                x.homeGoals == 3 && x.awayGoals == 1 && x.matchId == fixture.fixtureId);
+            Check(created && registered && duplicateRejected && saved,
+                "Career season fixture result registration",
+                "A completed fixture must persist its score once and reject a duplicate result for the same stable fixture identity.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Career season fixture result registration",
                 "The audit raised " + exception.GetType().Name + ": " + exception.Message);
         }
         finally
