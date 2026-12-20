@@ -798,10 +798,39 @@ public class BeALegendBootstrap : MonoBehaviour
             new Vector2(.08f,.76f), new Vector2(.92f,.85f), 24);
         careerPageTitle.fontStyle = FontStyle.Bold;
         var careerPageBody = CreateMenuText(careerPanel.transform, "",
-            new Vector2(.09f,.25f), new Vector2(.91f,.74f), 20);
+            new Vector2(.06f,.25f), new Vector2(.53f,.74f), 13);
         careerPageBody.alignment = TextAnchor.UpperLeft;
         careerPageBody.horizontalOverflow = HorizontalWrapMode.Wrap;
         careerPageBody.verticalOverflow = VerticalWrapMode.Overflow;
+
+        var formationMapPanel = new GameObject("Career Formation Map", typeof(Image));
+        formationMapPanel.transform.SetParent(careerPanel.transform, false);
+        RectTransform formationMapRect = formationMapPanel.GetComponent<RectTransform>();
+        formationMapRect.anchorMin = new Vector2(.56f,.26f);
+        formationMapRect.anchorMax = new Vector2(.94f,.74f);
+        formationMapRect.offsetMin = formationMapRect.offsetMax = Vector2.zero;
+        Image formationMapImage = formationMapPanel.GetComponent<Image>();
+        formationMapImage.color = new Color(.035f,.25f,.13f,.98f);
+        Text mapTitle = CreateMenuText(formationMapPanel.transform, "TACTICAL PITCH",
+            new Vector2(.05f,.91f), new Vector2(.95f,.99f), 13);
+        mapTitle.alignment = TextAnchor.MiddleCenter;
+        GameObject pitchOutline = new GameObject("Pitch Outline", typeof(Image));
+        pitchOutline.transform.SetParent(formationMapPanel.transform, false);
+        RectTransform pitchOutlineRect = pitchOutline.GetComponent<RectTransform>();
+        pitchOutlineRect.anchorMin = new Vector2(.08f,.08f);
+        pitchOutlineRect.anchorMax = new Vector2(.92f,.90f);
+        pitchOutlineRect.offsetMin = pitchOutlineRect.offsetMax = Vector2.zero;
+        pitchOutline.GetComponent<Image>().color = new Color(.75f,.9f,.78f,.25f);
+        Button[] formationPlayerButtons = new Button[11];
+        for (int mapIndex = 0; mapIndex < formationPlayerButtons.Length; mapIndex++)
+        {
+            Button mapButton = CreateMenuButton(formationMapPanel.transform,
+                (mapIndex + 1).ToString("00"),
+                new Vector2(.45f,.45f), new Vector2(.55f,.55f));
+            Text mapLabel = mapButton.GetComponentInChildren<Text>();
+            if (mapLabel != null) mapLabel.fontSize = 13;
+            formationPlayerButtons[mapIndex] = mapButton;
+        }
         CareerSeasonFixture selectedSeasonFixture = null;
         var playSeasonFixtureButton = CreateMenuButton(careerPanel.transform,
             "PLAY NEXT FIXTURE", new Vector2(.59f,.48f), new Vector2(.91f,.57f));
@@ -893,6 +922,7 @@ public class BeALegendBootstrap : MonoBehaviour
             swapSquadPlayersButton.gameObject.SetActive(false);
             nextSquadSwapButton.gameObject.SetActive(false);
             cycleSquadRoleButton.gameObject.SetActive(false);
+            formationMapPanel.SetActive(page == 1);
             careerPageBody.fontSize = page == 6 ? 15 : ((page == 5 || (page == 8 || page == 9)) ? 14 : ((page == 3 || page == 7) ? 15 : 20));
             if (page == 0) {
                 careerPageTitle.text = "CAREER OVERVIEW";
@@ -921,8 +951,33 @@ public class BeALegendBootstrap : MonoBehaviour
                     { squadTeamIndex = team; break; }
                 CareerClubSquadSelection squadSelection =
                     CareerProgression.GetCareerSquadSelection(squadClubId);
+                careerPageBody.rectTransform.anchorMin = new Vector2(.06f,.25f);
+                careerPageBody.rectTransform.anchorMax = new Vector2(.53f,.74f);
+                careerPageBody.fontSize = 13;
+                for (int mapIndex = 0; mapIndex < formationPlayerButtons.Length; mapIndex++)
+                {
+                    bool available = mapIndex < homeTeam.Count && homeTeam[mapIndex] != null;
+                    Button mapButton = formationPlayerButtons[mapIndex];
+                    mapButton.gameObject.SetActive(available);
+                    if (!available) continue;
+                    FootballerAgent mapAgent = homeTeam[mapIndex].GetComponent<FootballerAgent>();
+                    Vector3 mapPosition = mapAgent != null ? mapAgent.FormationPosition :
+                        homeTeam[mapIndex].position;
+                    RectTransform mapButtonRect = mapButton.GetComponent<RectTransform>();
+                    float mapX = Mathf.Clamp01(.5f + mapPosition.z / 76f);
+                    float mapY = Mathf.Clamp01(.5f - mapPosition.x / 112f);
+                    mapButtonRect.anchorMin = new Vector2(mapX - .055f, mapY - .045f);
+                    mapButtonRect.anchorMax = new Vector2(mapX + .055f, mapY + .045f);
+                    mapButtonRect.offsetMin = mapButtonRect.offsetMax = Vector2.zero;
+                    Image mapButtonImage = mapButton.GetComponent<Image>();
+                    mapButtonImage.color = mapIndex == squadSwapIndex
+                        ? new Color(.95f,.62f,.12f,1f) : new Color(.08f,.42f,.72f,.96f);
+                    Text mapLabel = mapButton.GetComponentInChildren<Text>();
+                    if (mapLabel != null) mapLabel.text = (mapIndex + 1).ToString("00");
+                }
                 System.Text.StringBuilder body = new System.Text.StringBuilder();
                 body.AppendLine("CLUB: " + CareerProgression.GetTeamNameById(squadClubId));
+                body.AppendLine("STARTING XI  /  TAP A SHIRT ON THE PITCH TO SELECT");
                 body.AppendLine("SAVED STARTING XI  /  " +
                     (squadSelection != null ? squadSelection.startingXI.Count : 0) + " PLAYERS");
                 if (squadSelection != null)
@@ -940,7 +995,8 @@ public class BeALegendBootstrap : MonoBehaviour
                         string roleLabel = savedRole >= 0 ? TacticalRoleLabel(savedRole) :
                             (displayedAgent != null ? TacticalRoleLabel((int)displayedAgent.TacticalRole) :
                                 "FORMATION DEFAULT");
-                        body.AppendLine((i + 1).ToString("00") + ". #" +
+                        body.AppendLine((i == squadSwapIndex ? "> " : "  ") +
+                            (i + 1).ToString("00") + ". #" +
                             (shirt > 0 ? shirt.ToString("00") : "--") + "  " + name +
                             "  |  " + roleLabel);
                     }
@@ -973,6 +1029,15 @@ public class BeALegendBootstrap : MonoBehaviour
                 careerPageBody.text = body.ToString();
                 bool canSwap = squadSelection != null &&
                     squadSelection.startingXI.Count > 0 && squadSelection.substitutes.Count > 0;
+                for (int mapIndex = 0; mapIndex < formationPlayerButtons.Length; mapIndex++)
+                {
+                    int selectedMapIndex = mapIndex;
+                    formationPlayerButtons[mapIndex].onClick.RemoveAllListeners();
+                    formationPlayerButtons[mapIndex].onClick.AddListener(() => {
+                        squadSwapIndex = selectedMapIndex;
+                        showCareerPage(1);
+                    });
+                }
                 previousSquadSwapButton.gameObject.SetActive(canSwap);
                 swapSquadPlayersButton.gameObject.SetActive(canSwap);
                 nextSquadSwapButton.gameObject.SetActive(canSwap);
