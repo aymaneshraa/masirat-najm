@@ -1203,6 +1203,16 @@ public static class BeALegendPlayModeIntegrationTests
                 CareerProgression.Data.level == 7,
                 "Career recovery preserves backup", "Saving recovered data must not rotate the malformed primary over the last good backup.");
 
+            // A braced but incomplete JSON object is also corrupt; JsonUtility
+            // otherwise returns a default-valued object and masks the backup.
+            PlayerPrefs.SetString(primaryKey, "{}");
+            dataField.SetValue(null, null);
+            CareerProgression.Load();
+            Check(CareerProgression.WasRecoveredFromBackup &&
+                CareerProgression.Data.level == 7 &&
+                CareerProgression.Data.appearances == 3,
+                "Career recovery rejects incomplete JSON", "An empty object must be rejected so the valid backup is restored.");
+
             CareerProgression.Data.level = 8;
             CareerProgression.Save();
             CareerSaveData rotatedBackup = JsonUtility.FromJson<CareerSaveData>(
