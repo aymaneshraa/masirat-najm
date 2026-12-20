@@ -135,6 +135,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditDuelContactFiniteInputs", AuditDuelContactFiniteInputs);
         RunAudit("AuditMatchEndClearsQueuedPlayerActions", AuditMatchEndClearsQueuedPlayerActions);
         RunAudit("AuditGoalkeeperCooldownRequiresAcceptedAction", AuditGoalkeeperCooldownRequiresAcceptedAction);
+        RunAudit("AuditGoalkeeperContactReportsHandlingAndAnimationSeparately", AuditGoalkeeperContactReportsHandlingAndAnimationSeparately);
 
         report.AppendLine();
         report.AppendLine("PLAY MODE INTEGRATION RESULT: " +
@@ -497,14 +498,14 @@ public static class BeALegendPlayModeIntegrationTests
             bool rejectedResult = (bool)registerMethod.Invoke(agent, new object[] { false, 1.5f });
             float afterRejectedAction = (float)cooldownField.GetValue(agent);
             Check(!rejectedResult && Mathf.Approximately(afterRejectedAction, -10f),
-                "Rejected keeper action does not start cooldown",
-                "An unavailable or rejected animation must not lock the goalkeeper out of another attempt.");
+                "Unresolved keeper contact does not start cooldown",
+                "A contact that was neither animated nor resolved must not lock the goalkeeper out of another attempt.");
 
             bool acceptedResult = (bool)registerMethod.Invoke(agent, new object[] { true, 0.75f });
             float afterAcceptedAction = (float)cooldownField.GetValue(agent);
             Check(acceptedResult && afterAcceptedAction >= Time.time + 0.74f,
-                "Accepted keeper action starts cooldown",
-                "A real goalkeeper action retains its intended anti-repeat delay.");
+                "Handled keeper contact starts cooldown",
+                "A contact handled by animation or the immediate compatibility path retains its intended anti-repeat delay.");
         }
         catch (Exception exception)
         {
@@ -518,6 +519,29 @@ public static class BeALegendPlayModeIntegrationTests
             else
                 UnityEngine.Object.DestroyImmediate(owner);
         }
+    }
+
+
+    static void AuditGoalkeeperContactReportsHandlingAndAnimationSeparately()
+    {
+        MethodInfo contactMethod = typeof(MatchRuntime).GetMethod(
+            "TryPlayGoalkeeperContactAction",
+            BindingFlags.Instance | BindingFlags.Public);
+        MethodInfo fallbackMethod = typeof(MatchRuntime).GetMethod(
+            "ResolveGoalkeeperContactFallback",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        ParameterInfo[] parameters = contactMethod != null
+            ? contactMethod.GetParameters()
+            : new ParameterInfo[0];
+        bool hasAnimationOutcome = parameters.Length == 7 &&
+            parameters[6].ParameterType == typeof(bool).MakeByRefType() &&
+            parameters[6].IsOut;
+        Check(hasAnimationOutcome,
+            "Goalkeeper contact exposes animation-start outcome",
+            "Callers must distinguish an accepted animation from an immediate compatibility contact.");
+        Check(fallbackMethod != null && fallbackMethod.ReturnType == typeof(bool),
+            "Goalkeeper fallback reports whether it handled the ball",
+            "The immediate fallback must report success so a resolved contact receives its cooldown without starting a dive animation.");
     }
 
     static void AuditAnimationRig()
