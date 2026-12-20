@@ -632,6 +632,7 @@ public class BeALegendBootstrap : MonoBehaviour
         careerPageBody.horizontalOverflow = HorizontalWrapMode.Wrap;
         careerPageBody.verticalOverflow = VerticalWrapMode.Overflow;
 
+        Action showPlayerProfile = null;
         Action<int> showCareerPage = page => {
             if (page == 0) {
                 careerPageTitle.text = "CAREER OVERVIEW";
@@ -669,7 +670,7 @@ public class BeALegendBootstrap : MonoBehaviour
             }
         };
         int profilePlayerIndex = 0;
-        Action showPlayerProfile = () => {
+        showPlayerProfile = () => {
             careerPageTitle.text = "PLAYER PROFILE";
             if (homeTeam == null || homeTeam.Count == 0) {
                 careerPageBody.text = "NO FIRST-TEAM PLAYERS ARE AVAILABLE.";
