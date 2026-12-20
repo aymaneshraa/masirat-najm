@@ -955,7 +955,7 @@ public class MatchRuntime : MonoBehaviour
         }
         if (home == null || away == null || home.Length == 0 || away.Length == 0 ||
             ball == null || ball.isKinematic || !IsFiniteVector(ball.position) ||
-            !IsFiniteVector(ball.velocity))
+            !IsFiniteVector(ball.velocity) || !IsFiniteVector(ball.angularVelocity))
         {
             reason = "The live match, both active rosters, and a dynamic finite ball are required.";
             return false;
@@ -980,6 +980,7 @@ public class MatchRuntime : MonoBehaviour
             awaySubstitutionsUsed = awaySubstitutionsUsed,
             ballPosition = ball.position,
             ballVelocity = ball.velocity,
+            ballAngularVelocity = ball.angularVelocity,
             hasBallSnapshot = true,
             controlledHomePlayerId = Controlled != null
                 ? Controlled.GetComponent<FootballerAgent>().StablePlayerId
@@ -1212,7 +1213,7 @@ public class MatchRuntime : MonoBehaviour
 
         ball.position = data.ballPosition;
         ball.velocity = data.ballVelocity;
-        ball.angularVelocity = Vector3.zero;
+        ball.angularVelocity = data.ballAngularVelocity;
         ball.isKinematic = false;
         ball.detectCollisions = true;
         ball.useGravity = true;
