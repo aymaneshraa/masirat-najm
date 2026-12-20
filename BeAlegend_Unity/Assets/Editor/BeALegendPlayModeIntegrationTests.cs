@@ -1759,21 +1759,33 @@ public static class BeALegendPlayModeIntegrationTests
                 contract.weeklyWage == 15 && contract.remainingSeasons == 2 &&
                 agreed.clubTransferBudget == 4750 &&
                 CareerProgression.GetRegisteredPlayerClubId(targetId) == "cairo-falcons";
+            CareerRosterAssignment assignment = CareerProgression.GetRosterAssignment(targetId);
+            bool rosterRegistered = assignment != null && assignment.active &&
+                assignment.originalClubId == "alexandria-mariners" &&
+                assignment.currentClubId == "cairo-falcons" &&
+                assignment.originalShirtNumber == 9 &&
+                CareerProgression.GetEffectiveRosterClubId(targetId,
+                    "alexandria-mariners") == "cairo-falcons";
             CareerSaveData restored = JsonUtility.FromJson<CareerSaveData>(
                 JsonUtility.ToJson(agreed));
             bool persisted = restored != null && restored.transferOffers != null &&
                 restored.transferOffers.Count == 1 && restored.transferOffers[0].status == 1 &&
                 restored.playerContracts != null && restored.playerContracts.Count == 1 &&
-                restored.playerContracts[0].playerId == targetId;
+                restored.playerContracts[0].playerId == targetId &&
+                restored.rosterAssignments != null && restored.rosterAssignments.Count == 1 &&
+                restored.rosterAssignments[0].currentClubId == "cairo-falcons";
             Check(offerValid,
                 "Scouted player can receive a budget-checked transfer offer",
                 "A completed roster-context report should create one pending offer with explicit prototype terms.");
             Check(agreementValid,
                 "Accepted transfer creates a saved contract and deducts club funds",
                 "Acceptance must atomically record the destination club, contract terms and transfer fee.");
+            Check(rosterRegistered,
+                "Accepted contract registers one stable-ID roster destination",
+                "The career save must record the destination club and original roster slot without using player names as identity.");
             Check(persisted,
-                "Transfer offer and contract survive JSON serialization",
-                "The transfer ledger and agreement must remain available after save reload.");
+                "Transfer offer, contract and roster assignment survive JSON serialization",
+                "The transfer ledger, agreement and destination assignment must remain available after save reload.");
         }
         catch (Exception exception)
         {
