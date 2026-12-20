@@ -1821,12 +1821,18 @@ public static class BeALegendPlayModeIntegrationTests
     {
         GameObject owner = new GameObject("Shot On Target Audit");
         GameObject keeperObject = new GameObject("Away Goalkeeper");
+        GameObject defenderObject = new GameObject("Away Defender");
+        keeperObject.transform.SetParent(owner.transform, true);
+        defenderObject.transform.SetParent(owner.transform, true);
         try
         {
             MatchRuntime runtime = owner.AddComponent<MatchRuntime>();
             FootballerAgent keeper = keeperObject.AddComponent<FootballerAgent>();
+            FootballerAgent defender = defenderObject.AddComponent<FootballerAgent>();
             keeper.home = false;
             keeper.match = runtime;
+            defender.home = false;
+            defender.match = runtime;
             FieldInfo roleField = typeof(FootballerAgent).GetField(
                 "tacticalRole", BindingFlags.Instance | BindingFlags.NonPublic);
             FieldInfo statsField = typeof(MatchRuntime).GetField(
@@ -1876,10 +1882,10 @@ public static class BeALegendPlayModeIntegrationTests
                 "The pending shot identity is consumed after the goal outcome.");
 
             pendingField.SetValue(runtime, shooter.playerId);
-            resolveKeeper.Invoke(runtime, new object[] { null });
+            resolveKeeper.Invoke(runtime, new object[] { defender });
             Check(shooter.shotsOnTarget == 2 &&
                 string.IsNullOrEmpty(pendingField.GetValue(runtime) as string),
-                "Non-goalkeeper contact does not count as a shot on target",
+                "Defender contact does not count as a shot on target",
                 "A blocked or deflected attempt is excluded from the on-target numerator.");
         }
         catch (Exception exception)
