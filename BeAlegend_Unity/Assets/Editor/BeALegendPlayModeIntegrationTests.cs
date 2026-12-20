@@ -2951,6 +2951,28 @@ public static class BeALegendPlayModeIntegrationTests
                 reason.Contains("backup"),
                 "Corrupt primary save recovers validated backup",
                 "A damaged newest slot must fall back to the previous valid snapshot.");
+
+            // Saving after primary corruption must not poison the known-good backup.
+            MatchSaveData third = JsonUtility.FromJson<MatchSaveData>(
+                JsonUtility.ToJson(second));
+            third.matchId = "audit-backup-third";
+            third.homeScore = 3;
+            bool thirdSaved = MatchSaveStore.Save(third, out reason);
+            Check(thirdSaved, "New valid save accepted after primary corruption", reason);
+            string retainedBackup = PlayerPrefs.GetString(MatchSaveStore.BackupKey, string.Empty);
+            MatchSaveData retainedBackupData = JsonUtility.FromJson<MatchSaveData>(retainedBackup);
+            Check(retainedBackupData != null && retainedBackupData.IsValid(out _) &&
+                retainedBackupData.matchId == first.matchId,
+                "Corrupt primary cannot overwrite last known-good backup",
+                "A damaged primary must not replace the backup with invalid JSON.");
+
+            PlayerPrefs.SetString(MatchSaveStore.PrimaryKey, "{corrupt-again");
+            PlayerPrefs.Save();
+            recovered = MatchSaveStore.TryLoad(out loaded, out reason);
+            Check(recovered && loaded != null && loaded.matchId == first.matchId &&
+                reason.Contains("backup"),
+                "Last known-good backup survives a later save",
+                "The backup remains recoverable even after a valid new snapshot was written over a corrupt primary.");
         }
         finally
         {
