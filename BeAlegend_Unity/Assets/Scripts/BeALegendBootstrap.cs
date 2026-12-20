@@ -549,7 +549,14 @@ public class BeALegendBootstrap : MonoBehaviour
         Slider matchDurationSlider = null;
         var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.35f,.115f), new Vector2(.65f,.185f));
         startButton.onClick.AddListener(() => {
+            // The pre-match roster, team identity, and formation controls must
+            // not remain editable when the same menu is reused as the pause menu.
             matchDurationSlider.interactable = false;
+            homeCycle.interactable = false;
+            awayCycle.interactable = false;
+            homeFormationButton.interactable = false;
+            awayFormationButton.interactable = false;
+            squadButton.interactable = false;
             Time.timeScale = 1f;
             menu.SetActive(false);
         });
