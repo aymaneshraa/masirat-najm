@@ -137,6 +137,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditGoalkeeperCooldownRequiresAcceptedAction", AuditGoalkeeperCooldownRequiresAcceptedAction);
         RunAudit("AuditGoalkeeperContactReportsHandlingAndAnimationSeparately", AuditGoalkeeperContactReportsHandlingAndAnimationSeparately);
         RunAudit("AuditGoalkeeperReleaseRequiresValidHoldPose", AuditGoalkeeperReleaseRequiresValidHoldPose);
+        RunAudit("AuditGoalkeeperDistributionTargetStaysInsidePitch", AuditGoalkeeperDistributionTargetStaysInsidePitch);
 
         report.AppendLine();
         report.AppendLine("PLAY MODE INTEGRATION RESULT: " +
@@ -563,6 +564,32 @@ public static class BeALegendPlayModeIntegrationTests
         Check(releaseMethod != null,
             "Goalkeeper release path remains available",
             "The release routine must remain present alongside the explicit pose-validity result.");
+    }
+
+
+    static void AuditGoalkeeperDistributionTargetStaysInsidePitch()
+    {
+        MethodInfo clampMethod = typeof(MatchRuntime).GetMethod(
+            "ClampGoalkeeperDistributionTarget",
+            BindingFlags.Static | BindingFlags.NonPublic);
+        Check(clampMethod != null,
+            "Goalkeeper distribution target clamp exists",
+            "The final receiver target must be bounded independently of the receiver's original position.");
+        if (clampMethod == null) return;
+
+        Vector3 outside = (Vector3)clampMethod.Invoke(null,
+            new object[] { new Vector3(60f, 0.5f, -40f) });
+        Check(Mathf.Approximately(outside.x, 48.5f) &&
+            Mathf.Approximately(outside.y, 0.5f) &&
+            Mathf.Approximately(outside.z, -30.5f),
+            "Goalkeeper distribution clamps sideline and goal-line targets",
+            "Facing-direction offsets must not push a goalkeeper outlet outside the playable pitch.");
+
+        Vector3 inside = (Vector3)clampMethod.Invoke(null,
+            new object[] { new Vector3(12f, 0.5f, -8f) });
+        Check((inside - new Vector3(12f, 0.5f, -8f)).sqrMagnitude < 0.0001f,
+            "Goalkeeper distribution preserves valid targets",
+            "Targets already inside the safe pitch bounds must remain unchanged.");
     }
 
     static void AuditAnimationRig()
