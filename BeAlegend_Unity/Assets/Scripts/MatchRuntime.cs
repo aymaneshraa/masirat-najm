@@ -1253,6 +1253,14 @@ public class MatchRuntime : MonoBehaviour
         return true;
     }
 
+    public bool SetCareerFixtureIdentity(string fixtureId)
+    {
+        if (matchEnded || string.IsNullOrWhiteSpace(fixtureId))
+            return false;
+        CurrentMatchId = fixtureId.Trim();
+        return true;
+    }
+
     void ResetCurrentMatchIdentity()
     {
         CurrentMatchId = System.Guid.NewGuid().ToString("N");
@@ -6187,6 +6195,8 @@ public void Dribble()
             CurrentMatchId = System.Guid.NewGuid().ToString("N");
         CareerProgression.RegisterMatch(CurrentMatchId, homeTeamName,
             awayTeamName, homeScore, awayScore);
+        CareerProgression.RegisterSeasonFixtureResult(CurrentMatchId,
+            CurrentMatchId, homeScore, awayScore);
         if(scoreText)scoreText.text=$"FULL TIME   {homeScore} - {awayScore}";
         if (ball != null)
         {
