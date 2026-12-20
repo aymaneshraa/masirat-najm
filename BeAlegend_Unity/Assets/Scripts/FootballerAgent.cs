@@ -2104,7 +2104,7 @@ public class FootballerAgent : MonoBehaviour
         target = Vector3.zero;
         if (match == null || match.ball == null ||
             !isActiveAndEnabled || !gameObject.activeInHierarchy || sentOff ||
-            IsBalanceRecovering())
+            IsBalanceRecovering() || match.IsOffsideCandidate(this))
             return false;
         Vector3 velocity = match.ball.velocity;
         velocity.y = 0f;
@@ -2830,7 +2830,8 @@ public class FootballerAgent : MonoBehaviour
             if (agent == null || agent.match != match ||
                 !agent.isActiveAndEnabled || !teammate.gameObject.activeInHierarchy ||
                 agent.IsSentOff || agent.IsRecoveringBalance ||
-                agent.home != home || agent.IsGoalkeeper) continue;
+                agent.home != home || agent.IsGoalkeeper ||
+                match.IsOffsideCandidate(agent)) continue;
 
             Vector3 offset = landingPoint - teammate.position;
             offset.y = 0f;
