@@ -1628,6 +1628,13 @@ public class MatchRuntime : MonoBehaviour
             return;
         }
 
+        if (!IsFiniteVector(ball.position) || !IsFiniteVector(ball.velocity) ||
+            !IsFiniteVector(ball.angularVelocity))
+        {
+            CancelGoalkeeperBallHold(false);
+            return;
+        }
+
         UpdateGoalkeeperBallHoldPose();
         Vector3 distributionImpulse = BuildGoalkeeperDistributionImpulse(keeper);
         if (!IsFiniteVector(distributionImpulse))
