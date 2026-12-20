@@ -46,9 +46,9 @@ public static class BeALegendCIBuilder
             EnsureMatchScene();
             AssetDatabase.SaveAssets();
 
-            Require(EditorUserBuildSettings.SwitchActiveBuildTarget(
-                BuildTargetGroup.Android, BuildTarget.Android),
-                "Unity could not switch the active build target to Android. Install Android Build Support.");
+            Require(EditorUserBuildSettings.activeBuildTarget == BuildTarget.Android,
+                "The CI runner must start Unity with Android as the active build target. " +
+                "Confirm Android Build Support is installed in the selected Unity image.");
 
             PlayerSettings.SetScriptingBackend(
                 NamedBuildTarget.Android,
