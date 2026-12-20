@@ -685,6 +685,7 @@ public class BeALegendBootstrap : MonoBehaviour
         Action<int> showCareerPage = page => {
             playSeasonFixtureButton.gameObject.SetActive(false);
             startNewSeasonButton.gameObject.SetActive(false);
+            careerPageBody.fontSize = page == 6 ? 15 : 20;
             if (page == 0) {
                 careerPageTitle.text = "CAREER OVERVIEW";
                 careerPageBody.text =
@@ -827,10 +828,15 @@ public class BeALegendBootstrap : MonoBehaviour
                 seasonText.AppendLine("YOUR DIVISION: " +
                     (CareerProgression.IsSecondDivisionTeam(clubId)
                         ? "SECOND DIVISION" : "FIRST DIVISION"));
-                seasonText.AppendLine("10 ROUNDS  /  20 FIXTURES");
+                bool playerInSecondDivision = CareerProgression.IsSecondDivisionTeam(clubId);
+                seasonText.AppendLine(playerInSecondDivision
+                    ? "2 ROUNDS  /  2 FIXTURES"
+                    : "10 ROUNDS  /  20 FIXTURES");
                 seasonText.AppendLine();
-                seasonText.AppendLine("YOUR CLUB FIXTURES");
-                foreach (CareerSeasonFixture fixture in season.seasonFixtures) {
+                seasonText.AppendLine("YOUR DIVISION FIXTURES");
+                List<CareerSeasonFixture> playerDivisionFixtures = playerInSecondDivision
+                    ? season.secondDivisionFixtures : season.seasonFixtures;
+                foreach (CareerSeasonFixture fixture in playerDivisionFixtures) {
                     if (fixture == null || (fixture.homeTeamId != clubId &&
                         fixture.awayTeamId != clubId)) continue;
                     string homeName = CareerProgression.GetTeamNameById(fixture.homeTeamId);
@@ -852,7 +858,7 @@ public class BeALegendBootstrap : MonoBehaviour
                 seasonText.AppendLine("SECOND DIVISION  /  " +
                     season.secondDivisionTeamIds.Count + " CLUBS  /  " +
                     season.secondDivisionFixtures.Count + " FIXTURES");
-                if (season.secondDivisionFixtures != null)
+                if (!playerInSecondDivision && season.secondDivisionFixtures != null)
                 {
                     foreach (CareerSeasonFixture fixture in season.secondDivisionFixtures)
                     {
