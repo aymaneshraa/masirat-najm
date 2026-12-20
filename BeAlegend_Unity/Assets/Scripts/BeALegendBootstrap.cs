@@ -828,7 +828,40 @@ public class BeALegendBootstrap : MonoBehaviour
                 foreach (string row in CareerProgression.BuildStandings())
                     seasonText.AppendLine(row);
                 seasonText.AppendLine();
-                seasonText.AppendLine("Fixtures are generated from the five clubs in the current team catalog. Results enter this table only when explicitly recorded.");
+                seasonText.AppendLine("SECOND DIVISION  /  2 CLUBS  /  2 FIXTURES");
+                if (season.secondDivisionFixtures != null)
+                {
+                    foreach (CareerSeasonFixture fixture in season.secondDivisionFixtures)
+                    {
+                        if (fixture == null) continue;
+                        seasonText.Append("R").Append(fixture.round.ToString("00")).Append("  ")
+                            .Append(CareerProgression.GetTeamNameById(fixture.homeTeamId));
+                        if (fixture.played)
+                            seasonText.Append("  ").Append(fixture.homeGoals).Append(" - ")
+                                .Append(fixture.awayGoals).Append("  ");
+                        else
+                            seasonText.Append("  vs  ");
+                        seasonText.Append(CareerProgression.GetTeamNameById(fixture.awayTeamId));
+                        if (!fixture.played) seasonText.Append("  [SIMULATED AFTER ROUND]");
+                        seasonText.AppendLine();
+                    }
+                }
+                seasonText.AppendLine();
+                seasonText.AppendLine("SECOND DIVISION TABLE  (P / W / D / L / GD / PTS)");
+                foreach (string row in CareerProgression.BuildSecondDivisionStandings())
+                    seasonText.AppendLine(row);
+                seasonText.AppendLine();
+                if (!string.IsNullOrWhiteSpace(season.pendingPromotedTeamId) ||
+                    !string.IsNullOrWhiteSpace(season.pendingRelegatedTeamId))
+                {
+                    seasonText.AppendLine("NEXT SEASON MOVEMENT (RECORDED)");
+                    seasonText.AppendLine("PROMOTION: " +
+                        CareerProgression.GetTeamNameById(season.pendingPromotedTeamId));
+                    seasonText.AppendLine("RELEGATION: " +
+                        CareerProgression.GetTeamNameById(season.pendingRelegatedTeamId));
+                }
+                seasonText.AppendLine();
+                seasonText.AppendLine("Second-division results are deterministic and saved. Promotion/relegation is recorded for the next-season transition; active first-division roster replacement is not yet enabled.");
                 careerPageBody.text = seasonText.ToString();
             }
         };
