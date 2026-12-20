@@ -1692,15 +1692,15 @@ public static class CareerProgression
         Load();
         NormalizeData();
         if (!BeALegendTeamCatalog.IsKnownMatchTeamId(clubId)) return null;
+        int teamIndex = -1;
+        for (int i = 0; i < BeALegendTeamCatalog.MatchTeamCount; i++)
+            if (BeALegendTeamCatalog.GetMatchTeamStableId(i) == clubId)
+            { teamIndex = i; break; }
+        if (teamIndex < 0) return null;
         CareerClubSquadSelection selection = data.clubSquadSelections.Find(x =>
             x != null && x.clubId == clubId);
         if (selection == null)
         {
-            int teamIndex = -1;
-            for (int i = 0; i < BeALegendTeamCatalog.MatchTeamCount; i++)
-                if (BeALegendTeamCatalog.GetMatchTeamStableId(i) == clubId)
-                { teamIndex = i; break; }
-            if (teamIndex < 0) return null;
             selection = new CareerClubSquadSelection { clubId = clubId };
             for (int shirt = 1; shirt <= BeALegendTeamCatalog.SquadSize; shirt++)
             {
