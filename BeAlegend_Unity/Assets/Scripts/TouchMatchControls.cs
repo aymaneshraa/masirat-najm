@@ -8,6 +8,7 @@ public class TouchMatchControls : MonoBehaviour
     int joystickFinger = -1;
     readonly HashSet<int> joystickEligibleFingers = new HashSet<int>();
     GUIStyle buttonStyle, labelStyle;
+    int cachedStyleReferenceSize = -1;
     bool hasApplicationFocus = true;
     bool applicationPaused;
     bool controlsSuspended;
@@ -344,10 +345,28 @@ public class TouchMatchControls : MonoBehaviour
         Rect dribble = new Rect(Screen.width - s * .19f, Screen.height - s * .60f, s * .12f, s * .12f);
         Rect shield = new Rect(Screen.width - s * .39f, Screen.height - s * .78f, s * .12f, s * .12f);
         Rect substitute = new Rect(Screen.width - s * .22f, s * .035f, s * .18f, s * .075f);
-        if (buttonStyle == null)
+        int styleReferenceSize = Mathf.Max(1, Mathf.RoundToInt(s));
+        if (buttonStyle == null || labelStyle == null ||
+            cachedStyleReferenceSize != styleReferenceSize)
         {
-            buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(s * .032f), fontStyle = FontStyle.Bold };
-            labelStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(s * .025f) };
+            // GUIStyle instances are cached by Unity; rebuild them when the
+            // reference screen dimension changes (rotation, split-screen, resize).
+            cachedStyleReferenceSize = styleReferenceSize;
+            buttonStyle = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = Mathf.Max(10, Mathf.RoundToInt(s * .032f)),
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = true,
+                clipping = TextClipping.Clip
+            };
+            labelStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = Mathf.Max(9, Mathf.RoundToInt(s * .025f)),
+                wordWrap = true,
+                clipping = TextClipping.Clip
+            };
         }
         GUI.color = new Color(1, 1, 1, .22f); GUI.Box(stick, "");
         GUI.color = Color.white;
