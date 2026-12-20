@@ -1729,7 +1729,7 @@ public class BeALegendBootstrap : MonoBehaviour
                 out localPosition))
                 localPosition = new Vector3(-selectedAgent.FormationPosition.x,
                     .9f, selectedAgent.FormationPosition.z);
-            float nextX = localPosition.x - longitudinalStep * 2.5f;
+            float nextX = localPosition.x + longitudinalStep * 2.5f;
             float nextZ = localPosition.z + lateralStep * 2.5f;
             if (!CareerProgression.SetCareerFormationPosition(clubId, playerId, nextX, nextZ))
             {
