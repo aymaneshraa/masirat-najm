@@ -2358,6 +2358,15 @@ public class MatchRuntime : MonoBehaviour
         if (matchEnded || halfTimeActive || secondHalfStarted)
             return;
 
+        if (!string.IsNullOrWhiteSpace(pendingPassPlayerId))
+        {
+            CareerMatchPlayerStats pendingPassStats =
+                FindTrackedPlayerStats(pendingPassPlayerId);
+            if (pendingPassStats != null)
+                pendingPassStats.failedPasses = pendingPassStats.failedPasses == int.MaxValue
+                    ? int.MaxValue : pendingPassStats.failedPasses + 1;
+            pendingPassPlayerId = null;
+        }
         halfTimeActive = true;
         ClearVirtualMovementInput();
         CancelPendingSlideTackleContact(pendingSlideTackleOwner);
