@@ -3912,17 +3912,41 @@ public void Dribble()
                 crossedGoalLine = false;
         }
 
+        // Place restarts at the actual first boundary-crossing point, not
+        // at the ball's later overshot position. This matters at high speed and
+        // especially when the ball exits near a corner.
+        Vector3 crossingPosition = position;
+        if (hasPreviousBallPosition)
+        {
+            if (crossedTouchline)
+            {
+                float touchBoundary = Mathf.Sign(position.z) * 34.18f;
+                float fraction = BoundaryCrossingFraction(
+                    previousBallPosition.z, position.z, touchBoundary);
+                crossingPosition.x = Mathf.Lerp(
+                    previousBallPosition.x, position.x, fraction);
+            }
+            else if (crossedGoalLine)
+            {
+                float goalBoundary = Mathf.Sign(position.x) * 52.68f;
+                float fraction = BoundaryCrossingFraction(
+                    previousBallPosition.x, position.x, goalBoundary);
+                crossingPosition.z = Mathf.Lerp(
+                    previousBallPosition.z, position.z, fraction);
+            }
+        }
+
         if (crossedTouchline)
         {
             int side = position.z >= 0f ? 1 : -1;
             bool awardedHome = !lastTouchHome;
             BeginSetPiece(SetPieceKind.ThrowIn, awardedHome,
-                new Vector3(Mathf.Clamp(position.x, -50.9f, 50.9f), 0.22f, side * 34.02f),
+                new Vector3(Mathf.Clamp(crossingPosition.x, -50.9f, 50.9f), 0.22f, side * 34.02f),
                 side, 0);
             return;
         }
 
-        int cornerSide = position.z >= 0f ? 1 : -1;
+        int cornerSide = crossingPosition.z >= 0f ? 1 : -1;
         if (position.x > 52.68f)
         {
             // The right goal belongs to AWAY in the first half and HOME
