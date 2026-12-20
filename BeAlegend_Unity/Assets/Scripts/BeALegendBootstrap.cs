@@ -200,9 +200,10 @@ public class BeALegendBootstrap : MonoBehaviour
                     " ON TARGET, " + shotAccuracy + ")  P " + stats.passes +
                     "  (" + stats.completedPasses + " OK / " + stats.failedPasses +
                     " LOST, " + passAccuracy + ")  T " + stats.successfulTackles +
+                    "  INT " + stats.interceptions + "  REC " + stats.ballRecoveries +
                     "  D " + stats.dribbles);
             }
-            summary.AppendLine("P = ATTEMPTS  /  OK = DIFFERENT TEAMMATE CONTROLLED THE RECEPTION  /  FAILED = NO COMPLETING TEAMMATE TOUCH");
+            summary.AppendLine("P = ATTEMPTS  /  OK = TEAMMATE RECEPTION  /  INT = OPPONENT PASS INTERCEPTED  /  REC = LOOSE BALL RECOVERED");
         }
         summary.AppendLine();
         summary.AppendLine(BuildNextFixtureSummary(career));
