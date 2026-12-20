@@ -126,6 +126,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditMatchHalfAndSideSwitch", AuditMatchHalfAndSideSwitch);
         RunAudit("AuditPlayerPhysicsAndFormationSnapshots", AuditPlayerPhysicsAndFormationSnapshots);
         RunAudit("AuditBootstrapGeneratedRootOwnership", AuditBootstrapGeneratedRootOwnership);
+        RunAudit("AuditReplacedOwnedBallRetirement", AuditReplacedOwnedBallRetirement);
         // NEXT AUDIT CALL
 
         report.AppendLine();
@@ -1635,6 +1636,71 @@ public static class BeALegendPlayModeIntegrationTests
             "Formation snapshot coverage", "All 32 players should have finite formation snapshots; valid=" + validSnapshots + "/32.");
     }
 
+
+
+    static void AuditReplacedOwnedBallRetirement()
+    {
+        GameObject owner = new GameObject("Replaced Ball Retirement Audit");
+        GameObject oldBallObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        oldBallObject.name = "Old Owned Match Ball";
+        oldBallObject.transform.SetParent(owner.transform, true);
+        Rigidbody oldBall = oldBallObject.AddComponent<Rigidbody>();
+
+        GameObject nextBallObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        nextBallObject.name = "Incoming Match Ball";
+        Rigidbody nextBall = nextBallObject.AddComponent<Rigidbody>();
+
+        GameObject externalOwner = new GameObject("External Ball Owner");
+        GameObject externalBallObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        externalBallObject.transform.SetParent(externalOwner.transform, true);
+        Rigidbody externalBall = externalBallObject.AddComponent<Rigidbody>();
+
+        try
+        {
+            MethodInfo retire = typeof(MatchRuntime).GetMethod(
+                "RetirePreviousOwnedBall",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            MatchRuntime runtime = owner.AddComponent<MatchRuntime>();
+            Check(retire != null, "Owned ball retirement hook",
+                "MatchRuntime must expose the private replacement cleanup routine to the audit.");
+            if (retire == null) return;
+
+            retire.Invoke(runtime, new object[] { oldBall, nextBall });
+            Check(oldBallObject == null || !oldBallObject.activeInHierarchy,
+                "Old owned ball retired",
+                "A replaced ball inside the MatchRuntime hierarchy must be deactivated immediately and destroyed.");
+            Check(nextBall != null && nextBall.gameObject.activeInHierarchy &&
+                nextBall.GetComponent<Collider>() != null &&
+                nextBall.GetComponent<Collider>().enabled,
+                "Incoming ball preserved",
+                "The replacement ball and its collision surface must remain active.");
+            retire.Invoke(runtime, new object[] { externalBall, nextBall });
+            Check(externalBall != null && externalBall.gameObject.activeInHierarchy &&
+                externalBall.GetComponent<Collider>().enabled,
+                "Externally owned ball preserved",
+                "A ball outside the MatchRuntime hierarchy must not be destroyed or disabled.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Replaced ball retirement lifecycle",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (Application.isPlaying)
+            {
+                UnityEngine.Object.Destroy(owner);
+                UnityEngine.Object.Destroy(nextBallObject);
+                UnityEngine.Object.Destroy(externalOwner);
+            }
+            else
+            {
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(nextBallObject);
+                UnityEngine.Object.DestroyImmediate(externalOwner);
+            }
+        }
+    }
 
     static void AuditBootstrapGeneratedRootOwnership()
     {
