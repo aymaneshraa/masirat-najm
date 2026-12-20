@@ -1605,7 +1605,10 @@ public static class BeALegendPlayModeIntegrationTests
             Check(first && !duplicate && auditData.appearances == 1 &&
                 auditData.wins == 1 && auditData.recentMatches != null &&
                 auditData.recentMatches.Count == 1 &&
-                auditData.recentMatches[0].matchId == "career-audit-match",
+                auditData.recentMatches[0].matchId == "career-audit-match" &&
+                auditData.registeredMatchIds != null &&
+                auditData.registeredMatchIds.Count == 1 &&
+                auditData.registeredMatchIds[0] == "career-audit-match",
                 "Career match result idempotency",
                 "Registering the same stable match ID twice must create one history row and one career appearance.");
         }
