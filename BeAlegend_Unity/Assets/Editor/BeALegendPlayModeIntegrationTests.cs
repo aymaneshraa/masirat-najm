@@ -134,6 +134,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditDismissalAndSubstitutionIntegrity", AuditDismissalAndSubstitutionIntegrity);
         RunAudit("AuditMinimumPlayersToContinueMatch", AuditMinimumPlayersToContinueMatch);
         RunAudit("Stable roster player identities", AuditStableRosterPlayerIdentities);
+        RunAudit("Versioned match save data", AuditVersionedMatchSaveData);
         RunAudit("AuditBroadcastCameraAspectFraming", AuditBroadcastCameraAspectFraming);
         RunAudit("AuditDuelContactFiniteInputs", AuditDuelContactFiniteInputs);
         RunAudit("AuditMatchEndClearsQueuedPlayerActions", AuditMatchEndClearsQueuedPlayerActions);
@@ -2434,6 +2435,70 @@ public static class BeALegendPlayModeIntegrationTests
             else
                 UnityEngine.Object.DestroyImmediate(owner);
         }
+    }
+
+    static void AuditVersionedMatchSaveData()
+    {
+        MatchSaveData data = new MatchSaveData
+        {
+            matchId = "audit-match-001",
+            homeTeamId = "home-club",
+            awayTeamId = "away-club",
+            homeTeamName = "HOME",
+            awayTeamName = "AWAY",
+            homeScore = 2,
+            awayScore = 1,
+            elapsedSeconds = 1830f,
+            matchLengthMinutes = 90f,
+            players = new List<MatchSavePlayerData>
+            {
+                new MatchSavePlayerData
+                {
+                    stablePlayerId = "home-club.player.01",
+                    isHome = true,
+                    shirtNumber = 1,
+                    isActive = true,
+                    position = Vector3.zero
+                },
+                new MatchSavePlayerData
+                {
+                    stablePlayerId = "away-club.player.01",
+                    isHome = false,
+                    shirtNumber = 1,
+                    isActive = true,
+                    position = Vector3.forward
+                }
+            }
+        };
+
+        Check(data.IsValid(out string validReason),
+            "Valid versioned match snapshot accepted", validReason);
+        string json = JsonUtility.ToJson(data);
+        MatchSaveData restored = JsonUtility.FromJson<MatchSaveData>(json);
+        Check(restored != null && restored.schemaVersion == MatchSaveData.CurrentSchemaVersion &&
+            restored.homeScore == 2 && restored.awayScore == 1 &&
+            restored.players != null && restored.players.Count == 2 &&
+            restored.players[0].stablePlayerId == "home-club.player.01",
+            "Match snapshot JSON round trip",
+            "Schema, score, and stable player references must survive serialization.");
+
+        MatchSaveData duplicate = JsonUtility.FromJson<MatchSaveData>(json);
+        duplicate.players[1].stablePlayerId = duplicate.players[0].stablePlayerId;
+        Check(!duplicate.IsValid(out _),
+            "Duplicate player identity rejected",
+            "A snapshot with the same player identity twice must not be loaded.");
+
+        MatchSaveData future = JsonUtility.FromJson<MatchSaveData>(json);
+        future.schemaVersion = MatchSaveData.CurrentSchemaVersion + 1;
+        Check(!future.IsValid(out _),
+            "Unknown future schema rejected",
+            "An unsupported save version must not be applied silently.");
+
+        MatchSaveData invalidClock = JsonUtility.FromJson<MatchSaveData>(json);
+        invalidClock.elapsedSeconds = invalidClock.matchLengthMinutes * 60f + 5f;
+        Check(!invalidClock.IsValid(out _),
+            "Out-of-range match clock rejected",
+            "A save whose elapsed time exceeds the configured match duration must be rejected.");
     }
 
     static void AuditStableRosterPlayerIdentities()
