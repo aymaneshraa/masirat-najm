@@ -2654,6 +2654,26 @@ public static class BeALegendPlayModeIntegrationTests
         Check(!invalidClock.IsValid(out _),
             "Out-of-range match clock rejected",
             "A save whose elapsed time exceeds the configured match duration must be rejected.");
+
+        MatchSaveData invalidRotation = JsonUtility.FromJson<MatchSaveData>(json);
+        invalidRotation.players[0].rotation = new Quaternion(
+            float.NaN, 0f, 0f, 1f);
+        Check(!invalidRotation.IsValid(out _),
+            "Non-finite player rotation rejected",
+            "A save with a NaN quaternion component must be rejected before scene mutation.");
+
+        MatchSaveData zeroRotation = JsonUtility.FromJson<MatchSaveData>(json);
+        zeroRotation.players[0].rotation = new Quaternion(0f, 0f, 0f, 0f);
+        Check(!zeroRotation.IsValid(out _),
+            "Zero-length player rotation rejected",
+            "A zero quaternion cannot represent a valid player orientation.");
+
+        MatchSaveData contradictoryDismissal = JsonUtility.FromJson<MatchSaveData>(json);
+        contradictoryDismissal.players[0].isSentOff = true;
+        contradictoryDismissal.players[0].isActive = false;
+        Check(!contradictoryDismissal.IsValid(out _),
+            "Dismissed player must remain in active roster",
+            "A dismissed player cannot simultaneously be stored as a bench player.");
     }
 
     static void AuditMatchSaveStoreBackupRecovery()
