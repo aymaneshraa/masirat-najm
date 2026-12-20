@@ -125,6 +125,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditPlayerPrefabLoadCache", AuditPlayerPrefabLoadCache);
         RunAudit("AuditCareerProgressionState", AuditCareerProgressionState);
         RunAudit("Career match result idempotency", AuditCareerMatchResultIdempotency);
+        RunAudit("Career season round-robin integrity", AuditCareerSeasonRoundRobinIntegrity);
         RunAudit("AuditPlayerSettingsPersistence", AuditPlayerSettingsPersistence);
         RunAudit("AuditTeamCatalogAndMatchPreferences", AuditTeamCatalogAndMatchPreferences);
         RunAudit("AuditCareerSaveRecovery", AuditCareerSaveRecovery);
@@ -1615,6 +1616,83 @@ public static class BeALegendPlayModeIntegrationTests
         catch (Exception exception)
         {
             Check(false, "Career match result idempotency",
+                "The audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (hadPrimary) PlayerPrefs.SetString(primaryKey, oldPrimary);
+            else PlayerPrefs.DeleteKey(primaryKey);
+            if (hadBackup) PlayerPrefs.SetString(backupKey, oldBackup);
+            else PlayerPrefs.DeleteKey(backupKey);
+            dataField.SetValue(null, previousData);
+            PlayerPrefs.Save();
+        }
+    }
+
+    static void AuditCareerSeasonRoundRobinIntegrity()
+    {
+        const string primaryKey = "BE_A_LEGEND_CAREER_V1";
+        const string backupKey = "BE_A_LEGEND_CAREER_V1_BACKUP";
+        bool hadPrimary = PlayerPrefs.HasKey(primaryKey);
+        bool hadBackup = PlayerPrefs.HasKey(backupKey);
+        string oldPrimary = PlayerPrefs.GetString(primaryKey, "");
+        string oldBackup = PlayerPrefs.GetString(backupKey, "");
+        FieldInfo dataField = typeof(CareerProgression).GetField(
+            "data", BindingFlags.Static | BindingFlags.NonPublic);
+        if (dataField == null)
+        {
+            Check(false, "Career season audit setup",
+                "The audit could not isolate the cached career save.");
+            return;
+        }
+        object previousData = dataField.GetValue(null);
+        try
+        {
+            PlayerPrefs.DeleteKey(primaryKey);
+            PlayerPrefs.DeleteKey(backupKey);
+            dataField.SetValue(null, null);
+            string clubId = BeALegendTeamCatalog.GetTeamStableId(0);
+            bool created = CareerProgression.EnsureSeason(clubId);
+            CareerSaveData season = CareerProgression.Data;
+            bool valid = created && season.seasonTeamId == clubId &&
+                season.seasonFixtures != null && season.seasonFixtures.Count == 20;
+            HashSet<string> ids = new HashSet<string>();
+            Dictionary<string, int> rounds = new Dictionary<string, int>();
+            Dictionary<string, int> pairCounts = new Dictionary<string, int>();
+            if (valid)
+            {
+                foreach (CareerSeasonFixture fixture in season.seasonFixtures)
+                {
+                    if (fixture == null || fixture.round < 1 || fixture.round > 10 ||
+                        !ids.Add(fixture.fixtureId) || fixture.played)
+                    {
+                        valid = false;
+                        break;
+                    }
+                    string pair = string.CompareOrdinal(fixture.homeTeamId,
+                        fixture.awayTeamId) < 0
+                        ? fixture.homeTeamId + "|" + fixture.awayTeamId
+                        : fixture.awayTeamId + "|" + fixture.homeTeamId;
+                    if (!pairCounts.ContainsKey(pair)) pairCounts[pair] = 0;
+                    pairCounts[pair]++;
+                    string roundKey = fixture.round.ToString();
+                    if (!rounds.ContainsKey(roundKey)) rounds[roundKey] = 0;
+                    rounds[roundKey]++;
+                }
+            }
+            bool roundIntegrity = valid && pairCounts.Count == 10 &&
+                pairCounts.ContainsValue(2) && rounds.Count == 10;
+            if (roundIntegrity)
+                foreach (int count in rounds.Values)
+                    if (count != 2) roundIntegrity = false;
+            List<string> table = CareerProgression.BuildStandings();
+            Check(valid && roundIntegrity && table.Count == BeALegendTeamCatalog.TeamCount,
+                "Career season round-robin integrity",
+                "Five catalog clubs must produce 20 unique fixtures across 10 rounds, each club pair meeting home and away, with a five-club standings table.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Career season round-robin integrity",
                 "The audit raised " + exception.GetType().Name + ": " + exception.Message);
         }
         finally
