@@ -2650,6 +2650,42 @@ public static class BeALegendPlayModeIntegrationTests
             "Duplicate shirt number within one team rejected",
             "Two different players on the same team cannot share the same shirt number.");
 
+        MatchSaveData oversizedSquad = JsonUtility.FromJson<MatchSaveData>(json);
+        for (int shirt = 2; shirt <= BeALegendTeamCatalog.SquadSize + 1; shirt++)
+        {
+            oversizedSquad.players.Add(new MatchSavePlayerData
+            {
+                stablePlayerId = "home-club.extra." + shirt,
+                isHome = true,
+                shirtNumber = shirt,
+                isActive = false
+            });
+        }
+        Check(!oversizedSquad.IsValid(out _),
+            "Oversized saved squad rejected",
+            "A team cannot contain more players than the configured squad capacity.");
+
+        MatchSaveData tooManyActive = JsonUtility.FromJson<MatchSaveData>(json);
+        for (int shirt = 2; shirt <= 11; shirt++)
+        {
+            tooManyActive.players.Add(new MatchSavePlayerData
+            {
+                stablePlayerId = "home-club.active." + shirt,
+                isHome = true,
+                shirtNumber = shirt,
+                isActive = true
+            });
+        }
+        Check(!tooManyActive.IsValid(out _),
+            "More than eleven active players rejected",
+            "A saved team cannot have more than eleven active match players.");
+
+        MatchSaveData missingAway = JsonUtility.FromJson<MatchSaveData>(json);
+        missingAway.players.RemoveAt(1);
+        Check(!missingAway.IsValid(out _),
+            "Missing opponent roster rejected",
+            "A match save must contain at least one player for each team.");
+
         MatchSaveData future = JsonUtility.FromJson<MatchSaveData>(json);
         future.schemaVersion = MatchSaveData.CurrentSchemaVersion + 1;
         Check(!future.IsValid(out _),
