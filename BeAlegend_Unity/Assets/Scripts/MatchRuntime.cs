@@ -4506,9 +4506,22 @@ public void Dribble()
             return;
         }
 
-        if (!IsFiniteVector(replacement.transform.position) ||
-            !IsFiniteVector(replacement.transform.forward))
-            return false;
+        if (!IsFiniteVector(setPieceTaker.transform.position) ||
+            !IsFiniteVector(setPieceTaker.transform.forward))
+        {
+            Debug.LogWarning("[Be A Legend] Set piece cancelled because its assigned taker has invalid transform data.", setPieceTaker);
+            setPieceActive = false;
+            setPieceKind = SetPieceKind.None;
+            setPieceIsIndirectFreeKick = false;
+            setPieceTaker = null;
+            setPieceReadyAt = 0f;
+            ball.isKinematic = false;
+            ball.detectCollisions = true;
+            ball.useGravity = true;
+            if (broadcastCamera != null)
+                broadcastCamera.ReturnToBallView(ball.transform);
+            return;
+        }
 
         Vector3 takerPosition;
         Vector3 facing;
