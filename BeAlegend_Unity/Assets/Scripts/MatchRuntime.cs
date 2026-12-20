@@ -1047,6 +1047,17 @@ public class MatchRuntime : MonoBehaviour
         return true;
     }
 
+    /// <summary>Loads the newest valid local save and restores it into the prepared squads.</summary>
+    public bool TryLoadAndRestoreCurrentMatch(
+        string expectedHomeTeamId, string expectedAwayTeamId, out string reason)
+    {
+        MatchSaveData data;
+        if (!MatchSaveStore.TryLoad(out data, out reason))
+            return false;
+        return TryRestoreMatchSaveData(
+            data, expectedHomeTeamId, expectedAwayTeamId, out reason);
+    }
+
     /// <summary>
     /// Applies a previously validated snapshot to the already-created matching squads.
     /// The compatibility pass runs before any live state is changed.
