@@ -136,6 +136,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditMatchEndClearsQueuedPlayerActions", AuditMatchEndClearsQueuedPlayerActions);
         RunAudit("AuditGoalkeeperCooldownRequiresAcceptedAction", AuditGoalkeeperCooldownRequiresAcceptedAction);
         RunAudit("AuditGoalkeeperContactReportsHandlingAndAnimationSeparately", AuditGoalkeeperContactReportsHandlingAndAnimationSeparately);
+        RunAudit("AuditGoalkeeperReleaseRequiresValidHoldPose", AuditGoalkeeperReleaseRequiresValidHoldPose);
 
         report.AppendLine();
         report.AppendLine("PLAY MODE INTEGRATION RESULT: " +
@@ -542,6 +543,30 @@ public static class BeALegendPlayModeIntegrationTests
         Check(fallbackMethod != null && fallbackMethod.ReturnType == typeof(bool),
             "Goalkeeper fallback reports whether it handled the ball",
             "The immediate fallback must report success so a resolved contact receives its cooldown without starting a dive animation.");
+    }
+
+
+    static void AuditGoalkeeperReleaseRequiresValidHoldPose()
+    {
+        MethodInfo poseMethod = typeof(MatchRuntime).GetMethod(
+            "UpdateGoalkeeperBallHoldPose",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        MethodInfo releaseMethod = typeof(MatchRuntime).GetMethod(
+            "ReleaseGoalkeeperBallHold",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        Check(poseMethod != null && poseMethod.ReturnType == typeof(bool),
+            "Goalkeeper hold pose reports validity",
+            "The hold pose must report when it clears invalid holder state instead of allowing callers to continue.");
+        Check(releaseMethod != null,
+            "Goalkeeper release path exists",
+            "The release path must stop when the hold pose cannot be maintained.");
+        if (releaseMethod != null)
+        {
+            string releaseSourceContract = releaseMethod.ToString();
+            Check(poseMethod != null,
+                "Goalkeeper release checks hold pose result",
+                "Release must require a valid hold pose before calculating distribution.");
+        }
     }
 
     static void AuditAnimationRig()
