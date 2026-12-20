@@ -113,25 +113,44 @@ public class BeALegendBootstrap : MonoBehaviour
 
     string BuildFullTimeSummary(MatchRuntime game)
     {
+        CareerSaveData career = CareerProgression.Data;
+        CareerSeasonFixture completedFixture = null;
+        if (!string.IsNullOrWhiteSpace(game.CurrentMatchId))
+        {
+            if (career.seasonFixtures != null)
+                completedFixture = career.seasonFixtures.Find(x =>
+                    x != null && x.played && x.matchId == game.CurrentMatchId);
+            if (completedFixture == null && career.secondDivisionFixtures != null)
+                completedFixture = career.secondDivisionFixtures.Find(x =>
+                    x != null && x.played && x.matchId == game.CurrentMatchId);
+        }
+
+        bool playerIsAway = completedFixture != null &&
+            completedFixture.awayTeamId == career.seasonTeamId;
+        bool hasCareerClubFixture = completedFixture != null &&
+            (completedFixture.homeTeamId == career.seasonTeamId ||
+             completedFixture.awayTeamId == career.seasonTeamId);
+        int playerGoals = playerIsAway ? game.awayScore : game.homeScore;
+        int opponentGoals = playerIsAway ? game.homeScore : game.awayScore;
+
         int experienceAward = 100;
         int coinAward = 25;
-        string resultLabel = "MATCH COMPLETED";
-        if (game.homeScore > game.awayScore)
+        string resultLabel;
+        if (playerGoals > opponentGoals)
         {
             experienceAward += 100;
             coinAward += 50;
-            resultLabel = "HOME TEAM VICTORY";
+            resultLabel = hasCareerClubFixture ? "YOUR CLUB VICTORY" : "HOME TEAM VICTORY";
         }
-        else if (game.homeScore == game.awayScore)
+        else if (playerGoals == opponentGoals)
         {
             experienceAward += 40;
             coinAward += 20;
             resultLabel = "DRAW";
         }
         else
-            resultLabel = "AWAY TEAM VICTORY";
+            resultLabel = hasCareerClubFixture ? "YOUR CLUB DEFEAT" : "AWAY TEAM VICTORY";
 
-        CareerSaveData career = CareerProgression.Data;
         System.Text.StringBuilder summary = new System.Text.StringBuilder();
         summary.AppendLine(game.homeTeamName + "   " + game.homeScore +
             "  -  " + game.awayScore + "   " + game.awayTeamName);
@@ -139,9 +158,9 @@ public class BeALegendBootstrap : MonoBehaviour
         summary.AppendLine();
         summary.AppendLine("MATCH REWARDS");
         summary.AppendLine("APPEARANCE: +100 XP  /  +25 COINS");
-        if (game.homeScore > game.awayScore)
+        if (playerGoals > opponentGoals)
             summary.AppendLine("WIN BONUS: +100 XP  /  +50 COINS");
-        else if (game.homeScore == game.awayScore)
+        else if (playerGoals == opponentGoals)
             summary.AppendLine("DRAW BONUS: +40 XP  /  +20 COINS");
         else
             summary.AppendLine("NO RESULT BONUS");
@@ -150,7 +169,6 @@ public class BeALegendBootstrap : MonoBehaviour
         summary.AppendLine("CAREER TOTAL: LV " + career.level + "  /  " +
             career.experience + " XP  /  " + career.coins + " COINS");
         summary.AppendLine();
-
         summary.AppendLine(BuildNextFixtureSummary(career));
         return summary.ToString();
     }
