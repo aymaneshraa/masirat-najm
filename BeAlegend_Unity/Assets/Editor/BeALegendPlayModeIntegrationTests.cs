@@ -129,7 +129,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditReplacedOwnedBallRetirement", AuditReplacedOwnedBallRetirement);
         RunAudit("AuditReplacedOwnedRosterRetirement", AuditReplacedOwnedRosterRetirement);
         RunAudit("AuditSuccessfulSubstitutionLifecycle", AuditSuccessfulSubstitutionLifecycle);
-        // NEXT AUDIT CALL
+        RunAudit("AuditDismissalAndSubstitutionIntegrity", AuditDismissalAndSubstitutionIntegrity);
 
         report.AppendLine();
         report.AppendLine("PLAY MODE INTEGRATION RESULT: " +
@@ -1879,6 +1879,111 @@ public static class BeALegendPlayModeIntegrationTests
         catch (Exception exception)
         {
             Check(false, "Successful substitution lifecycle",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(owner);
+            else
+                UnityEngine.Object.DestroyImmediate(owner);
+        }
+    }
+
+    
+    static void AuditDismissalAndSubstitutionIntegrity()
+    {
+        GameObject owner = new GameObject("Dismissal Substitution Integrity Audit Runtime");
+        GameObject dismissedObject = new GameObject("Dismissed Player #10");
+        GameObject outgoingObject = new GameObject("Substitution Outgoing #11");
+        GameObject teammateObject = new GameObject("Remaining Teammate #9");
+        GameObject incomingObject = new GameObject("Eligible Reserve #12");
+        dismissedObject.transform.SetParent(owner.transform, true);
+        outgoingObject.transform.SetParent(owner.transform, true);
+        teammateObject.transform.SetParent(owner.transform, true);
+        incomingObject.transform.SetParent(owner.transform, true);
+
+        FootballerAgent dismissed = dismissedObject.AddComponent<FootballerAgent>();
+        FootballerAgent outgoing = outgoingObject.AddComponent<FootballerAgent>();
+        FootballerAgent teammate = teammateObject.AddComponent<FootballerAgent>();
+        FootballerAgent incoming = incomingObject.AddComponent<FootballerAgent>();
+        incomingObject.SetActive(false);
+
+        try
+        {
+            MatchRuntime runtime = owner.AddComponent<MatchRuntime>();
+            FootballerAgent[] active = { dismissed, outgoing, teammate };
+            for (int i = 0; i < active.Length; i++)
+            {
+                active[i].home = true;
+                active[i].match = runtime;
+                active[i].number = i == 0 ? 10 : (i == 1 ? 11 : 9);
+                active[i].CaptureFormationPosition();
+            }
+            incoming.home = true;
+            incoming.number = 12;
+            incoming.match = runtime;
+            incoming.CaptureFormationPosition();
+            runtime.home = new Transform[] {
+                dismissed.transform, outgoing.transform, teammate.transform
+            };
+
+            MethodInfo issueCard = typeof(MatchRuntime).GetMethod(
+                "IssueDisciplinaryCard", BindingFlags.Instance | BindingFlags.NonPublic);
+            Check(issueCard != null, "Disciplinary card audit access",
+                "The audit must invoke the same private card path used by referee decisions.");
+            if (issueCard == null) return;
+
+            issueCard.Invoke(runtime, new object[] { dismissed, true, "audit straight red" });
+            Check(dismissed.IsSentOff && !dismissed.IsWaitingForBallContact,
+                "Straight red retires player actions",
+                "The dismissed player must be marked sent off and release any pending ball contact.");
+            Check(runtime.GetYellowCardCount(dismissed) == 0,
+                "Straight red does not add a yellow",
+                "A direct red card must not be counted as a caution.");
+
+            FieldInfo benchField = typeof(MatchRuntime).GetField(
+                "homeBench", BindingFlags.Instance | BindingFlags.NonPublic);
+            List<Transform> bench = benchField != null
+                ? benchField.GetValue(runtime) as List<Transform> : null;
+            Check(bench != null, "Dismissal bench audit access",
+                "The audit must locate the home reserve list.");
+            if (bench == null) return;
+
+            bench.Add(dismissed.transform);
+            bench.Add(incoming.transform);
+            bool dismissedRejectedAsReserve = !runtime.SubstitutePlayer(true, 11, 10);
+            Check(dismissedRejectedAsReserve && dismissed.IsSentOff &&
+                !dismissedObject.GetComponentInChildren<Renderer>(true)?.enabled == false,
+                "Dismissed player cannot re-enter as reserve",
+                "A sent-off player referenced by a stale bench slot must never be accepted as the incoming substitute.");
+
+            bool substitutionAccepted = runtime.SubstitutePlayer(true, 11, 12);
+            Check(substitutionAccepted && runtime.home[1] == incoming.transform &&
+                incoming.gameObject.activeInHierarchy && incoming.match == runtime,
+                "Remaining teammate can still be substituted",
+                "A red card must not block a valid later substitution for another eligible player.");
+            Check(dismissed.IsSentOff && runtime.home[0] == dismissed.transform &&
+                !outgoing.gameObject.activeInHierarchy && outgoing.match == null,
+                "Dismissal and substitution states remain separate",
+                "The dismissed player stays excluded while the normally substituted player is retired.");
+            int playableHomePlayers = 0;
+            for (int i = 0; i < runtime.home.Length; i++)
+            {
+                FootballerAgent agent = runtime.home[i] != null
+                    ? runtime.home[i].GetComponent<FootballerAgent>() : null;
+                if (agent != null && agent.match == runtime &&
+                    agent.isActiveAndEnabled && agent.gameObject.activeInHierarchy &&
+                    !agent.IsSentOff)
+                    playableHomePlayers++;
+            }
+            Check(playableHomePlayers == 2 && runtime.HomeSubstitutionsUsed == 1,
+                "Correct playable count after red and substitution",
+                "One dismissal reduces the active count by one; a separate substitution preserves that reduced count and consumes exactly one change.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Dismissal and substitution integrity",
                 "Audit raised " + exception.GetType().Name + ": " + exception.Message);
         }
         finally
