@@ -796,7 +796,8 @@ public class MatchRuntime : MonoBehaviour
         if (!belongsToRoster) return;
         bool possessionSideChanged = player.home != lastTouchHome;
         FootballerAgent previousTouchPlayer = lastBallTouchPlayer;
-        if (possessionSideChanged && previousTouchPlayer != null &&
+        if (possessionSideChanged && controlledRecovery && !setPieceActive &&
+            !kickoffPending && restartDelay <= 0f && previousTouchPlayer != null &&
             previousTouchPlayer.home != player.home && player.home && IsControlled(player))
         {
             CareerMatchPlayerStats recoveryStats = GetOrCreateControlledPlayerStats(player);
