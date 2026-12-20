@@ -289,6 +289,82 @@ public class MatchRuntime : MonoBehaviour
         return false;
     }
 
+    public bool TryGetGoalkeeperReboundAttackTarget(
+        FootballerAgent requestingAttacker, Vector3 ballPosition,
+        out Vector3 attackTarget)
+    {
+        attackTarget = Vector3.zero;
+        if (requestingAttacker == null || requestingAttacker.match != this ||
+            requestingAttacker.IsGoalkeeper || !requestingAttacker.isActiveAndEnabled ||
+            !requestingAttacker.gameObject.activeInHierarchy ||
+            requestingAttacker.IsSentOff || requestingAttacker.IsRecoveringBalance ||
+            ball == null || !IsFiniteVector(ballPosition) ||
+            !IsFiniteVector(ball.velocity) ||
+            !IsRecentGoalkeeperParryForTeam(!requestingAttacker.home))
+            return false;
+
+        Vector3 planarVelocity = new Vector3(ball.velocity.x, 0f, ball.velocity.z);
+        float speedNow = planarVelocity.magnitude;
+        if (speedNow < 0.45f || speedNow > 18f ||
+            ballPosition.y < -0.05f || ballPosition.y > 4.2f)
+            return false;
+
+        float predictionTime = Mathf.Clamp(0.34f - speedNow * 0.009f, 0.18f, 0.34f);
+        Vector3 predicted = ballPosition + planarVelocity * predictionTime;
+        predicted.y = 0.9f;
+        predicted.x = Mathf.Clamp(predicted.x, -49f, 49f);
+        predicted.z = Mathf.Clamp(predicted.z, -30f, 30f);
+        Transform[] attackingTeam = requestingAttacker.home ? home : away;
+        if (attackingTeam == null) return false;
+
+        FootballerAgent bestRunner = null;
+        float bestScore = float.MaxValue;
+        int bestId = int.MaxValue;
+        for (int i = 0; i < attackingTeam.Length; i++)
+        {
+            Transform candidate = attackingTeam[i];
+            if (candidate == null || !candidate.gameObject.activeInHierarchy ||
+                !IsFiniteVector(candidate.position))
+                continue;
+            FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+            if (agent == null || agent.match != this ||
+                agent.home != requestingAttacker.home || agent.IsGoalkeeper ||
+                !agent.isActiveAndEnabled || agent.IsSentOff ||
+                agent.IsRecoveringBalance)
+                continue;
+
+            Vector3 offset = predicted - candidate.position;
+            offset.y = 0f;
+            float distance = offset.magnitude;
+            if (distance > 23f) continue;
+            float roleBonus = !agent.IsMidfielder ? 1.35f :
+                (agent.IsAttackingMidfielder ? 0.75f : 0f);
+            float score = distance - roleBonus;
+            int candidateId = agent.GetInstanceID();
+            if (score < bestScore - 0.0001f ||
+                (Mathf.Abs(score - bestScore) <= 0.0001f && candidateId < bestId))
+            {
+                bestScore = score;
+                bestRunner = agent;
+                bestId = candidateId;
+            }
+        }
+
+        if (bestRunner != requestingAttacker) return false;
+
+        Vector3 laneOffset = planarVelocity.sqrMagnitude > 0.01f
+            ? new Vector3(-planarVelocity.z, 0f, planarVelocity.x).normalized
+            : Vector3.forward;
+        float laneSide = Mathf.Sign(
+            requestingAttacker.FormationPosition.z == 0f
+                ? (requestingAttacker.number % 2 == 0 ? 1f : -1f)
+                : requestingAttacker.FormationPosition.z);
+        attackTarget = predicted + laneOffset * laneSide * 0.85f;
+        attackTarget.x = Mathf.Clamp(attackTarget.x, -49f, 49f);
+        attackTarget.z = Mathf.Clamp(attackTarget.z, -30f, 30f);
+        return true;
+    }
+
     public bool TryGetDefensiveGroundBallCoverTarget(
         FootballerAgent requestingDefender, Vector3 ballPosition, float attack,
         out Vector3 coverTarget)
