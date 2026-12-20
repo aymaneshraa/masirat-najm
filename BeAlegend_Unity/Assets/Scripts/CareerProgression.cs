@@ -336,6 +336,17 @@ public static class CareerProgression
         if (data.seasonTeamId == playerTeamId && data.seasonFixtures != null &&
             data.seasonFixtures.Count == BeALegendTeamCatalog.TeamCount *
                 (BeALegendTeamCatalog.TeamCount - 1)) return true;
+
+        // Never replace an existing club season implicitly. The team selector can
+        // change outside Career Hub; silently rebuilding here would discard the
+        // active season state and make relegation/promotion decisions impossible
+        // to apply safely. A future explicit club-transfer flow must archive or
+        // resolve the current season before changing this identity.
+        if (!string.IsNullOrWhiteSpace(data.seasonTeamId) &&
+            !string.Equals(data.seasonTeamId, playerTeamId, StringComparison.Ordinal) &&
+            data.seasonFixtures != null && data.seasonFixtures.Count > 0)
+            return false;
+
         data.seasonTeamId = playerTeamId;
         data.seasonCurrentRound = 1;
         data.seasonComplete = false;
