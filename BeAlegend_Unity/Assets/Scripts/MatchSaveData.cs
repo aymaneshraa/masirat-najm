@@ -137,6 +137,8 @@ public sealed class MatchSaveData
 
         if (playerStats != null)
         {
+            if (playerStats.Count > players.Count)
+                return Fail("Player-stat collection exceeds the saved roster.", out reason);
             HashSet<string> statPlayerIds = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < playerStats.Count; i++)
             {
@@ -151,7 +153,7 @@ public sealed class MatchSaveData
                         foundHomePlayer = true;
                         break;
                     }
-                if (!foundHomePlayer)
+                if (!foundHomePlayer || !stats.isHome)
                     return Fail("Player statistics must reference a saved home-team player.", out reason);
                 if (stats.goals < 0 || stats.shots < 0 || stats.passes < 0 ||
                     stats.successfulTackles < 0 || stats.dribbles < 0)
