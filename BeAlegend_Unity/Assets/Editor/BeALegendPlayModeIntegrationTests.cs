@@ -130,6 +130,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditReplacedOwnedRosterRetirement", AuditReplacedOwnedRosterRetirement);
         RunAudit("AuditSuccessfulSubstitutionLifecycle", AuditSuccessfulSubstitutionLifecycle);
         RunAudit("AuditDismissalAndSubstitutionIntegrity", AuditDismissalAndSubstitutionIntegrity);
+        RunAudit("AuditMinimumPlayersToContinueMatch", AuditMinimumPlayersToContinueMatch);
 
         report.AppendLine();
         report.AppendLine("PLAY MODE INTEGRATION RESULT: " +
@@ -2008,6 +2009,71 @@ public static class BeALegendPlayModeIntegrationTests
         catch (Exception exception)
         {
             Check(false, "Dismissal and substitution integrity",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(owner);
+            else
+                UnityEngine.Object.DestroyImmediate(owner);
+        }
+    }
+
+
+    static void AuditMinimumPlayersToContinueMatch()
+    {
+        GameObject owner = new GameObject("Minimum Players Audit Runtime");
+        List<GameObject> playerObjects = new List<GameObject>();
+        try
+        {
+            MatchRuntime runtime = owner.AddComponent<MatchRuntime>();
+            Transform[] homeRoster = new Transform[7];
+            Transform[] awayRoster = new Transform[7];
+            for (int i = 0; i < 14; i++)
+            {
+                GameObject playerObject = new GameObject(
+                    (i < 7 ? "Home" : "Away") + " Minimum Player " + (i % 7 + 1));
+                playerObjects.Add(playerObject);
+                playerObject.transform.SetParent(owner.transform, true);
+                FootballerAgent agent = playerObject.AddComponent<FootballerAgent>();
+                agent.home = i < 7;
+                agent.number = i % 7 + 2;
+                agent.match = runtime;
+                agent.CaptureFormationPosition();
+                if (i < 7)
+                    homeRoster[i] = playerObject.transform;
+                else
+                    awayRoster[i - 7] = playerObject.transform;
+            }
+            runtime.home = homeRoster;
+            runtime.away = awayRoster;
+
+            MethodInfo minimumCheck = typeof(MatchRuntime).GetMethod(
+                "HasMinimumPlayersToContinue", BindingFlags.Instance | BindingFlags.NonPublic);
+            Check(minimumCheck != null, "Minimum player audit access",
+                "The audit must call the same roster threshold used by dismissal handling.");
+            if (minimumCheck == null) return;
+
+            Check((bool)minimumCheck.Invoke(runtime, null),
+                "Seven players per team may continue",
+                "Both teams at exactly seven eligible players remain above the abandonment threshold.");
+
+            awayRoster[6].gameObject.SetActive(false);
+            Check(!(bool)minimumCheck.Invoke(runtime, null),
+                "Six players stops match eligibility",
+                "A team reduced to six active eligible players must not continue.");
+            awayRoster[6].gameObject.SetActive(true);
+
+            FootballerAgent homeDismissed = homeRoster[0].GetComponent<FootballerAgent>();
+            homeDismissed.SendOff();
+            Check(!(bool)minimumCheck.Invoke(runtime, null),
+                "Sent-off player excluded from minimum",
+                "A dismissed player remains in the roster array but must not count toward the seven-player minimum.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Minimum players to continue match",
                 "Audit raised " + exception.GetType().Name + ": " + exception.Message);
         }
         finally
