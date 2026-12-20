@@ -782,7 +782,7 @@ public class BeALegendBootstrap : MonoBehaviour
                         foreach (string row in latest.finalTable) completedText.AppendLine(row);
                     }
                     completedText.AppendLine();
-                    completedText.AppendLine("ONE CLUB IS RELEGATED EACH SEASON IN THIS FIVE-CLUB CAREER LEAGUE.");
+                    completedText.AppendLine("LAST PLACE IS MARKED FOR RELEGATION. PROMOTION / CLUB REPLACEMENT IS NOT ENABLED YET.");
                     completedText.AppendLine("START A NEW SEASON TO KEEP PLAYING. THE ARCHIVE WILL BE PRESERVED.");
                     careerPageBody.text = completedText.ToString();
                     return;
