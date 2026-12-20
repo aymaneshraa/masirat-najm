@@ -2401,8 +2401,10 @@ public class MatchRuntime : MonoBehaviour
         if (!UpdateGoalkeeperBallHoldPose())
             return;
         Vector3 distributionImpulse = BuildGoalkeeperDistributionImpulse(keeper);
-        if (!IsFiniteVector(distributionImpulse))
+        if (!IsValidGoalkeeperDistributionImpulse(distributionImpulse))
         {
+            // A zero/invalid impulse is not a completed distribution. Release
+            // possession safely without recording a kick or creating offside candidates.
             CancelGoalkeeperBallHold(false);
             return;
         }
@@ -2416,6 +2418,16 @@ public class MatchRuntime : MonoBehaviour
         RecordBallTouch(keeper);
         MarkOffsideCandidates(keeper);
         ball.AddForce(distributionImpulse, ForceMode.VelocityChange);
+    }
+
+    static bool IsValidGoalkeeperDistributionImpulse(Vector3 impulse)
+    {
+        if (!IsFiniteVector(impulse))
+            return false;
+
+        float magnitudeSqr = impulse.sqrMagnitude;
+        return IsFiniteValue(magnitudeSqr) &&
+            magnitudeSqr >= 0.01f && magnitudeSqr <= 100f;
     }
 
     static Vector3 ClampGoalkeeperDistributionTarget(Vector3 target)
