@@ -62,7 +62,7 @@ public class GoalTrigger : MonoBehaviour
         // that happened to enter this trigger (or an unrelated root collider).
         ballColliders.Clear();
         ballBody.GetComponentsInChildren(true, ballColliders);
-        Bounds ballBounds = other.bounds;
+        Bounds ballBounds = new Bounds();
         bool hasBallBounds = false;
         for (int i = 0; i < ballColliders.Length; i++)
         {
@@ -82,6 +82,13 @@ public class GoalTrigger : MonoBehaviour
                 ballBounds.Encapsulate(candidate.bounds);
             }
         }
+
+        // Never fall back to the trigger collider's bounds: it may be a
+        // sensor/helper collider rather than part of the ball's physical shape.
+        // Without at least one enabled, non-trigger collider on the match ball,
+        // the sensor cannot prove that the complete ball crossed the goal line.
+        if (!hasBallBounds)
+            return;
 
         Vector3 center = ballBounds.center;
         Vector3 extents = ballBounds.extents;
