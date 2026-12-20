@@ -217,13 +217,15 @@ public static class CareerProgression
         if (target.recentMatches == null)
             target.recentMatches = new List<CareerMatchResult>();
         HashSet<string> seenMatchIds = new HashSet<string>(StringComparer.Ordinal);
-        for (int i = target.recentMatches.Count - 1; i >= 0; i--)
+        for (int i = 0; i < target.recentMatches.Count;)
         {
             CareerMatchResult result = target.recentMatches[i];
             if (result == null || string.IsNullOrWhiteSpace(result.matchId) ||
                 result.homeGoals < 0 || result.awayGoals < 0 ||
                 !seenMatchIds.Add(result.matchId))
                 target.recentMatches.RemoveAt(i);
+            else
+                i++;
         }
         if (target.recentMatches.Count > 25)
             target.recentMatches.RemoveRange(25, target.recentMatches.Count - 25);
