@@ -1688,7 +1688,9 @@ public class MatchRuntime : MonoBehaviour
                 Vector3 target = mate.position;
                 Vector3 receiverForward = IsFiniteVector(mate.forward)
                     ? Vector3.ProjectOnPlane(mate.forward, Vector3.up) : Vector3.zero;
-                if (receiverForward.sqrMagnitude > 0.01f)
+                float receiverForwardSqrMagnitude = receiverForward.sqrMagnitude;
+                if (IsFiniteValue(receiverForwardSqrMagnitude) &&
+                    receiverForwardSqrMagnitude > 0.01f)
                     target += receiverForward.normalized * 0.65f;
                 if (!IsFiniteVector(target)) continue;
                 float pressure = 0f;
