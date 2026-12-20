@@ -863,7 +863,7 @@ public class BeALegendBootstrap : MonoBehaviour
             playSeasonFixtureButton.gameObject.SetActive(false);
             startNewSeasonButton.gameObject.SetActive(false);
             advanceScoutingButton.gameObject.SetActive(false);
-            careerPageBody.fontSize = page == 6 ? 15 : (page == 5 ? 14 : (page == 3 ? 15 : 20));
+            careerPageBody.fontSize = page == 6 ? 15 : ((page == 5 || page == 8) ? 14 : ((page == 3 || page == 7) ? 15 : 20));
             if (page == 0) {
                 careerPageTitle.text = "CAREER OVERVIEW";
                 CareerSaveData overviewCareer = CareerProgression.Data;
