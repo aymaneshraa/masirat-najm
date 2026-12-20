@@ -1960,7 +1960,7 @@ public class FootballerAgent : MonoBehaviour
                 // the remaining defenders spread across the goalmouth lanes.
                 Vector3 groundBallCoverTarget;
                 if (match.TryGetDefensiveGroundBallCoverTarget(
-                    this, ballPos, attack, false, out groundBallCoverTarget))
+                    this, ballPos, attack, true, out groundBallCoverTarget))
                 {
                     target = groundBallCoverTarget;
                 }
@@ -2500,7 +2500,7 @@ public class FootballerAgent : MonoBehaviour
         Vector3 groundBallCoverTarget;
         if (match != null &&
             match.TryGetDefensiveGroundBallCoverTarget(
-                this, ballPos, attack, true, out groundBallCoverTarget))
+                this, ballPos, attack, false, out groundBallCoverTarget))
         {
             Vector3 groundTarget = groundBallCoverTarget;
             float groundGoalSideLimit = ballPos.x - attack * 1.8f;
@@ -2512,8 +2512,6 @@ public class FootballerAgent : MonoBehaviour
         }
 
         Transform markedOpponent = match != null
-            ? match.GetDefensiveMarkingTarget(this, ballPos, attack)
-            : null;        Transform markedOpponent = match != null
             ? match.GetDefensiveMarkingTarget(this, ballPos, attack)
             : null;
 
