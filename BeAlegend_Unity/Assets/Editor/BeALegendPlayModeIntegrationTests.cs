@@ -133,6 +133,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditSuccessfulSubstitutionLifecycle", AuditSuccessfulSubstitutionLifecycle);
         RunAudit("AuditDismissalAndSubstitutionIntegrity", AuditDismissalAndSubstitutionIntegrity);
         RunAudit("AuditMinimumPlayersToContinueMatch", AuditMinimumPlayersToContinueMatch);
+        RunAudit("Stable roster player identities", AuditStableRosterPlayerIdentities);
         RunAudit("AuditBroadcastCameraAspectFraming", AuditBroadcastCameraAspectFraming);
         RunAudit("AuditDuelContactFiniteInputs", AuditDuelContactFiniteInputs);
         RunAudit("AuditMatchEndClearsQueuedPlayerActions", AuditMatchEndClearsQueuedPlayerActions);
@@ -2425,6 +2426,55 @@ public static class BeALegendPlayModeIntegrationTests
         {
             Check(false, "Minimum players to continue match",
                 "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(owner);
+            else
+                UnityEngine.Object.DestroyImmediate(owner);
+        }
+    }
+
+    static void AuditStableRosterPlayerIdentities()
+    {
+        HashSet<string> identities = new HashSet<string>(System.StringComparer.Ordinal);
+        bool allUnique = true;
+        for (int team = 0; team < BeALegendTeamCatalog.TeamCount; team++)
+        {
+            for (int shirt = 1; shirt <= BeALegendTeamCatalog.SquadSize; shirt++)
+            {
+                string id = BeALegendTeamCatalog.GetStablePlayerId(team, shirt);
+                if (string.IsNullOrWhiteSpace(id) || !identities.Add(id))
+                    allUnique = false;
+                Check(id == BeALegendTeamCatalog.GetStablePlayerId(team, shirt),
+                    "Roster identity deterministic " + team + "/" + shirt,
+                    "The same explicit club key and roster slot must always produce the same identity.");
+            }
+        }
+
+        Check(allUnique && identities.Count ==
+            BeALegendTeamCatalog.TeamCount * BeALegendTeamCatalog.SquadSize,
+            "All catalog player identities are unique",
+            "Every player slot across all clubs must have a distinct non-empty stable key.");
+        Check(string.IsNullOrEmpty(BeALegendTeamCatalog.GetStablePlayerId(-1, 1)) &&
+            string.IsNullOrEmpty(BeALegendTeamCatalog.GetStablePlayerId(0, 0)) &&
+            string.IsNullOrEmpty(BeALegendTeamCatalog.GetStablePlayerId(0,
+                BeALegendTeamCatalog.SquadSize + 1)),
+            "Invalid roster slots rejected",
+            "Invalid clubs and shirt numbers must not produce persistable identities.");
+
+        GameObject owner = new GameObject("Stable Player Identity Audit");
+        try
+        {
+            FootballerAgent agent = owner.AddComponent<FootballerAgent>();
+            string expected = BeALegendTeamCatalog.GetStablePlayerId(2, 12);
+            Check(agent.SetStablePlayerId(expected) && agent.StablePlayerId == expected,
+                "FootballerAgent stores catalog identity",
+                "The runtime agent exposes the assigned stable identity for later match serialization.");
+            Check(!agent.SetStablePlayerId(string.Empty) && agent.StablePlayerId == expected,
+                "Empty identity cannot overwrite a valid identity",
+                "A failed assignment must leave the previously assigned player key intact.");
         }
         finally
         {
