@@ -3,6 +3,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using System.Collections.Generic;
 using System;
+using UnityEngine.SceneManagement;
 
 public class BeALegendBootstrap : MonoBehaviour
 {
@@ -11,6 +12,7 @@ public class BeALegendBootstrap : MonoBehaviour
     MatchRuntime runtimeMatch;
     GameObject halfTimePanel;
     Text halfTimeScoreText;
+    bool gameBuilt;
 
     void OnApplicationPause(bool paused)
     {
@@ -51,8 +53,29 @@ public class BeALegendBootstrap : MonoBehaviour
         BuildGame();
     }
 
+    void OnDestroy()
+    {
+        foreach (KeyValuePair<Color, Material> entry in sharedMaterialCache)
+        {
+            Material material = entry.Value;
+            if (material == null) continue;
+            if (Application.isPlaying) Destroy(material);
+            else DestroyImmediate(material);
+        }
+        sharedMaterialCache.Clear();
+    }
+
     void BuildGame()
     {
+        if (gameBuilt) return;
+        gameBuilt = true;
+
+        // Keep authored scene roots untouched; every root created by this
+        // bootstrap becomes a child so destroying/recreating the runtime
+        // cannot leave an orphaned pitch, roster, camera, or HUD behind.
+        HashSet<GameObject> rootsBeforeBuild =
+            new HashSet<GameObject>(SceneManager.GetActiveScene().GetRootGameObjects());
+
         BeALegendPlayerSettings.Load();
         cachedPlayerPrefab = Resources.Load<GameObject>("Players/BeALegendPlayer");
         AudioListener.volume = BeALegendPlayerSettings.MasterVolume;
@@ -96,6 +119,20 @@ public class BeALegendBootstrap : MonoBehaviour
         game.SetBroadcastCamera(broadcastCamera);
 
         BuildUI(game, broadcastCamera, homeTeam, awayTeam, homeBench, awayBench);
+        AdoptGeneratedSceneRoots(rootsBeforeBuild);
+    }
+
+    void AdoptGeneratedSceneRoots(HashSet<GameObject> rootsBeforeBuild)
+    {
+        if (rootsBeforeBuild == null) return;
+        GameObject[] roots = SceneManager.GetActiveScene().GetRootGameObjects();
+        for (int i = 0; i < roots.Length; i++)
+        {
+            GameObject root = roots[i];
+            if (root == null || root == gameObject || rootsBeforeBuild.Contains(root))
+                continue;
+            root.transform.SetParent(transform, true);
+        }
     }
 
     List<Transform> MakeTeam(bool home)
