@@ -1653,7 +1653,8 @@ public static class BeALegendPlayModeIntegrationTests
             PlayerPrefs.DeleteKey(primaryKey);
             PlayerPrefs.DeleteKey(backupKey);
             dataField.SetValue(null, null);
-            string clubId = BeALegendTeamCatalog.GetTeamStableId(0);
+            string clubId = BeALegendTeamCatalog.GetTeamStableId(
+                BeALegendTeamCatalog.TeamCount - 1);
             bool created = CareerProgression.EnsureSeason(clubId);
             CareerSaveData season = CareerProgression.Data;
             bool valid = created && season.seasonTeamId == clubId &&
@@ -1989,6 +1990,13 @@ public static class BeALegendPlayModeIntegrationTests
                 !nextSeason.firstDivisionTeamIds.Contains(relegatedClubId) &&
                 nextSeason.secondDivisionTeamIds.Contains(relegatedClubId) &&
                 !nextSeason.secondDivisionTeamIds.Contains(promotedClubId);
+            HashSet<string> nextMembership = new HashSet<string>(nextSeason.firstDivisionTeamIds);
+            bool noDuplicatesOrLoss = nextMembership.Count == BeALegendTeamCatalog.TeamCount;
+            foreach (string id in nextSeason.secondDivisionTeamIds)
+                noDuplicatesOrLoss &= nextMembership.Add(id);
+            noDuplicatesOrLoss &= nextMembership.Count == BeALegendTeamCatalog.MatchTeamCount;
+            Check(noDuplicatesOrLoss, "No club duplication or loss during division exchange",
+                "The combined division membership must still contain every known club exactly once.");
             Check(exchanged, "Promotion and relegation exchange active division membership",
                 "The second-tier champion replaces the first-tier last-place club only when the next season starts.");
             Check(nextSeason.seasonTeamId == relegatedClubId &&
