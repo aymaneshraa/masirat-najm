@@ -3014,6 +3014,10 @@ public void Dribble()
             return;
         if (TryWhistleOffsideInvolvement(source, 3.85f))
             return;
+
+        // The caller's flag is a request, not proof of career ownership.
+        // Only the currently controlled home player may earn shot/pass credit.
+        registerCareerStat = registerCareerStat && source.home && IsControlled(source);
         if (source != null)
             source.NotifyBallActionReleased();
 
@@ -3432,7 +3436,10 @@ public void Dribble()
 
         RecordBallTouch(source);
         MarkOffsideCandidates(source);
-        ApplyBallImpulse(impulse, shot, registerCareerStat);
+        // Control may have changed while the animation was pending; revalidate
+        // ownership at the actual contact frame before awarding career credit.
+        bool careerStatStillOwned = registerCareerStat && source.home && IsControlled(source);
+        ApplyBallImpulse(impulse, shot, careerStatStillOwned);
         if (setPieceActive && setPieceTaker == source)
             CompleteSetPieceLaunch();
     }
