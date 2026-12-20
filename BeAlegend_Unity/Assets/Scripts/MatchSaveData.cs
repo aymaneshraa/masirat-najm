@@ -44,6 +44,8 @@ public sealed class MatchSaveData
             return Fail("Invalid substitution counters.", out reason);
         if (players == null || players.Count == 0) return Fail("Missing player roster.", out reason);
         HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+        HashSet<int> homeShirtNumbers = new HashSet<int>();
+        HashSet<int> awayShirtNumbers = new HashSet<int>();
         for (int i = 0; i < players.Count; i++)
         {
             MatchSavePlayerData player = players[i];
@@ -51,6 +53,9 @@ public sealed class MatchSaveData
                 return Fail("Missing or duplicate player identity.", out reason);
             if (player.shirtNumber < 1 || player.shirtNumber > BeALegendTeamCatalog.SquadSize)
                 return Fail("Invalid player shirt number.", out reason);
+            HashSet<int> teamShirtNumbers = player.isHome ? homeShirtNumbers : awayShirtNumbers;
+            if (!teamShirtNumbers.Add(player.shirtNumber))
+                return Fail("Duplicate shirt number within the same team.", out reason);
             if (player.yellowCards < 0 || player.yellowCards > 2)
                 return Fail("Invalid yellow card count.", out reason);
             if (!IsFinite(player.position.x) || !IsFinite(player.position.y) || !IsFinite(player.position.z))
