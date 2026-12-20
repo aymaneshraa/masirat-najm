@@ -1739,7 +1739,8 @@ public class MatchRuntime : MonoBehaviour
             // A short, controlled distribution is lower; longer outlets receive
             // a little more lift so the ball does not skim into nearby pressure.
             direction.y += Mathf.Lerp(0.08f, 0.24f, Mathf.InverseLerp(8f, 30f, distance));
-            return direction.normalized * power;
+            Vector3 distribution = direction.normalized * power;
+            return IsFiniteVector(distribution) ? distribution : Vector3.zero;
         }
 
         Vector3 safeDirection = new Vector3(attack, 0.30f,
