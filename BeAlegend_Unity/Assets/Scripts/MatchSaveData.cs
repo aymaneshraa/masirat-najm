@@ -55,6 +55,21 @@ public sealed class MatchSaveData
                 return Fail("Invalid yellow card count.", out reason);
             if (!IsFinite(player.position.x) || !IsFinite(player.position.y) || !IsFinite(player.position.z))
                 return Fail("Invalid player position.", out reason);
+            if (!IsFinite(player.rotation.x) || !IsFinite(player.rotation.y) ||
+                !IsFinite(player.rotation.z) || !IsFinite(player.rotation.w))
+                return Fail("Invalid player rotation.", out reason);
+            float rotationMagnitude = player.rotation.x * player.rotation.x +
+                player.rotation.y * player.rotation.y +
+                player.rotation.z * player.rotation.z +
+                player.rotation.w * player.rotation.w;
+            if (!IsFinite(rotationMagnitude) || rotationMagnitude < 0.0001f)
+                return Fail("Player rotation quaternion has no usable direction.", out reason);
+            if (player.wasSubstitutedOut && (player.isActive || player.isSentOff))
+                return Fail("A substituted-out player cannot be active or dismissed.", out reason);
+            if (player.isSentOff && !player.isActive)
+                return Fail("A dismissed player must remain in the active match roster.", out reason);
+            if (player.yellowCards == 2 && !player.isSentOff)
+                return Fail("A player with two yellow cards must be dismissed.", out reason);
         }
         if (hasBallSnapshot && (!IsFinite(ballPosition.x) || !IsFinite(ballPosition.y) || !IsFinite(ballPosition.z) ||
             !IsFinite(ballVelocity.x) || !IsFinite(ballVelocity.y) || !IsFinite(ballVelocity.z)))
