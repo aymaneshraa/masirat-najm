@@ -12,6 +12,9 @@ public class BeALegendBootstrap : MonoBehaviour
     MatchRuntime runtimeMatch;
     GameObject halfTimePanel;
     Text halfTimeScoreText;
+    GameObject fullTimePanel;
+    Text fullTimeSummaryText;
+    bool fullTimePanelShown;
     bool gameBuilt;
     BeALegendMatchAudio matchAudio;
     bool resumeAfterApplicationPause;
@@ -98,6 +101,90 @@ public class BeALegendBootstrap : MonoBehaviour
             halfTimeScoreText.text = runtimeMatch.homeTeamName + "  " +
                 runtimeMatch.homeScore + "  -  " + runtimeMatch.awayScore + "  " +
                 runtimeMatch.awayTeamName;
+
+        if (runtimeMatch.IsMatchEnded && fullTimePanel != null && !fullTimePanelShown)
+        {
+            fullTimePanelShown = true;
+            if (fullTimeSummaryText != null)
+                fullTimeSummaryText.text = BuildFullTimeSummary(runtimeMatch);
+            fullTimePanel.SetActive(true);
+        }
+    }
+
+    string BuildFullTimeSummary(MatchRuntime game)
+    {
+        int experienceAward = 100;
+        int coinAward = 25;
+        string resultLabel = "MATCH COMPLETED";
+        if (game.homeScore > game.awayScore)
+        {
+            experienceAward += 100;
+            coinAward += 50;
+            resultLabel = "HOME TEAM VICTORY";
+        }
+        else if (game.homeScore == game.awayScore)
+        {
+            experienceAward += 40;
+            coinAward += 20;
+            resultLabel = "DRAW";
+        }
+        else
+            resultLabel = "AWAY TEAM VICTORY";
+
+        CareerSaveData career = CareerProgression.Data;
+        System.Text.StringBuilder summary = new System.Text.StringBuilder();
+        summary.AppendLine(game.homeTeamName + "   " + game.homeScore +
+            "  -  " + game.awayScore + "   " + game.awayTeamName);
+        summary.AppendLine(resultLabel);
+        summary.AppendLine();
+        summary.AppendLine("MATCH REWARDS");
+        summary.AppendLine("APPEARANCE: +100 XP  /  +25 COINS");
+        if (game.homeScore > game.awayScore)
+            summary.AppendLine("WIN BONUS: +100 XP  /  +50 COINS");
+        else if (game.homeScore == game.awayScore)
+            summary.AppendLine("DRAW BONUS: +40 XP  /  +20 COINS");
+        else
+            summary.AppendLine("NO RESULT BONUS");
+        summary.AppendLine("THIS MATCH: +" + experienceAward + " XP  /  +" +
+            coinAward + " COINS");
+        summary.AppendLine("CAREER TOTAL: LV " + career.level + "  /  " +
+            career.experience + " XP  /  " + career.coins + " COINS");
+        summary.AppendLine();
+
+        string clubId = career.seasonTeamId;
+        if (string.IsNullOrWhiteSpace(clubId))
+        {
+            summary.AppendLine("NEXT FIXTURE: OPEN CAREER HUB TO VIEW YOUR SCHEDULE.");
+            return summary.ToString();
+        }
+        if (career.seasonComplete)
+        {
+            summary.AppendLine("NEXT FIXTURE: SEASON COMPLETE.");
+            summary.AppendLine("START THE NEXT SEASON FROM THE SEASON TAB.");
+            return summary.ToString();
+        }
+
+        bool secondDivision = CareerProgression.IsSecondDivisionTeam(clubId);
+        List<CareerSeasonFixture> fixtures = secondDivision
+            ? career.secondDivisionFixtures : career.seasonFixtures;
+        CareerSeasonFixture next = null;
+        if (fixtures != null)
+            foreach (CareerSeasonFixture fixture in fixtures)
+                if (fixture != null && !fixture.played &&
+                    (fixture.homeTeamId == clubId || fixture.awayTeamId == clubId) &&
+                    (next == null || fixture.round < next.round))
+                    next = fixture;
+
+        if (next == null)
+            summary.AppendLine("NEXT FIXTURE: NO UNPLAYED FIXTURE FOUND.");
+        else
+            summary.AppendLine("NEXT FIXTURE: ROUND " + next.round.ToString("00") +
+                "  " + CareerProgression.GetTeamNameById(next.homeTeamId) +
+                " vs " + CareerProgression.GetTeamNameById(next.awayTeamId));
+        summary.AppendLine(secondDivision
+            ? "DIVISION: SECOND DIVISION  /  10 FIXTURES"
+            : "DIVISION: FIRST DIVISION  /  20 FIXTURES");
+        return summary.ToString();
     }
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -1163,6 +1250,41 @@ public class BeALegendBootstrap : MonoBehaviour
             if (paused) subtitle.text = "MATCH PAUSED";
             else subtitle.text = "THE ROAD TO FOOTBALL LEGEND";
         });
+
+        // Full-time presentation is a separate terminal overlay. It never
+        // resumes the ended match; navigation returns to the existing career hub.
+        fullTimePanel = new GameObject("Full Time Results Overlay", typeof(Image));
+        fullTimePanel.transform.SetParent(canvas.transform, false);
+        RectTransform fullTimeRect = fullTimePanel.GetComponent<RectTransform>();
+        fullTimeRect.anchorMin = new Vector2(.12f,.10f);
+        fullTimeRect.anchorMax = new Vector2(.88f,.90f);
+        fullTimeRect.offsetMin = fullTimeRect.offsetMax = Vector2.zero;
+        fullTimePanel.GetComponent<Image>().color = new Color(.008f,.025f,.045f,.985f);
+        Text fullTimeTitle = CreateMenuText(fullTimePanel.transform, "FULL TIME",
+            new Vector2(.06f,.84f), new Vector2(.94f,.97f), 42);
+        fullTimeTitle.fontStyle = FontStyle.Bold;
+        fullTimeSummaryText = CreateMenuText(fullTimePanel.transform, "",
+            new Vector2(.07f,.25f), new Vector2(.93f,.82f), 23);
+        fullTimeSummaryText.alignment = TextAnchor.UpperCenter;
+        fullTimeSummaryText.horizontalOverflow = HorizontalWrapMode.Wrap;
+        fullTimeSummaryText.verticalOverflow = VerticalWrapMode.Overflow;
+
+        var openCareerAfterMatch = CreateMenuButton(fullTimePanel.transform,
+            "CAREER HUB", new Vector2(.08f,.07f), new Vector2(.46f,.19f));
+        openCareerAfterMatch.onClick.AddListener(() => {
+            fullTimePanel.SetActive(false);
+            menu.SetActive(true);
+            careerButton.onClick.Invoke();
+        });
+        var openHistoryAfterMatch = CreateMenuButton(fullTimePanel.transform,
+            "MATCH HISTORY", new Vector2(.54f,.07f), new Vector2(.92f,.19f));
+        openHistoryAfterMatch.onClick.AddListener(() => {
+            fullTimePanel.SetActive(false);
+            menu.SetActive(true);
+            careerButton.onClick.Invoke();
+            careerMatchesTab.onClick.Invoke();
+        });
+        fullTimePanel.SetActive(false);
 
         // The game world is ready behind the title screen; simulation begins
         // only after the player presses Kick Off.
