@@ -127,6 +127,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditPlayerPhysicsAndFormationSnapshots", AuditPlayerPhysicsAndFormationSnapshots);
         RunAudit("AuditBootstrapGeneratedRootOwnership", AuditBootstrapGeneratedRootOwnership);
         RunAudit("AuditReplacedOwnedBallRetirement", AuditReplacedOwnedBallRetirement);
+        RunAudit("AuditReplacedOwnedRosterRetirement", AuditReplacedOwnedRosterRetirement);
         // NEXT AUDIT CALL
 
         report.AppendLine();
@@ -1698,6 +1699,73 @@ public static class BeALegendPlayModeIntegrationTests
                 UnityEngine.Object.DestroyImmediate(owner);
                 UnityEngine.Object.DestroyImmediate(nextBallObject);
                 UnityEngine.Object.DestroyImmediate(externalOwner);
+            }
+        }
+    }
+
+    static void AuditReplacedOwnedRosterRetirement()
+    {
+        GameObject owner = new GameObject("Replaced Roster Runtime Owner");
+        GameObject oldPlayerObject = new GameObject("Old Owned Match Player");
+        oldPlayerObject.transform.SetParent(owner.transform, true);
+        FootballerAgent oldAgent = oldPlayerObject.AddComponent<FootballerAgent>();
+
+        GameObject reusedPlayerObject = new GameObject("Reused Incoming Match Player");
+        reusedPlayerObject.transform.SetParent(owner.transform, true);
+        FootballerAgent reusedAgent = reusedPlayerObject.AddComponent<FootballerAgent>();
+
+        GameObject externalPlayerObject = new GameObject("Externally Owned Match Player");
+        FootballerAgent externalAgent = externalPlayerObject.AddComponent<FootballerAgent>();
+
+        try
+        {
+            MatchRuntime runtime = owner.AddComponent<MatchRuntime>();
+            oldAgent.match = runtime;
+            reusedAgent.match = runtime;
+            externalAgent.match = runtime;
+
+            MethodInfo detach = typeof(MatchRuntime).GetMethod(
+                "DetachPreviousMatchPlayer",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Check(detach != null, "Owned roster retirement hook",
+                "The audit must locate the previous-roster detach routine.");
+            if (detach == null) return;
+
+            HashSet<Transform> nextRoster = new HashSet<Transform>();
+            nextRoster.Add(reusedPlayerObject.transform);
+
+            detach.Invoke(runtime, new object[] { oldPlayerObject.transform, nextRoster });
+            detach.Invoke(runtime, new object[] { reusedPlayerObject.transform, nextRoster });
+            detach.Invoke(runtime, new object[] { externalPlayerObject.transform, nextRoster });
+
+            Check(oldPlayerObject == null || !oldPlayerObject.activeInHierarchy,
+                "Old runtime-owned player retired",
+                "A player removed from the old roster and owned by MatchRuntime must be deactivated and destroyed.");
+            Check(reusedPlayerObject != null && reusedPlayerObject.activeInHierarchy &&
+                reusedAgent != null && reusedAgent.match == runtime,
+                "Incoming reused player preserved",
+                "A player present in the incoming roster must remain active and linked to the runtime.");
+            Check(externalPlayerObject != null && externalPlayerObject.activeInHierarchy &&
+                externalAgent != null && externalAgent.match == null,
+                "Externally owned player detached only",
+                "A player outside the MatchRuntime hierarchy must be detached without being deactivated or destroyed.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Replaced roster retirement lifecycle",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (Application.isPlaying)
+            {
+                UnityEngine.Object.Destroy(owner);
+                UnityEngine.Object.Destroy(externalPlayerObject);
+            }
+            else
+            {
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(externalPlayerObject);
             }
         }
     }
