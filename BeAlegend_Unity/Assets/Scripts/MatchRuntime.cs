@@ -1047,6 +1047,177 @@ public class MatchRuntime : MonoBehaviour
         return true;
     }
 
+    /// <summary>
+    /// Applies a previously validated snapshot to the already-created matching squads.
+    /// The compatibility pass runs before any live state is changed.
+    /// </summary>
+    public bool TryRestoreMatchSaveData(MatchSaveData data,
+        string expectedHomeTeamId, string expectedAwayTeamId, out string reason)
+    {
+        if (!TryValidateMatchSaveCompatibility(data, expectedHomeTeamId,
+            expectedAwayTeamId, out reason))
+            return false;
+
+        Dictionary<string, FootballerAgent> livePlayers =
+            new Dictionary<string, FootballerAgent>(System.StringComparer.Ordinal);
+        AddLiveRosterIdentities(home, true, livePlayers, out reason);
+        AddLiveRosterIdentities(away, false, livePlayers, out reason);
+        AddLiveRosterIdentities(homeBench, true, livePlayers, out reason);
+        AddLiveRosterIdentities(awayBench, false, livePlayers, out reason);
+
+        List<Transform> restoredHome = new List<Transform>();
+        List<Transform> restoredAway = new List<Transform>();
+        List<Transform> restoredHomeBench = new List<Transform>();
+        List<Transform> restoredAwayBench = new List<Transform>();
+        Dictionary<FootballerAgent, MatchSavePlayerData> savedByAgent =
+            new Dictionary<FootballerAgent, MatchSavePlayerData>();
+
+        // Build every destination collection before mutating the scene.
+        for (int i = 0; i < data.players.Count; i++)
+        {
+            MatchSavePlayerData saved = data.players[i];
+            FootballerAgent agent = livePlayers[saved.stablePlayerId];
+            if (saved.wasSubstitutedOut && (saved.isActive || saved.isSentOff))
+            {
+                reason = "A substituted-out player cannot be active or dismissed in the same snapshot.";
+                return false;
+            }
+            if (saved.isSentOff && !saved.isActive)
+            {
+                reason = "A dismissed player must remain in the active match roster.";
+                return false;
+            }
+            if (saved.yellowCards == 2 && !saved.isSentOff)
+            {
+                reason = "A player with two yellow cards must be dismissed.";
+                return false;
+            }
+            if (saved.isActive)
+            {
+                if (saved.isHome) restoredHome.Add(agent.transform);
+                else restoredAway.Add(agent.transform);
+            }
+            else if (saved.isHome)
+                restoredHomeBench.Add(agent.transform);
+            else
+                restoredAwayBench.Add(agent.transform);
+            savedByAgent.Add(agent, saved);
+        }
+
+        if (restoredHome.Count == 0 || restoredAway.Count == 0)
+        {
+            reason = "The saved match has no active players for one or both teams.";
+            return false;
+        }
+
+        // Stop old animation/physics callbacks before changing player ownership.
+        Time.timeScale = 1f;
+        CancelPendingGoalkeeperContact(pendingBallContactOwner);
+        if (pendingBallContactOwner != null)
+            pendingBallContactOwner.CancelPendingBallContactFromMatch();
+        pendingBallContactOwner = null;
+        CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+        ClearPendingSlideTackleContactState();
+        CancelGoalkeeperBallHold(false);
+        goalkeeperBallHolder = null;
+        goalkeeperBallHoldUntil = 0f;
+
+        yellowCards.Clear();
+        sentOffPlayers.Clear();
+        substitutedOutPlayers.Clear();
+        ClearOffsideState();
+        advantageActive = false;
+        advantageTeamTouched = false;
+        advantageOpponentTouched = false;
+        advantageExpiresAt = 0f;
+        advantageFoulPosition = Vector3.zero;
+        refereeStatusText = null;
+        refereeStatusUntil = 0f;
+        setPieceKind = SetPieceKind.None;
+        setPieceActive = false;
+        setPieceTeamHome = false;
+        setPieceIsIndirectFreeKick = false;
+        setPieceReadyAt = 0f;
+        setPieceTaker = null;
+        setPieceSideSign = 0;
+        setPieceGoalSign = 0;
+        kickoffPending = false;
+        kickoffTaker = null;
+        restartDelay = 0f;
+        pendingBallContactOwner = null;
+        pendingSlideTackleOwner = null;
+        goalkeeperReboundRunner = null;
+        goalkeeperReboundRunnerParryAt = -10f;
+        nextGoalkeeperReboundRunnerEvaluationAt = 0f;
+
+        // Reset each agent's transient action state, then restore its saved role in the match.
+        foreach (KeyValuePair<FootballerAgent, MatchSavePlayerData> pair in savedByAgent)
+        {
+            FootballerAgent agent = pair.Key;
+            MatchSavePlayerData saved = pair.Value;
+            agent.match = this;
+            agent.ResetForNewMatch();
+            agent.gameObject.SetActive(saved.isActive);
+            agent.match = saved.wasSubstitutedOut ? null : this;
+            agent.transform.SetPositionAndRotation(saved.position, saved.rotation);
+            if (saved.yellowCards > 0)
+                yellowCards[agent] = saved.yellowCards;
+            if (saved.wasSubstitutedOut)
+                substitutedOutPlayers.Add(agent);
+            if (saved.isSentOff)
+            {
+                sentOffPlayers.Add(agent);
+                agent.SendOff();
+            }
+        }
+
+        home = restoredHome.ToArray();
+        away = restoredAway.ToArray();
+        homeBench.Clear();
+        homeBench.AddRange(restoredHomeBench);
+        awayBench.Clear();
+        awayBench.AddRange(restoredAwayBench);
+        nextHomeBenchIndex = 0;
+        nextAwayBenchIndex = 0;
+
+        homeTeamName = data.homeTeamName;
+        awayTeamName = data.awayTeamName;
+        homeScore = data.homeScore;
+        awayScore = data.awayScore;
+        elapsed = data.elapsedSeconds;
+        matchLengthMinutes = data.matchLengthMinutes;
+        secondHalfStarted = data.secondHalfStarted;
+        halfTimeActive = data.halfTimeActive;
+        matchEnded = data.matchEnded;
+        teamsSwitchedEnds = data.teamsSwitchedEnds;
+        homeSubstitutionsUsed = data.homeSubstitutionsUsed;
+        awaySubstitutionsUsed = data.awaySubstitutionsUsed;
+
+        ball.position = data.ballPosition;
+        ball.velocity = data.ballVelocity;
+        ball.angularVelocity = Vector3.zero;
+        ball.isKinematic = false;
+        ball.detectCollisions = true;
+        ball.useGravity = true;
+        previousBallPosition = ball.position;
+        hasPreviousBallPosition = true;
+
+        mobileMove = Vector2.zero;
+        sprintHeld = false;
+        shieldHeld = false;
+        sprintStamina = 100f;
+        nextTackleTime = 0f;
+        nextDribbleTime = 0f;
+        lastSprintUseTime = Time.time;
+        controlledIndex = -1;
+        SelectNearestHomeOutfieldPlayer();
+        CreateControlledPlayerIndicator();
+        Time.timeScale = (matchEnded || halfTimeActive) ? 0f : 1f;
+
+        reason = string.Empty;
+        return true;
+    }
+
     bool AddLiveRosterIdentities(IList<Transform> roster, bool expectedHome,
         Dictionary<string, FootballerAgent> players, out string reason)
     {
