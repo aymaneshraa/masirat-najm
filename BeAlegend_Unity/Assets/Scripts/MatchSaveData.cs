@@ -50,6 +50,8 @@ public sealed class MatchSaveData
         int awayPlayerCount = 0;
         int homeActiveCount = 0;
         int awayActiveCount = 0;
+        int homeSubstitutedOutCount = 0;
+        int awaySubstitutedOutCount = 0;
         for (int i = 0; i < players.Count; i++)
         {
             MatchSavePlayerData player = players[i];
@@ -90,6 +92,11 @@ public sealed class MatchSaveData
                 return Fail("Player rotation quaternion has no usable direction.", out reason);
             if (player.wasSubstitutedOut && (player.isActive || player.isSentOff))
                 return Fail("A substituted-out player cannot be active or dismissed.", out reason);
+            if (player.wasSubstitutedOut)
+            {
+                if (player.isHome) homeSubstitutedOutCount++;
+                else awaySubstitutedOutCount++;
+            }
             if (player.isSentOff && !player.isActive)
                 return Fail("A dismissed player must remain in the active match roster.", out reason);
             if (player.yellowCards == 2 && !player.isSentOff)
@@ -97,6 +104,9 @@ public sealed class MatchSaveData
         }
         if (homePlayerCount == 0 || awayPlayerCount == 0)
             return Fail("Both teams must have players in the saved roster.", out reason);
+        if (homeSubstitutedOutCount != homeSubstitutionsUsed ||
+            awaySubstitutedOutCount != awaySubstitutionsUsed)
+            return Fail("Substitution counters do not match the retired players in the saved roster.", out reason);
         if (hasBallSnapshot && (!IsFinite(ballPosition.x) || !IsFinite(ballPosition.y) || !IsFinite(ballPosition.z) ||
             !IsFinite(ballVelocity.x) || !IsFinite(ballVelocity.y) || !IsFinite(ballVelocity.z)))
             return Fail("Invalid ball snapshot.", out reason);
