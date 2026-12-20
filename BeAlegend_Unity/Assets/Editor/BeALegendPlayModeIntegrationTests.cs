@@ -137,6 +137,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("Live match snapshot capture", AuditLiveMatchSnapshotCapture);
         RunAudit("Live match save restoration", AuditLiveMatchSaveRestoration);
         RunAudit("Versioned match save data", AuditVersionedMatchSaveData);
+        RunAudit("Match save store backup recovery", AuditMatchSaveStoreBackupRecovery);
         RunAudit("AuditBroadcastCameraAspectFraming", AuditBroadcastCameraAspectFraming);
         RunAudit("AuditDuelContactFiniteInputs", AuditDuelContactFiniteInputs);
         RunAudit("AuditMatchEndClearsQueuedPlayerActions", AuditMatchEndClearsQueuedPlayerActions);
@@ -2653,6 +2654,80 @@ public static class BeALegendPlayModeIntegrationTests
         Check(!invalidClock.IsValid(out _),
             "Out-of-range match clock rejected",
             "A save whose elapsed time exceeds the configured match duration must be rejected.");
+    }
+
+    static void AuditMatchSaveStoreBackupRecovery()
+    {
+        bool hadPrimary = PlayerPrefs.HasKey(MatchSaveStore.PrimaryKey);
+        bool hadBackup = PlayerPrefs.HasKey(MatchSaveStore.BackupKey);
+        string previousPrimary = PlayerPrefs.GetString(MatchSaveStore.PrimaryKey, string.Empty);
+        string previousBackup = PlayerPrefs.GetString(MatchSaveStore.BackupKey, string.Empty);
+
+        try
+        {
+            MatchSaveStore.Delete();
+            MatchSaveData first = new MatchSaveData
+            {
+                matchId = "audit-backup-first",
+                homeTeamId = "audit-home",
+                awayTeamId = "audit-away",
+                homeTeamName = "HOME",
+                awayTeamName = "AWAY",
+                homeScore = 1,
+                awayScore = 0,
+                elapsedSeconds = 900f,
+                matchLengthMinutes = 90f,
+                players = new List<MatchSavePlayerData>
+                {
+                    new MatchSavePlayerData
+                    {
+                        stablePlayerId = "audit-home.player.01",
+                        isHome = true,
+                        shirtNumber = 1,
+                        isActive = true
+                    },
+                    new MatchSavePlayerData
+                    {
+                        stablePlayerId = "audit-away.player.01",
+                        isHome = false,
+                        shirtNumber = 1,
+                        isActive = true
+                    }
+                }
+            };
+            MatchSaveData second = JsonUtility.FromJson<MatchSaveData>(
+                JsonUtility.ToJson(first));
+            second.matchId = "audit-backup-second";
+            second.homeScore = 2;
+
+            string reason;
+            bool firstSaved = MatchSaveStore.Save(first, out reason);
+            Check(firstSaved, "Initial match save stored", reason);
+            bool secondSaved = MatchSaveStore.Save(second, out reason);
+            Check(secondSaved, "Previous match save copied to backup", reason);
+
+            PlayerPrefs.SetString(MatchSaveStore.PrimaryKey, "{corrupt-json");
+            PlayerPrefs.Save();
+            MatchSaveData loaded;
+            bool recovered = MatchSaveStore.TryLoad(out loaded, out reason);
+            Check(recovered && loaded != null && loaded.matchId == first.matchId &&
+                loaded.homeScore == first.homeScore &&
+                reason.Contains("backup"),
+                "Corrupt primary save recovers validated backup",
+                "A damaged newest slot must fall back to the previous valid snapshot.");
+        }
+        finally
+        {
+            if (hadPrimary)
+                PlayerPrefs.SetString(MatchSaveStore.PrimaryKey, previousPrimary);
+            else
+                PlayerPrefs.DeleteKey(MatchSaveStore.PrimaryKey);
+            if (hadBackup)
+                PlayerPrefs.SetString(MatchSaveStore.BackupKey, previousBackup);
+            else
+                PlayerPrefs.DeleteKey(MatchSaveStore.BackupKey);
+            PlayerPrefs.Save();
+        }
     }
 
     static void AuditStableRosterPlayerIdentities()
