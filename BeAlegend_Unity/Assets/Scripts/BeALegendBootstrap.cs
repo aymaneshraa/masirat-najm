@@ -183,7 +183,6 @@ public class BeALegendBootstrap : MonoBehaviour
             ? "DIVISION: SECOND DIVISION  /  10 FIXTURES"
             : "DIVISION: FIRST DIVISION  /  20 FIXTURES");
     }
-    }
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
