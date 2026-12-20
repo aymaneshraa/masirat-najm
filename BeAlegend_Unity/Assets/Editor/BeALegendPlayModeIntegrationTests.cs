@@ -2002,14 +2002,6 @@ public static class BeALegendPlayModeIntegrationTests
                 "Career fixtures and standings must resolve lower-tier IDs to their catalog display names.");
             List<string> originalFirstDivision = new List<string>(season.firstDivisionTeamIds);
             List<string> originalSecondDivision = new List<string>(season.secondDivisionTeamIds);
-            string relegatedClubId = season.firstDivisionTeamIds[season.firstDivisionTeamIds.Count - 1];
-            string promotedClubId = clubId;
-            int relegatedMatchIndex = CareerProgression.GetMatchTeamIndexById(relegatedClubId);
-            string originalPlayerId = BeALegendTeamCatalog.GetMatchStablePlayerId(
-                relegatedMatchIndex, 1);
-            int promotedMatchIndex = CareerProgression.GetMatchTeamIndexById(promotedClubId);
-            string originalPromotedPlayerId = BeALegendTeamCatalog.GetMatchStablePlayerId(
-                promotedMatchIndex, 1);
             bool allTenRoundsPlayed = true;
             for (int round = 1; round <= 10; round++)
             {
@@ -2030,6 +2022,14 @@ public static class BeALegendPlayModeIntegrationTests
                 season.pendingPromotedTeamId == clubId,
                 "Second division career completes all ten rounds and wins promotion",
                 "A lower-tier player must be able to play every round, close the season and earn promotion through results.");
+            string relegatedClubId = season.pendingRelegatedTeamId;
+            string promotedClubId = season.pendingPromotedTeamId;
+            int relegatedMatchIndex = CareerProgression.GetMatchTeamIndexById(relegatedClubId);
+            string originalPlayerId = BeALegendTeamCatalog.GetMatchStablePlayerId(
+                relegatedMatchIndex, 1);
+            int promotedMatchIndex = CareerProgression.GetMatchTeamIndexById(promotedClubId);
+            string originalPromotedPlayerId = BeALegendTeamCatalog.GetMatchStablePlayerId(
+                promotedMatchIndex, 1);
             bool rollover = CareerProgression.StartNewSeason(relegatedClubId);
             CareerSaveData nextSeason = CareerProgression.Data;
             bool exchanged = rollover &&
