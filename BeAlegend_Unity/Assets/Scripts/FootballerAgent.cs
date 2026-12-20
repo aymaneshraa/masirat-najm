@@ -2133,7 +2133,8 @@ public class FootballerAgent : MonoBehaviour
             if (agent == null || agent.match != match ||
                 !agent.isActiveAndEnabled || !teammate.gameObject.activeInHierarchy ||
                 agent.IsSentOff || agent.IsRecoveringBalance ||
-                agent.home != home || agent.IsGoalkeeper) continue;
+                agent.home != home || agent.IsGoalkeeper ||
+                match.IsOffsideCandidate(agent)) continue;
             float otherScore = agent.EstimateAITravelTimeToPoint(
                 predicted, match.ball.position);
             if (otherScore <= 0.60f && otherScore + 0.08f < myScore)
@@ -2790,7 +2791,7 @@ public class FootballerAgent : MonoBehaviour
         receptionTarget = Vector3.zero;
         if (match == null || match.ball == null ||
             !isActiveAndEnabled || !gameObject.activeInHierarchy || sentOff ||
-            IsBalanceRecovering())
+            IsBalanceRecovering() || match.IsOffsideCandidate(this))
             return false;
         Vector3 ballPosition = match.ball.position;
         Vector3 ballVelocity = match.ball.velocity;
