@@ -1255,7 +1255,7 @@ public class MatchRuntime : MonoBehaviour
 
     void ResetCurrentMatchIdentity()
     {
-        CurrentMatchId = null;
+        CurrentMatchId = System.Guid.NewGuid().ToString("N");
     }
 
     bool AddLiveRosterIdentities(IList<Transform> roster, bool expectedHome,
@@ -6182,7 +6182,11 @@ public void Dribble()
         nextDribbleTime = 0f;
         refereeStatusText = null;
         refereeStatusUntil = 0f;
-        matchEnded=true;CareerProgression.RegisterMatch(homeScore,awayScore);
+        matchEnded = true;
+        if (string.IsNullOrWhiteSpace(CurrentMatchId))
+            CurrentMatchId = System.Guid.NewGuid().ToString("N");
+        CareerProgression.RegisterMatch(CurrentMatchId, homeTeamName,
+            awayTeamName, homeScore, awayScore);
         if(scoreText)scoreText.text=$"FULL TIME   {homeScore} - {awayScore}";
         if (ball != null)
         {
