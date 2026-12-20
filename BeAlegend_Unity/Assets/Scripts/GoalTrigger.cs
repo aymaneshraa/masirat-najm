@@ -1,9 +1,11 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class GoalTrigger : MonoBehaviour
 {
     public bool homeGoal;
     MatchRuntime cachedMatch;
+    readonly List<Collider> ballColliders = new List<Collider>(8);
 
     static bool IsFiniteVector(Vector3 value)
     {
@@ -58,7 +60,8 @@ public class GoalTrigger : MonoBehaviour
         // A compound ball can distribute its physical shape across several
         // child colliders. Measure their combined bounds, not just the collider
         // that happened to enter this trigger (or an unrelated root collider).
-        Collider[] ballColliders = ballBody.GetComponentsInChildren<Collider>(true);
+        ballColliders.Clear();
+        ballBody.GetComponentsInChildren(true, ballColliders);
         Bounds ballBounds = other.bounds;
         bool hasBallBounds = false;
         for (int i = 0; i < ballColliders.Length; i++)
