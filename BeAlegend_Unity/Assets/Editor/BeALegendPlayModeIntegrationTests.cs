@@ -1005,6 +1005,7 @@ public static class BeALegendPlayModeIntegrationTests
             BeALegendPlayerSettings.SetMasterVolume(.37f);
             BeALegendPlayerSettings.SetCameraHeight(27f);
             BeALegendPlayerSettings.SetCameraSidelineOffset(-39f);
+            BeALegendPlayerSettings.SavePendingChanges();
             Check(Mathf.Abs(BeALegendPlayerSettings.MasterVolume - .37f) < .001f &&
                 Mathf.Abs(BeALegendPlayerSettings.CameraHeight - 27f) < .001f &&
                 Mathf.Abs(BeALegendPlayerSettings.CameraSidelineOffset + 39f) < .001f,
