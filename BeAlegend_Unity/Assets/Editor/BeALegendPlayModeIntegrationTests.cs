@@ -127,6 +127,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("Career match result idempotency", AuditCareerMatchResultIdempotency);
         RunAudit("Per-match player statistics persistence", AuditCareerMatchPlayerStatsPersistence);
         RunAudit("Event-based match ratings and player of the match", AuditEventBasedPlayerRatings);
+        RunAudit("Player recent form ordering and averages", AuditPlayerRecentForm);
         RunAudit("Pass outcomes require the next real touch", AuditPassOutcomeTracking);
         RunAudit("Shot on target requires a verified keeper contact or goal", AuditShotOnTargetTracking);
         RunAudit("Interceptions and loose-ball recoveries require controlled possession", AuditInterceptionAndRecoveryTracking);
@@ -1635,6 +1636,64 @@ public static class BeALegendPlayModeIntegrationTests
             dataField.SetValue(null, previousData);
             PlayerPrefs.Save();
         }
+    }
+
+    static void AuditPlayerRecentForm()
+    {
+        List<CareerMatchResult> matches = new List<CareerMatchResult>
+        {
+            new CareerMatchResult
+            {
+                matchId = "form-newest",
+                playerStats = new List<CareerMatchPlayerStats>
+                {
+                    new CareerMatchPlayerStats { playerId = "form-player", goals = 2 }
+                }
+            },
+            new CareerMatchResult
+            {
+                matchId = "form-no-player-data",
+                playerStats = new List<CareerMatchPlayerStats>
+                {
+                    new CareerMatchPlayerStats { playerId = "other-player", goals = 1 }
+                }
+            },
+            new CareerMatchResult
+            {
+                matchId = "form-older",
+                playerStats = new List<CareerMatchPlayerStats>
+                {
+                    new CareerMatchPlayerStats { playerId = "form-player", successfulTackles = 2 }
+                }
+            },
+            new CareerMatchResult
+            {
+                matchId = "form-empty",
+                playerStats = new List<CareerMatchPlayerStats>
+                {
+                    new CareerMatchPlayerStats { playerId = "form-player" }
+                }
+            }
+        };
+        List<float> ratings = CareerProgression.GetRecentPlayerRatings(
+            "form-player", matches, 5);
+        float average = CareerProgression.CalculateAverageRating(ratings);
+        List<float> limited = CareerProgression.GetRecentPlayerRatings(
+            "form-player", matches, 1);
+        List<float> missing = CareerProgression.GetRecentPlayerRatings(
+            "missing-player", matches, 5);
+        Check(ratings.Count == 2 && ratings[0] > ratings[1],
+            "Recent form keeps newest-first order and skips absent or unrated matches",
+            "Only valid ratings for the requested stable player ID are returned, newest first.");
+        Check(average >= 5f && average <= 10f &&
+            Mathf.Approximately(average, (ratings[0] + ratings[1]) * 0.5f),
+            "Recent form average uses only returned valid ratings",
+            "The average must not count missing match rows as zero.");
+        Check(limited.Count == 1 && Mathf.Approximately(limited[0], ratings[0]) &&
+            missing.Count == 0 &&
+            CareerProgression.CalculateAverageRating(missing) < 0f,
+            "Recent form respects limits and reports unavailable history",
+            "A one-match limit returns only the newest rating; unknown players have no average.");
     }
 
     static void AuditEventBasedPlayerRatings()
