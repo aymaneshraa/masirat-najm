@@ -2,6 +2,7 @@
 using System;
 using System.IO;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -50,8 +51,8 @@ public static class BeALegendCIBuilder
                 "Unity could not switch the active build target to Android. Install Android Build Support.");
 
             PlayerSettings.SetScriptingBackend(
-                UnityEditor.Build.NamedBuildTarget.Android,
-                UnityEditor.Build.ScriptingImplementation.IL2CPP);
+                NamedBuildTarget.Android,
+                ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
