@@ -1738,6 +1738,19 @@ public static class BeALegendPlayModeIntegrationTests
                         shirtNumber = 9,
                         scoutingStage = 2
                     }
+                },
+                rosterAssignments = new List<CareerRosterAssignment>
+                {
+                    new CareerRosterAssignment
+                    {
+                        playerId = BeALegendTeamCatalog.GetMatchStablePlayerId(0, 16),
+                        playerName = BeALegendTeamCatalog.GetMatchPlayerName(0, 16),
+                        originalClubId = "cairo-falcons",
+                        currentClubId = "delta-rovers",
+                        originalShirtNumber = 16,
+                        preferredShirtNumber = 16,
+                        active = true
+                    }
                 }
             };
             PlayerPrefs.SetString(primaryKey, JsonUtility.ToJson(seed));
@@ -1766,6 +1779,12 @@ public static class BeALegendPlayModeIntegrationTests
                 assignment.originalShirtNumber == 9 &&
                 CareerProgression.GetEffectiveRosterClubId(targetId,
                     "alexandria-mariners") == "cairo-falcons";
+            bool rosterProjected = BeALegendTeamCatalog.GetMatchStablePlayerId(1, 9) == string.Empty &&
+                BeALegendTeamCatalog.GetMatchStablePlayerId(0, 9) ==
+                    BeALegendTeamCatalog.GetStablePlayerId(0, 9) &&
+                BeALegendTeamCatalog.GetMatchStablePlayerId(0, 16) == targetId &&
+                BeALegendTeamCatalog.IsPlayerProjectedInMatchRoster(targetId, "cairo-falcons") &&
+                !BeALegendTeamCatalog.IsPlayerProjectedInMatchRoster(targetId, "alexandria-mariners");
             CareerSaveData restored = JsonUtility.FromJson<CareerSaveData>(
                 JsonUtility.ToJson(agreed));
             bool persisted = restored != null && restored.transferOffers != null &&
@@ -1783,6 +1802,9 @@ public static class BeALegendPlayModeIntegrationTests
             Check(rosterRegistered,
                 "Accepted contract registers one stable-ID roster destination",
                 "The career save must record the destination club and original roster slot without using player names as identity.");
+            Check(rosterProjected,
+                "Match catalog projects transfers into vacancies without duplicating or overwriting players",
+                "A moved player must vacate the selling slot and use an available destination slot; occupied slots must remain unchanged.");
             Check(persisted,
                 "Transfer offer, contract and roster assignment survive JSON serialization",
                 "The transfer ledger, agreement and destination assignment must remain available after save reload.");
