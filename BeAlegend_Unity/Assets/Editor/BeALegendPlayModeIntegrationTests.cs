@@ -126,6 +126,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditCareerProgressionState", AuditCareerProgressionState);
         RunAudit("Career match result idempotency", AuditCareerMatchResultIdempotency);
         RunAudit("Per-match player statistics persistence", AuditCareerMatchPlayerStatsPersistence);
+        RunAudit("Pass outcomes require the next real touch", AuditPassOutcomeTracking);
         RunAudit("Career season round-robin integrity", AuditCareerSeasonRoundRobinIntegrity);
         RunAudit("Career season fixture result registration", AuditCareerSeasonFixtureResultRegistration);
         RunAudit("Career completed match atomic persistence", AuditCareerCompletedMatchAtomicPersistence);
@@ -1668,6 +1669,8 @@ public static class BeALegendPlayModeIntegrationTests
                     goals = 1,
                     shots = 2,
                     passes = 3,
+                    completedPasses = 2,
+                    failedPasses = 1,
                     successfulTackles = 1,
                     dribbles = 4
                 }
@@ -1695,6 +1698,8 @@ public static class BeALegendPlayModeIntegrationTests
                 match.playerStats[0].shots == 5 &&
                 match.playerStats[0].goals == 1 &&
                 match.playerStats[0].passes == 3 &&
+                match.playerStats[0].completedPasses == 2 &&
+                match.playerStats[0].failedPasses == 1 &&
                 match.playerStats[0].successfulTackles == 1 &&
                 match.playerStats[0].dribbles == 4;
             Check(registered && firstSave && replacementSave && valid,
@@ -1718,6 +1723,88 @@ public static class BeALegendPlayModeIntegrationTests
             else PlayerPrefs.DeleteKey(backupKey);
             dataField.SetValue(null, previousData);
             PlayerPrefs.Save();
+        }
+    }
+
+    static void AuditPassOutcomeTracking()
+    {
+        GameObject owner = new GameObject("Pass Outcome Tracking Audit");
+        GameObject passerObject = new GameObject("Passer");
+        GameObject receiverObject = new GameObject("Receiver");
+        GameObject opponentObject = new GameObject("Opponent");
+        passerObject.transform.SetParent(owner.transform, true);
+        receiverObject.transform.SetParent(owner.transform, true);
+        opponentObject.transform.SetParent(owner.transform, true);
+        try
+        {
+            MatchRuntime runtime = owner.AddComponent<MatchRuntime>();
+            FootballerAgent passer = passerObject.AddComponent<FootballerAgent>();
+            FootballerAgent receiver = receiverObject.AddComponent<FootballerAgent>();
+            FootballerAgent opponent = opponentObject.AddComponent<FootballerAgent>();
+            passer.home = true;
+            passer.match = runtime;
+            passer.SetStablePlayerId("pass-audit.home.passer");
+            receiver.home = true;
+            receiver.match = runtime;
+            receiver.SetStablePlayerId("pass-audit.home.receiver");
+            opponent.home = false;
+            opponent.match = runtime;
+            opponent.SetStablePlayerId("pass-audit.away.opponent");
+
+            FieldInfo statsField = typeof(MatchRuntime).GetField(
+                "matchPlayerStats", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo pendingField = typeof(MatchRuntime).GetField(
+                "pendingPassPlayerId", BindingFlags.Instance | BindingFlags.NonPublic);
+            List<CareerMatchPlayerStats> stats = statsField != null
+                ? statsField.GetValue(runtime) as List<CareerMatchPlayerStats> : null;
+            Check(stats != null && pendingField != null,
+                "Pass outcome audit access",
+                "The audit requires the live tracked player-stat collection and pending passer identity.");
+            if (stats == null || pendingField == null) return;
+            CareerMatchPlayerStats passerStats = new CareerMatchPlayerStats
+            {
+                playerId = passer.StablePlayerId,
+                playerName = "Passer",
+                isHome = true,
+                passes = 2
+            };
+            stats.Add(passerStats);
+
+            pendingField.SetValue(runtime, passer.StablePlayerId);
+            MethodInfo resolve = typeof(MatchRuntime).GetMethod(
+                "ResolvePendingPassOnTouch", BindingFlags.Instance | BindingFlags.NonPublic);
+            Check(resolve != null, "Pass outcome resolver exists",
+                "A pass outcome must be resolved from a subsequent live player touch.");
+            if (resolve == null) return;
+
+            resolve.Invoke(runtime, new object[] { receiver });
+            bool completed = passerStats.completedPasses == 1 &&
+                passerStats.failedPasses == 0 &&
+                string.IsNullOrEmpty(pendingField.GetValue(runtime) as string);
+            Check(completed, "Teammate next touch completes the pass",
+                "The tracked passer receives one completed pass only when a teammate controls the next touch.");
+
+            pendingField.SetValue(runtime, passer.StablePlayerId);
+            resolve.Invoke(runtime, new object[] { opponent });
+            Check(passerStats.completedPasses == 1 && passerStats.failedPasses == 1,
+                "Opponent next touch marks the pass unsuccessful",
+                "An opponent's first touch resolves the attempt as unsuccessful without inflating completed passes.");
+
+            pendingField.SetValue(runtime, passer.StablePlayerId);
+            resolve.Invoke(runtime, new object[] { passer });
+            Check((pendingField.GetValue(runtime) as string) == passer.StablePlayerId &&
+                passerStats.completedPasses == 1 && passerStats.failedPasses == 1,
+                "Passer touching the ball again does not self-complete",
+                "A repeated touch by the original passer cannot be counted as a completed pass.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Pass outcome tracking audit",
+                "The audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
@@ -3257,7 +3344,9 @@ public static class BeALegendPlayModeIntegrationTests
                     isHome = true,
                     goals = 1,
                     shots = 2,
-                    passes = 3,
+                    passes = 5,
+                    completedPasses = 3,
+                    failedPasses = 1,
                     successfulTackles = 4,
                     dribbles = 5
                 });
@@ -3274,6 +3363,8 @@ public static class BeALegendPlayModeIntegrationTests
                 snapshot.playerStats.Count == 1 &&
                 snapshot.playerStats[0].playerId == homeAgent.StablePlayerId &&
                 snapshot.playerStats[0].shots == 2 &&
+                snapshot.playerStats[0].completedPasses == 3 &&
+                snapshot.pendingPassPlayerId == homeAgent.StablePlayerId &&
                 snapshot.lastBallTouchPlayerId == homeAgent.StablePlayerId,
                 "Live match capture includes both teams, score, and ball",
                 captured ? "A valid live runtime produced a complete two-player audit snapshot." : reason);
@@ -3481,11 +3572,14 @@ public static class BeALegendPlayModeIntegrationTests
                     goals = 2,
                     shots = 7,
                     passes = 11,
+                    completedPasses = 8,
+                    failedPasses = 2,
                     successfulTackles = 3,
                     dribbles = 5
                 }
             };
             snapshot.lastBallTouchPlayerId = homeAgent.StablePlayerId;
+            snapshot.pendingPassPlayerId = homeAgent.StablePlayerId;
             snapshot.ballPosition = new Vector3(8f, 1f, -4f);
             snapshot.ballVelocity = new Vector3(2f, 0f, 1f);
             snapshot.players[0].position = new Vector3(5f, 0.9f, 2f);
@@ -3554,10 +3648,15 @@ public static class BeALegendPlayModeIntegrationTests
                     restoredStats[0].playerId == homeAgent.StablePlayerId &&
                     restoredStats[0].goals == 2 && restoredStats[0].shots == 7 &&
                     restoredStats[0].passes == 11 &&
+                    restoredStats[0].completedPasses == 8 &&
+                    restoredStats[0].failedPasses == 2 &&
                     restoredStats[0].successfulTackles == 3 &&
                     restoredStats[0].dribbles == 5 &&
-                    restoredTouch == homeAgent,
-                    "Player performance and last scorer touch survive match resume",
+                    restoredTouch == homeAgent &&
+                    typeof(MatchRuntime).GetField("pendingPassPlayerId",
+                        BindingFlags.Instance | BindingFlags.NonPublic).GetValue(runtime) as string
+                        == homeAgent.StablePlayerId,
+                    "Player performance and pending pass survive match resume",
                     "The exact player counters and scorer-attribution identity must be restored with the live match.");
                 Check(Vector3.Distance(runtime.ball.position,
                     snapshot.ballPosition) < 0.001f &&
@@ -3608,6 +3707,7 @@ public static class BeALegendPlayModeIntegrationTests
             awayScore = 1,
             elapsedSeconds = 1830f,
             lastBallTouchPlayerId = "home-club.player.01",
+            pendingPassPlayerId = "home-club.player.01",
             playerStats = new List<CareerMatchPlayerStats>
             {
                 new CareerMatchPlayerStats
@@ -3618,6 +3718,8 @@ public static class BeALegendPlayModeIntegrationTests
                     goals = 1,
                     shots = 2,
                     passes = 3,
+                    completedPasses = 2,
+                    failedPasses = 1,
                     successfulTackles = 1,
                     dribbles = 4
                 }
@@ -3691,6 +3793,9 @@ public static class BeALegendPlayModeIntegrationTests
             restored.playerStats != null && restored.playerStats.Count == 1 &&
             restored.playerStats[0].playerId == "home-club.player.01" &&
             restored.playerStats[0].passes == 3 &&
+            restored.playerStats[0].completedPasses == 2 &&
+            restored.playerStats[0].failedPasses == 1 &&
+            restored.pendingPassPlayerId == "home-club.player.01" &&
             restored.lastBallTouchPlayerId == "home-club.player.01",
             "Match snapshot JSON round trip",
             "Schema, score, and stable player references must survive serialization.");
