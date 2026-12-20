@@ -1681,10 +1681,14 @@ public static class BeALegendPlayModeIntegrationTests
                 }
             }
             bool roundIntegrity = valid && pairCounts.Count == 10 &&
-                pairCounts.ContainsValue(2) && rounds.Count == 10;
+                rounds.Count == 10;
             if (roundIntegrity)
+            {
+                foreach (int count in pairCounts.Values)
+                    if (count != 2) roundIntegrity = false;
                 foreach (int count in rounds.Values)
                     if (count != 2) roundIntegrity = false;
+            }
             List<string> table = CareerProgression.BuildStandings();
             Check(valid && roundIntegrity && table.Count == BeALegendTeamCatalog.TeamCount,
                 "Career season round-robin integrity",
