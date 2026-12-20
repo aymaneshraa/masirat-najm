@@ -25,6 +25,21 @@ public class FootballerAgent : MonoBehaviour
     };
     public bool home;
     public int number;
+    [SerializeField] string stablePlayerId;
+    public string StablePlayerId => stablePlayerId;
+
+    /// <summary>
+    /// Assigns the roster identity supplied by the team catalog. The value is
+    /// intentionally not generated in Awake/OnValidate because prefab clones
+    /// would inherit the same serialized identifier.
+    /// </summary>
+    public bool SetStablePlayerId(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+        stablePlayerId = value.Trim();
+        return true;
+    }
     public string displayName = "Player";
     public bool isCaptain;
     public MatchRuntime match;
