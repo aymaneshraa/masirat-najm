@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 /// <summary>
 /// Fictional club identities and 16-player squads used by the standalone
@@ -215,22 +216,104 @@ public static class BeALegendTeamCatalog
             ? secondDivisionTeamColors[secondIndex] : Color.white;
     }
 
+    static void BuildProjectedMatchRoster(int teamIndex,
+        out string[] playerIds, out string[] playerNames)
+    {
+        playerIds = new string[SquadSize];
+        playerNames = new string[SquadSize];
+        if (!IsValidMatchTeamIndex(teamIndex)) return;
+
+        string clubId = GetMatchTeamStableId(teamIndex);
+        for (int slot = 1; slot <= SquadSize; slot++)
+        {
+            playerIds[slot - 1] = teamIndex < TeamCount
+                ? GetStablePlayerId(teamIndex, slot)
+                : GetSecondDivisionStablePlayerId(teamIndex - TeamCount, slot);
+            playerNames[slot - 1] = teamIndex < TeamCount
+                ? GetPlayerName(teamIndex, slot)
+                : GetSecondDivisionPlayerName(teamIndex - TeamCount, slot);
+        }
+
+        // First vacate the original slots of players who have moved out.
+        List<CareerRosterAssignment> assignments = CareerProgression.GetRosterAssignments();
+        if (assignments == null || assignments.Count == 0) return;
+        for (int i = 0; i < assignments.Count; i++)
+        {
+            CareerRosterAssignment assignment = assignments[i];
+            if (assignment == null || !assignment.active ||
+                assignment.originalClubId != clubId ||
+                assignment.currentClubId == clubId) continue;
+            for (int slot = 0; slot < SquadSize; slot++)
+            {
+                if (playerIds[slot] == assignment.playerId)
+                {
+                    playerIds[slot] = string.Empty;
+                    playerNames[slot] = string.Empty;
+                    break;
+                }
+            }
+        }
+
+        // Fill only genuinely vacant slots. A full destination squad is never
+        // silently overwritten; its incoming player remains registered but is
+        // not projected into the 16-player match squad until a slot is freed.
+        for (int i = 0; i < assignments.Count; i++)
+        {
+            CareerRosterAssignment assignment = assignments[i];
+            if (assignment == null || !assignment.active ||
+                assignment.currentClubId != clubId ||
+                assignment.originalClubId == clubId) continue;
+
+            int preferred = Mathf.Clamp(assignment.preferredShirtNumber, 1, SquadSize) - 1;
+            int destination = playerIds[preferred] == string.Empty ? preferred : -1;
+            if (destination < 0)
+            {
+                for (int slot = 0; slot < SquadSize; slot++)
+                    if (string.IsNullOrEmpty(playerIds[slot]))
+                    {
+                        destination = slot;
+                        break;
+                    }
+            }
+            if (destination < 0) continue;
+            playerIds[destination] = assignment.playerId;
+            playerNames[destination] = string.IsNullOrWhiteSpace(assignment.playerName)
+                ? assignment.playerId : assignment.playerName;
+        }
+    }
+
     public static string GetMatchStablePlayerId(int teamIndex, int shirtNumber)
     {
         if (!IsValidMatchTeamIndex(teamIndex) || shirtNumber < 1 || shirtNumber > SquadSize)
             return string.Empty;
-        return teamIndex < TeamCount
-            ? GetStablePlayerId(teamIndex, shirtNumber)
-            : GetSecondDivisionStablePlayerId(teamIndex - TeamCount, shirtNumber);
+        string[] ids, names;
+        BuildProjectedMatchRoster(teamIndex, out ids, out names);
+        return ids[shirtNumber - 1] ?? string.Empty;
     }
 
     public static string GetMatchPlayerName(int teamIndex, int shirtNumber)
     {
         if (!IsValidMatchTeamIndex(teamIndex) || shirtNumber < 1 || shirtNumber > SquadSize)
             return "UNKNOWN PLAYER";
-        return teamIndex < TeamCount
-            ? GetPlayerName(teamIndex, shirtNumber)
-            : GetSecondDivisionPlayerName(teamIndex - TeamCount, shirtNumber);
+        string[] ids, names;
+        BuildProjectedMatchRoster(teamIndex, out ids, out names);
+        return string.IsNullOrEmpty(names[shirtNumber - 1])
+            ? "ROSTER SLOT VACANT" : names[shirtNumber - 1];
+    }
+
+    public static bool IsPlayerProjectedInMatchRoster(string playerId, string clubId)
+    {
+        if (string.IsNullOrWhiteSpace(playerId) || !IsKnownMatchTeamId(clubId))
+            return false;
+        int teamIndex = -1;
+        for (int i = 0; i < MatchTeamCount; i++)
+            if (GetMatchTeamStableId(i) == clubId) { teamIndex = i; break; }
+        if (teamIndex < 0) return false;
+        string[] ids, names;
+        BuildProjectedMatchRoster(teamIndex, out ids, out names);
+        for (int i = 0; i < ids.Length; i++)
+            if (ids[i] == playerId) return true;
+        return false;
     }
 
     public static bool IsValidTeamIndex(int index)
