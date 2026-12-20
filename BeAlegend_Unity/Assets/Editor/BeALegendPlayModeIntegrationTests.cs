@@ -1850,8 +1850,10 @@ public static class BeALegendPlayModeIntegrationTests
                     savedOutfieldId, out restoredManualPosition) &&
                 Mathf.Abs(restoredManualPosition.x - 12f) < .01f &&
                 Mathf.Abs(restoredManualPosition.z + 9f) < .01f;
-            bool manualOverlapRejected = !CareerProgression.SetCareerFormationPosition(
-                "cairo-falcons", savedOutfieldId, 46f, 0f);
+            string secondOutfieldId = selectionSeeded ? initialSelection.startingXI[2] : string.Empty;
+            bool manualOverlapRejected = selectionSeeded &&
+                !CareerProgression.SetCareerFormationPosition("cairo-falcons",
+                    secondOutfieldId, 14f, -9f);
             bool benchPositionRejected = selectionSeeded &&
                 !CareerProgression.SetCareerFormationPosition("cairo-falcons",
                     initialSelection.substitutes[0], 10f, 4f);
