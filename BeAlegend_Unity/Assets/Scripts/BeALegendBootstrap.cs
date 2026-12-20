@@ -857,7 +857,7 @@ public class BeALegendBootstrap : MonoBehaviour
 
         Action showPlayerProfile = null;
         var advanceScoutingButton = CreateMenuButton(careerPanel.transform,
-            "SCOUT NEXT TARGET", new Vector2(.59f,.48f), new Vector2(.91f,.57f));
+            "SCOUT NEXT TARGET", new Vector2(.59f,.14f), new Vector2(.91f,.22f));
         advanceScoutingButton.gameObject.SetActive(false);
         Action<int> showCareerPage = page => {
             playSeasonFixtureButton.gameObject.SetActive(false);
@@ -1039,11 +1039,14 @@ public class BeALegendBootstrap : MonoBehaviour
                 scouting.AppendLine();
                 int shownTargets = 0;
                 bool hasUnfinishedTarget = false;
+                int totalScoutingTargets = scoutingData.scoutingTargets != null
+                    ? scoutingData.scoutingTargets.Count : 0;
                 foreach (CareerScoutingTarget target in scoutingData.scoutingTargets)
                 {
                     if (target == null) continue;
                     shownTargets++;
                     if (target.scoutingStage < 3) hasUnfinishedTarget = true;
+                    if (shownTargets > 4) continue;
                     scouting.AppendLine(shownTargets + ". " + target.playerName +
                         "  |  #" + target.shirtNumber.ToString("00"));
                     scouting.AppendLine("CLUB: " + CareerProgression.GetTeamNameById(target.clubId));
@@ -1060,6 +1063,8 @@ public class BeALegendBootstrap : MonoBehaviour
                 }
                 if (shownTargets == 0)
                     scouting.AppendLine("NO SCOUTING TARGETS AVAILABLE FOR THIS CLUB.");
+                else if (shownTargets > 4)
+                    scouting.AppendLine("SHOWING 4 OF " + totalScoutingTargets + " SAVED TARGETS.");
                 scouting.AppendLine("NO TRANSFER AVAILABILITY OR CONTRACT OFFER IS IMPLIED BY THIS SHORTLIST.");
                 advanceScoutingButton.gameObject.SetActive(hasUnfinishedTarget);
                 careerPageBody.text = scouting.ToString();
