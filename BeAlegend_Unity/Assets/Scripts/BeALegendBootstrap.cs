@@ -883,19 +883,55 @@ public class BeALegendBootstrap : MonoBehaviour
                 showPlayerProfile();
             } else if (page == 4) {
                 careerPageTitle.text = "CAREER STATISTICS";
+                careerPageBody.fontSize = 16;
                 CareerSaveData stats = CareerProgression.Data;
-                careerPageBody.text =
-                    "OVERALL CAREER RECORD  /  LOCAL PLAYER PROFILE\n\n" +
-                    "LEVEL: " + stats.level + "     EXPERIENCE: " + stats.experience + "\n" +
-                    "APPEARANCES: " + stats.appearances + "\n" +
-                    "WINS: " + stats.wins + "     DRAWS: " + stats.draws + "     LOSSES: " + stats.losses + "\n\n" +
-                    "GOALS: " + stats.goals + "\n" +
-                    "SHOTS: " + stats.shots + "\n" +
-                    "PASSES: " + stats.passes + "\n" +
-                    "SUCCESSFUL TACKLES: " + stats.successfulTackles + "\n" +
-                    "DRIBBLES: " + stats.dribbles + "\n\n" +
-                    "COINS: " + stats.coins + "\n\n" +
-                    "NOTE: THESE ARE SAVED CAREER-WIDE TOTALS, NOT INDIVIDUAL PLAYER OR CURRENT-SEASON STATISTICS.";
+                System.Text.StringBuilder careerStatsText = new System.Text.StringBuilder();
+                careerStatsText.AppendLine("OVERALL CAREER RECORD  /  LOCAL PLAYER PROFILE");
+                careerStatsText.AppendLine("LEVEL: " + stats.level + "     EXPERIENCE: " + stats.experience);
+                careerStatsText.AppendLine("APPEARANCES: " + stats.appearances);
+                careerStatsText.AppendLine("WINS: " + stats.wins + "     DRAWS: " + stats.draws +
+                    "     LOSSES: " + stats.losses);
+                careerStatsText.AppendLine("GOALS: " + stats.goals + "     SHOTS: " + stats.shots);
+                careerStatsText.AppendLine("PASSES: " + stats.passes + "     TACKLES: " +
+                    stats.successfulTackles + "     DRIBBLES: " + stats.dribbles);
+                careerStatsText.AppendLine("COINS: " + stats.coins);
+                careerStatsText.AppendLine();
+                careerStatsText.AppendLine("PLAYER CAREER LEADERS  /  TRACKED MATCH DATA");
+                if (stats.playerCareerStats == null || stats.playerCareerStats.Count == 0)
+                    careerStatsText.AppendLine("PLAYER TOTALS WILL APPEAR AFTER MATCH PERFORMANCE IS SAVED.");
+                else
+                {
+                    List<CareerPlayerCareerStats> leaders =
+                        new List<CareerPlayerCareerStats>(stats.playerCareerStats);
+                    leaders.Sort((a, b) => {
+                        int goalsOrder = b.goals.CompareTo(a.goals);
+                        if (goalsOrder != 0) return goalsOrder;
+                        int shotsOrder = b.shots.CompareTo(a.shots);
+                        return shotsOrder != 0 ? shotsOrder :
+                            string.CompareOrdinal(a.playerName, b.playerName);
+                    });
+                    int leaderCount = Mathf.Min(5, leaders.Count);
+                    for (int i = 0; i < leaderCount; i++)
+                    {
+                        CareerPlayerCareerStats player = leaders[i];
+                        if (player == null) continue;
+                        int passAttempts = player.completedPasses + player.failedPasses;
+                        string passAccuracy = passAttempts > 0
+                            ? (player.completedPasses * 100f / passAttempts).ToString("F0") + "%"
+                            : "N/A";
+                        careerStatsText.AppendLine((i + 1) + ". " + player.playerName +
+                            "  |  " + player.matchesTracked + " MATCHES");
+                        careerStatsText.AppendLine("G " + player.goals + "  SH " + player.shots +
+                            "  SOT " + player.shotsOnTarget + "  PASS " +
+                            player.completedPasses + "/" + passAttempts + " (" + passAccuracy + ")");
+                        careerStatsText.AppendLine("TACKLES " + player.successfulTackles +
+                            "  INT " + player.interceptions + "  REC " +
+                            player.ballRecoveries + "  DRIBBLES " + player.dribbles);
+                    }
+                }
+                careerStatsText.AppendLine();
+                careerStatsText.AppendLine("PLAYER LEADERS INCLUDE ONLY MATCHES WITH SAVED PLAYER PERFORMANCE DATA.");
+                careerPageBody.text = careerStatsText.ToString();
             } else if (page == 5) {
                 careerPageTitle.text = "MATCH HISTORY";
                 CareerSaveData historyData = CareerProgression.Data;
