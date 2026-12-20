@@ -287,6 +287,109 @@ public class MatchRuntime : MonoBehaviour
         return false;
     }
 
+    public bool TryGetDefensiveGroundBallCoverTarget(
+        FootballerAgent requestingDefender, Vector3 ballPosition, float attack,
+        out Vector3 coverTarget)
+    {
+        coverTarget = Vector3.zero;
+        if (requestingDefender == null || requestingDefender.match != this ||
+            !requestingDefender.isActiveAndEnabled ||
+            !requestingDefender.gameObject.activeInHierarchy ||
+            requestingDefender.IsSentOff || requestingDefender.IsRecoveringBalance ||
+            requestingDefender.IsGoalkeeper || ball == null ||
+            !IsFiniteVector(ballPosition) || !IsFiniteVector(ball.velocity))
+            return false;
+
+        Vector3 velocity = ball.velocity;
+        Vector3 planarVelocity = new Vector3(velocity.x, 0f, velocity.z);
+        float planarSpeed = planarVelocity.magnitude;
+        float ownGoalX = -attack * 49.2f;
+        float depth = (ballPosition.x - ownGoalX) * attack;
+        if (ballPosition.y > 1.45f || depth < 0.8f || depth > 22f ||
+            Mathf.Abs(ballPosition.z) > 15f)
+            return false;
+
+        bool groundCross = planarSpeed >= 4.0f &&
+            velocity.x * attack < -1.15f &&
+            (Mathf.Abs(velocity.z) >= 1.15f || Mathf.Abs(ballPosition.z) >= 4.5f);
+        bool looseRebound = planarSpeed <= 9.5f &&
+            depth <= 16f && Mathf.Abs(ballPosition.z) <= 12.5f;
+        if (!groundCross && !looseRebound)
+            return false;
+
+        Vector3 projectedBall = ballPosition + planarVelocity *
+            (groundCross ? 0.42f : 0.24f);
+        float projectedDepth = (projectedBall.x - ownGoalX) * attack;
+        if (groundCross && (projectedDepth < 0.5f || projectedDepth > 20f))
+            return false;
+
+        Transform[] defendingTeam = requestingDefender.home ? home : away;
+        if (defendingTeam == null) return false;
+        defensiveCrossDefenders.Clear();
+        for (int i = 0; i < defendingTeam.Length && defensiveCrossDefenders.Count < 32; i++)
+        {
+            Transform candidate = defendingTeam[i];
+            if (candidate == null || !candidate.gameObject.activeInHierarchy) continue;
+            FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+            if (agent == null || agent.match != this ||
+                agent.home != requestingDefender.home || !agent.isActiveAndEnabled ||
+                agent.IsSentOff || agent.IsRecoveringBalance || agent.IsGoalkeeper ||
+                !IsFiniteVector(candidate.position))
+                continue;
+            defensiveCrossDefenders.Add(agent);
+        }
+        int defenderCount = defensiveCrossDefenders.Count;
+        if (defenderCount == 0) return false;
+
+        float sideSign = Mathf.Abs(projectedBall.z) > 0.6f
+            ? Mathf.Sign(projectedBall.z)
+            : Mathf.Sign(ballPosition.z == 0f ? 1f : ballPosition.z);
+        float laneZ = groundCross ? Mathf.Clamp(Mathf.Abs(projectedBall.z), 2.8f, 5.2f) : 3.1f;
+        float lineX = ownGoalX + attack * (groundCross ? 6.2f : 5.0f);
+        defensiveCrossZones[0] = new Vector3(lineX, 0.9f, sideSign * laneZ);
+        defensiveCrossZones[1] = new Vector3(lineX, 0.9f, 0f);
+        defensiveCrossZones[2] = new Vector3(lineX, 0.9f, -sideSign * laneZ);
+
+        for (int i = 0; i < defenderCount; i++)
+            defensiveCrossDefenderAssigned[i] = false;
+
+        int zoneCount = Mathf.Min(defenderCount, 3);
+        for (int zone = 0; zone < zoneCount; zone++)
+        {
+            int bestIndex = -1;
+            float bestScore = float.MaxValue;
+            int bestId = int.MaxValue;
+            for (int i = 0; i < defenderCount; i++)
+            {
+                if (defensiveCrossDefenderAssigned[i]) continue;
+                FootballerAgent candidate = defensiveCrossDefenders[i];
+                Vector3 offset = candidate.transform.position - defensiveCrossZones[zone];
+                offset.y = 0f;
+                float roleBonus = candidate.TacticalRole == FootballerTacticalRole.Defender
+                    ? 0.85f : 0f;
+                float lanePenalty = Mathf.Abs(
+                    candidate.FormationPosition.z - defensiveCrossZones[zone].z) * 0.14f;
+                float score = offset.magnitude + lanePenalty - roleBonus;
+                int candidateId = candidate.GetInstanceID();
+                if (score < bestScore - 0.0001f ||
+                    (Mathf.Abs(score - bestScore) <= 0.0001f && candidateId < bestId))
+                {
+                    bestScore = score;
+                    bestIndex = i;
+                    bestId = candidateId;
+                }
+            }
+            if (bestIndex < 0) break;
+            defensiveCrossDefenderAssigned[bestIndex] = true;
+            if (defensiveCrossDefenders[bestIndex] == requestingDefender)
+            {
+                coverTarget = defensiveCrossZones[zone];
+                return true;
+            }
+        }
+        return false;
+    }
+
     public Transform GetDefensiveMarkingTarget(FootballerAgent requestingDefender, Vector3 ballPosition, float attack)
     {
         if (requestingDefender == null || requestingDefender.match != this ||
