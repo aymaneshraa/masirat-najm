@@ -973,6 +973,23 @@ public class MatchRuntime : MonoBehaviour
         CareerProgression.Load();
         lastSprintUseTime = Time.time;
     }
+    void FixedUpdate()
+    {
+        // Track the ball at the physics cadence, not the rendered-frame cadence.
+        // A fast ball can cross a boundary between two rendered Update calls;
+        // sampling each physics step preserves the first boundary crossing.
+        if (ball == null || ball.isKinematic || matchEnded || halfTimeActive ||
+            kickoffPending || setPieceActive || restartDelay > 0f || IsBallContactPending)
+            return;
+
+        DetectBallOutOfPlay();
+        if (ball != null && IsFiniteVector(ball.position))
+        {
+            previousBallPosition = ball.position;
+            hasPreviousBallPosition = true;
+        }
+    }
+
     void Update()
     {
         if(matchEnded)return;
@@ -1097,8 +1114,6 @@ public class MatchRuntime : MonoBehaviour
         if(restartDelay>0f){restartDelay-=Time.deltaTime;if(restartDelay<=0f)ResetForKickoff();}
         if (setPieceActive)
             UpdateSetPiece();
-        else if (!kickoffPending && restartDelay <= 0f && !IsBallContactPending)
-            DetectBallOutOfPlay();
         if (!goalRestartWasActive)
             elapsed += Time.deltaTime;
 
@@ -1128,11 +1143,6 @@ public class MatchRuntime : MonoBehaviour
         if(Input.GetKeyDown(KeyCode.V))Dribble();
         if (secondHalfStarted && elapsed >= MatchClockFullDurationSeconds)
             FinishMatch();
-        if (ball != null)
-        {
-            previousBallPosition = ball.position;
-            hasPreviousBallPosition = true;
-        }
     }
 
     void SwitchTeamsEndsForSecondHalf()
