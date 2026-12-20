@@ -3333,5 +3333,31 @@ public class FootballerAgent : MonoBehaviour
         p.y = .9f;
         p.z = Mathf.Clamp(p.z, -33, 33);
         transform.position = p;
+
+        // Position recovery alone is insufficient if rotation or residual
+        // momentum is corrupted: LookRotation, steering and animation can
+        // still propagate non-finite values on the next frame.
+        Quaternion currentRotation = transform.rotation;
+        bool invalidRotation = float.IsNaN(currentRotation.x) || float.IsInfinity(currentRotation.x) ||
+            float.IsNaN(currentRotation.y) || float.IsInfinity(currentRotation.y) ||
+            float.IsNaN(currentRotation.z) || float.IsInfinity(currentRotation.z) ||
+            float.IsNaN(currentRotation.w) || float.IsInfinity(currentRotation.w) ||
+            currentRotation.x * currentRotation.x + currentRotation.y * currentRotation.y +
+            currentRotation.z * currentRotation.z + currentRotation.w * currentRotation.w < 0.0001f;
+        if (invalidRotation)
+        {
+            Quaternion fallbackRotation = formationCaptured ? formationRotation : Quaternion.identity;
+            bool invalidFallback = float.IsNaN(fallbackRotation.x) || float.IsInfinity(fallbackRotation.x) ||
+                float.IsNaN(fallbackRotation.y) || float.IsInfinity(fallbackRotation.y) ||
+                float.IsNaN(fallbackRotation.z) || float.IsInfinity(fallbackRotation.z) ||
+                float.IsNaN(fallbackRotation.w) || float.IsInfinity(fallbackRotation.w) ||
+                fallbackRotation.x * fallbackRotation.x + fallbackRotation.y * fallbackRotation.y +
+                fallbackRotation.z * fallbackRotation.z + fallbackRotation.w * fallbackRotation.w < 0.0001f;
+            transform.rotation = invalidFallback ? Quaternion.identity : fallbackRotation;
+        }
+        if (float.IsNaN(planarMoveVelocity.x) || float.IsInfinity(planarMoveVelocity.x) ||
+            float.IsNaN(planarMoveVelocity.y) || float.IsInfinity(planarMoveVelocity.y) ||
+            float.IsNaN(planarMoveVelocity.z) || float.IsInfinity(planarMoveVelocity.z))
+            planarMoveVelocity = Vector3.zero;
     }
 }
