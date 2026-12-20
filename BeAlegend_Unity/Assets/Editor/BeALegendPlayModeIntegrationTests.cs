@@ -1672,7 +1672,7 @@ public static class BeALegendPlayModeIntegrationTests
                     playerId = alexForward,
                     playerName = "Bola Maged",
                     clubId = "alexandria-mariners",
-                    shirtNumber = 11,
+                    shirtNumber = 9,
                     scoutingStage = 3
                 }
             }
