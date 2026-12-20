@@ -125,6 +125,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditCareerSaveRecovery", AuditCareerSaveRecovery);
         RunAudit("AuditMatchHalfAndSideSwitch", AuditMatchHalfAndSideSwitch);
         RunAudit("AuditPlayerPhysicsAndFormationSnapshots", AuditPlayerPhysicsAndFormationSnapshots);
+        RunAudit("AuditBootstrapGeneratedRootOwnership", AuditBootstrapGeneratedRootOwnership);
         // NEXT AUDIT CALL
 
         report.AppendLine();
@@ -1632,6 +1633,51 @@ public static class BeALegendPlayModeIntegrationTests
             inspected + ", valid=" + validBodies + ".");
         Check(validSnapshots == 32,
             "Formation snapshot coverage", "All 32 players should have finite formation snapshots; valid=" + validSnapshots + "/32.");
+    }
+
+
+    static void AuditBootstrapGeneratedRootOwnership()
+    {
+        BeALegendBootstrap[] bootstraps = FindActiveSceneObjects<BeALegendBootstrap>();
+        if (bootstraps.Length != 1)
+        {
+            Check(false, "Bootstrap root ownership target",
+                "The audit requires exactly one active bootstrap; found " + bootstraps.Length + ".");
+            return;
+        }
+
+        BeALegendBootstrap bootstrap = bootstraps[0];
+        MatchRuntime match = bootstrap.GetComponent<MatchRuntime>();
+        Check(match != null, "Bootstrap owns MatchRuntime",
+            "The MatchRuntime component must live on the bootstrap root so its lifetime is bounded by that root.");
+
+        if (match == null) return;
+
+        bool ballOwned = match.ball != null &&
+            match.ball.transform.IsChildOf(bootstrap.transform);
+        Check(ballOwned, "Bootstrap owns match ball",
+            "The match ball must be inside the bootstrap hierarchy.");
+
+        int rosterOwned = 0;
+        Transform[][] teams = { match.home, match.away };
+        for (int teamIndex = 0; teamIndex < teams.Length; teamIndex++)
+        {
+            Transform[] team = teams[teamIndex];
+            if (team == null) continue;
+            for (int i = 0; i < team.Length; i++)
+                if (team[i] != null && team[i].IsChildOf(bootstrap.transform))
+                    rosterOwned++;
+        }
+        Check(rosterOwned == 22, "Bootstrap owns starting rosters",
+            "All 22 active starters must be descendants of the bootstrap; owned=" + rosterOwned + ".");
+
+        FootballerAgent[] allAgents = bootstrap.GetComponentsInChildren<FootballerAgent>(true);
+        Check(allAgents.Length == 32, "Bootstrap owns complete roster",
+            "The bootstrap hierarchy must contain 22 starters and 10 substitutes; found " + allAgents.Length + ".");
+
+        BroadcastCamera[] cameras = bootstrap.GetComponentsInChildren<BroadcastCamera>(true);
+        Check(cameras.Length == 1, "Bootstrap owns broadcast camera",
+            "The generated broadcast camera must be retired with the runtime; found " + cameras.Length + ".");
     }
 
     // NEXT AUDIT METHOD
