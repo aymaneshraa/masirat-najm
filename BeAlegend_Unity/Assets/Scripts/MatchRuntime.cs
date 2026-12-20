@@ -56,6 +56,8 @@ public class MatchRuntime : MonoBehaviour
     bool setPieceIsIndirectFreeKick;
     bool lastTouchHome = true;
     float lastBallTouchAt = -10f;
+    float lastGoalkeeperParryAt = -10f;
+    bool lastGoalkeeperParryHome;
 
     readonly Dictionary<FootballerAgent, int> yellowCards =
         new Dictionary<FootballerAgent, int>();
@@ -1791,6 +1793,23 @@ public class MatchRuntime : MonoBehaviour
         }
     }
 
+    public bool IsRecentGoalkeeperParryForTeam(bool defendingTeamHome)
+    {
+        return !IsRestarting && !matchEnded &&
+            lastGoalkeeperParryHome == defendingTeamHome &&
+            Time.time - lastGoalkeeperParryAt >= 0f &&
+            Time.time - lastGoalkeeperParryAt <= 1.25f;
+    }
+
+    void RegisterGoalkeeperParry(FootballerAgent keeper)
+    {
+        if (!IsEligibleGoalkeeperBallHolder(keeper) || ball == null ||
+            !IsFiniteVector(ball.position) || !IsFiniteVector(ball.velocity))
+            return;
+        lastGoalkeeperParryHome = keeper.home;
+        lastGoalkeeperParryAt = Time.time;
+    }
+
     public bool IsGoalkeeperBallHeldBy(FootballerAgent keeper)
     {
         return goalkeeperBallHoldActive && IsEligibleGoalkeeperBallHolder(keeper) &&
@@ -1912,6 +1931,7 @@ public class MatchRuntime : MonoBehaviour
         }
 
         RecordBallTouch(keeper, false);
+        RegisterGoalkeeperParry(keeper);
         if (timeoutFallback)
             Debug.LogWarning("[Be A Legend] Goalkeeper save used a range-checked safety parry because its AnimationEvent did not arrive.", keeper);
 
@@ -1944,6 +1964,7 @@ public class MatchRuntime : MonoBehaviour
         }
 
         RecordBallTouch(keeper, false);
+        RegisterGoalkeeperParry(keeper);
         ApplyBallImpulse(clearanceImpulse, false, false);
     }
 
