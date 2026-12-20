@@ -344,7 +344,17 @@ public static class CareerProgression
         if (string.IsNullOrWhiteSpace(playerTeamId)) return false;
         if (data.seasonTeamId == playerTeamId && data.seasonFixtures != null &&
             data.seasonFixtures.Count == BeALegendTeamCatalog.TeamCount *
-                (BeALegendTeamCatalog.TeamCount - 1)) return true;
+                (BeALegendTeamCatalog.TeamCount - 1))
+        {
+            if (data.secondDivisionFixtures == null || data.secondDivisionFixtures.Count == 0)
+            {
+                data.secondDivisionFixtures = BuildSecondDivisionFixtures();
+                Save();
+            }
+            return data.secondDivisionFixtures.Count ==
+                BeALegendTeamCatalog.SecondDivisionTeamCount *
+                (BeALegendTeamCatalog.SecondDivisionTeamCount - 1);
+        }
 
         // Never replace an existing club season implicitly. The team selector can
         // change outside Career Hub; silently rebuilding here would discard the
@@ -407,7 +417,7 @@ public static class CareerProgression
                     if (leg == 1) { string temp = home; home = away; away = temp; }
                     int roundNumber = leg * rounds + round + 1;
                     fixtures.Add(new CareerSeasonFixture {
-                        fixtureId = "season-" + roundNumber.ToString("00") + "-" + home + "-vs-" + away,
+                        fixtureId = "season-" + data.seasonNumber.ToString("00") + "-div1-" + roundNumber.ToString("00") + "-" + home + "-vs-" + away,
                         round = roundNumber, homeTeamId = home, awayTeamId = away
                     });
                 }
@@ -656,6 +666,9 @@ public static class CareerProgression
         for (int i = 0; i < BeALegendTeamCatalog.TeamCount; i++)
             if (BeALegendTeamCatalog.GetTeamStableId(i) == teamId)
                 return BeALegendTeamCatalog.GetTeamName(i);
+        for (int i = 0; i < BeALegendTeamCatalog.SecondDivisionTeamCount; i++)
+            if (BeALegendTeamCatalog.GetSecondDivisionTeamStableId(i) == teamId)
+                return BeALegendTeamCatalog.GetSecondDivisionTeamName(i);
         return "UNKNOWN CLUB";
     }
 
