@@ -20,6 +20,7 @@ public sealed class MatchSaveData
     public bool secondHalfStarted;
     public bool halfTimeActive;
     public bool matchEnded;
+    public bool teamsSwitchedEnds;
     public int homeSubstitutionsUsed;
     public int awaySubstitutionsUsed;
     public List<MatchSavePlayerData> players = new List<MatchSavePlayerData>();
