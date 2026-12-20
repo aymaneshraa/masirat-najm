@@ -160,6 +160,13 @@ public static class BeALegendTeamCatalog
 
     public const int MatchTeamCount = TeamCount + SecondDivisionTeamCount;
 
+    public static bool IsKnownMatchTeamId(string teamId)
+    {
+        for (int i = 0; i < MatchTeamCount; i++)
+            if (GetMatchTeamStableId(i) == teamId) return true;
+        return false;
+    }
+
     public static bool IsValidMatchTeamIndex(int index)
     {
         return index >= 0 && index < MatchTeamCount;
