@@ -460,6 +460,94 @@ public class MatchRuntime : MonoBehaviour
         return false;
     }
 
+    static int GetTacticalLine(FootballerTacticalRole role)
+    {
+        switch (role)
+        {
+            case FootballerTacticalRole.Defender:
+                return 0;
+            case FootballerTacticalRole.HoldingMidfielder:
+            case FootballerTacticalRole.CentralMidfielder:
+            case FootballerTacticalRole.WideMidfielder:
+            case FootballerTacticalRole.AttackingMidfielder:
+                return 1;
+            case FootballerTacticalRole.Forward:
+            case FootballerTacticalRole.WideForward:
+                return 2;
+            default:
+                return -1;
+        }
+    }
+
+    void RebalanceTeamAfterDismissal(FootballerAgent dismissed)
+    {
+        if (dismissed == null || dismissed.IsGoalkeeper ||
+            !IsCurrentMatchRosterPlayer(dismissed))
+            return;
+
+        int vacantLine = GetTacticalLine(dismissed.TacticalRole);
+        if (vacantLine < 0)
+            return;
+
+        Transform[] roster = dismissed.home ? home : away;
+        if (roster == null)
+            return;
+
+        // Fill the vacancy from the adjacent, more attacking line. If the
+        // dismissed player was a forward, compact the team in the opposite
+        // direction. The goalkeeper is never promoted into an outfield role.
+        int direction = vacantLine == 2 ? -1 : 1;
+        int line = vacantLine + direction;
+        Vector3 vacancyPosition = dismissed.FormationPosition;
+        FootballerTacticalRole vacancyRole = dismissed.TacticalRole;
+
+        while (line >= 0 && line <= 2)
+        {
+            FootballerAgent selected = null;
+            float nearestDistance = float.MaxValue;
+
+            for (int i = 0; i < roster.Length; i++)
+            {
+                Transform entry = roster[i];
+                if (entry == null)
+                    continue;
+
+                FootballerAgent candidate = entry.GetComponent<FootballerAgent>();
+                if (candidate == null || candidate == dismissed ||
+                    candidate.match != this || candidate.home != dismissed.home ||
+                    !candidate.isActiveAndEnabled || !candidate.gameObject.activeInHierarchy ||
+                    candidate.IsSentOff || candidate.IsGoalkeeper ||
+                    candidate.IsRecoveringBalance ||
+                    GetTacticalLine(candidate.TacticalRole) != line ||
+                    !IsCurrentMatchRosterPlayer(candidate) ||
+                    !IsFiniteVector(candidate.FormationPosition) ||
+                    (candidate.home && IsControlled(candidate)))
+                    continue;
+
+                float distance = (candidate.FormationPosition - vacancyPosition).sqrMagnitude;
+                if (float.IsNaN(distance) || float.IsInfinity(distance) ||
+                    distance >= nearestDistance)
+                    continue;
+
+                nearestDistance = distance;
+                selected = candidate;
+            }
+
+            if (selected == null)
+                break;
+
+            // Move the selected player's tactical destination into the vacancy.
+            // Their previous slot becomes the next vacancy in the chain.
+            Vector3 previousPosition = selected.FormationPosition;
+            FootballerTacticalRole previousRole = selected.TacticalRole;
+            selected.SetTacticalAssignment(vacancyRole, vacancyPosition);
+
+            vacancyPosition = previousPosition;
+            vacancyRole = previousRole;
+            line += direction;
+        }
+    }
+
     bool IsEligibleRestartPlayer(FootballerAgent player)
     {
         // Restart roles must be owned by this match instance. A stale player
@@ -4284,14 +4372,18 @@ public void Dribble()
             if (offsideCandidates.Count == 0)
                 ClearOffsideState();
             offender.SendOff();
+            // Select a replacement controller first so the user's newly
+            // controlled player is not reassigned during the tactical reshuffle.
+            if (offender.home && IsControlled(offender))
+                SelectNearestHomeOutfieldPlayer();
+            RebalanceTeamAfterDismissal(offender);
+
             string cardText = straightRed ? "RED CARD" : "SECOND YELLOW / RED CARD";
             ShowRefereeStatus(cardText + " - " +
                 (offender.home ? "HOME" : "AWAY") + " #" + offender.number, 3.5f);
             Debug.Log("[Be A Legend] " + cardText + " for " +
                 (offender.home ? "Home" : "Away") + " #" + offender.number +
                 ". Reason: " + reason, offender);
-            if (offender.home && IsControlled(offender))
-                SelectNearestHomeOutfieldPlayer();
             return;
         }
         yellowCards[offender] = previousYellows + 1;
