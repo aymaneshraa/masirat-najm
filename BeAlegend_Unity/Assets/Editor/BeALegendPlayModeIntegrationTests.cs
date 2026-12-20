@@ -1671,6 +1671,8 @@ public static class BeALegendPlayModeIntegrationTests
                     goals = 1,
                     shots = 2,
                     shotsOnTarget = 1,
+                    interceptions = 2,
+                    ballRecoveries = 3,
                     passes = 3,
                     completedPasses = 2,
                     failedPasses = 1,
@@ -1700,6 +1702,8 @@ public static class BeALegendPlayModeIntegrationTests
                 match.playerStats[0].playerId == "audit-home.player.09" &&
                 match.playerStats[0].shots == 5 &&
                 match.playerStats[0].shotsOnTarget == 1 &&
+                match.playerStats[0].interceptions == 2 &&
+                match.playerStats[0].ballRecoveries == 3 &&
                 match.playerStats[0].goals == 1 &&
                 match.playerStats[0].passes == 3 &&
                 match.playerStats[0].completedPasses == 2 &&
@@ -3760,6 +3764,8 @@ public static class BeALegendPlayModeIntegrationTests
                     goals = 2,
                     shots = 7,
                     shotsOnTarget = 4,
+                    interceptions = 2,
+                    ballRecoveries = 3,
                     passes = 11,
                     completedPasses = 8,
                     failedPasses = 2,
@@ -3838,6 +3844,8 @@ public static class BeALegendPlayModeIntegrationTests
                     restoredStats[0].playerId == homeAgent.StablePlayerId &&
                     restoredStats[0].goals == 2 && restoredStats[0].shots == 7 &&
                     restoredStats[0].shotsOnTarget == 4 &&
+                    restoredStats[0].interceptions == 2 &&
+                    restoredStats[0].ballRecoveries == 3 &&
                     typeof(MatchRuntime).GetField("pendingShotPlayerId",
                         BindingFlags.Instance | BindingFlags.NonPublic).GetValue(runtime) as string
                         == homeAgent.StablePlayerId &&
@@ -3996,6 +4004,8 @@ public static class BeALegendPlayModeIntegrationTests
             restored.playerStats != null && restored.playerStats.Count == 1 &&
             restored.playerStats[0].playerId == "home-club.player.01" &&
             restored.playerStats[0].shotsOnTarget == 1 &&
+            restored.playerStats[0].interceptions == 2 &&
+            restored.playerStats[0].ballRecoveries == 3 &&
             restored.pendingShotPlayerId == "home-club.player.01" &&
             restored.playerStats[0].passes == 3 &&
             restored.playerStats[0].completedPasses == 2 &&
