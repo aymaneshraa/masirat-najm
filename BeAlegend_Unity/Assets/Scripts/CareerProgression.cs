@@ -881,9 +881,6 @@ public static class CareerProgression
         bool careerClubIsAway = fixture != null &&
             !string.IsNullOrWhiteSpace(data.seasonTeamId) &&
             string.Equals(fixture.awayTeamId, data.seasonTeamId, StringComparison.Ordinal);
-        bool careerClubIsHome = fixture != null &&
-            !string.IsNullOrWhiteSpace(data.seasonTeamId) &&
-            string.Equals(fixture.homeTeamId, data.seasonTeamId, StringComparison.Ordinal);
         int careerGoals = careerClubIsAway ? awayGoals : homeGoals;
         int opponentGoals = careerClubIsAway ? homeGoals : awayGoals;
         if (careerGoals > opponentGoals)
