@@ -107,8 +107,15 @@ public class BroadcastCamera : MonoBehaviour
                 restartViewActive ? 0.32f : safeFollowSmooth);
         }
         Vector3 lookPoint = focus + Vector3.up * .1f;
-        transform.rotation = Quaternion.Slerp(transform.rotation,
-            Quaternion.LookRotation(lookPoint - transform.position, Vector3.up),
-            (restartViewActive ? 5.5f : 4f) * Time.deltaTime);
+        Vector3 lookDirection = lookPoint - transform.position;
+        // A restart camera can be configured with a zero offset, placing the
+        // camera at its focus. Avoid feeding a zero/invalid direction to
+        // LookRotation, which would emit warnings and can produce an invalid view.
+        if (IsFiniteVector(lookDirection) && lookDirection.sqrMagnitude > 0.0001f)
+        {
+            Quaternion desiredRotation = Quaternion.LookRotation(lookDirection, Vector3.up);
+            transform.rotation = Quaternion.Slerp(transform.rotation, desiredRotation,
+                (restartViewActive ? 5.5f : 4f) * Time.deltaTime);
+        }
     }
 }
