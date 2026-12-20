@@ -610,6 +610,80 @@ public class BeALegendBootstrap : MonoBehaviour
         });
         refreshTeams(true); refreshTeams(false);
 
+        // Career hub: a real in-game navigation surface backed by the current
+        // roster/team data, not a collection of disconnected placeholder buttons.
+        var careerButton = CreateMenuButton(menu.transform, "CAREER HUB",
+            new Vector2(.08f,.20f), new Vector2(.30f,.27f));
+        var careerPanel = new GameObject("Career Hub Panel", typeof(Image));
+        careerPanel.transform.SetParent(menu.transform, false);
+        var careerRect = careerPanel.GetComponent<RectTransform>();
+        careerRect.anchorMin = new Vector2(.08f,.07f);
+        careerRect.anchorMax = new Vector2(.92f,.93f);
+        careerRect.offsetMin = careerRect.offsetMax = Vector2.zero;
+        careerPanel.GetComponent<Image>().color = new Color(.012f,.032f,.055f,.995f);
+        CreateMenuText(careerPanel.transform, "BE A LEGEND  /  CAREER HUB",
+            new Vector2(.05f,.87f), new Vector2(.95f,.97f), 30).fontStyle = FontStyle.Bold;
+        var careerPageTitle = CreateMenuText(careerPanel.transform, "CAREER OVERVIEW",
+            new Vector2(.08f,.76f), new Vector2(.92f,.85f), 24);
+        careerPageTitle.fontStyle = FontStyle.Bold;
+        var careerPageBody = CreateMenuText(careerPanel.transform, "",
+            new Vector2(.09f,.25f), new Vector2(.91f,.74f), 20);
+        careerPageBody.alignment = TextAnchor.UpperLeft;
+        careerPageBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+        careerPageBody.verticalOverflow = VerticalWrapMode.Overflow;
+
+        Action<int> showCareerPage = page => {
+            if (page == 0) {
+                careerPageTitle.text = "CAREER OVERVIEW";
+                careerPageBody.text =
+                    "CLUB: " + teamNames[homeChoice] + "\\n" +
+                    "NEXT FIXTURE: " + teamNames[homeChoice] + "  vs  " + teamNames[awayChoice] + "\\n\\n" +
+                    "SQUAD SIZE: " + homeTeam.Count + " PLAYERS\\n" +
+                    "BENCH: " + (homeBench == null ? 0 : homeBench.Count) + " PLAYERS\\n\\n" +
+                    "Your career hub is connected to the selected club and current squad. " +
+                    "Season progression, contracts and transfer negotiations are not yet enabled.";
+            } else if (page == 1) {
+                careerPageTitle.text = "PLAYER & SQUAD";
+                System.Text.StringBuilder body = new System.Text.StringBuilder();
+                body.AppendLine("FIRST TEAM");
+                foreach (Transform player in homeTeam) {
+                    if (player == null) continue;
+                    FootballerAgent agent = player.GetComponent<FootballerAgent>();
+                    if (agent == null) continue;
+                    body.AppendLine((agent.isCaptain ? "★ " : "   ") +
+                        "#" + agent.number.ToString("00") + "  " + agent.displayName);
+                }
+                body.AppendLine();
+                body.AppendLine("SUBSTITUTES");
+                body.AppendLine(FormatSubstituteNumbers(homeBench));
+                careerPageBody.text = body.ToString();
+            } else {
+                careerPageTitle.text = "CLUB TACTICS";
+                careerPageBody.text =
+                    "HOME FORMATION: " + formationNames[homeFormation] + "\\n" +
+                    "AWAY FORMATION: " + formationNames[awayFormation] + "\\n\\n" +
+                    "Use the formation controls on the main screen to change the team's shape. " +
+                    "Squad and captain management remain available from the main menu.";
+            }
+        };
+        var careerOverviewTab = CreateMenuButton(careerPanel.transform, "OVERVIEW",
+            new Vector2(.08f,.15f), new Vector2(.32f,.23f));
+        var careerSquadTab = CreateMenuButton(careerPanel.transform, "SQUAD",
+            new Vector2(.36f,.15f), new Vector2(.60f,.23f));
+        var careerTacticsTab = CreateMenuButton(careerPanel.transform, "TACTICS",
+            new Vector2(.64f,.15f), new Vector2(.88f,.23f));
+        careerOverviewTab.onClick.AddListener(() => showCareerPage(0));
+        careerSquadTab.onClick.AddListener(() => showCareerPage(1));
+        careerTacticsTab.onClick.AddListener(() => showCareerPage(2));
+        var closeCareer = CreateMenuButton(careerPanel.transform, "BACK",
+            new Vector2(.38f,.035f), new Vector2(.62f,.115f));
+        closeCareer.onClick.AddListener(() => careerPanel.SetActive(false));
+        careerButton.onClick.AddListener(() => {
+            showCareerPage(0);
+            careerPanel.SetActive(true);
+        });
+        careerPanel.SetActive(false);
+
         var squadButton = CreateMenuButton(menu.transform, "SQUAD MANAGEMENT", new Vector2(.34f,.20f), new Vector2(.66f,.27f));
         var squadPanel = new GameObject("Squad Management Panel", typeof(Image));
         squadPanel.transform.SetParent(menu.transform, false);
