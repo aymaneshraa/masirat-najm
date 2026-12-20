@@ -142,6 +142,18 @@ public class CareerClubSquadSelection
     // a FootballerTacticalRole enum value for the player at the matching XI index.
     public List<int> startingRoles = new List<int>();
     public List<int> substituteRoles = new List<int>();
+    // Positions follow stable player IDs, so swaps do not detach a player's spot.
+    public List<CareerFormationPlayerPosition> formationPositions =
+        new List<CareerFormationPlayerPosition>();
+}
+
+[Serializable]
+public class CareerFormationPlayerPosition
+{
+    public string playerId;
+    // Positive longitudinal values point toward the player's own goal.
+    public float localX;
+    public float lateralZ;
 }
 
 [Serializable]
@@ -496,6 +508,25 @@ public static class CareerProgression
                     (roleIndex > 0 && selection.startingRoles[roleIndex] ==
                         (int)FootballerTacticalRole.Goalkeeper))
                     selection.startingRoles[roleIndex] = -1;
+            if (selection.formationPositions == null)
+                selection.formationPositions = new List<CareerFormationPlayerPosition>();
+            HashSet<string> seenFormationPlayers = new HashSet<string>(StringComparer.Ordinal);
+            for (int positionIndex = 0; positionIndex < selection.formationPositions.Count;)
+            {
+                CareerFormationPlayerPosition savedPosition = selection.formationPositions[positionIndex];
+                if (savedPosition == null || string.IsNullOrWhiteSpace(savedPosition.playerId) ||
+                    !seenFormationPlayers.Add(savedPosition.playerId.Trim()) ||
+                    float.IsNaN(savedPosition.localX) || float.IsInfinity(savedPosition.localX) ||
+                    float.IsNaN(savedPosition.lateralZ) || float.IsInfinity(savedPosition.lateralZ))
+                {
+                    selection.formationPositions.RemoveAt(positionIndex);
+                    continue;
+                }
+                savedPosition.playerId = savedPosition.playerId.Trim();
+                savedPosition.localX = Mathf.Clamp(savedPosition.localX, -44f, 49f);
+                savedPosition.lateralZ = Mathf.Clamp(savedPosition.lateralZ, -33.5f, 33.5f);
+                positionIndex++;
+            }
             if (selection.substituteRoles == null) selection.substituteRoles = new List<int>();
             while (selection.substituteRoles.Count < selection.substitutes.Count)
                 selection.substituteRoles.Add(-1);
@@ -1715,7 +1746,14 @@ public static class CareerProgression
             startingRoles = source.startingRoles != null
                 ? new List<int>(source.startingRoles) : new List<int>(),
             substituteRoles = source.substituteRoles != null
-                ? new List<int>(source.substituteRoles) : new List<int>()
+                ? new List<int>(source.substituteRoles) : new List<int>(),
+            formationPositions = source.formationPositions != null
+                ? source.formationPositions.Where(x => x != null).Select(x =>
+                    new CareerFormationPlayerPosition
+                    {
+                        playerId = x.playerId, localX = x.localX, lateralZ = x.lateralZ
+                    }).ToList()
+                : new List<CareerFormationPlayerPosition>()
         };
     }
 
@@ -1824,6 +1862,80 @@ public static class CareerProgression
         while (selection.startingRoles.Count < selection.startingXI.Count)
             selection.startingRoles.Add(-1);
         selection.startingRoles[starterIndex] = role;
+        Save();
+        return true;
+    }
+
+    public static bool GetCareerFormationPosition(string clubId, string playerId,
+        out Vector3 localPosition)
+    {
+        localPosition = Vector3.zero;
+        CareerClubSquadSelection selection = GetCareerSquadSelection(clubId);
+        if (selection == null || string.IsNullOrWhiteSpace(playerId) ||
+            selection.formationPositions == null) return false;
+        CareerFormationPlayerPosition saved = selection.formationPositions.Find(x =>
+            x != null && x.playerId == playerId);
+        if (saved == null) return false;
+        localPosition = new Vector3(saved.localX, 0.9f, saved.lateralZ);
+        return true;
+    }
+
+    public static bool SetCareerFormationPosition(string clubId, string playerId,
+        float localX, float lateralZ)
+    {
+        Load();
+        NormalizeData();
+        if (!BeALegendTeamCatalog.IsKnownMatchTeamId(clubId) ||
+            string.IsNullOrWhiteSpace(playerId) ||
+            float.IsNaN(localX) || float.IsInfinity(localX) ||
+            float.IsNaN(lateralZ) || float.IsInfinity(lateralZ)) return false;
+        CareerClubSquadSelection selection = data.clubSquadSelections.Find(x =>
+            x != null && x.clubId == clubId);
+        if (selection == null)
+        {
+            GetCareerSquadSelection(clubId);
+            selection = data.clubSquadSelections.Find(x => x != null && x.clubId == clubId);
+        }
+        if (selection == null || selection.startingXI == null) return false;
+        int starterIndex = selection.startingXI.IndexOf(playerId);
+        if (starterIndex < 0) return false;
+        bool goalkeeper = starterIndex == 0;
+        localX = Mathf.Clamp(localX, goalkeeper ? 40f : -44f, goalkeeper ? 49f : 39f);
+        lateralZ = Mathf.Clamp(lateralZ, goalkeeper ? -7.32f : -33.5f,
+            goalkeeper ? 7.32f : 33.5f);
+        if (selection.formationPositions == null)
+            selection.formationPositions = new List<CareerFormationPlayerPosition>();
+        for (int i = 0; i < selection.formationPositions.Count; i++)
+        {
+            CareerFormationPlayerPosition other = selection.formationPositions[i];
+            if (other == null || other.playerId == playerId) continue;
+            float dx = other.localX - localX;
+            float dz = other.lateralZ - lateralZ;
+            if (dx * dx + dz * dz < 16f) return false;
+        }
+        CareerFormationPlayerPosition saved = selection.formationPositions.Find(x =>
+            x != null && x.playerId == playerId);
+        if (saved == null)
+        {
+            saved = new CareerFormationPlayerPosition { playerId = playerId };
+            selection.formationPositions.Add(saved);
+        }
+        saved.localX = localX;
+        saved.lateralZ = lateralZ;
+        Save();
+        return true;
+    }
+
+    public static bool ResetCareerFormationPosition(string clubId, string playerId)
+    {
+        Load();
+        NormalizeData();
+        CareerClubSquadSelection selection = data.clubSquadSelections.Find(x =>
+            x != null && x.clubId == clubId);
+        if (selection == null || selection.formationPositions == null) return false;
+        int removed = selection.formationPositions.RemoveAll(x =>
+            x != null && x.playerId == playerId);
+        if (removed <= 0) return false;
         Save();
         return true;
     }
