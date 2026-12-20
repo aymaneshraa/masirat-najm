@@ -59,7 +59,7 @@
 
 1. تشغيل Unity على نسخة نظيفة من الفرع وانتظار انتهاء استيراد GLB والحزم.
 2. تشغيل `Be A Legend/Integration Tests/Run Asset Preflight` وحفظ تقرير PASS/FAIL.
-3. تشغيل `Be A Legend/Integration Tests/Run All` واستخراج كل فشل فعلي.
+3. تشغيل `Be A Legend/Integration Tests/Run Play Mode Smoke Test` واستخراج كل فشل فعلي. يجب فتح `Assets/Scenes/BeALegendMatch.unity` كمشهد نشط وحفظه أولًا.
 4. إصلاح أخطاء Compile/Asset Preflight أولًا قبل إضافة أنظمة جديدة.
 5. تشغيل Play Mode ثم Android build وWindows build وتسجيل نتائجها.
 6. بعد ظهور النتائج، تحديث حالة كل بند؛ لا يُحتسب أي محور مكتملًا اعتمادًا على وجود ملف فقط.
