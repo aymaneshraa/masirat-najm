@@ -301,6 +301,34 @@ public static class BeALegendTeamCatalog
             ? "ROSTER SLOT VACANT" : names[shirtNumber - 1];
     }
 
+    public static int GetMatchRosterCount(int teamIndex)
+    {
+        if (!IsValidMatchTeamIndex(teamIndex)) return 0;
+        string[] ids, names;
+        BuildProjectedMatchRoster(teamIndex, out ids, out names);
+        int count = 0;
+        for (int i = 0; i < ids.Length; i++)
+            if (!string.IsNullOrWhiteSpace(ids[i])) count++;
+        return count;
+    }
+
+    public static int GetMatchRosterSlotForPlayer(string playerId, int teamIndex)
+    {
+        if (string.IsNullOrWhiteSpace(playerId) || !IsValidMatchTeamIndex(teamIndex))
+            return -1;
+        string[] ids, names;
+        BuildProjectedMatchRoster(teamIndex, out ids, out names);
+        for (int i = 0; i < ids.Length; i++)
+            if (ids[i] == playerId) return i + 1;
+        return -1;
+    }
+
+    public static bool HasVacantMatchRosterSlot(int teamIndex)
+    {
+        return IsValidMatchTeamIndex(teamIndex) &&
+            GetMatchRosterCount(teamIndex) < SquadSize;
+    }
+
     public static bool IsPlayerProjectedInMatchRoster(string playerId, string clubId)
     {
         if (string.IsNullOrWhiteSpace(playerId) || !IsKnownMatchTeamId(clubId))
