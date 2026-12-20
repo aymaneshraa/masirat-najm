@@ -1248,17 +1248,6 @@ public class MatchRuntime : MonoBehaviour
         yellowCards.Clear();
         sentOffPlayers.Clear();
         substitutedOutPlayers.Clear();
-        // A pass ending out of play or in a whistle cannot be credited by the
-        // restart taker's touch; close its pending outcome before the restart.
-        if (!string.IsNullOrWhiteSpace(pendingPassPlayerId))
-        {
-            CareerMatchPlayerStats pendingPassStats =
-                FindTrackedPlayerStats(pendingPassPlayerId);
-            if (pendingPassStats != null)
-                pendingPassStats.failedPasses = pendingPassStats.failedPasses == int.MaxValue
-                    ? int.MaxValue : pendingPassStats.failedPasses + 1;
-            pendingPassPlayerId = null;
-        }
         ClearOffsideState();
         advantageActive = false;
         advantageTeamTouched = false;
@@ -5897,6 +5886,17 @@ public void Dribble()
             owner.CancelPendingBallContactFromMatch();
         }
 
+        // A pass ending out of play or in a whistle cannot be credited by the
+        // restart taker's touch; close its pending outcome before the restart.
+        if (!string.IsNullOrWhiteSpace(pendingPassPlayerId))
+        {
+            CareerMatchPlayerStats pendingPassStats =
+                FindTrackedPlayerStats(pendingPassPlayerId);
+            if (pendingPassStats != null)
+                pendingPassStats.failedPasses = pendingPassStats.failedPasses == int.MaxValue
+                    ? int.MaxValue : pendingPassStats.failedPasses + 1;
+            pendingPassPlayerId = null;
+        }
         setPieceKind = kind;
         setPieceActive = true;
         setPieceTeamHome = awardedHome;
