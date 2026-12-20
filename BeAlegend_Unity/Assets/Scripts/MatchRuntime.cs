@@ -3801,7 +3801,7 @@ public void Dribble()
         RecordBallTouch(source);
         MarkOffsideCandidates(source);
         if (registerCareerStat) RecordControlledPlayerAction(source, shot ? "SHOT" : "PASS");
-        ApplyBallImpulse(impulse, shot, registerCareerStat);
+        ApplyBallImpulse(impulse, shot, registerCareerStat, !shot);
     }
 
     public bool PlayDribbleContactAction(
@@ -4173,7 +4173,7 @@ public void Dribble()
         // ownership at the actual contact frame before awarding career credit.
         bool careerStatStillOwned = registerCareerStat && source.home && IsControlled(source);
         if (careerStatStillOwned) RecordControlledPlayerAction(source, shot ? "SHOT" : "PASS");
-        ApplyBallImpulse(impulse, shot, careerStatStillOwned);
+        ApplyBallImpulse(impulse, shot, careerStatStillOwned, !shot);
         if (setPieceActive && setPieceTaker == source)
             CompleteSetPieceLaunch();
     }
@@ -4366,7 +4366,8 @@ public void Dribble()
         pendingSlideTackleExpiresAt = 0f;
     }
 
-    void ApplyBallImpulse(Vector3 impulse, bool shot, bool registerCareerStat)
+    void ApplyBallImpulse(Vector3 impulse, bool shot, bool registerCareerStat,
+        bool trackPassOutcome = false)
     {
         if (ball == null || restartDelay > 0f || matchEnded ||
             float.IsNaN(impulse.x) || float.IsNaN(impulse.y) || float.IsNaN(impulse.z) ||
@@ -4377,8 +4378,10 @@ public void Dribble()
         ball.angularVelocity = Vector3.zero;
         ball.AddForce(impulse, ForceMode.VelocityChange);
 
-        if (registerCareerStat && !shot && lastBallTouchPlayer != null &&
-            lastBallTouchPlayer.home && IsControlled(lastBallTouchPlayer) &&
+        if (trackPassOutcome && registerCareerStat && !shot &&
+            lastBallTouchPlayer != null && lastBallTouchPlayer.home &&
+            IsControlled(lastBallTouchPlayer) &&
+            !string.IsNullOrWhiteSpace(lastBallTouchPlayer.StablePlayerId) &&
             FindTrackedPlayerStats(lastBallTouchPlayer.StablePlayerId) != null)
             pendingPassPlayerId = lastBallTouchPlayer.StablePlayerId;
         else if (shot)
