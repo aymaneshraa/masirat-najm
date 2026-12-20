@@ -174,7 +174,7 @@ public class MatchRuntime : MonoBehaviour
 
     public bool TryGetDefensiveCrossCoverTarget(
         FootballerAgent requestingDefender, Vector3 ballPosition, float attack,
-        out Vector3 coverTarget)
+        bool allowLooseRebound, out Vector3 coverTarget)
     {
         coverTarget = Vector3.zero;
         if (requestingDefender == null || requestingDefender.match != this ||
@@ -312,7 +312,7 @@ public class MatchRuntime : MonoBehaviour
         bool groundCross = planarSpeed >= 4.0f &&
             velocity.x * attack < -1.15f &&
             (Mathf.Abs(velocity.z) >= 1.15f || Mathf.Abs(ballPosition.z) >= 4.5f);
-        bool looseRebound = planarSpeed <= 9.5f &&
+        bool looseRebound = allowLooseRebound && planarSpeed <= 9.5f &&
             depth <= 16f && Mathf.Abs(ballPosition.z) <= 12.5f;
         if (!groundCross && !looseRebound)
             return false;
