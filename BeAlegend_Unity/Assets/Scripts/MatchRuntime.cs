@@ -1711,6 +1711,8 @@ public class MatchRuntime : MonoBehaviour
 
                 float score = distance * 0.16f + pressure -
                     Mathf.Clamp(forward, 0f, 24f) * 0.20f;
+                if (!IsFiniteValue(pressure) || !IsFiniteValue(score))
+                    continue;
                 if (score < bestScore)
                 {
                     bestScore = score;
