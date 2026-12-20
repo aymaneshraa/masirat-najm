@@ -1796,6 +1796,20 @@ public static class BeALegendPlayModeIntegrationTests
                     BeALegendTeamCatalog.GetStablePlayerId(2, 16) &&
                 !BeALegendTeamCatalog.IsPlayerProjectedInMatchRoster(
                     BeALegendTeamCatalog.GetStablePlayerId(0, 16), "delta-rovers");
+            CareerClubSquadSelection initialSelection =
+                CareerProgression.GetCareerSquadSelection("cairo-falcons");
+            bool selectionSeeded = initialSelection != null &&
+                initialSelection.startingXI.Count == 11 &&
+                initialSelection.substitutes.Count == 5;
+            bool swapped = selectionSeeded &&
+                CareerProgression.SwapCareerSquadPlayers("cairo-falcons", 0, 0);
+            CareerClubSquadSelection swappedSelection =
+                CareerProgression.GetCareerSquadSelection("cairo-falcons");
+            bool selectionSwapValid = swapped && swappedSelection != null &&
+                swappedSelection.startingXI.Count == 11 &&
+                swappedSelection.substitutes.Count == 5 &&
+                swappedSelection.startingXI[0] == initialSelection.substitutes[0] &&
+                swappedSelection.substitutes[0] == initialSelection.startingXI[0];
             CareerSaveData restored = JsonUtility.FromJson<CareerSaveData>(
                 JsonUtility.ToJson(agreed));
             bool persisted = restored != null && restored.transferOffers != null &&
@@ -1807,7 +1821,12 @@ public static class BeALegendPlayModeIntegrationTests
                     x.playerId == targetId && x.currentClubId == "cairo-falcons") &&
                 restored.rosterAssignments.Exists(x => x != null &&
                     x.playerId == BeALegendTeamCatalog.GetStablePlayerId(0, 16) &&
-                    x.currentClubId == "delta-rovers");
+                    x.currentClubId == "delta-rovers") &&
+                restored.clubSquadSelections != null &&
+                restored.clubSquadSelections.Exists(x => x != null &&
+                    x.clubId == "cairo-falcons" && x.startingXI.Count == 11 &&
+                    x.substitutes.Count == 5 &&
+                    x.startingXI[0] == initialSelection.substitutes[0]);
             Check(offerValid,
                 "Scouted player can receive a budget-checked transfer offer",
                 "A completed roster-context report should create one pending offer with explicit prototype terms.");
@@ -1823,6 +1842,9 @@ public static class BeALegendPlayModeIntegrationTests
             Check(persisted,
                 "Transfer offer, contract and roster assignment survive JSON serialization",
                 "The transfer ledger, agreement and destination assignment must remain available after save reload.");
+            Check(selectionSeeded && selectionSwapValid,
+                "Career squad selection stores eleven starters and five substitutes with reversible swaps",
+                "Swapping a starter with a substitute must preserve unique player identities and both list sizes.");
         }
         catch (Exception exception)
         {
