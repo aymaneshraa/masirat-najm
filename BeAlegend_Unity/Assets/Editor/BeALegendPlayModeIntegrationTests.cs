@@ -1967,6 +1967,14 @@ public static class BeALegendPlayModeIntegrationTests
                 BeALegendTeamCatalog.GetSecondDivisionTeamName(0);
             Check(namesResolved, "Second division stable ID resolves to club name",
                 "Career fixtures and standings must resolve lower-tier IDs to their catalog display names.");
+            string lowerTierFixtureId = season.secondDivisionFixtures[0].fixtureId;
+            season.registeredMatchIds.Add(lowerTierFixtureId);
+            bool lowerTierResultRecorded = CareerProgression.RegisterSeasonFixtureResult(
+                lowerTierFixtureId, lowerTierFixtureId, 1, 0);
+            Check(lowerTierResultRecorded &&
+                CareerProgression.Data.secondDivisionFixtures[0].played,
+                "Second division match result registration",
+                "A played lower-tier fixture must accept the same protected result-registration path as first-tier matches.");
 
             string relegatedClubId = season.firstDivisionTeamIds[season.firstDivisionTeamIds.Count - 1];
             string promotedClubId = season.secondDivisionTeamIds[0];
