@@ -3903,8 +3903,6 @@ public static class BeALegendPlayModeIntegrationTests
             restored.playerStats[0].playerId == "home-club.player.01" &&
             restored.playerStats[0].shotsOnTarget == 1 &&
             restored.pendingShotPlayerId == "home-club.player.01" &&
-            restored.playerStats[0].shotsOnTarget == 1 &&
-            restored.pendingShotPlayerId == "home-club.player.01" &&
             restored.playerStats[0].passes == 3 &&
             restored.playerStats[0].completedPasses == 2 &&
             restored.playerStats[0].failedPasses == 1 &&
