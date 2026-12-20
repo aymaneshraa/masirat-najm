@@ -3762,7 +3762,7 @@ public static class BeALegendPlayModeIntegrationTests
                     typeof(MatchRuntime).GetField("pendingPassPlayerId",
                         BindingFlags.Instance | BindingFlags.NonPublic).GetValue(runtime) as string
                         == homeAgent.StablePlayerId,
-                    "Player performance and pending pass survive match resume",
+                    "Player performance and pending pass/shot survive match resume",
                     "The exact player counters and scorer-attribution identity must be restored with the live match.");
                 Check(Vector3.Distance(runtime.ball.position,
                     snapshot.ballPosition) < 0.001f &&
