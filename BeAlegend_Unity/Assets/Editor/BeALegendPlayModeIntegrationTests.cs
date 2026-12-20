@@ -2895,8 +2895,10 @@ public static class BeALegendPlayModeIntegrationTests
     {
         bool hadPrimary = PlayerPrefs.HasKey(MatchSaveStore.PrimaryKey);
         bool hadBackup = PlayerPrefs.HasKey(MatchSaveStore.BackupKey);
+        bool hadPending = PlayerPrefs.HasKey(MatchSaveStore.PendingKey);
         string previousPrimary = PlayerPrefs.GetString(MatchSaveStore.PrimaryKey, string.Empty);
         string previousBackup = PlayerPrefs.GetString(MatchSaveStore.BackupKey, string.Empty);
+        string previousPending = PlayerPrefs.GetString(MatchSaveStore.PendingKey, string.Empty);
 
         try
         {
@@ -2980,13 +2982,15 @@ public static class BeALegendPlayModeIntegrationTests
             staged.matchId = "audit-staged-recovery";
             staged.homeScore = 4;
             PlayerPrefs.SetString(MatchSaveStore.PendingKey, JsonUtility.ToJson(staged));
-            PlayerPrefs.SetString(MatchSaveStore.PrimaryKey, "{interrupted-commit");
+            // The previous primary can still be valid if interruption happens
+            // immediately after staging and before the commit phase begins.
+            PlayerPrefs.SetString(MatchSaveStore.PrimaryKey, JsonUtility.ToJson(first));
             PlayerPrefs.Save();
             recovered = MatchSaveStore.TryLoad(out loaded, out reason);
             Check(recovered && loaded != null &&
                 loaded.matchId == "audit-staged-recovery" && reason.Contains("staged"),
-                "Interrupted commit recovers validated staged save",
-                "A valid staged candidate must be recovered when the primary slot is damaged.");
+                "Newest staged save supersedes an older valid primary",
+                "An interruption after staging but before primary commit must not silently load the older primary.");
             MatchSaveData promoted;
             string promotedReason;
             bool promotedValid = MatchSaveStore.TryLoad(out promoted, out promotedReason);
@@ -3006,6 +3010,10 @@ public static class BeALegendPlayModeIntegrationTests
                 PlayerPrefs.SetString(MatchSaveStore.BackupKey, previousBackup);
             else
                 PlayerPrefs.DeleteKey(MatchSaveStore.BackupKey);
+            if (hadPending)
+                PlayerPrefs.SetString(MatchSaveStore.PendingKey, previousPending);
+            else
+                PlayerPrefs.DeleteKey(MatchSaveStore.PendingKey);
             PlayerPrefs.Save();
         }
     }
