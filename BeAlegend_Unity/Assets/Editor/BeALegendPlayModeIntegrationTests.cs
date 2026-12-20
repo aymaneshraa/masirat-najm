@@ -1966,6 +1966,52 @@ public static class BeALegendPlayModeIntegrationTests
                 BeALegendTeamCatalog.GetSecondDivisionTeamName(0);
             Check(namesResolved, "Second division stable ID resolves to club name",
                 "Career fixtures and standings must resolve lower-tier IDs to their catalog display names.");
+
+            string relegatedClubId = season.firstDivisionTeamIds[season.firstDivisionTeamIds.Count - 1];
+            string promotedClubId = season.secondDivisionTeamIds[0];
+            int relegatedMatchIndex = CareerProgression.GetMatchTeamIndexById(relegatedClubId);
+            string originalPlayerId = BeALegendTeamCatalog.GetMatchStablePlayerId(
+                relegatedMatchIndex, 1);
+            season.seasonComplete = true;
+            season.pendingPromotedTeamId = promotedClubId;
+            season.pendingRelegatedTeamId = relegatedClubId;
+            season.completedSeasons.Add(new CareerSeasonArchive {
+                seasonNumber = season.seasonNumber,
+                teamId = relegatedClubId,
+                finalTable = new List<string> { "ARCHIVE-SNAPSHOT-UNCHANGED" },
+                firstDivisionTeamIds = new List<string>(season.firstDivisionTeamIds),
+                secondDivisionTeamIdsSnapshot = new List<string>(season.secondDivisionTeamIds)
+            });
+            bool rollover = CareerProgression.StartNewSeason(relegatedClubId);
+            CareerSaveData nextSeason = CareerProgression.Data;
+            bool exchanged = rollover &&
+                nextSeason.firstDivisionTeamIds.Contains(promotedClubId) &&
+                !nextSeason.firstDivisionTeamIds.Contains(relegatedClubId) &&
+                nextSeason.secondDivisionTeamIds.Contains(relegatedClubId) &&
+                !nextSeason.secondDivisionTeamIds.Contains(promotedClubId);
+            Check(exchanged, "Promotion and relegation exchange active division membership",
+                "The second-tier champion replaces the first-tier last-place club only when the next season starts.");
+            Check(nextSeason.seasonTeamId == relegatedClubId &&
+                CareerProgression.IsSecondDivisionTeam(relegatedClubId) &&
+                BeALegendTeamCatalog.GetMatchStablePlayerId(
+                    CareerProgression.GetMatchTeamIndexById(relegatedClubId), 1) == originalPlayerId,
+                "Relegated career club and player identities are preserved",
+                "The player's club remains the same stable club and its 16-player catalog identity does not change.");
+            Check(nextSeason.seasonFixtures.Count == 20 &&
+                nextSeason.secondDivisionFixtures.Count == 2,
+                "New season schedules use exchanged membership",
+                "Both division schedules must be regenerated from the post-movement membership snapshots.");
+            bool archivePreserved = nextSeason.completedSeasons.Count == 1 &&
+                nextSeason.completedSeasons[0].finalTable.Count == 1 &&
+                nextSeason.completedSeasons[0].finalTable[0] == "ARCHIVE-SNAPSHOT-UNCHANGED" &&
+                nextSeason.completedSeasons[0].firstDivisionTeamIds.Contains(relegatedClubId) &&
+                !nextSeason.completedSeasons[0].firstDivisionTeamIds.Contains(promotedClubId);
+            Check(archivePreserved, "Previous season archive remains immutable after rollover",
+                "The archived table and division membership snapshot must still describe the completed season.");
+            bool secondApplyRejected = !CareerProgression.StartNewSeason(relegatedClubId) &&
+                nextSeason.movementAppliedSeasonNumber == 1;
+            Check(secondApplyRejected, "Promotion and relegation rollover is idempotent",
+                "A second rollover request cannot repeat the same season's club exchange.");
         }
         catch (Exception exception)
         {
