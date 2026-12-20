@@ -1924,6 +1924,12 @@ public class FootballerAgent : MonoBehaviour
                 goalkeeperTrackingShot = true;
             }
         }
+        else if (!IsGoalkeeper &&
+            match.TryGetGoalkeeperReboundAttackTarget(this, ballPos, out target))
+        {
+            // Only the selected runner attacks the keeper's fresh parry;
+            // teammates keep their own defensive/support lanes.
+        }
         else if (IsOpponentInPossession(ballPos))
         {
             // The nearest defender presses only inside a local engagement radius.
