@@ -33,6 +33,7 @@ public sealed class MatchSaveData
     // Optional in legacy schema-v1 saves; stores the current performance snapshot.
     public List<CareerMatchPlayerStats> playerStats = new List<CareerMatchPlayerStats>();
     public string lastBallTouchPlayerId;
+    public string pendingPassPlayerId;
 
     public bool IsValid(out string reason)
     {
@@ -156,9 +157,26 @@ public sealed class MatchSaveData
                 if (!foundHomePlayer || !stats.isHome)
                     return Fail("Player statistics must reference a saved home-team player.", out reason);
                 if (stats.goals < 0 || stats.shots < 0 || stats.passes < 0 ||
-                    stats.successfulTackles < 0 || stats.dribbles < 0)
+                    stats.successfulTackles < 0 || stats.dribbles < 0 ||
+                    stats.completedPasses < 0 || stats.failedPasses < 0 ||
+                    stats.completedPasses > stats.passes ||
+                    stats.failedPasses > stats.passes - stats.completedPasses)
                     return Fail("Negative player performance counter.", out reason);
             }
+        }
+        if (!string.IsNullOrWhiteSpace(pendingPassPlayerId))
+        {
+            bool pendingPassHasTrackedStats = false;
+            for (int i = 0; i < playerStats.Count; i++)
+                if (playerStats[i] != null &&
+                    playerStats[i].playerId == pendingPassPlayerId &&
+                    playerStats[i].isHome)
+                {
+                    pendingPassHasTrackedStats = true;
+                    break;
+                }
+            if (!pendingPassHasTrackedStats)
+                return Fail("Pending pass must reference a tracked home player.", out reason);
         }
         if (!string.IsNullOrWhiteSpace(lastBallTouchPlayerId))
         {
