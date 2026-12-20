@@ -1883,6 +1883,12 @@ public static class BeALegendPlayModeIntegrationTests
                     (int)FootballerTacticalRole.WideForward &&
                 roleSwappedSelection.substituteRoles[1] ==
                     (int)FootballerTacticalRole.AttackingMidfielder;
+            bool manualPositionFollowsPlayerSwap = roleSwappedSelection != null &&
+                roleSwappedSelection.formationPositions != null &&
+                roleSwappedSelection.formationPositions.Exists(position =>
+                    position != null && position.playerId == savedOutfieldId &&
+                    Mathf.Abs(position.localX - 12f) < .01f &&
+                    Mathf.Abs(position.lateralZ + 9f) < .01f);
             bool formationPlacementValid = false;
             List<GameObject> placementObjects = new List<GameObject>();
             try
@@ -1987,7 +1993,8 @@ public static class BeALegendPlayModeIntegrationTests
                 "Transfer offer, contract and roster assignment survive JSON serialization",
                 "The transfer ledger, agreement and destination assignment must remain available after save reload.");
             Check(manualKeeperSaved && manualOutfieldSaved && manualPositionReadBack &&
-                manualOverlapRejected && benchPositionRejected && manualPositionJsonPersisted,
+                manualOverlapRejected && benchPositionRejected && manualPositionJsonPersisted &&
+                manualPositionFollowsPlayerSwap,
                 "Manual formation positions are bounded, collision-checked and saved by stable player ID",
                 "Goalkeeper and outfield coordinates must be accepted in their own zones, overlapping and bench edits rejected, and coordinates retained in JSON.");
             Check(selectionSeeded && selectionSwapValid,
