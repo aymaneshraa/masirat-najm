@@ -150,7 +150,12 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
             var child = new GameObject("Crowd Color " + group);
             child.transform.SetParent(crowdRoot.transform, false);
             child.AddComponent<MeshFilter>().sharedMesh = mesh;
-            child.AddComponent<MeshRenderer>().sharedMaterial = MakeMaterial(colors[group]);
+            MeshRenderer crowdRenderer = child.AddComponent<MeshRenderer>();
+            crowdRenderer.sharedMaterial = MakeMaterial(colors[group]);
+            // Crowd is decorative, dense geometry. Rendering its shadows adds
+            // avoidable shadow-map work on mobile without improving pitch readability.
+            crowdRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            crowdRenderer.receiveShadows = false;
         }
     }
 
