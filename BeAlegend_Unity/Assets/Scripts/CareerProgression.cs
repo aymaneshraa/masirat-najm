@@ -3,6 +3,19 @@ using System;
 using System.Collections.Generic;
 
 [Serializable]
+public class CareerMatchPlayerStats
+{
+    public string playerId;
+    public string playerName;
+    public bool isHome;
+    public int goals;
+    public int shots;
+    public int passes;
+    public int successfulTackles;
+    public int dribbles;
+}
+
+[Serializable]
 public class CareerMatchResult
 {
     public string matchId;
@@ -11,6 +24,7 @@ public class CareerMatchResult
     public int homeGoals;
     public int awayGoals;
     public long completedUtcTicks;
+    public List<CareerMatchPlayerStats> playerStats = new List<CareerMatchPlayerStats>();
 }
 
 [Serializable]
@@ -1004,6 +1018,48 @@ public static class CareerProgression
         }
 
         RecalculateLevel();
+        Save();
+        return true;
+    }
+
+    /// <summary>
+    /// Replaces a match's player-stat snapshot by stable player identity.
+    /// Repeated full-time callbacks are safe and cannot duplicate a player's row.
+    /// </summary>
+    public static bool RegisterMatchPlayerStats(string matchId,
+        IList<CareerMatchPlayerStats> playerStats)
+    {
+        Load();
+        if (string.IsNullOrWhiteSpace(matchId) || playerStats == null)
+            return false;
+        CareerMatchResult result = data.recentMatches.Find(x =>
+            x != null && string.Equals(x.matchId, matchId.Trim(), StringComparison.Ordinal));
+        if (result == null)
+            return false;
+
+        if (result.playerStats == null)
+            result.playerStats = new List<CareerMatchPlayerStats>();
+        result.playerStats.Clear();
+        HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < playerStats.Count; i++)
+        {
+            CareerMatchPlayerStats source = playerStats[i];
+            if (source == null || string.IsNullOrWhiteSpace(source.playerId) ||
+                !seen.Add(source.playerId.Trim()))
+                continue;
+            result.playerStats.Add(new CareerMatchPlayerStats
+            {
+                playerId = source.playerId.Trim(),
+                playerName = string.IsNullOrWhiteSpace(source.playerName)
+                    ? source.playerId.Trim() : source.playerName.Trim(),
+                isHome = source.isHome,
+                goals = Mathf.Max(0, source.goals),
+                shots = Mathf.Max(0, source.shots),
+                passes = Mathf.Max(0, source.passes),
+                successfulTackles = Mathf.Max(0, source.successfulTackles),
+                dribbles = Mathf.Max(0, source.dribbles)
+            });
+        }
         Save();
         return true;
     }
