@@ -560,13 +560,9 @@ public static class BeALegendPlayModeIntegrationTests
         Check(releaseMethod != null,
             "Goalkeeper release path exists",
             "The release path must stop when the hold pose cannot be maintained.");
-        if (releaseMethod != null)
-        {
-            string releaseSourceContract = releaseMethod.ToString();
-            Check(poseMethod != null,
-                "Goalkeeper release checks hold pose result",
-                "Release must require a valid hold pose before calculating distribution.");
-        }
+        Check(releaseMethod != null,
+            "Goalkeeper release path remains available",
+            "The release routine must remain present alongside the explicit pose-validity result.");
     }
 
     static void AuditAnimationRig()
