@@ -34,7 +34,7 @@ public class BeALegendBootstrap : MonoBehaviour
                 return;
 
             applicationPaused = true;
-            TryAutoSaveActiveMatchOnSuspend();
+            TryAutoSaveActiveMatch();
             resumeAfterApplicationPause = Time.timeScale > 0f;
             if (resumeAfterApplicationPause)
                 Time.timeScale = 0f;
@@ -56,7 +56,7 @@ public class BeALegendBootstrap : MonoBehaviour
         AudioListener.pause = Time.timeScale <= 0f;
     }
 
-    bool TryAutoSaveActiveMatchOnSuspend()
+    bool TryAutoSaveActiveMatch()
     {
         if (!matchStarted || runtimeMatch == null || runtimeMatch.IsMatchEnded ||
             string.IsNullOrWhiteSpace(activeMatchId) ||
@@ -78,6 +78,7 @@ public class BeALegendBootstrap : MonoBehaviour
 
     void OnApplicationQuit()
     {
+        TryAutoSaveActiveMatch();
         BeALegendPlayerSettings.SavePendingChanges();
     }
 
