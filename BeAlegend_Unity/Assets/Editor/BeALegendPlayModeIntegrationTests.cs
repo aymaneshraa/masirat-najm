@@ -1898,15 +1898,18 @@ public static class BeALegendPlayModeIntegrationTests
         GameObject outgoingObject = new GameObject("Substitution Outgoing #11");
         GameObject teammateObject = new GameObject("Remaining Teammate #9");
         GameObject incomingObject = new GameObject("Eligible Reserve #12");
+        GameObject secondYellowObject = new GameObject("Second Caution Player #8");
         dismissedObject.transform.SetParent(owner.transform, true);
         outgoingObject.transform.SetParent(owner.transform, true);
         teammateObject.transform.SetParent(owner.transform, true);
         incomingObject.transform.SetParent(owner.transform, true);
+        secondYellowObject.transform.SetParent(owner.transform, true);
 
         FootballerAgent dismissed = dismissedObject.AddComponent<FootballerAgent>();
         FootballerAgent outgoing = outgoingObject.AddComponent<FootballerAgent>();
         FootballerAgent teammate = teammateObject.AddComponent<FootballerAgent>();
         FootballerAgent incoming = incomingObject.AddComponent<FootballerAgent>();
+        FootballerAgent secondYellow = secondYellowObject.AddComponent<FootballerAgent>();
         incomingObject.SetActive(false);
 
         try
@@ -1924,8 +1927,13 @@ public static class BeALegendPlayModeIntegrationTests
             incoming.number = 12;
             incoming.match = runtime;
             incoming.CaptureFormationPosition();
+            secondYellow.home = true;
+            secondYellow.number = 8;
+            secondYellow.match = runtime;
+            secondYellow.CaptureFormationPosition();
             runtime.home = new Transform[] {
-                dismissed.transform, outgoing.transform, teammate.transform
+                dismissed.transform, outgoing.transform, teammate.transform,
+                secondYellow.transform
             };
 
             MethodInfo issueCard = typeof(MatchRuntime).GetMethod(
@@ -1938,9 +1946,26 @@ public static class BeALegendPlayModeIntegrationTests
             Check(dismissed.IsSentOff && !dismissed.IsWaitingForBallContact,
                 "Straight red retires player actions",
                 "The dismissed player must be marked sent off and release any pending ball contact.");
+            issueCard.Invoke(runtime, new object[] { dismissed, true, "duplicate audit event" });
+            Check(runtime.GetYellowCardCount(dismissed) == 0 && dismissed.IsSentOff,
+                "Repeated red event is idempotent",
+                "A duplicate disciplinary callback must not add a caution or repeat the dismissal.");
             Check(runtime.GetYellowCardCount(dismissed) == 0,
                 "Straight red does not add a yellow",
                 "A direct red card must not be counted as a caution.");
+
+            issueCard.Invoke(runtime, new object[] { secondYellow, false, "audit first caution" });
+            Check(runtime.GetYellowCardCount(secondYellow) == 1 && !secondYellow.IsSentOff,
+                "First caution remains a yellow",
+                "The first caution must increment the player's count without dismissal.");
+            issueCard.Invoke(runtime, new object[] { secondYellow, false, "audit second caution" });
+            Check(runtime.GetYellowCardCount(secondYellow) == 2 && secondYellow.IsSentOff,
+                "Second caution dismisses exactly once",
+                "The second caution must be retained in the card count and trigger dismissal.");
+            issueCard.Invoke(runtime, new object[] { secondYellow, false, "duplicate after dismissal" });
+            Check(runtime.GetYellowCardCount(secondYellow) == 2 && secondYellow.IsSentOff,
+                "Further event cannot add a third caution",
+                "Once dismissed, later duplicate callbacks must not mutate the disciplinary record.");
 
             FieldInfo benchField = typeof(MatchRuntime).GetField(
                 "homeBench", BindingFlags.Instance | BindingFlags.NonPublic);
