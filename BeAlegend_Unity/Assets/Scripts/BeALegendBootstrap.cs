@@ -637,11 +637,15 @@ public class BeALegendBootstrap : MonoBehaviour
 
         Slider matchDurationSlider = null;
         bool matchStarted = false;
+        string activeMatchId = null;
         var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.20f,.115f), new Vector2(.48f,.185f));
         startButton.onClick.AddListener(() => {
             // The pre-match roster, team identity, and formation controls must
             // not remain editable when the same menu is reused as the pause menu.
             matchStarted = true;
+            string kickoffHomeId = BeALegendTeamCatalog.GetTeamStableId(homeChoice);
+            string kickoffAwayId = BeALegendTeamCatalog.GetTeamStableId(awayChoice);
+            activeMatchId = "match-" + kickoffHomeId + "-" + kickoffAwayId + "-" + DateTime.UtcNow.Ticks;
             BeALegendPlayerSettings.SavePendingChanges();
             matchDurationSlider.interactable = false;
             homeCycle.interactable = false;
@@ -667,6 +671,7 @@ public class BeALegendBootstrap : MonoBehaviour
             }
 
             matchStarted = true;
+            activeMatchId = game.CurrentMatchId;
             BeALegendPlayerSettings.SavePendingChanges();
             matchDurationSlider.interactable = false;
             homeCycle.interactable = false;
@@ -687,8 +692,9 @@ public class BeALegendBootstrap : MonoBehaviour
             string homeId = BeALegendTeamCatalog.GetTeamStableId(homeChoice);
             string awayId = BeALegendTeamCatalog.GetTeamStableId(awayChoice);
             string saveReason;
-            string matchId = "match-" + homeId + "-" + awayId + "-" + DateTime.UtcNow.Ticks;
-            if (game.TrySaveCurrentMatch(matchId, homeId, awayId, out saveReason))
+            if (string.IsNullOrEmpty(activeMatchId))
+                activeMatchId = "match-" + homeId + "-" + awayId + "-" + DateTime.UtcNow.Ticks;
+            if (game.TrySaveCurrentMatch(activeMatchId, homeId, awayId, out saveReason))
                 subtitle.text = "MATCH SAVED - YOU CAN CONTINUE IT LATER";
             else
                 subtitle.text = "SAVE FAILED: " + saveReason;
