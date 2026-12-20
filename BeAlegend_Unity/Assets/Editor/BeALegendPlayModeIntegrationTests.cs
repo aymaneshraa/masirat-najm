@@ -1801,6 +1801,17 @@ public static class BeALegendPlayModeIntegrationTests
                 restarted.completedSeasons[0].fixtures.Count == 20,
                 "Season archive survives starting the next season",
                 "The completed season stores an independent fixture snapshot and final table; starting season two creates fresh fixtures without deleting season one's archive.");
+            string otherClubId = BeALegendTeamCatalog.GetTeamStableId(1);
+            int activeFixtureCount = restarted.seasonFixtures.Count;
+            bool implicitClubSwitchRejected = !CareerProgression.EnsureSeason(otherClubId);
+            CareerSaveData afterRejectedSwitch = CareerProgression.Data;
+            Check(implicitClubSwitchRejected &&
+                afterRejectedSwitch.seasonTeamId == clubId &&
+                afterRejectedSwitch.seasonNumber == 2 &&
+                afterRejectedSwitch.seasonFixtures.Count == activeFixtureCount &&
+                afterRejectedSwitch.completedSeasons.Count == 1,
+                "Active season is protected from implicit club replacement",
+                "Changing the selected club cannot silently rebuild the season, erase its fixtures, or detach the completed-season archive.");
         }
         catch (Exception exception)
         {
