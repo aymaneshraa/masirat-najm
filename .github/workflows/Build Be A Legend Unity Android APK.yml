@@ -1,0 +1,48 @@
+name: Build Be A Legend Unity Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-unity-android:
+    name: Build Unity Android ARM64 APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Check Unity license secret
+        shell: bash
+        run: |
+          if [[ -z "${UNITY_LICENSE:-}" ]]; then
+            echo "::error::Missing UNITY_LICENSE repository secret. Add the Unity license file contents in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Build Android APK with the pinned Unity editor
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          projectPath: BeAlegend_Unity
+          unityVersion: 6000.6.12f1
+          targetPlatform: Android
+          buildMethod: BeALegendCIBuilder.BuildAndroid
+          buildsPath: Builds
+          buildName: MasiratNajm
+          androidAppBundle: false
+          allowDirtyBuild: true
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: be-a-legend-unity-android-apk
+          path: BeAlegend_Unity/Builds/Android/MasiratNajm.apk
+          if-no-files-found: error
+          retention-days: 14
