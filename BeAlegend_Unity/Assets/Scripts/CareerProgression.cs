@@ -1,10 +1,23 @@
 using UnityEngine;
 using System;
+using System.Collections.Generic;
+
+[Serializable]
+public class CareerMatchResult
+{
+    public string matchId;
+    public string homeTeamName;
+    public string awayTeamName;
+    public int homeGoals;
+    public int awayGoals;
+    public long completedUtcTicks;
+}
 
 [Serializable]
 public class CareerSaveData
 {
     public int level = 1, experience, appearances, wins, draws, losses, goals, coins, shots, passes, successfulTackles, dribbles;
+    public List<CareerMatchResult> recentMatches = new List<CareerMatchResult>();
 }
 
 public static class CareerProgression
@@ -201,6 +214,19 @@ public static class CareerProgression
         target.passes = Mathf.Max(0, target.passes);
         target.successfulTackles = Mathf.Max(0, target.successfulTackles);
         target.dribbles = Mathf.Max(0, target.dribbles);
+        if (target.recentMatches == null)
+            target.recentMatches = new List<CareerMatchResult>();
+        HashSet<string> seenMatchIds = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = target.recentMatches.Count - 1; i >= 0; i--)
+        {
+            CareerMatchResult result = target.recentMatches[i];
+            if (result == null || string.IsNullOrWhiteSpace(result.matchId) ||
+                result.homeGoals < 0 || result.awayGoals < 0 ||
+                !seenMatchIds.Add(result.matchId))
+                target.recentMatches.RemoveAt(i);
+        }
+        if (target.recentMatches.Count > 25)
+            target.recentMatches.RemoveRange(25, target.recentMatches.Count - 25);
     }
     static int AddSaturated(int current, int amount)
     {
@@ -237,11 +263,35 @@ public static class CareerProgression
         RecalculateLevel();
         Save();
     }
-    public static void RegisterMatch(int homeGoals, int awayGoals)
+    public static bool RegisterMatch(string matchId, string homeTeamName,
+        string awayTeamName, int homeGoals, int awayGoals)
     {
         Load();
+        if (string.IsNullOrWhiteSpace(matchId))
+            return false;
+        matchId = matchId.Trim();
+        for (int i = 0; i < data.recentMatches.Count; i++)
+        {
+            CareerMatchResult existing = data.recentMatches[i];
+            if (existing != null && string.Equals(existing.matchId, matchId,
+                StringComparison.Ordinal))
+                return false;
+        }
+
         homeGoals = Mathf.Max(0, homeGoals);
         awayGoals = Mathf.Max(0, awayGoals);
+        data.recentMatches.Insert(0, new CareerMatchResult
+        {
+            matchId = matchId,
+            homeTeamName = string.IsNullOrWhiteSpace(homeTeamName) ? "HOME" : homeTeamName.Trim(),
+            awayTeamName = string.IsNullOrWhiteSpace(awayTeamName) ? "AWAY" : awayTeamName.Trim(),
+            homeGoals = homeGoals,
+            awayGoals = awayGoals,
+            completedUtcTicks = DateTime.UtcNow.Ticks
+        });
+        if (data.recentMatches.Count > 25)
+            data.recentMatches.RemoveRange(25, data.recentMatches.Count - 25);
+
         data.appearances = AddSaturated(data.appearances, 1);
         data.experience = AddSaturated(data.experience, 100);
         data.coins = AddSaturated(data.coins, 25);
@@ -263,6 +313,14 @@ public static class CareerProgression
         }
         RecalculateLevel();
         Save();
+        return true;
+    }
+
+    // Compatibility entry point for older callers that do not own a match identity.
+    public static void RegisterMatch(int homeGoals, int awayGoals)
+    {
+        RegisterMatch(Guid.NewGuid().ToString("N"), "HOME", "AWAY",
+            homeGoals, awayGoals);
     }
     static void RecalculateLevel()
     {
