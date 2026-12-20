@@ -494,7 +494,9 @@ public static class CareerProgression
             for (int i = 0; i < expected.Count; i++)
                 if (data.secondDivisionFixtures[i] == null ||
                     data.secondDivisionFixtures[i].fixtureId != expected[i].fixtureId ||
-                    data.secondDivisionFixtures[i].round != expected[i].round)
+                    data.secondDivisionFixtures[i].round != expected[i].round ||
+                    data.secondDivisionFixtures[i].homeTeamId != expected[i].homeTeamId ||
+                    data.secondDivisionFixtures[i].awayTeamId != expected[i].awayTeamId)
                 {
                     alreadyCurrent = false;
                     break;
