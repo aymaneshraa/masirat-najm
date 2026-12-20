@@ -124,6 +124,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditBootstrapMaterialReuse", AuditBootstrapMaterialReuse);
         RunAudit("AuditPlayerPrefabLoadCache", AuditPlayerPrefabLoadCache);
         RunAudit("AuditCareerProgressionState", AuditCareerProgressionState);
+        RunAudit("Career match result idempotency", AuditCareerMatchResultIdempotency);
         RunAudit("AuditPlayerSettingsPersistence", AuditPlayerSettingsPersistence);
         RunAudit("AuditTeamCatalogAndMatchPreferences", AuditTeamCatalogAndMatchPreferences);
         RunAudit("AuditCareerSaveRecovery", AuditCareerSaveRecovery);
@@ -1570,6 +1571,56 @@ public static class BeALegendPlayModeIntegrationTests
         {
             if (Application.isPlaying) UnityEngine.Object.Destroy(owner);
             else UnityEngine.Object.DestroyImmediate(owner);
+        }
+    }
+
+    static void AuditCareerMatchResultIdempotency()
+    {
+        const string primaryKey = "BE_A_LEGEND_CAREER_V1";
+        const string backupKey = "BE_A_LEGEND_CAREER_V1_BACKUP";
+        bool hadPrimary = PlayerPrefs.HasKey(primaryKey);
+        bool hadBackup = PlayerPrefs.HasKey(backupKey);
+        string oldPrimary = PlayerPrefs.GetString(primaryKey, "");
+        string oldBackup = PlayerPrefs.GetString(backupKey, "");
+        System.Reflection.FieldInfo dataField = typeof(CareerProgression).GetField(
+            "data", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+        if (dataField == null)
+        {
+            Check(false, "Career match idempotency setup",
+                "The audit could not isolate the cached career save.");
+            return;
+        }
+        object previousData = dataField.GetValue(null);
+        try
+        {
+            PlayerPrefs.DeleteKey(primaryKey);
+            PlayerPrefs.DeleteKey(backupKey);
+            dataField.SetValue(null, null);
+            bool first = CareerProgression.RegisterMatch(
+                "career-audit-match", "AUDIT HOME", "AUDIT AWAY", 2, 1);
+            bool duplicate = CareerProgression.RegisterMatch(
+                "career-audit-match", "AUDIT HOME", "AUDIT AWAY", 2, 1);
+            CareerSaveData auditData = CareerProgression.Data;
+            Check(first && !duplicate && auditData.appearances == 1 &&
+                auditData.wins == 1 && auditData.recentMatches != null &&
+                auditData.recentMatches.Count == 1 &&
+                auditData.recentMatches[0].matchId == "career-audit-match",
+                "Career match result idempotency",
+                "Registering the same stable match ID twice must create one history row and one career appearance.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Career match result idempotency",
+                "The audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (hadPrimary) PlayerPrefs.SetString(primaryKey, oldPrimary);
+            else PlayerPrefs.DeleteKey(primaryKey);
+            if (hadBackup) PlayerPrefs.SetString(backupKey, oldBackup);
+            else PlayerPrefs.DeleteKey(backupKey);
+            dataField.SetValue(null, previousData);
+            PlayerPrefs.Save();
         }
     }
 
