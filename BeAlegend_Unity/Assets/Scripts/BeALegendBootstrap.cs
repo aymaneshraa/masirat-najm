@@ -2297,20 +2297,22 @@ public class BeALegendBootstrap : MonoBehaviour
             agent.SetTacticalRole(role);
             string stablePlayerId = selection != null && selection.startingXI != null &&
                 i < selection.startingXI.Count ? selection.startingXI[i] : agent.StablePlayerId;
-            Vector3 manualPosition;
-            if (!string.IsNullOrWhiteSpace(stablePlayerId) &&
-                CareerProgression.GetCareerFormationPosition(clubId, stablePlayerId,
-                    out manualPosition))
+            CareerFormationPlayerPosition manualPosition =
+                selection != null && selection.formationPositions != null
+                    ? selection.formationPositions.Find(saved =>
+                        saved != null && saved.playerId == stablePlayerId)
+                    : null;
+            if (manualPosition != null)
             {
                 if (role == FootballerTacticalRole.Goalkeeper)
                 {
-                    x = ownHalf * Mathf.Clamp(manualPosition.x, 40f, 49f);
-                    z = Mathf.Clamp(manualPosition.z, -7.32f, 7.32f);
+                    x = ownHalf * Mathf.Clamp(manualPosition.localX, 40f, 49f);
+                    z = Mathf.Clamp(manualPosition.lateralZ, -7.32f, 7.32f);
                 }
                 else
                 {
-                    x = ownHalf * Mathf.Clamp(manualPosition.x, -44f, 39f);
-                    z = Mathf.Clamp(manualPosition.z, -33.5f, 33.5f);
+                    x = ownHalf * Mathf.Clamp(manualPosition.localX, -44f, 39f);
+                    z = Mathf.Clamp(manualPosition.lateralZ, -33.5f, 33.5f);
                 }
             }
             agent.SetFormationPosition(new Vector3(x, 0.9f, z),
