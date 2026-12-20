@@ -298,18 +298,26 @@ public static class CareerProgression
         if (target.lastPromotedTeamId == null) target.lastPromotedTeamId = string.Empty;
         if (target.lastRelegatedTeamId == null) target.lastRelegatedTeamId = string.Empty;
         NormalizeDivisionMembership(target);
+        NormalizeFixtureList(target.seasonFixtures, 10);
+        NormalizeFixtureList(target.secondDivisionFixtures, SecondDivisionRoundCount);
+    }
+
+    const int SecondDivisionRoundCount = 10;
+
+    static void NormalizeFixtureList(List<CareerSeasonFixture> fixtures, int maximumRound)
+    {
         HashSet<string> fixtureIds = new HashSet<string>(StringComparer.Ordinal);
-        for (int i = 0; i < target.seasonFixtures.Count;)
+        for (int i = 0; i < fixtures.Count;)
         {
-            CareerSeasonFixture fixture = target.seasonFixtures[i];
+            CareerSeasonFixture fixture = fixtures[i];
             if (fixture == null || string.IsNullOrWhiteSpace(fixture.fixtureId) ||
                 string.IsNullOrWhiteSpace(fixture.homeTeamId) ||
                 string.IsNullOrWhiteSpace(fixture.awayTeamId) ||
                 fixture.homeTeamId == fixture.awayTeamId || fixture.round < 1 ||
-                fixture.round > 10 || (fixture.played &&
+                fixture.round > maximumRound || (fixture.played &&
                 (fixture.homeGoals < 0 || fixture.awayGoals < 0)) ||
                 !fixtureIds.Add(fixture.fixtureId))
-                target.seasonFixtures.RemoveAt(i);
+                fixtures.RemoveAt(i);
             else i++;
         }
     }
@@ -417,13 +425,9 @@ public static class CareerProgression
             data.seasonFixtures.Count == data.firstDivisionTeamIds.Count *
                 (data.firstDivisionTeamIds.Count - 1))
         {
-            if (data.secondDivisionFixtures == null || data.secondDivisionFixtures.Count == 0)
-            {
-                data.secondDivisionFixtures = BuildSecondDivisionFixtures();
+            if (MigrateSecondDivisionSchedule())
                 Save();
-            }
-            return data.secondDivisionFixtures.Count == data.secondDivisionTeamIds.Count *
-                (data.secondDivisionTeamIds.Count - 1);
+            return data.secondDivisionFixtures.Count == SecondDivisionRoundCount;
         }
 
         // Never replace an existing club season implicitly. The team selector can
@@ -444,8 +448,7 @@ public static class CareerProgression
         Save();
         return data.seasonFixtures.Count ==
             data.firstDivisionTeamIds.Count * (data.firstDivisionTeamIds.Count - 1) &&
-            data.secondDivisionFixtures.Count == data.secondDivisionTeamIds.Count *
-                (data.secondDivisionTeamIds.Count - 1);
+            data.secondDivisionFixtures.Count == SecondDivisionRoundCount;
     }
 
     static List<CareerSeasonFixture> BuildSecondDivisionFixtures()
@@ -455,15 +458,64 @@ public static class CareerProgression
             return fixtures;
         string first = data.secondDivisionTeamIds[0];
         string second = data.secondDivisionTeamIds[1];
-        fixtures.Add(new CareerSeasonFixture {
-            fixtureId = "season-" + Data.seasonNumber.ToString("00") + "-div2-r01-" + first + "-vs-" + second,
-            round = 1, homeTeamId = first, awayTeamId = second
-        });
-        fixtures.Add(new CareerSeasonFixture {
-            fixtureId = "season-" + Data.seasonNumber.ToString("00") + "-div2-r02-" + second + "-vs-" + first,
-            round = 2, homeTeamId = second, awayTeamId = first
-        });
+        for (int round = 1; round <= SecondDivisionRoundCount; round++)
+        {
+            string home = round % 2 == 1 ? first : second;
+            string away = round % 2 == 1 ? second : first;
+            fixtures.Add(new CareerSeasonFixture {
+                fixtureId = "season-" + data.seasonNumber.ToString("00") +
+                    "-div2-r" + round.ToString("00") + "-" + home + "-vs-" + away,
+                round = round, homeTeamId = home, awayTeamId = away
+            });
+        }
         return fixtures;
+    }
+
+    // Upgrade saves from the original two-match lower-tier schedule without
+    // discarding results already played in rounds one and two.
+    static bool MigrateSecondDivisionSchedule()
+    {
+        if (data.secondDivisionTeamIds == null || data.secondDivisionTeamIds.Count != 2)
+            return false;
+        List<CareerSeasonFixture> expected = BuildSecondDivisionFixtures();
+        Dictionary<int, CareerSeasonFixture> playedByRound =
+            new Dictionary<int, CareerSeasonFixture>();
+        if (data.secondDivisionFixtures != null)
+            foreach (CareerSeasonFixture oldFixture in data.secondDivisionFixtures)
+                if (oldFixture != null && oldFixture.played &&
+                    oldFixture.round >= 1 && oldFixture.round <= SecondDivisionRoundCount &&
+                    oldFixture.homeGoals >= 0 && oldFixture.awayGoals >= 0 &&
+                    oldFixture.homeTeamId != oldFixture.awayTeamId)
+                    playedByRound[oldFixture.round] = oldFixture;
+
+        bool alreadyCurrent = data.secondDivisionFixtures != null &&
+            data.secondDivisionFixtures.Count == expected.Count;
+        if (alreadyCurrent)
+            for (int i = 0; i < expected.Count; i++)
+                if (data.secondDivisionFixtures[i] == null ||
+                    data.secondDivisionFixtures[i].fixtureId != expected[i].fixtureId ||
+                    data.secondDivisionFixtures[i].round != expected[i].round)
+                {
+                    alreadyCurrent = false;
+                    break;
+                }
+        if (alreadyCurrent) return false;
+
+        for (int i = 0; i < expected.Count; i++)
+        {
+            CareerSeasonFixture oldFixture;
+            if (playedByRound.TryGetValue(expected[i].round, out oldFixture) &&
+                oldFixture.homeTeamId == expected[i].homeTeamId &&
+                oldFixture.awayTeamId == expected[i].awayTeamId)
+            {
+                expected[i].played = true;
+                expected[i].homeGoals = oldFixture.homeGoals;
+                expected[i].awayGoals = oldFixture.awayGoals;
+                expected[i].matchId = oldFixture.matchId;
+            }
+        }
+        data.secondDivisionFixtures = expected;
+        return true;
     }
 
     static List<CareerSeasonFixture> BuildDoubleRoundRobin()
@@ -746,8 +798,7 @@ public static class CareerProgression
         Save();
         return data.seasonFixtures.Count == data.firstDivisionTeamIds.Count *
             (data.firstDivisionTeamIds.Count - 1) &&
-            data.secondDivisionFixtures.Count == data.secondDivisionTeamIds.Count *
-                (data.secondDivisionTeamIds.Count - 1);
+            data.secondDivisionFixtures.Count == SecondDivisionRoundCount;
     }
 
     public static string GetTeamNameById(string teamId)
