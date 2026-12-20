@@ -61,6 +61,9 @@ public class MatchRuntime : MonoBehaviour
         new Dictionary<FootballerAgent, int>();
     readonly HashSet<FootballerAgent> sentOffPlayers =
         new HashSet<FootballerAgent>();
+    // A substituted-out player cannot re-enter during the same match.
+    readonly HashSet<FootballerAgent> substitutedOutPlayers =
+        new HashSet<FootballerAgent>();
     readonly List<FootballerAgent> offsideCandidates =
         new List<FootballerAgent>();
     readonly List<float> offsideDefenderProgressCache = new List<float>(16);
@@ -769,6 +772,7 @@ public class MatchRuntime : MonoBehaviour
         // cards, offside candidates, advantage, restart timing or kickoff ownership.
         yellowCards.Clear();
         sentOffPlayers.Clear();
+        substitutedOutPlayers.Clear();
         ClearOffsideState();
         advantageActive = false;
         advantageTeamTouched = false;
@@ -3356,7 +3360,8 @@ public void Dribble()
             // an eligibility requirement for a reserve waiting on the bench.
             if (agent == null || agent.match != this || !agent.enabled ||
                 agent.gameObject.activeInHierarchy ||
-                agent.home != expectedHome || agent.number == 1 || agent.IsSentOff)
+                agent.home != expectedHome || agent.number == 1 || agent.IsSentOff ||
+                substitutedOutPlayers.Contains(agent))
                 continue;
 
             bool alreadyOnPitch = false;
@@ -3385,7 +3390,7 @@ public void Dribble()
                     otherAgent.gameObject.activeInHierarchy ||
                     otherAgent.number != agent.number ||
                     otherAgent.home != expectedHome || otherAgent.number == 1 ||
-                    otherAgent.IsSentOff)
+                    otherAgent.IsSentOff || substitutedOutPlayers.Contains(otherAgent))
                     continue;
 
                 bool otherAlreadyOnPitch = false;
@@ -3481,7 +3486,8 @@ public void Dribble()
             if (candidate == null || candidate.match != this ||
                 candidate.number != incomingNumber || !candidate.enabled ||
                 candidate.gameObject.activeInHierarchy || candidate.home != teamHome ||
-                candidate.number == 1 || candidate.IsSentOff)
+                candidate.number == 1 || candidate.IsSentOff ||
+                substitutedOutPlayers.Contains(candidate))
                 continue;
 
             // A player already present in the active array is not a valid
@@ -3544,6 +3550,7 @@ public void Dribble()
         // owner-bound contact and restored a goalkeeper-held ball's physics.
         outgoingAgent.gameObject.SetActive(false);
         outgoingAgent.match = null;
+        substitutedOutPlayers.Add(outgoingAgent);
 
         incomingAgent.transform.position = entryPosition;
         incomingAgent.transform.rotation = Quaternion.LookRotation(
