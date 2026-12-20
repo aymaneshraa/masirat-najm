@@ -2784,6 +2784,18 @@ public static class BeALegendPlayModeIntegrationTests
             "Match snapshot JSON round trip",
             "Schema, score, and stable player references must survive serialization.");
 
+        // Historical schema-v1 snapshots predate controlledHomePlayerId.
+        // JsonUtility leaves the newly-added field empty when it is absent.
+        string legacyJson = json.Replace(
+            "\\"controlledHomePlayerId\\":\\"home-club.player.01\\"",
+            "\\"legacyUnknownField\\":\\"ignored\\"");
+        MatchSaveData legacyWithoutController = JsonUtility.FromJson<MatchSaveData>(legacyJson);
+        Check(legacyJson != json && legacyWithoutController != null &&
+            string.IsNullOrEmpty(legacyWithoutController.controlledHomePlayerId) &&
+            legacyWithoutController.IsValid(out _),
+            "Legacy schema-v1 save without controller identity remains valid",
+            "Older saves must not be discarded solely because the controller identity field did not exist when they were written.");
+
         MatchSaveData duplicate = JsonUtility.FromJson<MatchSaveData>(json);
         duplicate.players[1].stablePlayerId = duplicate.players[0].stablePlayerId;
         Check(!duplicate.IsValid(out _),
