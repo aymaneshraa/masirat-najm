@@ -13,6 +13,7 @@ public class BeALegendBootstrap : MonoBehaviour
     GameObject halfTimePanel;
     Text halfTimeScoreText;
     bool gameBuilt;
+    BeALegendMatchAudio matchAudio;
 
     void OnApplicationPause(bool paused)
     {
@@ -27,6 +28,9 @@ public class BeALegendBootstrap : MonoBehaviour
 
     void Update()
     {
+        if (matchAudio != null && runtimeMatch != null)
+            matchAudio.Tick(runtimeMatch);
+
         if (runtimeMatch == null || halfTimePanel == null)
             return;
 
@@ -79,6 +83,7 @@ public class BeALegendBootstrap : MonoBehaviour
         BeALegendPlayerSettings.Load();
         cachedPlayerPrefab = Resources.Load<GameObject>("Players/BeALegendPlayer");
         AudioListener.volume = BeALegendPlayerSettings.MasterVolume;
+        matchAudio = new GameObject("Be A Legend Match Audio").AddComponent<BeALegendMatchAudio>();
 
         RenderSettings.ambientLight = new Color(.62f,.66f,.72f);
         var light = new GameObject("Sun").AddComponent<Light>();
