@@ -671,16 +671,16 @@ public class BeALegendBootstrap : MonoBehaviour
                 careerPageTitle.text = "CAREER STATISTICS";
                 CareerSaveData stats = CareerProgression.Data;
                 careerPageBody.text =
-                    "OVERALL CAREER RECORD  /  LOCAL PLAYER PROFILE\\n\\n" +
-                    "LEVEL: " + stats.level + "     EXPERIENCE: " + stats.experience + "\\n" +
-                    "APPEARANCES: " + stats.appearances + "\\n" +
-                    "WINS: " + stats.wins + "     DRAWS: " + stats.draws + "     LOSSES: " + stats.losses + "\\n\\n" +
-                    "GOALS: " + stats.goals + "\\n" +
-                    "SHOTS: " + stats.shots + "\\n" +
-                    "PASSES: " + stats.passes + "\\n" +
-                    "SUCCESSFUL TACKLES: " + stats.successfulTackles + "\\n" +
-                    "DRIBBLES: " + stats.dribbles + "\\n\\n" +
-                    "COINS: " + stats.coins + "\\n\\n" +
+                    "OVERALL CAREER RECORD  /  LOCAL PLAYER PROFILE\n\n" +
+                    "LEVEL: " + stats.level + "     EXPERIENCE: " + stats.experience + "\n" +
+                    "APPEARANCES: " + stats.appearances + "\n" +
+                    "WINS: " + stats.wins + "     DRAWS: " + stats.draws + "     LOSSES: " + stats.losses + "\n\n" +
+                    "GOALS: " + stats.goals + "\n" +
+                    "SHOTS: " + stats.shots + "\n" +
+                    "PASSES: " + stats.passes + "\n" +
+                    "SUCCESSFUL TACKLES: " + stats.successfulTackles + "\n" +
+                    "DRIBBLES: " + stats.dribbles + "\n\n" +
+                    "COINS: " + stats.coins + "\n\n" +
                     "NOTE: THESE ARE SAVED CAREER-WIDE TOTALS, NOT INDIVIDUAL PLAYER OR CURRENT-SEASON STATISTICS.";
             }
         };
