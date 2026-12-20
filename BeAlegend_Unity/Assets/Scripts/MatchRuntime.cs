@@ -1587,6 +1587,18 @@ public class MatchRuntime : MonoBehaviour
         float towardPitch = GetAttackDirection(goalkeeperBallHolder.home);
         Vector3 holdPosition = goalkeeperBallHolder.transform.position +
             new Vector3(towardPitch * 0.34f, 0.56f, 0.04f);
+        if (!IsFiniteVector(holdPosition) ||
+            Mathf.Abs(holdPosition.x) > MaximumGoalkeeperHoldCoordinate ||
+            Mathf.Abs(holdPosition.y) > MaximumGoalkeeperHoldCoordinate ||
+            Mathf.Abs(holdPosition.z) > MaximumGoalkeeperHoldCoordinate)
+        {
+            // Do not let an invalid derived pose contaminate the Rigidbody.
+            goalkeeperBallHolder = null;
+            goalkeeperBallHoldActive = false;
+            goalkeeperBallHoldUntil = 0f;
+            RestoreGoalkeeperHeldBall();
+            return;
+        }
         ball.position = holdPosition;
     }
 
