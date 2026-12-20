@@ -1164,18 +1164,91 @@ public class BeALegendBootstrap : MonoBehaviour
                 careerPageBody.text = "PLAYER DATA IS UNAVAILABLE.";
                 return;
             }
-            careerPageBody.text =
-                "CLUB: " + teamNames[homeChoice] + "\n\n" +
-                "PLAYER: " + agent.displayName + "\n" +
-                "SHIRT NUMBER: #" + agent.number.ToString("00") + "\n" +
-                "TACTICAL ROLE: " + agent.TacticalRole.ToString().ToUpperInvariant() + "\n" +
-                "CAPTAIN: " + (agent.isCaptain ? "YES" : "NO") + "\n" +
-                "SQUAD STATUS: " + (agent.IsSentOff ? "SENT OFF" :
-                    (selectedPlayer.gameObject.activeInHierarchy ? "ACTIVE" : "INACTIVE")) + "\n" +
-                "PLAYER ID: " + (string.IsNullOrWhiteSpace(agent.StablePlayerId)
-                    ? "NOT ASSIGNED" : agent.StablePlayerId) + "\n\n" +
-                "PROFILE DATA IS READ FROM THE CURRENT SQUAD. SEASON APPEARANCES, " +
-                "RATINGS AND PERSONAL CAREER RECORDS WILL BE ADDED WITH THE CAREER SAVE SYSTEM.";
+            string stablePlayerId = agent.StablePlayerId;
+            CareerSaveData profileSave = CareerProgression.Data;
+            CareerPlayerCareerStats careerPlayer = !string.IsNullOrWhiteSpace(stablePlayerId) &&
+                profileSave.playerCareerStats != null
+                ? profileSave.playerCareerStats.Find(x => x != null &&
+                    string.Equals(x.playerId, stablePlayerId, StringComparison.Ordinal))
+                : null;
+            System.Text.StringBuilder profile = new System.Text.StringBuilder();
+            profile.AppendLine("CLUB: " + teamNames[homeChoice]);
+            profile.AppendLine("PLAYER: " + agent.displayName);
+            profile.AppendLine("SHIRT NUMBER: #" + agent.number.ToString("00"));
+            profile.AppendLine("TACTICAL ROLE: " + agent.TacticalRole.ToString().ToUpperInvariant());
+            profile.AppendLine("CAPTAIN: " + (agent.isCaptain ? "YES" : "NO"));
+            profile.AppendLine("SQUAD STATUS: " + (agent.IsSentOff ? "SENT OFF" :
+                (selectedPlayer.gameObject.activeInHierarchy ? "ACTIVE" : "INACTIVE")));
+            profile.AppendLine("PLAYER ID: " + (string.IsNullOrWhiteSpace(stablePlayerId)
+                ? "NOT ASSIGNED" : stablePlayerId));
+            profile.AppendLine();
+            profile.AppendLine("CAREER TOTALS  /  TRACKED MATCHES");
+            if (careerPlayer == null)
+                profile.AppendLine("NO SAVED PLAYER PERFORMANCE DATA FOR THIS PLAYER YET.");
+            else
+            {
+                int passAttempts = careerPlayer.completedPasses + careerPlayer.failedPasses;
+                string passAccuracy = passAttempts > 0
+                    ? (careerPlayer.completedPasses * 100f / passAttempts).ToString("F0") + "%"
+                    : "N/A";
+                string shotAccuracy = careerPlayer.shots > 0
+                    ? (careerPlayer.shotsOnTarget * 100f / careerPlayer.shots).ToString("F0") + "%"
+                    : "N/A";
+                profile.AppendLine("MATCHES: " + careerPlayer.matchesTracked +
+                    "  |  GOALS: " + careerPlayer.goals);
+                profile.AppendLine("SHOTS: " + careerPlayer.shots + "  |  ON TARGET: " +
+                    careerPlayer.shotsOnTarget + " (" + shotAccuracy + ")");
+                profile.AppendLine("PASSES: " + careerPlayer.completedPasses + "/" +
+                    passAttempts + " (" + passAccuracy + ")");
+                profile.AppendLine("TACKLES: " + careerPlayer.successfulTackles +
+                    "  |  INT: " + careerPlayer.interceptions +
+                    "  |  REC: " + careerPlayer.ballRecoveries);
+                profile.AppendLine("DRIBBLES: " + careerPlayer.dribbles);
+            }
+            profile.AppendLine();
+            profile.AppendLine("LAST 5 TRACKED MATCHES");
+            int trackedRecent = 0;
+            int bestGoals = -1;
+            string bestMatchLabel = "NOT AVAILABLE";
+            if (!string.IsNullOrWhiteSpace(stablePlayerId) && profileSave.recentMatches != null)
+            {
+                for (int i = 0; i < profileSave.recentMatches.Count && trackedRecent < 5; i++)
+                {
+                    CareerMatchResult match = profileSave.recentMatches[i];
+                    if (match == null || match.playerStats == null) continue;
+                    CareerMatchPlayerStats playerMatch = match.playerStats.Find(x =>
+                        x != null && string.Equals(x.playerId, stablePlayerId, StringComparison.Ordinal));
+                    if (playerMatch == null) continue;
+                    trackedRecent++;
+                    string matchDate = match.completedUtcTicks > DateTime.MinValue.Ticks &&
+                        match.completedUtcTicks <= DateTime.MaxValue.Ticks
+                        ? new DateTime(match.completedUtcTicks, DateTimeKind.Utc)
+                            .ToLocalTime().ToString("dd MMM yy")
+                        : "DATE N/A";
+                    string matchLabel = match.homeTeamName + " " + match.homeGoals +
+                        "-" + match.awayGoals + " " + match.awayTeamName;
+                    profile.AppendLine(trackedRecent + ". " + matchLabel + "  |  " + matchDate);
+                    profile.AppendLine("G " + playerMatch.goals + "  SH " +
+                        playerMatch.shots + "  PASS " + playerMatch.completedPasses +
+                        "/" + (playerMatch.completedPasses + playerMatch.failedPasses) +
+                        "  TKL " + playerMatch.successfulTackles);
+                    if (playerMatch.goals > bestGoals)
+                    {
+                        bestGoals = playerMatch.goals;
+                        bestMatchLabel = matchLabel + " (" + playerMatch.goals + " GOALS)";
+                    }
+                }
+            }
+            if (trackedRecent == 0)
+                profile.AppendLine("NO RECENT MATCH PERFORMANCE IS STORED FOR THIS PLAYER.");
+            else
+            {
+                profile.AppendLine();
+                profile.AppendLine("BEST RECENT GOAL RETURN: " + bestMatchLabel);
+            }
+            profile.AppendLine();
+            profile.AppendLine("Only matches with saved player performance are included. No missing match stats are estimated.");
+            careerPageBody.text = profile.ToString();
         };
         var careerOverviewTab = CreateMenuButton(careerPanel.transform, "OVERVIEW",
             new Vector2(.015f,.15f), new Vector2(.145f,.23f));
