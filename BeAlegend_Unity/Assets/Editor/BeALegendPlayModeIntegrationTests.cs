@@ -1836,6 +1836,25 @@ public static class BeALegendPlayModeIntegrationTests
             bool selectionSeeded = initialSelection != null &&
                 initialSelection.startingXI.Count == 11 &&
                 initialSelection.substitutes.Count == 5;
+            string savedKeeperId = selectionSeeded ? initialSelection.startingXI[0] : string.Empty;
+            string savedOutfieldId = selectionSeeded ? initialSelection.startingXI[1] : string.Empty;
+            bool manualKeeperSaved = selectionSeeded &&
+                CareerProgression.SetCareerFormationPosition("cairo-falcons",
+                    savedKeeperId, 46f, 0f);
+            bool manualOutfieldSaved = selectionSeeded &&
+                CareerProgression.SetCareerFormationPosition("cairo-falcons",
+                    savedOutfieldId, 12f, -9f);
+            Vector3 restoredManualPosition;
+            bool manualPositionReadBack = manualOutfieldSaved &&
+                CareerProgression.GetCareerFormationPosition("cairo-falcons",
+                    savedOutfieldId, out restoredManualPosition) &&
+                Mathf.Abs(restoredManualPosition.x - 12f) < .01f &&
+                Mathf.Abs(restoredManualPosition.z + 9f) < .01f;
+            bool manualOverlapRejected = !CareerProgression.SetCareerFormationPosition(
+                "cairo-falcons", savedOutfieldId, 46f, 0f);
+            bool benchPositionRejected = selectionSeeded &&
+                !CareerProgression.SetCareerFormationPosition("cairo-falcons",
+                    initialSelection.substitutes[0], 10f, 4f);
             bool swapped = selectionSeeded &&
                 CareerProgression.SwapCareerSquadPlayers("cairo-falcons", 0, 0);
             CareerClubSquadSelection swappedSelection =
@@ -1925,6 +1944,14 @@ public static class BeALegendPlayModeIntegrationTests
             }
             CareerSaveData restored = JsonUtility.FromJson<CareerSaveData>(
                 JsonUtility.ToJson(agreed));
+            bool manualPositionJsonPersisted = restored != null &&
+                restored.clubSquadSelections != null &&
+                restored.clubSquadSelections.Exists(x => x != null &&
+                    x.clubId == "cairo-falcons" && x.formationPositions != null &&
+                    x.formationPositions.Exists(p => p != null &&
+                        p.playerId == savedOutfieldId &&
+                        Mathf.Abs(p.localX - 12f) < .01f &&
+                        Mathf.Abs(p.lateralZ + 9f) < .01f));
             bool persisted = restored != null && restored.transferOffers != null &&
                 restored.transferOffers.Count == 1 && restored.transferOffers[0].status == 1 &&
                 restored.playerContracts != null && restored.playerContracts.Count == 1 &&
@@ -1957,6 +1984,10 @@ public static class BeALegendPlayModeIntegrationTests
             Check(persisted,
                 "Transfer offer, contract and roster assignment survive JSON serialization",
                 "The transfer ledger, agreement and destination assignment must remain available after save reload.");
+            Check(manualKeeperSaved && manualOutfieldSaved && manualPositionReadBack &&
+                manualOverlapRejected && benchPositionRejected && manualPositionJsonPersisted,
+                "Manual formation positions are bounded, collision-checked and saved by stable player ID",
+                "Goalkeeper and outfield coordinates must be accepted in their own zones, overlapping and bench edits rejected, and coordinates retained in JSON.");
             Check(selectionSeeded && selectionSwapValid,
                 "Career squad selection stores eleven starters and five substitutes with reversible swaps",
                 "Swapping a starter with a substitute must preserve unique player identities and both list sizes.");
