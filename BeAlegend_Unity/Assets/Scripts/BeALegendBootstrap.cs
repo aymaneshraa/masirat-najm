@@ -1039,6 +1039,7 @@ public class BeALegendBootstrap : MonoBehaviour
                 body.AppendLine("SELECTED PAIR: STARTER " + (squadSwapIndex + 1) +
                     "  <->  SUBSTITUTE " + (squadSwapIndex + 1));
                 body.AppendLine("STARTER ROLE: " + TacticalRoleLabel(selectedRole));
+                body.AppendLine("Use LEFT / RIGHT / UP / DOWN to move the selected player; positions save per player.");
                 body.AppendLine("Use SWAP XI / BENCH to exchange players; CYCLE ROLE changes the selected starter role.");
 
                 careerPageBody.text = body.ToString();
