@@ -127,6 +127,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("Career match result idempotency", AuditCareerMatchResultIdempotency);
         RunAudit("Career season round-robin integrity", AuditCareerSeasonRoundRobinIntegrity);
         RunAudit("Career season fixture result registration", AuditCareerSeasonFixtureResultRegistration);
+        RunAudit("Two-division season schedule and table", AuditTwoDivisionSeasonScheduleAndTable);
         RunAudit("AuditPlayerSettingsPersistence", AuditPlayerSettingsPersistence);
         RunAudit("AuditTeamCatalogAndMatchPreferences", AuditTeamCatalogAndMatchPreferences);
         RunAudit("AuditCareerSaveRecovery", AuditCareerSaveRecovery);
@@ -1917,6 +1918,67 @@ public static class BeALegendPlayModeIntegrationTests
                     PlayerPrefs.SetInt(keys[i], oldVersion);
                 }
             }
+            PlayerPrefs.Save();
+        }
+    }
+
+    static void AuditTwoDivisionSeasonScheduleAndTable()
+    {
+        const string primaryKey = "BE_A_LEGEND_CAREER_V1";
+        const string backupKey = "BE_A_LEGEND_CAREER_V1_BACKUP";
+        bool hadPrimary = PlayerPrefs.HasKey(primaryKey);
+        bool hadBackup = PlayerPrefs.HasKey(backupKey);
+        string oldPrimary = PlayerPrefs.GetString(primaryKey, "");
+        string oldBackup = PlayerPrefs.GetString(backupKey, "");
+        FieldInfo dataField = typeof(CareerProgression).GetField(
+            "data", BindingFlags.Static | BindingFlags.NonPublic);
+        if (dataField == null)
+        {
+            Check(false, "Two-division audit setup", "Career save cache could not be isolated.");
+            return;
+        }
+        object previousData = dataField.GetValue(null);
+        try
+        {
+            PlayerPrefs.DeleteKey(primaryKey);
+            PlayerPrefs.DeleteKey(backupKey);
+            dataField.SetValue(null, null);
+            string clubId = BeALegendTeamCatalog.GetTeamStableId(0);
+            bool created = CareerProgression.EnsureSeason(clubId);
+            CareerSaveData season = CareerProgression.Data;
+            Check(created && season.secondDivisionFixtures != null &&
+                season.secondDivisionFixtures.Count == 2,
+                "Second division double round-robin schedule",
+                "The two second-tier clubs must meet twice, once at each home ground.");
+            bool uniqueIds = season.secondDivisionFixtures != null &&
+                season.secondDivisionFixtures.Count == 2 &&
+                season.secondDivisionFixtures[0].fixtureId != season.secondDivisionFixtures[1].fixtureId &&
+                season.secondDivisionFixtures[0].homeTeamId != season.secondDivisionFixtures[1].homeTeamId;
+            Check(uniqueIds, "Second division fixture identity and reverse leg",
+                "The return leg must reverse home and away and use its own stable fixture identity.");
+            List<string> table = CareerProgression.BuildSecondDivisionStandings();
+            Check(table != null && table.Count == BeALegendTeamCatalog.SecondDivisionTeamCount &&
+                table[0].Contains("PTS:0") && table[1].Contains("PTS:0"),
+                "Second division standings initialized",
+                "The lower-tier table must include both clubs and derive zeroed statistics from the new season's results.");
+            bool namesResolved = CareerProgression.GetTeamNameById(
+                BeALegendTeamCatalog.GetSecondDivisionTeamStableId(0)) ==
+                BeALegendTeamCatalog.GetSecondDivisionTeamName(0);
+            Check(namesResolved, "Second division stable ID resolves to club name",
+                "Career fixtures and standings must resolve lower-tier IDs to their catalog display names.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Two-division season audit",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (hadPrimary) PlayerPrefs.SetString(primaryKey, oldPrimary);
+            else PlayerPrefs.DeleteKey(primaryKey);
+            if (hadBackup) PlayerPrefs.SetString(backupKey, oldBackup);
+            else PlayerPrefs.DeleteKey(backupKey);
+            dataField.SetValue(null, previousData);
             PlayerPrefs.Save();
         }
     }
