@@ -641,10 +641,19 @@ public class BeALegendBootstrap : MonoBehaviour
         startNewSeasonButton.onClick.AddListener(() => {
             string selectedClubId = BeALegendTeamCatalog.GetTeamStableId(homeChoice);
             if (!CareerProgression.StartNewSeason(selectedClubId)) return;
+            CareerSaveData restartedSeason = CareerProgression.Data;
+            selectedSeasonFixture = restartedSeason.seasonFixtures.Find(f =>
+                f != null && !f.played &&
+                (f.homeTeamId == selectedClubId || f.awayTeamId == selectedClubId));
             startNewSeasonButton.gameObject.SetActive(false);
-            playSeasonFixtureButton.gameObject.SetActive(true);
+            playSeasonFixtureButton.gameObject.SetActive(selectedSeasonFixture != null);
+            if (selectedSeasonFixture != null)
+                playSeasonFixtureButton.GetComponentInChildren<Text>().text =
+                    "PLAY R" + selectedSeasonFixture.round.ToString("00") +
+                    "  " + CareerProgression.GetTeamNameById(selectedSeasonFixture.homeTeamId) +
+                    " vs " + CareerProgression.GetTeamNameById(selectedSeasonFixture.awayTeamId);
             careerPageTitle.text = "NEW SEASON STARTED";
-            careerPageBody.text = "SEASON " + CareerProgression.Data.seasonNumber +
+            careerPageBody.text = "SEASON " + restartedSeason.seasonNumber +
                 " IS READY. PLAY YOUR NEXT FIXTURE TO BEGIN ROUND 1.";
         });
         playSeasonFixtureButton.onClick.AddListener(() => {
