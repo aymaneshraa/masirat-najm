@@ -1668,6 +1668,7 @@ public static class BeALegendPlayModeIntegrationTests
                     isHome = true,
                     goals = 1,
                     shots = 2,
+                    shotsOnTarget = 1,
                     passes = 3,
                     completedPasses = 2,
                     failedPasses = 1,
@@ -1696,6 +1697,7 @@ public static class BeALegendPlayModeIntegrationTests
                 match.playerStats.Count == 1 &&
                 match.playerStats[0].playerId == "audit-home.player.09" &&
                 match.playerStats[0].shots == 5 &&
+                match.playerStats[0].shotsOnTarget == 1 &&
                 match.playerStats[0].goals == 1 &&
                 match.playerStats[0].passes == 3 &&
                 match.playerStats[0].completedPasses == 2 &&
@@ -3718,6 +3720,7 @@ public static class BeALegendPlayModeIntegrationTests
             elapsedSeconds = 1830f,
             lastBallTouchPlayerId = "home-club.player.01",
             pendingPassPlayerId = "home-club.player.01",
+            pendingShotPlayerId = "home-club.player.01",
             playerStats = new List<CareerMatchPlayerStats>
             {
                 new CareerMatchPlayerStats
@@ -3802,6 +3805,8 @@ public static class BeALegendPlayModeIntegrationTests
             restored.players[0].stablePlayerId == "home-club.player.01" &&
             restored.playerStats != null && restored.playerStats.Count == 1 &&
             restored.playerStats[0].playerId == "home-club.player.01" &&
+            restored.playerStats[0].shotsOnTarget == 1 &&
+            restored.pendingShotPlayerId == "home-club.player.01" &&
             restored.playerStats[0].passes == 3 &&
             restored.playerStats[0].completedPasses == 2 &&
             restored.playerStats[0].failedPasses == 1 &&
