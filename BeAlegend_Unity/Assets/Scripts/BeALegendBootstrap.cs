@@ -537,12 +537,12 @@ public class BeALegendBootstrap : MonoBehaviour
         subtitle.text = "THE ROAD TO FOOTBALL LEGEND"; subtitle.fontSize = 24;
         subtitle.alignment = TextAnchor.MiddleCenter; subtitle.color = new Color(.72f,.82f,.92f);
 
-        string[] teamNames = new string[BeALegendTeamCatalog.TeamCount];
-        Color[] teamColors = new Color[BeALegendTeamCatalog.TeamCount];
-        for (int teamIndex = 0; teamIndex < BeALegendTeamCatalog.TeamCount; teamIndex++)
+        string[] teamNames = new string[BeALegendTeamCatalog.MatchTeamCount];
+        Color[] teamColors = new Color[BeALegendTeamCatalog.MatchTeamCount];
+        for (int teamIndex = 0; teamIndex < BeALegendTeamCatalog.MatchTeamCount; teamIndex++)
         {
-            teamNames[teamIndex] = BeALegendTeamCatalog.GetTeamName(teamIndex);
-            teamColors[teamIndex] = BeALegendTeamCatalog.GetTeamColor(teamIndex);
+            teamNames[teamIndex] = BeALegendTeamCatalog.GetMatchTeamName(teamIndex);
+            teamColors[teamIndex] = BeALegendTeamCatalog.GetMatchTeamColor(teamIndex);
         }
         int homeChoice = BeALegendPlayerSettings.SelectedHomeTeam;
         int awayChoice = BeALegendPlayerSettings.SelectedAwayTeam;
@@ -599,12 +599,12 @@ public class BeALegendBootstrap : MonoBehaviour
             }
         };
         homeCycle.onClick.AddListener(() => {
-            homeChoice = BeALegendTeamCatalog.GetNextDistinctTeamIndex(homeChoice, awayChoice, 1);
+            homeChoice = BeALegendTeamCatalog.GetNextDistinctMatchTeamIndex(homeChoice, awayChoice, 1);
             BeALegendPlayerSettings.SetSelectedTeams(homeChoice, awayChoice);
             refreshTeams(true);
         });
         awayCycle.onClick.AddListener(() => {
-            awayChoice = BeALegendTeamCatalog.GetNextDistinctTeamIndex(awayChoice, homeChoice, 1);
+            awayChoice = BeALegendTeamCatalog.GetNextDistinctMatchTeamIndex(awayChoice, homeChoice, 1);
             BeALegendPlayerSettings.SetSelectedTeams(homeChoice, awayChoice);
             refreshTeams(false);
         });
@@ -639,12 +639,16 @@ public class BeALegendBootstrap : MonoBehaviour
             "START NEW SEASON", new Vector2(.59f,.37f), new Vector2(.91f,.46f));
         startNewSeasonButton.gameObject.SetActive(false);
         startNewSeasonButton.onClick.AddListener(() => {
-            string selectedClubId = BeALegendTeamCatalog.GetTeamStableId(homeChoice);
+            string selectedClubId = BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
             if (!CareerProgression.StartNewSeason(selectedClubId)) return;
             CareerSaveData restartedSeason = CareerProgression.Data;
             selectedSeasonFixture = restartedSeason.seasonFixtures.Find(f =>
                 f != null && !f.played &&
                 (f.homeTeamId == selectedClubId || f.awayTeamId == selectedClubId));
+            if (selectedSeasonFixture == null)
+                selectedSeasonFixture = restartedSeason.secondDivisionFixtures.Find(f =>
+                    f != null && !f.played &&
+                    (f.homeTeamId == selectedClubId || f.awayTeamId == selectedClubId));
             startNewSeasonButton.gameObject.SetActive(false);
             playSeasonFixtureButton.gameObject.SetActive(selectedSeasonFixture != null);
             if (selectedSeasonFixture != null)
@@ -660,12 +664,12 @@ public class BeALegendBootstrap : MonoBehaviour
             if (selectedSeasonFixture == null || selectedSeasonFixture.played)
                 return;
             int fixtureHomeIndex = -1, fixtureAwayIndex = -1;
-            for (int i = 0; i < BeALegendTeamCatalog.TeamCount; i++) {
-                string id = BeALegendTeamCatalog.GetTeamStableId(i);
+            for (int i = 0; i < BeALegendTeamCatalog.MatchTeamCount; i++) {
+                string id = BeALegendTeamCatalog.GetMatchTeamStableId(i);
                 if (id == selectedSeasonFixture.homeTeamId) fixtureHomeIndex = i;
                 if (id == selectedSeasonFixture.awayTeamId) fixtureAwayIndex = i;
             }
-            if (!BeALegendTeamCatalog.AreDistinctTeams(fixtureHomeIndex, fixtureAwayIndex))
+            if (!BeALegendTeamCatalog.AreDistinctMatchTeams(fixtureHomeIndex, fixtureAwayIndex))
                 return;
             homeChoice = fixtureHomeIndex;
             awayChoice = fixtureAwayIndex;
@@ -758,7 +762,7 @@ public class BeALegendBootstrap : MonoBehaviour
                 careerPageBody.text = history.ToString();
             } else {
                 careerPageTitle.text = "SEASON FIXTURES & TABLE";
-                string clubId = BeALegendTeamCatalog.GetTeamStableId(homeChoice);
+                string clubId = BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
                 if (!CareerProgression.EnsureSeason(clubId)) {
                     careerPageBody.text = "SEASON SCHEDULE COULD NOT BE CREATED.";
                     return;
@@ -777,13 +781,14 @@ public class BeALegendBootstrap : MonoBehaviour
                         completedText.AppendLine("CHAMPIONS: " + CareerProgression.GetTeamNameById(latest.championId));
                         completedText.AppendLine("RUNNER-UP: " + CareerProgression.GetTeamNameById(latest.runnerUpId));
                         completedText.AppendLine("RELEGATED: " + CareerProgression.GetTeamNameById(latest.relegatedId));
+                        completedText.AppendLine("PROMOTED: " + CareerProgression.GetTeamNameById(latest.promotedId));
                         completedText.AppendLine();
                         completedText.AppendLine("FINAL LEAGUE TABLE");
                         foreach (string row in latest.finalTable) completedText.AppendLine(row);
                     }
                     completedText.AppendLine();
-                    completedText.AppendLine("LAST PLACE IS MARKED FOR RELEGATION. PROMOTION / CLUB REPLACEMENT IS NOT ENABLED YET.");
-                    completedText.AppendLine("START A NEW SEASON TO KEEP PLAYING. THE ARCHIVE WILL BE PRESERVED.");
+                    completedText.AppendLine("PROMOTION AND RELEGATION WILL BE APPLIED WHEN THE NEXT SEASON STARTS.");
+                    completedText.AppendLine("START A NEW SEASON TO APPLY THE CLUB EXCHANGE. THE ARCHIVE WILL BE PRESERVED.");
                     careerPageBody.text = completedText.ToString();
                     return;
                 }
@@ -795,6 +800,14 @@ public class BeALegendBootstrap : MonoBehaviour
                         break;
                     }
                 }
+                if (selectedSeasonFixture == null && season.secondDivisionFixtures != null)
+                    foreach (CareerSeasonFixture candidate in season.secondDivisionFixtures) {
+                        if (candidate != null && !candidate.played &&
+                            (candidate.homeTeamId == clubId || candidate.awayTeamId == clubId)) {
+                            selectedSeasonFixture = candidate;
+                            break;
+                        }
+                    }
                 playSeasonFixtureButton.gameObject.SetActive(selectedSeasonFixture != null);
                 if (selectedSeasonFixture != null) {
                     playSeasonFixtureButton.GetComponentInChildren<Text>().text =
@@ -803,7 +816,7 @@ public class BeALegendBootstrap : MonoBehaviour
                         " vs " + CareerProgression.GetTeamNameById(selectedSeasonFixture.awayTeamId);
                 }
                 System.Text.StringBuilder seasonText = new System.Text.StringBuilder();
-                seasonText.AppendLine("LEAGUE: " + BeALegendTeamCatalog.TeamCount +
+                seasonText.AppendLine("LEAGUE: " + season.firstDivisionTeamIds.Count +
                     " CLUBS  /  DOUBLE ROUND ROBIN");
                 seasonText.AppendLine("YOUR CLUB: " + teamNames[homeChoice]);
                 seasonText.AppendLine("10 ROUNDS  /  20 FIXTURES");
@@ -828,7 +841,9 @@ public class BeALegendBootstrap : MonoBehaviour
                 foreach (string row in CareerProgression.BuildStandings())
                     seasonText.AppendLine(row);
                 seasonText.AppendLine();
-                seasonText.AppendLine("SECOND DIVISION  /  2 CLUBS  /  2 FIXTURES");
+                seasonText.AppendLine("SECOND DIVISION  /  " +
+                    season.secondDivisionTeamIds.Count + " CLUBS  /  " +
+                    season.secondDivisionFixtures.Count + " FIXTURES");
                 if (season.secondDivisionFixtures != null)
                 {
                     foreach (CareerSeasonFixture fixture in season.secondDivisionFixtures)
@@ -861,7 +876,7 @@ public class BeALegendBootstrap : MonoBehaviour
                         CareerProgression.GetTeamNameById(season.pendingRelegatedTeamId));
                 }
                 seasonText.AppendLine();
-                seasonText.AppendLine("Second-division results are deterministic and saved. Promotion/relegation is recorded for the next-season transition; active first-division roster replacement is not yet enabled.");
+                seasonText.AppendLine("Promotion/relegation is applied at START NEW SEASON. Stable club and player IDs remain unchanged across divisions.");
                 careerPageBody.text = seasonText.ToString();
             }
         };
@@ -930,7 +945,7 @@ public class BeALegendBootstrap : MonoBehaviour
             new Vector2(.38f,.035f), new Vector2(.62f,.115f));
         closeCareer.onClick.AddListener(() => careerPanel.SetActive(false));
         careerButton.onClick.AddListener(() => {
-            CareerProgression.EnsureSeason(BeALegendTeamCatalog.GetTeamStableId(homeChoice));
+            CareerProgression.EnsureSeason(BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice));
             showCareerPage(0);
             careerPanel.SetActive(true);
         });
@@ -1006,8 +1021,8 @@ public class BeALegendBootstrap : MonoBehaviour
             // The pre-match roster, team identity, and formation controls must
             // not remain editable when the same menu is reused as the pause menu.
             matchStarted = true;
-            activeHomeTeamId = BeALegendTeamCatalog.GetTeamStableId(homeChoice);
-            activeAwayTeamId = BeALegendTeamCatalog.GetTeamStableId(awayChoice);
+            activeHomeTeamId = BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
+            activeAwayTeamId = BeALegendTeamCatalog.GetMatchTeamStableId(awayChoice);
             activeMatchId = "match-" + activeHomeTeamId + "-" + activeAwayTeamId + "-" + DateTime.UtcNow.Ticks;
             if (selectedSeasonFixture != null &&
                 selectedSeasonFixture.homeTeamId == activeHomeTeamId &&
@@ -1032,8 +1047,8 @@ public class BeALegendBootstrap : MonoBehaviour
         var continueButton = CreateMenuButton(menu.transform, "CONTINUE SAVED MATCH",
             new Vector2(.52f,.115f), new Vector2(.80f,.185f));
         continueButton.onClick.AddListener(() => {
-            string homeId = BeALegendTeamCatalog.GetTeamStableId(homeChoice);
-            string awayId = BeALegendTeamCatalog.GetTeamStableId(awayChoice);
+            string homeId = BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
+            string awayId = BeALegendTeamCatalog.GetMatchTeamStableId(awayChoice);
             string restoreReason;
             if (!game.TryLoadAndRestoreCurrentMatch(homeId, awayId, out restoreReason))
             {
@@ -1268,7 +1283,7 @@ public class BeALegendBootstrap : MonoBehaviour
             return;
 
         string side = isHome ? "HOME" : "AWAY";
-        string clubName = BeALegendTeamCatalog.GetTeamName(teamIndex);
+        string clubName = BeALegendTeamCatalog.GetMatchTeamName(teamIndex);
         foreach (Transform player in players)
         {
             if (player == null)
@@ -1277,8 +1292,8 @@ public class BeALegendBootstrap : MonoBehaviour
             if (agent == null)
                 continue;
 
-            string playerName = BeALegendTeamCatalog.GetPlayerName(teamIndex, agent.number);
-            string stableId = BeALegendTeamCatalog.GetStablePlayerId(teamIndex, agent.number);
+            string playerName = BeALegendTeamCatalog.GetMatchPlayerName(teamIndex, agent.number);
+            string stableId = BeALegendTeamCatalog.GetMatchStablePlayerId(teamIndex, agent.number);
             if (!agent.SetStablePlayerId(stableId))
                 Debug.LogError("Could not assign stable roster identity to " + player.name, player);
             agent.displayName = playerName;
