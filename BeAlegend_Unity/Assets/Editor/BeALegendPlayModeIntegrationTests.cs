@@ -133,6 +133,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditMinimumPlayersToContinueMatch", AuditMinimumPlayersToContinueMatch);
         RunAudit("AuditBroadcastCameraAspectFraming", AuditBroadcastCameraAspectFraming);
         RunAudit("AuditDuelContactFiniteInputs", AuditDuelContactFiniteInputs);
+        RunAudit("AuditMatchEndClearsQueuedPlayerActions", AuditMatchEndClearsQueuedPlayerActions);
 
         report.AppendLine();
         report.AppendLine("PLAY MODE INTEGRATION RESULT: " +
@@ -425,6 +426,45 @@ public static class BeALegendPlayModeIntegrationTests
         catch (Exception exception)
         {
             Check(false, "Duel contact finite input audit",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(owner);
+            else
+                UnityEngine.Object.DestroyImmediate(owner);
+        }
+    }
+
+
+    static void AuditMatchEndClearsQueuedPlayerActions()
+    {
+        GameObject owner = new GameObject("Match End Action Cleanup Audit");
+        try
+        {
+            FootballerAgent agent = owner.AddComponent<FootballerAgent>();
+            FootballerAnimationDriver driver = owner.AddComponent<FootballerAnimationDriver>();
+            FieldInfo driverField = typeof(FootballerAgent).GetField(
+                "animationDriver", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo lastActionField = typeof(FootballerAnimationDriver).GetField(
+                "lastActionHash", BindingFlags.Instance | BindingFlags.NonPublic);
+            Check(driverField != null && lastActionField != null,
+                "Match-end action cleanup audit access",
+                "The audit requires the player animation driver and its queued-action state.");
+            if (driverField == null || lastActionField == null) return;
+
+            driverField.SetValue(agent, driver);
+            lastActionField.SetValue(driver, 123456);
+            agent.StopTransientMovementAtMatchEnd();
+
+            Check((int)lastActionField.GetValue(driver) == 0,
+                "Full time clears queued player actions",
+                "A pending fall/get-up action request must be retired when transient match movement is stopped.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Match-end queued action cleanup",
                 "Audit raised " + exception.GetType().Name + ": " + exception.Message);
         }
         finally
