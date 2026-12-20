@@ -188,11 +188,17 @@ public class BeALegendBootstrap : MonoBehaviour
             foreach (CareerMatchPlayerStats stats in completedMatch.playerStats)
             {
                 if (stats == null) continue;
+                int resolvedPasses = stats.completedPasses + stats.failedPasses;
+                string passAccuracy = resolvedPasses > 0
+                    ? (stats.completedPasses * 100f / resolvedPasses).ToString("F0") + "%"
+                    : "--";
                 summary.AppendLine(stats.playerName + "  |  G " + stats.goals +
                     "  SH " + stats.shots + "  P " + stats.passes +
-                    "  T " + stats.successfulTackles + "  D " + stats.dribbles);
+                    "  (" + stats.completedPasses + " OK / " + stats.failedPasses +
+                    " LOST, " + passAccuracy + ")  T " + stats.successfulTackles +
+                    "  D " + stats.dribbles);
             }
-            summary.AppendLine("SH = SHOT ATTEMPTS  /  P = PASS ATTEMPTS");
+            summary.AppendLine("P = ATTEMPTS  /  OK = TEAMMATE CONTROLLED THE NEXT TOUCH  /  LOST = OPPONENT TOUCHED FIRST");
         }
         summary.AppendLine();
         summary.AppendLine(BuildNextFixtureSummary(career));
