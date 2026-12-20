@@ -39,6 +39,8 @@ public class CareerSeasonArchive
     public List<CareerSeasonFixture> secondDivisionFixtures = new List<CareerSeasonFixture>();
     public List<string> secondDivisionFinalTable = new List<string>();
     public string promotedId;
+    public List<string> firstDivisionTeamIds = new List<string>();
+    public List<string> secondDivisionTeamIdsSnapshot = new List<string>();
 }
 
 [Serializable]
@@ -55,6 +57,11 @@ public class CareerSaveData
     public List<CareerSeasonFixture> secondDivisionFixtures = new List<CareerSeasonFixture>();
     public string pendingPromotedTeamId;
     public string pendingRelegatedTeamId;
+    public List<string> firstDivisionTeamIds = new List<string>();
+    public List<string> secondDivisionTeamIds = new List<string>();
+    public string lastPromotedTeamId;
+    public string lastRelegatedTeamId;
+    public int movementAppliedSeasonNumber;
     public List<CareerSeasonArchive> completedSeasons = new List<CareerSeasonArchive>();
 }
 
@@ -288,6 +295,9 @@ public static class CareerProgression
         if (target.secondDivisionFixtures == null) target.secondDivisionFixtures = new List<CareerSeasonFixture>();
         if (target.pendingPromotedTeamId == null) target.pendingPromotedTeamId = string.Empty;
         if (target.pendingRelegatedTeamId == null) target.pendingRelegatedTeamId = string.Empty;
+        if (target.lastPromotedTeamId == null) target.lastPromotedTeamId = string.Empty;
+        if (target.lastRelegatedTeamId == null) target.lastRelegatedTeamId = string.Empty;
+        NormalizeDivisionMembership(target);
         HashSet<string> fixtureIds = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < target.seasonFixtures.Count;)
         {
@@ -303,6 +313,65 @@ public static class CareerProgression
             else i++;
         }
     }
+    static void NormalizeDivisionMembership(CareerSaveData target)
+    {
+        bool valid = target.firstDivisionTeamIds != null &&
+            target.secondDivisionTeamIds != null &&
+            target.firstDivisionTeamIds.Count == BeALegendTeamCatalog.TeamCount &&
+            target.secondDivisionTeamIds.Count == BeALegendTeamCatalog.SecondDivisionTeamCount;
+        HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+        if (valid)
+        {
+            foreach (string id in target.firstDivisionTeamIds)
+                if (string.IsNullOrWhiteSpace(id) ||
+                    !BeALegendTeamCatalog.IsKnownMatchTeamId(id) || !ids.Add(id))
+                    valid = false;
+            foreach (string id in target.secondDivisionTeamIds)
+                if (string.IsNullOrWhiteSpace(id) ||
+                    !BeALegendTeamCatalog.IsKnownMatchTeamId(id) || !ids.Add(id))
+                    valid = false;
+        }
+        if (valid && ids.Count == BeALegendTeamCatalog.MatchTeamCount) return;
+
+        target.firstDivisionTeamIds = new List<string>();
+        target.secondDivisionTeamIds = new List<string>();
+        for (int i = 0; i < BeALegendTeamCatalog.TeamCount; i++)
+            target.firstDivisionTeamIds.Add(BeALegendTeamCatalog.GetTeamStableId(i));
+        for (int i = 0; i < BeALegendTeamCatalog.SecondDivisionTeamCount; i++)
+            target.secondDivisionTeamIds.Add(BeALegendTeamCatalog.GetSecondDivisionTeamStableId(i));
+    }
+
+    public static List<string> GetFirstDivisionTeamIds()
+    {
+        Load();
+        return new List<string>(data.firstDivisionTeamIds);
+    }
+
+    public static List<string> GetSecondDivisionTeamIds()
+    {
+        Load();
+        return new List<string>(data.secondDivisionTeamIds);
+    }
+
+    public static int GetMatchTeamIndexById(string teamId)
+    {
+        for (int i = 0; i < BeALegendTeamCatalog.MatchTeamCount; i++)
+            if (BeALegendTeamCatalog.GetMatchTeamStableId(i) == teamId) return i;
+        return -1;
+    }
+
+    public static bool IsFirstDivisionTeam(string teamId)
+    {
+        Load();
+        return data.firstDivisionTeamIds.Contains(teamId);
+    }
+
+    public static bool IsSecondDivisionTeam(string teamId)
+    {
+        Load();
+        return data.secondDivisionTeamIds.Contains(teamId);
+    }
+
     static int AddSaturated(int current, int amount)
     {
         long total = (long)Math.Max(0, current) + Math.Max(0, amount);
@@ -342,18 +411,19 @@ public static class CareerProgression
     {
         Load();
         if (string.IsNullOrWhiteSpace(playerTeamId)) return false;
+        if (!IsFirstDivisionTeam(playerTeamId) && !IsSecondDivisionTeam(playerTeamId))
+            return false;
         if (data.seasonTeamId == playerTeamId && data.seasonFixtures != null &&
-            data.seasonFixtures.Count == BeALegendTeamCatalog.TeamCount *
-                (BeALegendTeamCatalog.TeamCount - 1))
+            data.seasonFixtures.Count == data.firstDivisionTeamIds.Count *
+                (data.firstDivisionTeamIds.Count - 1))
         {
             if (data.secondDivisionFixtures == null || data.secondDivisionFixtures.Count == 0)
             {
                 data.secondDivisionFixtures = BuildSecondDivisionFixtures();
                 Save();
             }
-            return data.secondDivisionFixtures.Count ==
-                BeALegendTeamCatalog.SecondDivisionTeamCount *
-                (BeALegendTeamCatalog.SecondDivisionTeamCount - 1);
+            return data.secondDivisionFixtures.Count == data.secondDivisionTeamIds.Count *
+                (data.secondDivisionTeamIds.Count - 1);
         }
 
         // Never replace an existing club season implicitly. The team selector can
@@ -373,17 +443,18 @@ public static class CareerProgression
         data.secondDivisionFixtures = BuildSecondDivisionFixtures();
         Save();
         return data.seasonFixtures.Count ==
-            BeALegendTeamCatalog.TeamCount * (BeALegendTeamCatalog.TeamCount - 1) &&
-            data.secondDivisionFixtures.Count == BeALegendTeamCatalog.SecondDivisionTeamCount *
-                (BeALegendTeamCatalog.SecondDivisionTeamCount - 1);
+            data.firstDivisionTeamIds.Count * (data.firstDivisionTeamIds.Count - 1) &&
+            data.secondDivisionFixtures.Count == data.secondDivisionTeamIds.Count *
+                (data.secondDivisionTeamIds.Count - 1);
     }
 
     static List<CareerSeasonFixture> BuildSecondDivisionFixtures()
     {
         List<CareerSeasonFixture> fixtures = new List<CareerSeasonFixture>();
-        if (BeALegendTeamCatalog.SecondDivisionTeamCount != 2) return fixtures;
-        string first = BeALegendTeamCatalog.GetSecondDivisionTeamStableId(0);
-        string second = BeALegendTeamCatalog.GetSecondDivisionTeamStableId(1);
+        if (data.secondDivisionTeamIds == null || data.secondDivisionTeamIds.Count != 2)
+            return fixtures;
+        string first = data.secondDivisionTeamIds[0];
+        string second = data.secondDivisionTeamIds[1];
         fixtures.Add(new CareerSeasonFixture {
             fixtureId = "season-" + Data.seasonNumber.ToString("00") + "-div2-r01-" + first + "-vs-" + second,
             round = 1, homeTeamId = first, awayTeamId = second
@@ -398,8 +469,8 @@ public static class CareerProgression
     static List<CareerSeasonFixture> BuildDoubleRoundRobin()
     {
         List<string> rotation = new List<string>();
-        for (int i = 0; i < BeALegendTeamCatalog.TeamCount; i++)
-            rotation.Add(BeALegendTeamCatalog.GetTeamStableId(i));
+        foreach (string teamId in data.firstDivisionTeamIds)
+            rotation.Add(teamId);
         if (rotation.Count % 2 != 0) rotation.Add("BYE");
         int teams = rotation.Count, rounds = rotation.Count - 1;
         List<CareerSeasonFixture> fixtures = new List<CareerSeasonFixture>();
@@ -444,6 +515,14 @@ public static class CareerProgression
                 fixture = candidate;
                 break;
             }
+        if (fixture == null && data.secondDivisionFixtures != null)
+            foreach (CareerSeasonFixture candidate in data.secondDivisionFixtures)
+                if (candidate != null && string.Equals(candidate.fixtureId, fixtureId,
+                    StringComparison.Ordinal))
+                {
+                    fixture = candidate;
+                    break;
+                }
         if (fixture == null || fixture.played ||
             homeGoals < 0 || awayGoals < 0 ||
             !data.registeredMatchIds.Contains(matchId))
@@ -515,8 +594,7 @@ public static class CareerProgression
     {
         List<string> table = BuildStandings();
         List<string> ids = new List<string>();
-        for (int i = 0; i < BeALegendTeamCatalog.TeamCount; i++)
-            ids.Add(BeALegendTeamCatalog.GetTeamStableId(i));
+        ids.AddRange(data.firstDivisionTeamIds);
         ids.Sort((x, y) => {
             int[] a = GetTeamTotals(x), b = GetTeamTotals(y);
             int points = b[6].CompareTo(a[6]);
@@ -532,6 +610,8 @@ public static class CareerProgression
             runnerUpId = ids.Count > 1 ? ids[1] : string.Empty,
             relegatedId = ids.Count > 0 ? ids[ids.Count - 1] : string.Empty,
             promotedId = GetSecondDivisionLeaderId(),
+            firstDivisionTeamIds = new List<string>(data.firstDivisionTeamIds),
+            secondDivisionTeamIdsSnapshot = new List<string>(data.secondDivisionTeamIds),
             finalTable = new List<string>(table),
             secondDivisionFinalTable = BuildSecondDivisionStandings(),
             fixtures = new List<CareerSeasonFixture>(),
@@ -552,9 +632,7 @@ public static class CareerProgression
 
     static string GetSecondDivisionLeaderId()
     {
-        List<string> ids = new List<string>();
-        for (int i = 0; i < BeALegendTeamCatalog.SecondDivisionTeamCount; i++)
-            ids.Add(BeALegendTeamCatalog.GetSecondDivisionTeamStableId(i));
+        List<string> ids = new List<string>(data.secondDivisionTeamIds);
         ids.Sort((x, y) => {
             int[] a = GetSecondDivisionTotals(x), b = GetSecondDivisionTotals(y);
             int points = b[6].CompareTo(a[6]);
@@ -592,9 +670,7 @@ public static class CareerProgression
     public static List<string> BuildSecondDivisionStandings()
     {
         Load();
-        List<string> ids = new List<string>();
-        for (int i = 0; i < BeALegendTeamCatalog.SecondDivisionTeamCount; i++)
-            ids.Add(BeALegendTeamCatalog.GetSecondDivisionTeamStableId(i));
+        List<string> ids = new List<string>(data.secondDivisionTeamIds);
         ids.Sort((x, y) => {
             int[] a = GetSecondDivisionTotals(x), b = GetSecondDivisionTotals(y);
             int points = b[6].CompareTo(a[6]);
@@ -606,11 +682,7 @@ public static class CareerProgression
         for (int i = 0; i < ids.Count; i++)
         {
             int[] v = GetSecondDivisionTotals(ids[i]);
-            int clubIndex = -1;
-            for (int t = 0; t < BeALegendTeamCatalog.SecondDivisionTeamCount; t++)
-                if (BeALegendTeamCatalog.GetSecondDivisionTeamStableId(t) == ids[i])
-                    clubIndex = t;
-            string name = BeALegendTeamCatalog.GetSecondDivisionTeamName(clubIndex);
+            string name = GetTeamNameById(ids[i]);
             rows.Add((i + 1).ToString("00") + " " + name +
                 "  P:" + v[0] + " W:" + v[1] + " D:" + v[2] + " L:" + v[3] +
                 " GD:" + (v[4] - v[5]) + " PTS:" + v[6]);
@@ -647,6 +719,23 @@ public static class CareerProgression
         Load();
         if (!data.seasonComplete || string.IsNullOrWhiteSpace(playerTeamId) ||
             data.seasonTeamId != playerTeamId) return false;
+        if (data.movementAppliedSeasonNumber < data.seasonNumber)
+        {
+            string promoted = data.pendingPromotedTeamId;
+            string relegated = data.pendingRelegatedTeamId;
+            int firstIndex = data.firstDivisionTeamIds.IndexOf(relegated);
+            int secondIndex = data.secondDivisionTeamIds.IndexOf(promoted);
+            if (firstIndex < 0 || secondIndex < 0 ||
+                string.IsNullOrWhiteSpace(promoted) || string.IsNullOrWhiteSpace(relegated))
+                return false;
+            data.firstDivisionTeamIds[firstIndex] = promoted;
+            data.secondDivisionTeamIds[secondIndex] = relegated;
+            data.lastPromotedTeamId = promoted;
+            data.lastRelegatedTeamId = relegated;
+            data.movementAppliedSeasonNumber = data.seasonNumber;
+        }
+        if (!data.firstDivisionTeamIds.Contains(playerTeamId) &&
+            !data.secondDivisionTeamIds.Contains(playerTeamId)) return false;
         data.seasonNumber = AddSaturated(data.seasonNumber, 1);
         data.seasonCurrentRound = 1;
         data.seasonComplete = false;
@@ -655,20 +744,17 @@ public static class CareerProgression
         data.pendingPromotedTeamId = string.Empty;
         data.pendingRelegatedTeamId = string.Empty;
         Save();
-        return data.seasonFixtures.Count ==
-            BeALegendTeamCatalog.TeamCount * (BeALegendTeamCatalog.TeamCount - 1) &&
-            data.secondDivisionFixtures.Count == BeALegendTeamCatalog.SecondDivisionTeamCount *
-                (BeALegendTeamCatalog.SecondDivisionTeamCount - 1);
+        return data.seasonFixtures.Count == data.firstDivisionTeamIds.Count *
+            (data.firstDivisionTeamIds.Count - 1) &&
+            data.secondDivisionFixtures.Count == data.secondDivisionTeamIds.Count *
+                (data.secondDivisionTeamIds.Count - 1);
     }
 
     public static string GetTeamNameById(string teamId)
     {
-        for (int i = 0; i < BeALegendTeamCatalog.TeamCount; i++)
-            if (BeALegendTeamCatalog.GetTeamStableId(i) == teamId)
-                return BeALegendTeamCatalog.GetTeamName(i);
-        for (int i = 0; i < BeALegendTeamCatalog.SecondDivisionTeamCount; i++)
-            if (BeALegendTeamCatalog.GetSecondDivisionTeamStableId(i) == teamId)
-                return BeALegendTeamCatalog.GetSecondDivisionTeamName(i);
+        for (int i = 0; i < BeALegendTeamCatalog.MatchTeamCount; i++)
+            if (BeALegendTeamCatalog.GetMatchTeamStableId(i) == teamId)
+                return BeALegendTeamCatalog.GetMatchTeamName(i);
         return "UNKNOWN CLUB";
     }
 
@@ -677,9 +763,8 @@ public static class CareerProgression
         Load();
         List<string> ids = new List<string>();
         Dictionary<string, int[]> table = new Dictionary<string, int[]>();
-        for (int i = 0; i < BeALegendTeamCatalog.TeamCount; i++)
+        foreach (string id in data.firstDivisionTeamIds)
         {
-            string id = BeALegendTeamCatalog.GetTeamStableId(i);
             ids.Add(id); table[id] = new int[7]; // P W D L GF GA PTS
         }
         foreach (CareerSeasonFixture f in data.seasonFixtures)
