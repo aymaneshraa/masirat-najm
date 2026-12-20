@@ -1692,23 +1692,42 @@ public static class BeALegendPlayModeIntegrationTests
             });
             bool replacementSave = CareerProgression.RegisterMatchPlayerStats(
                 "player-stats-audit-match", firstSnapshot);
+            bool secondMatchRegistered = CareerProgression.RegisterMatch(
+                "player-stats-audit-match-2", "HOME", "RIVALS", 2, 1);
+            bool secondStatsSaved = CareerProgression.RegisterMatchPlayerStats(
+                "player-stats-audit-match-2", new List<CareerMatchPlayerStats>
+                {
+                    new CareerMatchPlayerStats
+                    {
+                        playerId = "audit-home.player.09",
+                        playerName = "Audit Player",
+                        isHome = true,
+                        goals = 2,
+                        shots = 3,
+                        shotsOnTarget = 2,
+                        passes = 4,
+                        completedPasses = 3,
+                        failedPasses = 1
+                    }
+                });
             CareerSaveData saved = CareerProgression.Data;
             CareerPlayerCareerStats aggregate = saved.playerCareerStats != null
                 ? saved.playerCareerStats.Find(x => x != null &&
                     x.playerId == "audit-home.player.09") : null;
-            Check(aggregate != null && aggregate.matchesTracked == 1 &&
-                aggregate.goals == 1 && aggregate.shots == 5 &&
-                aggregate.shotsOnTarget == 1 && aggregate.interceptions == 2 &&
-                aggregate.ballRecoveries == 3 && aggregate.completedPasses == 2,
-                "Career player totals replace snapshots without double counting",
-                "Replacing the same match snapshot must update cumulative totals by delta and retain one tracked appearance.");
+            Check(secondMatchRegistered && secondStatsSaved && aggregate != null &&
+                aggregate.matchesTracked == 2 && aggregate.goals == 3 &&
+                aggregate.shots == 8 && aggregate.shotsOnTarget == 3 &&
+                aggregate.interceptions == 2 && aggregate.ballRecoveries == 3 &&
+                aggregate.completedPasses == 5,
+                "Career player totals accumulate across distinct matches",
+                "A stable player ID must accumulate separate match snapshots while replacing the first snapshot without double counting.");
             CareerSaveData roundTrip = JsonUtility.FromJson<CareerSaveData>(
                 JsonUtility.ToJson(saved));
             CareerPlayerCareerStats restoredAggregate = roundTrip.playerCareerStats != null
                 ? roundTrip.playerCareerStats.Find(x => x != null &&
                     x.playerId == "audit-home.player.09") : null;
-            Check(restoredAggregate != null && restoredAggregate.shots == 5 &&
-                restoredAggregate.matchesTracked == 1,
+            Check(restoredAggregate != null && restoredAggregate.shots == 8 &&
+                restoredAggregate.matchesTracked == 2,
                 "Player career totals survive JSON round trip",
                 "Persistent individual totals must remain available after career save serialization and reload.");
             CareerSaveData legacySave = JsonUtility.FromJson<CareerSaveData>("{\\"level\\":2}");
