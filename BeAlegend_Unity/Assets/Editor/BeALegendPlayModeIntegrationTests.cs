@@ -1653,8 +1653,7 @@ public static class BeALegendPlayModeIntegrationTests
             PlayerPrefs.DeleteKey(primaryKey);
             PlayerPrefs.DeleteKey(backupKey);
             dataField.SetValue(null, null);
-            string clubId = BeALegendTeamCatalog.GetTeamStableId(
-                BeALegendTeamCatalog.TeamCount - 1);
+            string clubId = BeALegendTeamCatalog.GetTeamStableId(0);
             bool created = CareerProgression.EnsureSeason(clubId);
             CareerSaveData season = CareerProgression.Data;
             bool valid = created && season.seasonTeamId == clubId &&
