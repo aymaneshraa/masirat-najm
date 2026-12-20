@@ -1679,9 +1679,11 @@ public class MatchRuntime : MonoBehaviour
 
                 Vector3 offset = mate.position - origin;
                 offset.y = 0f;
+                if (!IsFiniteVector(offset)) continue;
                 float distance = offset.magnitude;
                 float forward = offset.x * attack;
-                if (distance < 7f || distance > 32f || forward < -2f) continue;
+                if (!IsFiniteValue(distance) || !IsFiniteValue(forward) ||
+                    distance < 7f || distance > 32f || forward < -2f) continue;
 
                 Vector3 target = mate.position;
                 Vector3 receiverForward = IsFiniteVector(mate.forward)
