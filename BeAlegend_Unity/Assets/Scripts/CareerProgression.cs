@@ -434,6 +434,8 @@ public static class CareerProgression
             target.playerCareerStats = new List<CareerPlayerCareerStats>();
         if (target.scoutingTargets == null)
             target.scoutingTargets = new List<CareerScoutingTarget>();
+        bool legacyTransferSave = target.transferOffers == null && target.playerContracts == null;
+        if (legacyTransferSave) target.clubTransferBudget = 5000;
         target.clubTransferBudget = Mathf.Clamp(target.clubTransferBudget, 0, 100000000);
         if (target.transferOffers == null)
             target.transferOffers = new List<CareerTransferOffer>();
@@ -1486,21 +1488,26 @@ public static class CareerProgression
         CareerScoutingTarget prospect = data.scoutingTargets.Find(x =>
             x != null && x.playerId == playerId && x.scoutingStage >= 2);
         if (prospect == null || prospect.clubId == buyingClubId ||
+            !BeALegendTeamCatalog.IsKnownMatchTeamId(prospect.clubId) ||
             data.transferOffers.Exists(x => x != null && x.playerId == playerId && x.status == 0) ||
             data.playerContracts.Exists(x => x != null && x.playerId == playerId && x.active))
             return false;
         // These are prototype negotiation terms, not an estimate of real player value.
-        data.transferOffers.Add(new CareerTransferOffer
+        CareerTransferOffer previousOffer = data.transferOffers.Find(x =>
+            x != null && x.playerId == playerId);
+        if (previousOffer == null)
         {
-            playerId = prospect.playerId,
-            playerName = prospect.playerName,
-            sellingClubId = prospect.clubId,
-            buyingClubId = buyingClubId,
-            transferFee = 250,
-            weeklyWage = 15,
-            contractSeasons = 2,
-            status = 0
-        });
+            previousOffer = new CareerTransferOffer();
+            data.transferOffers.Add(previousOffer);
+        }
+        previousOffer.playerId = prospect.playerId;
+        previousOffer.playerName = prospect.playerName;
+        previousOffer.sellingClubId = prospect.clubId;
+        previousOffer.buyingClubId = buyingClubId;
+        previousOffer.transferFee = 250;
+        previousOffer.weeklyWage = 15;
+        previousOffer.contractSeasons = 2;
+        previousOffer.status = 0;
         Save();
         return true;
     }
