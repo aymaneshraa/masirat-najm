@@ -3331,11 +3331,13 @@ public static class BeALegendPlayModeIntegrationTests
                 "matchPlayerStats", BindingFlags.Instance | BindingFlags.NonPublic);
             FieldInfo lastTouchField = typeof(MatchRuntime).GetField(
                 "lastBallTouchPlayer", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo pendingPassField = typeof(MatchRuntime).GetField(
+                "pendingPassPlayerId", BindingFlags.Instance | BindingFlags.NonPublic);
             List<CareerMatchPlayerStats> trackedStats = statsField != null
                 ? statsField.GetValue(runtime) as List<CareerMatchPlayerStats> : null;
-            Check(trackedStats != null && lastTouchField != null,
+            Check(trackedStats != null && lastTouchField != null && pendingPassField != null,
                 "Player performance snapshot audit access",
-                "The audit needs the runtime's existing tracked performance collection.");
+                "The audit needs the runtime's existing tracked performance collection and pending-pass state.");
             if (trackedStats != null)
                 trackedStats.Add(new CareerMatchPlayerStats
                 {
@@ -3351,6 +3353,8 @@ public static class BeALegendPlayModeIntegrationTests
                     dribbles = 5
                 });
             if (lastTouchField != null) lastTouchField.SetValue(runtime, homeAgent);
+            if (pendingPassField != null)
+                pendingPassField.SetValue(runtime, homeAgent.StablePlayerId);
 
             MatchSaveData snapshot;
             string reason;
