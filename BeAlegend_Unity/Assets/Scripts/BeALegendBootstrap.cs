@@ -683,7 +683,7 @@ public class BeALegendBootstrap : MonoBehaviour
                     "DRIBBLES: " + stats.dribbles + "\n\n" +
                     "COINS: " + stats.coins + "\n\n" +
                     "NOTE: THESE ARE SAVED CAREER-WIDE TOTALS, NOT INDIVIDUAL PLAYER OR CURRENT-SEASON STATISTICS.";
-            } else {
+            } else if (page == 5) {
                 careerPageTitle.text = "MATCH HISTORY";
                 CareerSaveData historyData = CareerProgression.Data;
                 System.Text.StringBuilder history = new System.Text.StringBuilder();
@@ -708,8 +708,43 @@ public class BeALegendBootstrap : MonoBehaviour
                     }
                 }
                 history.AppendLine("SHOWING UP TO 25 MOST RECENT RESULTS.");
-                history.AppendLine("UPCOMING FIXTURES ARE NOT SCHEDULED BY THE CURRENT CAREER SYSTEM.");
                 careerPageBody.text = history.ToString();
+            } else {
+                careerPageTitle.text = "SEASON FIXTURES & TABLE";
+                string clubId = BeALegendTeamCatalog.GetTeamStableId(homeChoice);
+                if (!CareerProgression.EnsureSeason(clubId)) {
+                    careerPageBody.text = "SEASON SCHEDULE COULD NOT BE CREATED.";
+                    return;
+                }
+                CareerSaveData season = CareerProgression.Data;
+                System.Text.StringBuilder seasonText = new System.Text.StringBuilder();
+                seasonText.AppendLine("LEAGUE: " + BeALegendTeamCatalog.TeamCount +
+                    " CLUBS  /  DOUBLE ROUND ROBIN");
+                seasonText.AppendLine("YOUR CLUB: " + teamNames[homeChoice]);
+                seasonText.AppendLine("10 ROUNDS  /  20 FIXTURES");
+                seasonText.AppendLine();
+                seasonText.AppendLine("YOUR CLUB FIXTURES");
+                foreach (CareerSeasonFixture fixture in season.seasonFixtures) {
+                    if (fixture == null || (fixture.homeTeamId != clubId &&
+                        fixture.awayTeamId != clubId)) continue;
+                    string homeName = CareerProgression.GetTeamNameById(fixture.homeTeamId);
+                    string awayName = CareerProgression.GetTeamNameById(fixture.awayTeamId);
+                    seasonText.Append("R").Append(fixture.round.ToString("00")).Append("  ");
+                    if (fixture.played)
+                        seasonText.Append(homeName).Append("  ").Append(fixture.homeGoals)
+                            .Append(" - ").Append(fixture.awayGoals).Append("  ").Append(awayName);
+                    else
+                        seasonText.Append(homeName).Append("  vs  ").Append(awayName)
+                            .Append("  [SCHEDULED]");
+                    seasonText.AppendLine();
+                }
+                seasonText.AppendLine();
+                seasonText.AppendLine("LEAGUE TABLE  (P / W / D / L / GD / PTS)");
+                foreach (string row in CareerProgression.BuildStandings())
+                    seasonText.AppendLine(row);
+                seasonText.AppendLine();
+                seasonText.AppendLine("Fixtures are generated from the five clubs in the current team catalog. Results enter this table only when explicitly recorded.");
+                careerPageBody.text = seasonText.ToString();
             }
         };
         int profilePlayerIndex = 0;
@@ -741,23 +776,26 @@ public class BeALegendBootstrap : MonoBehaviour
                 "RATINGS AND PERSONAL CAREER RECORDS WILL BE ADDED WITH THE CAREER SAVE SYSTEM.";
         };
         var careerOverviewTab = CreateMenuButton(careerPanel.transform, "OVERVIEW",
-            new Vector2(.02f,.15f), new Vector2(.17f,.23f));
+            new Vector2(.015f,.15f), new Vector2(.145f,.23f));
         var careerSquadTab = CreateMenuButton(careerPanel.transform, "SQUAD",
-            new Vector2(.183f,.15f), new Vector2(.333f,.23f));
+            new Vector2(.157f,.15f), new Vector2(.287f,.23f));
         var careerTacticsTab = CreateMenuButton(careerPanel.transform, "TACTICS",
-            new Vector2(.346f,.15f), new Vector2(.496f,.23f));
+            new Vector2(.299f,.15f), new Vector2(.429f,.23f));
         var careerProfileTab = CreateMenuButton(careerPanel.transform, "PROFILE",
-            new Vector2(.509f,.15f), new Vector2(.659f,.23f));
+            new Vector2(.441f,.15f), new Vector2(.571f,.23f));
         var careerStatisticsTab = CreateMenuButton(careerPanel.transform, "STATS",
-            new Vector2(.672f,.15f), new Vector2(.822f,.23f));
+            new Vector2(.583f,.15f), new Vector2(.713f,.23f));
         var careerMatchesTab = CreateMenuButton(careerPanel.transform, "MATCHES",
-            new Vector2(.835f,.15f), new Vector2(.985f,.23f));
+            new Vector2(.725f,.15f), new Vector2(.855f,.23f));
+        var careerSeasonTab = CreateMenuButton(careerPanel.transform, "SEASON",
+            new Vector2(.867f,.15f), new Vector2(.997f,.23f));
         careerOverviewTab.onClick.AddListener(() => showCareerPage(0));
         careerSquadTab.onClick.AddListener(() => showCareerPage(1));
         careerTacticsTab.onClick.AddListener(() => showCareerPage(2));
         careerProfileTab.onClick.AddListener(() => showCareerPage(3));
         careerStatisticsTab.onClick.AddListener(() => showCareerPage(4));
         careerMatchesTab.onClick.AddListener(() => showCareerPage(5));
+        careerSeasonTab.onClick.AddListener(() => showCareerPage(6));
         var previousProfilePlayer = CreateMenuButton(careerPanel.transform, "PREVIOUS",
             new Vector2(.055f,.035f), new Vector2(.255f,.115f));
         previousProfilePlayer.onClick.AddListener(() => {
@@ -774,6 +812,7 @@ public class BeALegendBootstrap : MonoBehaviour
             new Vector2(.38f,.035f), new Vector2(.62f,.115f));
         closeCareer.onClick.AddListener(() => careerPanel.SetActive(false));
         careerButton.onClick.AddListener(() => {
+            CareerProgression.EnsureSeason(BeALegendTeamCatalog.GetTeamStableId(homeChoice));
             showCareerPage(0);
             careerPanel.SetActive(true);
         });
