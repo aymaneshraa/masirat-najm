@@ -3240,6 +3240,28 @@ public static class BeALegendPlayModeIntegrationTests
             runtime.ball = ballObject.AddComponent<Rigidbody>();
             runtime.homeScore = 3;
             runtime.awayScore = 2;
+            FieldInfo statsField = typeof(MatchRuntime).GetField(
+                "matchPlayerStats", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo lastTouchField = typeof(MatchRuntime).GetField(
+                "lastBallTouchPlayer", BindingFlags.Instance | BindingFlags.NonPublic);
+            List<CareerMatchPlayerStats> trackedStats = statsField != null
+                ? statsField.GetValue(runtime) as List<CareerMatchPlayerStats> : null;
+            Check(trackedStats != null && lastTouchField != null,
+                "Player performance snapshot audit access",
+                "The audit needs the runtime's existing tracked performance collection.");
+            if (trackedStats != null)
+                trackedStats.Add(new CareerMatchPlayerStats
+                {
+                    playerId = homeAgent.StablePlayerId,
+                    playerName = "Snapshot Player",
+                    isHome = true,
+                    goals = 1,
+                    shots = 2,
+                    passes = 3,
+                    successfulTackles = 4,
+                    dribbles = 5
+                });
+            if (lastTouchField != null) lastTouchField.SetValue(runtime, homeAgent);
 
             MatchSaveData snapshot;
             string reason;
@@ -3248,7 +3270,11 @@ public static class BeALegendPlayModeIntegrationTests
                 out snapshot, out reason);
             Check(captured && snapshot != null && snapshot.players.Count == 2 &&
                 snapshot.homeScore == 3 && snapshot.awayScore == 2 &&
-                snapshot.hasBallSnapshot,
+                snapshot.hasBallSnapshot && snapshot.playerStats != null &&
+                snapshot.playerStats.Count == 1 &&
+                snapshot.playerStats[0].playerId == homeAgent.StablePlayerId &&
+                snapshot.playerStats[0].shots == 2 &&
+                snapshot.lastBallTouchPlayerId == homeAgent.StablePlayerId,
                 "Live match capture includes both teams, score, and ball",
                 captured ? "A valid live runtime produced a complete two-player audit snapshot." : reason);
 
@@ -3445,6 +3471,21 @@ public static class BeALegendPlayModeIntegrationTests
             snapshot.awayScore = 3;
             snapshot.elapsedSeconds = 1250f;
             snapshot.controlledHomePlayerId = homeAgent.StablePlayerId;
+            snapshot.playerStats = new List<CareerMatchPlayerStats>
+            {
+                new CareerMatchPlayerStats
+                {
+                    playerId = homeAgent.StablePlayerId,
+                    playerName = "Restored Player",
+                    isHome = true,
+                    goals = 2,
+                    shots = 7,
+                    passes = 11,
+                    successfulTackles = 3,
+                    dribbles = 5
+                }
+            };
+            snapshot.lastBallTouchPlayerId = homeAgent.StablePlayerId;
             snapshot.ballPosition = new Vector3(8f, 1f, -4f);
             snapshot.ballVelocity = new Vector3(2f, 0f, 1f);
             snapshot.players[0].position = new Vector3(5f, 0.9f, 2f);
@@ -3501,6 +3542,23 @@ public static class BeALegendPlayModeIntegrationTests
                 Check(runtime.IsControlled(homeAgent),
                     "Restored manual-control player identity",
                     "Continue restores the exact eligible home player selected before saving, rather than silently selecting a different teammate.");
+                FieldInfo restoredStatsField = typeof(MatchRuntime).GetField(
+                    "matchPlayerStats", BindingFlags.Instance | BindingFlags.NonPublic);
+                FieldInfo restoredTouchField = typeof(MatchRuntime).GetField(
+                    "lastBallTouchPlayer", BindingFlags.Instance | BindingFlags.NonPublic);
+                List<CareerMatchPlayerStats> restoredStats = restoredStatsField != null
+                    ? restoredStatsField.GetValue(runtime) as List<CareerMatchPlayerStats> : null;
+                FootballerAgent restoredTouch = restoredTouchField != null
+                    ? restoredTouchField.GetValue(runtime) as FootballerAgent : null;
+                Check(restoredStats != null && restoredStats.Count == 1 &&
+                    restoredStats[0].playerId == homeAgent.StablePlayerId &&
+                    restoredStats[0].goals == 2 && restoredStats[0].shots == 7 &&
+                    restoredStats[0].passes == 11 &&
+                    restoredStats[0].successfulTackles == 3 &&
+                    restoredStats[0].dribbles == 5 &&
+                    restoredTouch == homeAgent,
+                    "Player performance and last scorer touch survive match resume",
+                    "The exact player counters and scorer-attribution identity must be restored with the live match.");
                 Check(Vector3.Distance(runtime.ball.position,
                     snapshot.ballPosition) < 0.001f &&
                     Vector3.Distance(runtime.ball.velocity,
