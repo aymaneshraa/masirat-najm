@@ -321,21 +321,6 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
         }
     }
 
-    void CreateStadiumLine(string objectName, Vector3 start, Vector3 end)
-    {
-        var lineObject = new GameObject(objectName);
-        lineObject.transform.SetParent(transform, false);
-        var line = lineObject.AddComponent<LineRenderer>();
-        line.useWorldSpace = true;
-        line.positionCount = 2;
-        line.SetPosition(0, start);
-        line.SetPosition(1, end);
-        line.startWidth = 0.025f;
-        line.endWidth = 0.025f;
-        line.sharedMaterial = MakeMaterial(new Color(0.88f, 0.91f, 0.92f));
-        line.shadowCastingMode = ShadowCastingMode.Off;
-        line.receiveShadows = false;
-    }
 
     void BuildRoofAndFascia()
     {
