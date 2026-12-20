@@ -116,6 +116,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditStadiumAndPitchFoundation", AuditStadiumAndPitchFoundation);
         RunAudit("AuditStadiumCrowdShadowCost", AuditStadiumCrowdShadowCost);
         RunAudit("AuditMobileFloodlightPolicy", AuditMobileFloodlightPolicy);
+        RunAudit("AuditControlledIndicatorLifetime", AuditControlledIndicatorLifetime);
         RunAudit("AuditBootstrapMaterialReuse", AuditBootstrapMaterialReuse);
         RunAudit("AuditPlayerPrefabLoadCache", AuditPlayerPrefabLoadCache);
         RunAudit("AuditCareerProgressionState", AuditCareerProgressionState);
@@ -1078,6 +1079,61 @@ public static class BeALegendPlayModeIntegrationTests
             "Platform floodlight policy",
             "Floodlights should be " + (expectedEnabled ? "enabled on desktop" : "disabled on mobile") +
             "; enabled=" + enabledFloodlights + "/4.");
+    }
+
+    static void AuditControlledIndicatorLifetime()
+    {
+        GameObject owner = new GameObject("Controlled Indicator Lifetime Audit");
+        MatchRuntime runtime = owner.AddComponent<MatchRuntime>();
+        Type runtimeType = typeof(MatchRuntime);
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+
+        try
+        {
+            MethodInfo create = runtimeType.GetMethod("CreateControlledPlayerIndicator", flags);
+            MethodInfo release = runtimeType.GetMethod("ReleaseControlledPlayerIndicator", flags);
+            FieldInfo ringField = runtimeType.GetField("controlledPlayerRing", flags);
+            FieldInfo labelField = runtimeType.GetField("controlledPlayerLabel", flags);
+            FieldInfo materialField = runtimeType.GetField("controlledPlayerIndicatorMaterial", flags);
+
+            Check(create != null && release != null && ringField != null &&
+                labelField != null && materialField != null,
+                "Controlled indicator lifecycle hooks",
+                "The indicator must expose its creation and cleanup lifecycle to its owner.");
+            if (create == null || release == null || ringField == null ||
+                labelField == null || materialField == null)
+                return;
+
+            create.Invoke(runtime, null);
+            LineRenderer ring = ringField.GetValue(runtime) as LineRenderer;
+            TextMesh label = labelField.GetValue(runtime) as TextMesh;
+            Material material = materialField.GetValue(runtime) as Material;
+
+            Check(ring != null && ring.transform.parent == owner.transform &&
+                label != null && label.transform.parent == owner.transform,
+                "Controlled indicator ownership",
+                "Ring and number label must be children of the MatchRuntime owner.");
+            Check(material != null,
+                "Controlled indicator material ownership",
+                "The indicator must retain its explicitly-created material for deterministic cleanup.");
+
+            release.Invoke(runtime, null);
+            Check(ringField.GetValue(runtime) == null &&
+                labelField.GetValue(runtime) == null &&
+                materialField.GetValue(runtime) == null,
+                "Controlled indicator cleanup",
+                "Cleanup must release and clear the ring, label and owned material references.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Controlled indicator lifecycle",
+                "Lifecycle audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (Application.isPlaying) UnityEngine.Object.Destroy(owner);
+            else UnityEngine.Object.DestroyImmediate(owner);
+        }
     }
 
     static void AuditCareerProgressionState()
