@@ -3745,9 +3745,12 @@ public void Dribble()
 
         if (homeScored) homeScore = IncrementMatchScore(homeScore);
         else awayScore = IncrementMatchScore(awayScore);
+        // The home side is the user's career team. Opponent goals update
+        // the match score only and must not inflate the user's career totals.
         // The team that conceded restarts play.
         kickoffTeamHome = !homeScored;
-        CareerProgression.RegisterGoal();
+        if (homeScored)
+            CareerProgression.RegisterGoal();
 
         // Trigger only real celebration clips present in the imported GLB.
         Transform[] celebratingTeam = homeScored ? home : away;
