@@ -842,7 +842,7 @@ public class BeALegendBootstrap : MonoBehaviour
         Action<int> showCareerPage = page => {
             playSeasonFixtureButton.gameObject.SetActive(false);
             startNewSeasonButton.gameObject.SetActive(false);
-            careerPageBody.fontSize = page == 6 ? 15 : 20;
+            careerPageBody.fontSize = page == 6 ? 15 : (page == 5 ? 14 : 20);
             if (page == 0) {
                 careerPageTitle.text = "CAREER OVERVIEW";
                 CareerSaveData overviewCareer = CareerProgression.Data;
@@ -901,8 +901,10 @@ public class BeALegendBootstrap : MonoBehaviour
                 CareerSaveData historyData = CareerProgression.Data;
                 System.Text.StringBuilder history = new System.Text.StringBuilder();
                 int shownMatches = 0;
-                int totalGoals = 0;
+                long totalGoals = 0;
                 int matchesWithPlayerStats = 0;
+                int storedMatchCount = historyData.recentMatches != null
+                    ? historyData.recentMatches.Count : 0;
                 history.AppendLine("CAREER MATCH CENTRE");
                 history.AppendLine("LATEST RESULTS  |  NEWEST FIRST");
                 history.AppendLine();
@@ -910,7 +912,7 @@ public class BeALegendBootstrap : MonoBehaviour
                     history.AppendLine("NO COMPLETED MATCHES RECORDED YET.");
                 else
                 {
-                    for (int i = 0; i < historyData.recentMatches.Count; i++)
+                    for (int i = 0; i < historyData.recentMatches.Count && shownMatches < 8; i++)
                     {
                         CareerMatchResult result = historyData.recentMatches[i];
                         if (result == null) continue;
@@ -964,10 +966,10 @@ public class BeALegendBootstrap : MonoBehaviour
                 }
                 history.AppendLine();
                 history.AppendLine("RECENT HISTORY SUMMARY");
-                history.AppendLine("MATCHES SHOWN: " + shownMatches);
+                history.AppendLine("MATCHES SHOWN: " + shownMatches + " / " + storedMatchCount + " STORED");
                 history.AppendLine("TOTAL GOALS IN THESE MATCHES: " + totalGoals);
                 history.AppendLine("MATCHES WITH PLAYER DATA: " + matchesWithPlayerStats);
-                history.AppendLine("SHOWING UP TO 25 MOST RECENT RESULTS. TOTALS ABOVE COVER THIS LIST ONLY.");
+                history.AppendLine("SHOWING THE 8 MOST RECENT MATCHES FOR READABILITY. UP TO 25 ARE RETAINED IN CAREER DATA.");
                 careerPageBody.text = history.ToString();
             } else {
                 careerPageTitle.text = "SEASON FIXTURES & TABLE";
