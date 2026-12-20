@@ -128,6 +128,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("Per-match player statistics persistence", AuditCareerMatchPlayerStatsPersistence);
         RunAudit("Event-based match ratings and player of the match", AuditEventBasedPlayerRatings);
         RunAudit("Player recent form ordering and averages", AuditPlayerRecentForm);
+        RunAudit("Scouting shortlist identity and save integrity", AuditScoutingShortlistIntegrity);
         RunAudit("Pass outcomes require the next real touch", AuditPassOutcomeTracking);
         RunAudit("Shot on target requires a verified keeper contact or goal", AuditShotOnTargetTracking);
         RunAudit("Interceptions and loose-ball recoveries require controlled possession", AuditInterceptionAndRecoveryTracking);
@@ -1636,6 +1637,70 @@ public static class BeALegendPlayModeIntegrationTests
             dataField.SetValue(null, previousData);
             PlayerPrefs.Save();
         }
+    }
+
+    static void AuditScoutingShortlistIntegrity()
+    {
+        string cairoForward = BeALegendTeamCatalog.GetMatchStablePlayerId(0, 9);
+        string alexForward = BeALegendTeamCatalog.GetMatchStablePlayerId(1, 9);
+        bool catalogueIdsValid = !string.IsNullOrWhiteSpace(cairoForward) &&
+            !string.IsNullOrWhiteSpace(alexForward) && cairoForward != alexForward &&
+            BeALegendTeamCatalog.GetMatchPlayerName(0, 9) == "Omar Nabil" &&
+            BeALegendTeamCatalog.GetMatchPlayerName(1, 9) == "Mahmoud Refaat";
+        CareerSaveData scoutingSave = new CareerSaveData
+        {
+            scoutingTargets = new List<CareerScoutingTarget>
+            {
+                new CareerScoutingTarget
+                {
+                    playerId = cairoForward,
+                    playerName = "Omar Nabil",
+                    clubId = "cairo-falcons",
+                    shirtNumber = 9,
+                    scoutingStage = 2
+                },
+                new CareerScoutingTarget
+                {
+                    playerId = cairoForward,
+                    playerName = "Duplicate",
+                    clubId = "cairo-falcons",
+                    shirtNumber = 99,
+                    scoutingStage = 9
+                },
+                new CareerScoutingTarget
+                {
+                    playerId = alexForward,
+                    playerName = "Mahmoud Refaat",
+                    clubId = "alexandria-mariners",
+                    shirtNumber = 11,
+                    scoutingStage = 3
+                }
+            }
+        };
+        MethodInfo normalize = typeof(CareerProgression).GetMethod("NormalizeData",
+            BindingFlags.Static | BindingFlags.NonPublic, null,
+            new Type[] { typeof(CareerSaveData) }, null);
+        if (normalize != null) normalize.Invoke(null, new object[] { scoutingSave });
+        CareerSaveData roundTrip = JsonUtility.FromJson<CareerSaveData>(
+            JsonUtility.ToJson(scoutingSave));
+        bool normalized = scoutingSave.scoutingTargets != null &&
+            scoutingSave.scoutingTargets.Count == 2 &&
+            scoutingSave.scoutingTargets[0].shirtNumber == 9 &&
+            scoutingSave.scoutingTargets[0].scoutingStage == 2;
+        bool persisted = roundTrip != null && roundTrip.scoutingTargets != null &&
+            roundTrip.scoutingTargets.Count == 2 &&
+            roundTrip.scoutingTargets[1].playerId == alexForward &&
+            roundTrip.scoutingTargets[1].scoutingStage == 3;
+        Check(catalogueIdsValid,
+            "Scouting prospects use distinct stable catalogue player IDs",
+            "Players from different clubs must retain their own catalogued IDs and names.");
+        Check(normalized && persisted,
+            "Scouting shortlist normalizes duplicates and survives JSON save",
+            "Duplicate player IDs are removed, invalid shirt/stage values are clamped, and report progress persists.");
+        Check(CareerProgression.GetScoutingStageLabel(0) == "NOT SCOUTED" &&
+            CareerProgression.GetScoutingStageLabel(3) == "REPORT COMPLETE",
+            "Scouting stages have explicit progress labels",
+            "The report pipeline must expose its current stage without inventing ability ratings.");
     }
 
     static void AuditPlayerRecentForm()
