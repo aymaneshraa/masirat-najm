@@ -2125,8 +2125,10 @@ public class MatchRuntime : MonoBehaviour
         Vector3 clearanceImpulse,
         float holdDuration,
         float timeout,
-        float timeToGoal)
+        float timeToGoal,
+        out bool animationStarted)
     {
+        animationStarted = false;
         // Reject stale goalkeeper requests before animation lookup or the
         // immediate compatibility fallback can affect the ball.
         if (!IsEligibleGoalkeeperBallHolder(keeper) ||
@@ -2153,25 +2155,22 @@ public class MatchRuntime : MonoBehaviour
         {
             Debug.LogWarning("[Be A Legend] Goalkeeper " + action +
                 " used the immediate compatibility path because its Animator or AnimationEvent relay is unavailable.", keeper);
-            ResolveGoalkeeperContactFallback(keeper, isCatch, clearanceImpulse, holdDuration);
-            return false;
+            return ResolveGoalkeeperContactFallback(keeper, isCatch, clearanceImpulse, holdDuration);
         }
 
         if (!animation.TryPlayAction(action))
         {
             Debug.LogWarning("[Be A Legend] Goalkeeper " + action +
                 " used the immediate compatibility path because the action could not start.", keeper);
-            ResolveGoalkeeperContactFallback(keeper, isCatch, clearanceImpulse, holdDuration);
-            return false;
+            return ResolveGoalkeeperContactFallback(keeper, isCatch, clearanceImpulse, holdDuration);
         }
 
         // Very late shots cannot wait for the authored event without risking a goal.
         // Start the save pose, but resolve the emergency parry immediately.
+        animationStarted = true;
+
         if (!isCatch && timeToGoal <= 0.20f)
-        {
-            ResolveGoalkeeperContactFallback(keeper, false, clearanceImpulse, 0f);
-            return true;
-        }
+            return ResolveGoalkeeperContactFallback(keeper, false, clearanceImpulse, 0f);
 
         pendingBallContactOwner = keeper;
         pendingGoalkeeperContact = true;
@@ -2235,7 +2234,7 @@ public class MatchRuntime : MonoBehaviour
         ApplyBallImpulse(clearanceImpulse, false, false);
     }
 
-    void ResolveGoalkeeperContactFallback(
+    bool ResolveGoalkeeperContactFallback(
         FootballerAgent keeper,
         bool isCatch,
         Vector3 clearanceImpulse,
@@ -2243,12 +2242,12 @@ public class MatchRuntime : MonoBehaviour
     {
         if (ball == null || IsRestarting ||
             !IsEligibleGoalkeeperBallHolder(keeper))
-            return;
+            return false;
 
         if (isCatch)
         {
             if (TryBeginGoalkeeperBallHold(keeper, holdDuration))
-                return;
+                return true;
 
             // A failed catch must not turn into a remote clearance: delayed
             // animation callbacks may arrive after the ball has left reach.
@@ -2257,12 +2256,13 @@ public class MatchRuntime : MonoBehaviour
             if (!IsFiniteVector(catchOffset) ||
                 catchOffset.magnitude > 1.9f ||
                 ball.position.y < -0.1f || ball.position.y > 2.45f)
-                return;
+                return false;
         }
 
         RecordBallTouch(keeper, false);
         RegisterGoalkeeperParry(keeper);
         ApplyBallImpulse(clearanceImpulse, false, false);
+        return true;
     }
 
     void ClearPendingGoalkeeperContactState()
