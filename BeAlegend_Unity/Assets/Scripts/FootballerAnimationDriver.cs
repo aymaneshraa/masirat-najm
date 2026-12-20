@@ -13,6 +13,7 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
     int speedHash, sprintHash, movingHash;
     bool hasSpeed, hasSprint, hasMoving;
     bool initialized;
+    float nextAnimatorSearchAt;
     readonly Dictionary<string, int> actionTriggers =
         new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
@@ -186,7 +187,32 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
 
     bool IsAnimatorReady()
     {
-        if (animator == null || !animator.isActiveAndEnabled) return false;
+        // Runtime model swaps can destroy the old Animator while this driver
+        // remains on the footballer root. Reacquire the replacement instead of
+        // permanently disabling locomotion and action playback.
+        if (animator == null)
+        {
+            if (Time.unscaledTime < nextAnimatorSearchAt)
+                return false;
+
+            nextAnimatorSearchAt = Time.unscaledTime + 0.5f;
+            animator = GetComponent<Animator>();
+            if (animator == null)
+                animator = GetComponentInChildren<Animator>(true);
+
+            if (animator == null)
+            {
+                initialized = false;
+                cachedController = null;
+                actionTriggers.Clear();
+                hasSpeed = hasSprint = hasMoving = false;
+                return false;
+            }
+
+            CacheAnimatorParameters();
+        }
+
+        if (!animator.isActiveAndEnabled) return false;
 
         // A prefab or runtime setup may assign/replace its controller after Awake.
         // Rebuild the parameter cache only when the controller reference changes.
