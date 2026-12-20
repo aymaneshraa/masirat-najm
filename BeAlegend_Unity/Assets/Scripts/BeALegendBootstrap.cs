@@ -865,6 +865,16 @@ public class BeALegendBootstrap : MonoBehaviour
             "ACCEPT", new Vector2(.36f,.14f), new Vector2(.63f,.22f));
         var rejectTransferOfferButton = CreateMenuButton(careerPanel.transform,
             "REJECT", new Vector2(.65f,.14f), new Vector2(.95f,.22f));
+        var previousSquadSwapButton = CreateMenuButton(careerPanel.transform,
+            "PREV SLOT", new Vector2(.04f,.14f), new Vector2(.27f,.22f));
+        var swapSquadPlayersButton = CreateMenuButton(careerPanel.transform,
+            "SWAP XI / BENCH", new Vector2(.30f,.14f), new Vector2(.70f,.22f));
+        var nextSquadSwapButton = CreateMenuButton(careerPanel.transform,
+            "NEXT SLOT", new Vector2(.73f,.14f), new Vector2(.96f,.22f));
+        previousSquadSwapButton.gameObject.SetActive(false);
+        swapSquadPlayersButton.gameObject.SetActive(false);
+        nextSquadSwapButton.gameObject.SetActive(false);
+        int squadSwapIndex = 0;
         createTransferOfferButton.gameObject.SetActive(false);
         acceptTransferOfferButton.gameObject.SetActive(false);
         rejectTransferOfferButton.gameObject.SetActive(false);
@@ -875,6 +885,9 @@ public class BeALegendBootstrap : MonoBehaviour
             createTransferOfferButton.gameObject.SetActive(false);
             acceptTransferOfferButton.gameObject.SetActive(false);
             rejectTransferOfferButton.gameObject.SetActive(false);
+            previousSquadSwapButton.gameObject.SetActive(false);
+            swapSquadPlayersButton.gameObject.SetActive(false);
+            nextSquadSwapButton.gameObject.SetActive(false);
             careerPageBody.fontSize = page == 6 ? 15 : ((page == 5 || (page == 8 || page == 9)) ? 14 : ((page == 3 || page == 7) ? 15 : 20));
             if (page == 0) {
                 careerPageTitle.text = "CAREER OVERVIEW";
@@ -892,19 +905,60 @@ public class BeALegendBootstrap : MonoBehaviour
                     "Season progression, contracts and transfer negotiations are not yet enabled.";
             } else if (page == 1) {
                 careerPageTitle.text = "PLAYER & SQUAD";
+                careerPageBody.fontSize = 15;
+                CareerSaveData squadCareer = CareerProgression.Data;
+                string squadClubId = !string.IsNullOrWhiteSpace(squadCareer.seasonTeamId)
+                    ? squadCareer.seasonTeamId
+                    : BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
+                int squadTeamIndex = -1;
+                for (int team = 0; team < BeALegendTeamCatalog.MatchTeamCount; team++)
+                    if (BeALegendTeamCatalog.GetMatchTeamStableId(team) == squadClubId)
+                    { squadTeamIndex = team; break; }
+                CareerClubSquadSelection squadSelection =
+                    CareerProgression.GetCareerSquadSelection(squadClubId);
                 System.Text.StringBuilder body = new System.Text.StringBuilder();
-                body.AppendLine("FIRST TEAM");
-                foreach (Transform player in homeTeam) {
-                    if (player == null) continue;
-                    FootballerAgent agent = player.GetComponent<FootballerAgent>();
-                    if (agent == null) continue;
-                    body.AppendLine((agent.isCaptain ? "★ " : "   ") +
-                        "#" + agent.number.ToString("00") + "  " + agent.displayName);
-                }
+                body.AppendLine("CLUB: " + CareerProgression.GetTeamNameById(squadClubId));
+                body.AppendLine("SAVED STARTING XI  /  " +
+                    (squadSelection != null ? squadSelection.startingXI.Count : 0) + " PLAYERS");
+                if (squadSelection != null)
+                    for (int i = 0; i < squadSelection.startingXI.Count; i++)
+                    {
+                        string id = squadSelection.startingXI[i];
+                        int shirt = BeALegendTeamCatalog.GetMatchRosterSlotForPlayer(id, squadTeamIndex);
+                        string name = shirt > 0
+                            ? BeALegendTeamCatalog.GetMatchPlayerName(squadTeamIndex, shirt)
+                            : "PLAYER NO LONGER IN THIS CLUB ROSTER";
+                        body.AppendLine((i + 1).ToString("00") + ". #" +
+                            (shirt > 0 ? shirt.ToString("00") : "--") + "  " + name);
+                    }
                 body.AppendLine();
-                body.AppendLine("SUBSTITUTES");
-                body.AppendLine(FormatSubstituteNumbers(homeBench));
+                body.AppendLine("SAVED SUBSTITUTES  /  " +
+                    (squadSelection != null ? squadSelection.substitutes.Count : 0) + " PLAYERS");
+                if (squadSelection != null)
+                    for (int i = 0; i < squadSelection.substitutes.Count; i++)
+                    {
+                        string id = squadSelection.substitutes[i];
+                        int shirt = BeALegendTeamCatalog.GetMatchRosterSlotForPlayer(id, squadTeamIndex);
+                        string name = shirt > 0
+                            ? BeALegendTeamCatalog.GetMatchPlayerName(squadTeamIndex, shirt)
+                            : "PLAYER NO LONGER IN THIS CLUB ROSTER";
+                        body.AppendLine("B" + (i + 1).ToString("00") + ". #" +
+                            (shirt > 0 ? shirt.ToString("00") : "--") + "  " + name);
+                    }
+                body.AppendLine();
+                body.AppendLine("SELECTED PAIR: STARTER " + (squadSwapIndex + 1) +
+                    "  <->  SUBSTITUTE " + (squadSwapIndex + 1));
+                body.AppendLine("Use SWAP XI / BENCH to exchange the selected players. Changes are saved.");
                 careerPageBody.text = body.ToString();
+                bool canSwap = squadSelection != null &&
+                    squadSelection.startingXI.Count > 0 && squadSelection.substitutes.Count > 0;
+                previousSquadSwapButton.gameObject.SetActive(canSwap);
+                swapSquadPlayersButton.gameObject.SetActive(canSwap);
+                nextSquadSwapButton.gameObject.SetActive(canSwap);
+                if (canSwap)
+                    squadSwapIndex = Mathf.Clamp(squadSwapIndex,
+                        0, Mathf.Min(squadSelection.startingXI.Count,
+                            squadSelection.substitutes.Count) - 1);
             } else if (page == 2) {
                 careerPageTitle.text = "CLUB TACTICS";
                 careerPageBody.text =
@@ -1515,6 +1569,27 @@ public class BeALegendBootstrap : MonoBehaviour
         careerOverviewTab.onClick.AddListener(() => showCareerPage(0));
         careerSquadTab.onClick.AddListener(() => showCareerPage(1));
         careerTacticsTab.onClick.AddListener(() => showCareerPage(2));
+        previousSquadSwapButton.onClick.AddListener(() => {
+            squadSwapIndex = Mathf.Max(0, squadSwapIndex - 1);
+            showCareerPage(1);
+        });
+        nextSquadSwapButton.onClick.AddListener(() => {
+            CareerSaveData current = CareerProgression.Data;
+            string clubId = !string.IsNullOrWhiteSpace(current.seasonTeamId)
+                ? current.seasonTeamId : BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
+            CareerClubSquadSelection selection = CareerProgression.GetCareerSquadSelection(clubId);
+            int max = selection == null ? 0 :
+                Mathf.Min(selection.startingXI.Count, selection.substitutes.Count) - 1;
+            squadSwapIndex = max <= 0 ? 0 : (squadSwapIndex + 1) % (max + 1);
+            showCareerPage(1);
+        });
+        swapSquadPlayersButton.onClick.AddListener(() => {
+            CareerSaveData current = CareerProgression.Data;
+            string clubId = !string.IsNullOrWhiteSpace(current.seasonTeamId)
+                ? current.seasonTeamId : BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
+            CareerProgression.SwapCareerSquadPlayers(clubId, squadSwapIndex, squadSwapIndex);
+            showCareerPage(1);
+        });
         createTransferOfferButton.onClick.AddListener(() => {
             CareerSaveData transferData = CareerProgression.Data;
             string buyingClubId = !string.IsNullOrWhiteSpace(transferData.seasonTeamId)
