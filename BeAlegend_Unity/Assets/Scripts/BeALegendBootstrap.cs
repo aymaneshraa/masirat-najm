@@ -949,6 +949,76 @@ public class BeALegendBootstrap : MonoBehaviour
                 careerStatsText.AppendLine();
                 careerStatsText.AppendLine("PLAYER LEADERS INCLUDE ONLY MATCHES WITH SAVED PLAYER PERFORMANCE DATA.");
                 careerPageBody.text = careerStatsText.ToString();
+            } else if (page == 7) {
+                careerPageTitle.text = "PLAYER DEVELOPMENT";
+                careerPageBody.fontSize = 15;
+                CareerSaveData developmentData = CareerProgression.Data;
+                System.Text.StringBuilder development = new System.Text.StringBuilder();
+                development.AppendLine("SQUAD FORM  /  LAST 5 RATED MATCHES");
+                development.AppendLine("PLAYERS ARE RANKED BY THEIR AVAILABLE RECENT EVENT RATINGS.");
+                development.AppendLine();
+                List<CareerPlayerCareerStats> developmentPlayers =
+                    developmentData.playerCareerStats != null
+                    ? new List<CareerPlayerCareerStats>(developmentData.playerCareerStats)
+                    : new List<CareerPlayerCareerStats>();
+                developmentPlayers.Sort((a, b) => {
+                    List<float> aRatings = CareerProgression.GetRecentPlayerRatings(
+                        a.playerId, developmentData.recentMatches, 5);
+                    List<float> bRatings = CareerProgression.GetRecentPlayerRatings(
+                        b.playerId, developmentData.recentMatches, 5);
+                    float aAverage = CareerProgression.CalculateAverageRating(aRatings);
+                    float bAverage = CareerProgression.CalculateAverageRating(bRatings);
+                    int order = bAverage.CompareTo(aAverage);
+                    return order != 0 ? order : string.CompareOrdinal(a.playerName, b.playerName);
+                });
+                int shownDevelopmentPlayers = 0;
+                for (int i = 0; i < developmentPlayers.Count && shownDevelopmentPlayers < 5; i++)
+                {
+                    CareerPlayerCareerStats player = developmentPlayers[i];
+                    if (player == null || string.IsNullOrWhiteSpace(player.playerId)) continue;
+                    List<float> ratings = CareerProgression.GetRecentPlayerRatings(
+                        player.playerId, developmentData.recentMatches, 5);
+                    if (ratings.Count == 0) continue;
+                    shownDevelopmentPlayers++;
+                    float average = CareerProgression.CalculateAverageRating(ratings);
+                    float best = ratings[0], worst = ratings[0];
+                    System.Text.StringBuilder trend = new System.Text.StringBuilder();
+                    for (int r = 0; r < ratings.Count; r++)
+                    {
+                        if (ratings[r] > best) best = ratings[r];
+                        if (ratings[r] < worst) worst = ratings[r];
+                        if (r > 0) trend.Append("  >  ");
+                        trend.Append(ratings[r].ToString("F1"));
+                    }
+                    int currentCount = Mathf.Min(3, ratings.Count);
+                    float currentTotal = 0f;
+                    for (int r = 0; r < currentCount; r++) currentTotal += ratings[r];
+                    float currentAverage = currentTotal / currentCount;
+                    int previousCount = Mathf.Min(2, Mathf.Max(0, ratings.Count - currentCount));
+                    float previousAverage = -1f;
+                    if (previousCount > 0)
+                    {
+                        float previousTotal = 0f;
+                        for (int r = currentCount; r < currentCount + previousCount; r++)
+                            previousTotal += ratings[r];
+                        previousAverage = previousTotal / previousCount;
+                    }
+                    string direction = previousAverage < 0f ? "BASELINE NOT READY" :
+                        currentAverage > previousAverage + 0.05f ? "IMPROVING" :
+                        currentAverage < previousAverage - 0.05f ? "DECLINING" : "STABLE";
+                    development.AppendLine(shownDevelopmentPlayers + ". " + player.playerName +
+                        "  |  AVG " + average.ToString("F1") + "/10");
+                    development.AppendLine("NEWEST -> OLDER: " + trend);
+                    development.AppendLine("BEST " + best.ToString("F1") +
+                        "  |  LOWEST " + worst.ToString("F1") +
+                        "  |  RECENT FORM: " + direction);
+                    development.AppendLine();
+                }
+                if (shownDevelopmentPlayers == 0)
+                    development.AppendLine("NO PLAYER HAS ENOUGH SAVED EVENTS TO SHOW A FORM TREND YET.");
+                development.AppendLine("Comparison uses the newest up to 3 rated matches against the preceding up to 2 rated matches.");
+                development.AppendLine("This is a recent form indicator, not proof of long-term growth or a minutes-adjusted rating.");
+                careerPageBody.text = development.ToString();
             } else if (page == 5) {
                 careerPageTitle.text = "MATCH HISTORY";
                 CareerSaveData historyData = CareerProgression.Data;
@@ -1272,6 +1342,23 @@ public class BeALegendBootstrap : MonoBehaviour
                 profile.AppendLine("AVERAGE EVENT RATING: " + (ratedMatches > 0
                     ? (ratingTotal / ratedMatches).ToString("F1") + "/10"
                     : "N/A — NO RATED EVENTS"));
+                List<float> profileFormRatings = CareerProgression.GetRecentPlayerRatings(
+                    stablePlayerId, profileSave.recentMatches, 5);
+                if (profileFormRatings.Count > 0)
+                {
+                    System.Text.StringBuilder formLine = new System.Text.StringBuilder();
+                    float formBest = profileFormRatings[0], formWorst = profileFormRatings[0];
+                    for (int formIndex = 0; formIndex < profileFormRatings.Count; formIndex++)
+                    {
+                        if (formIndex > 0) formLine.Append("  >  ");
+                        formLine.Append(profileFormRatings[formIndex].ToString("F1"));
+                        formBest = Mathf.Max(formBest, profileFormRatings[formIndex]);
+                        formWorst = Mathf.Min(formWorst, profileFormRatings[formIndex]);
+                    }
+                    profile.AppendLine("FORM NEWEST -> OLDER: " + formLine);
+                    profile.AppendLine("FORM BEST: " + formBest.ToString("F1") +
+                        "  |  FORM LOWEST: " + formWorst.ToString("F1"));
+                }
                 profile.AppendLine();
                 profile.AppendLine("BEST RECENT GOAL RETURN: " + bestMatchLabel);
             }
@@ -1312,6 +1399,9 @@ public class BeALegendBootstrap : MonoBehaviour
             profilePlayerIndex = (profilePlayerIndex + 1) % homeTeam.Count;
             showPlayerProfile();
         });
+        var playerDevelopmentTab = CreateMenuButton(careerPanel.transform, "FORM",
+            new Vector2(.265f,.035f), new Vector2(.375f,.115f));
+        playerDevelopmentTab.onClick.AddListener(() => showCareerPage(7));
         var closeCareer = CreateMenuButton(careerPanel.transform, "BACK",
             new Vector2(.38f,.035f), new Vector2(.62f,.115f));
         closeCareer.onClick.AddListener(() => careerPanel.SetActive(false));
