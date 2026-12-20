@@ -646,6 +646,8 @@ public class BeALegendBootstrap : MonoBehaviour
             string selectedClubId = BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
             if (!CareerProgression.StartNewSeason(selectedClubId)) return;
             CareerSaveData restartedSeason = CareerProgression.Data;
+            refreshTeams(true);
+            refreshTeams(false);
             selectedSeasonFixture = restartedSeason.seasonFixtures.Find(f =>
                 f != null && !f.played &&
                 (f.homeTeamId == selectedClubId || f.awayTeamId == selectedClubId));
