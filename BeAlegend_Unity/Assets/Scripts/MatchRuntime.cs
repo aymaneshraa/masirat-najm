@@ -17,6 +17,8 @@ public class MatchRuntime : MonoBehaviour
     public int NextHomeSubstituteNumber => FindNextAvailableBenchNumber(homeBench, nextHomeBenchIndex, true);
     public int NextAwaySubstituteNumber => FindNextAvailableBenchNumber(awayBench, nextAwayBenchIndex, false);
     public int homeScore, awayScore; public float matchLengthMinutes = 90f;
+    /// <summary>Stable identity of the currently loaded or saved logical match.</summary>
+    public string CurrentMatchId { get; private set; }
     public string homeTeamName = "HOME", awayTeamName = "AWAY";
     FootballerAgent pendingBallContactOwner;
     bool pendingGoalkeeperContact;
@@ -1203,6 +1205,7 @@ public class MatchRuntime : MonoBehaviour
         secondHalfStarted = data.secondHalfStarted;
         halfTimeActive = data.halfTimeActive;
         matchEnded = data.matchEnded;
+        CurrentMatchId = data.matchId;
         teamsSwitchedEnds = data.teamsSwitchedEnds;
         homeSubstitutionsUsed = data.homeSubstitutionsUsed;
         awaySubstitutionsUsed = data.awaySubstitutionsUsed;
@@ -1282,7 +1285,10 @@ public class MatchRuntime : MonoBehaviour
         if (!TryCreateMatchSaveData(matchId, homeTeamId, awayTeamId,
             out snapshot, out reason))
             return false;
-        return MatchSaveStore.Save(snapshot, out reason);
+        if (!MatchSaveStore.Save(snapshot, out reason))
+            return false;
+        CurrentMatchId = snapshot.matchId;
+        return true;
     }
 
     bool AppendSavePlayers(MatchSaveData snapshot, IList<Transform> roster,
