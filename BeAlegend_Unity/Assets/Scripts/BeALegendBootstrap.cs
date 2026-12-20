@@ -866,14 +866,20 @@ public class BeALegendBootstrap : MonoBehaviour
                 foreach (string row in CareerProgression.BuildSecondDivisionStandings())
                     seasonText.AppendLine(row);
                 seasonText.AppendLine();
-                if (!string.IsNullOrWhiteSpace(season.pendingPromotedTeamId) ||
-                    !string.IsNullOrWhiteSpace(season.pendingRelegatedTeamId))
+                string promotedClubId = !string.IsNullOrWhiteSpace(season.pendingPromotedTeamId)
+                    ? season.pendingPromotedTeamId : season.lastPromotedTeamId;
+                string relegatedClubId = !string.IsNullOrWhiteSpace(season.pendingRelegatedTeamId)
+                    ? season.pendingRelegatedTeamId : season.lastRelegatedTeamId;
+                if (!string.IsNullOrWhiteSpace(promotedClubId) ||
+                    !string.IsNullOrWhiteSpace(relegatedClubId))
                 {
-                    seasonText.AppendLine("NEXT SEASON MOVEMENT (RECORDED)");
-                    seasonText.AppendLine("PROMOTION: " +
-                        CareerProgression.GetTeamNameById(season.pendingPromotedTeamId));
-                    seasonText.AppendLine("RELEGATION: " +
-                        CareerProgression.GetTeamNameById(season.pendingRelegatedTeamId));
+                    seasonText.AppendLine("LATEST DIVISION MOVEMENT");
+                    seasonText.AppendLine("PROMOTED: " +
+                        CareerProgression.GetTeamNameById(promotedClubId) +
+                        (string.IsNullOrWhiteSpace(season.pendingPromotedTeamId) ? "  [APPLIED]" : "  [PENDING]"));
+                    seasonText.AppendLine("RELEGATED: " +
+                        CareerProgression.GetTeamNameById(relegatedClubId) +
+                        (string.IsNullOrWhiteSpace(season.pendingRelegatedTeamId) ? "  [APPLIED]" : "  [PENDING]"));
                 }
                 seasonText.AppendLine();
                 seasonText.AppendLine("Promotion/relegation is applied at START NEW SEASON. Stable club and player IDs remain unchanged across divisions.");
