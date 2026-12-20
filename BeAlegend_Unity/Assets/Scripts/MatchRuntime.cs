@@ -314,7 +314,10 @@ public class MatchRuntime : MonoBehaviour
         bool groundCross = planarSpeed >= 4.0f &&
             velocity.x * attack < -1.15f &&
             (Mathf.Abs(velocity.z) >= 1.15f || Mathf.Abs(ballPosition.z) >= 4.5f);
-        bool looseRebound = allowLooseRebound && planarSpeed <= 9.5f &&
+        bool recentKeeperParry = allowLooseRebound &&
+            IsRecentGoalkeeperParryForTeam(requestingDefender.home);
+        bool looseRebound = allowLooseRebound &&
+            (planarSpeed <= 9.5f || (recentKeeperParry && planarSpeed <= 15.5f)) &&
             depth <= 16f && Mathf.Abs(ballPosition.z) <= 12.5f;
         if (!groundCross && !looseRebound)
             return false;
