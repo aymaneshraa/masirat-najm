@@ -1727,8 +1727,14 @@ public class MatchRuntime : MonoBehaviour
         if (best != null)
         {
             Vector3 toTarget = bestTarget - origin;
+            if (!IsFiniteVector(toTarget))
+                return Vector3.zero;
             float distance = toTarget.magnitude;
+            if (!IsFiniteValue(distance) || distance <= 0.001f)
+                return Vector3.zero;
             Vector3 direction = toTarget.normalized;
+            if (!IsFiniteVector(direction))
+                return Vector3.zero;
             float power = Mathf.Lerp(6.2f, 9.0f, Mathf.InverseLerp(8f, 30f, distance));
             // A short, controlled distribution is lower; longer outlets receive
             // a little more lift so the ball does not skim into nearby pressure.
