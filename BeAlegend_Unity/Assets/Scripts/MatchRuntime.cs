@@ -459,9 +459,11 @@ public class MatchRuntime : MonoBehaviour
         // Restart roles must be owned by this match instance. A stale player
         // reference left in a team array after a roster change cannot take or
         // receive a kickoff, free kick, throw-in, or occupy the defensive wall.
+        // Reject invalid world positions centrally so every delayed restart,
+        // receiver-selection, and set-piece callback shares the same boundary.
         return IsCurrentMatchRosterPlayer(player) && player.isActiveAndEnabled &&
             player.gameObject.activeInHierarchy && !player.IsSentOff &&
-            !player.IsRecoveringBalance;
+            !player.IsRecoveringBalance && IsFiniteVector(player.transform.position);
     }
 
     public bool IsKickoffPlayer(FootballerAgent player)
