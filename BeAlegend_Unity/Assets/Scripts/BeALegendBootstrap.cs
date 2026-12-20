@@ -736,7 +736,7 @@ public class BeALegendBootstrap : MonoBehaviour
             homeFormationLabel.text = "HOME FORMATION: " + formationNames[homeFormation];
             BeALegendPlayerSettings.SetFormations(homeFormation, awayFormation);
             ApplyTeamFormation(homeTeam, homeFormation, true);
-            ApplyCareerTacticalRoles(homeTeam, BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice));
+            ApplyCareerTacticalRoles(homeTeam, BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice), homeFormation, true);
             game.RefreshKickoffFormationPositions();
         });
         awayFormationButton.onClick.AddListener(() => {
@@ -757,7 +757,7 @@ public class BeALegendBootstrap : MonoBehaviour
                 ApplyTeamKit(homeTeam, teamColors[homeChoice]);
                 ApplyTeamKit(homeBench, teamColors[homeChoice]);
                 ApplyTeamIdentity(homeTeam, homeBench, homeChoice, true);
-                ApplyCareerTacticalRoles(homeTeam, homeClubId);
+                ApplyCareerTacticalRoles(homeTeam, homeClubId, homeFormation, true);
                 game.homeTeamName = teamNames[homeChoice];
             } else {
                 string awayClubId = BeALegendTeamCatalog.GetMatchTeamStableId(awayChoice);
@@ -933,8 +933,11 @@ public class BeALegendBootstrap : MonoBehaviour
                         string name = shirt > 0
                             ? BeALegendTeamCatalog.GetMatchPlayerName(squadTeamIndex, shirt)
                             : "PLAYER NO LONGER IN THIS CLUB ROSTER";
+                        int savedRole = squadSelection.startingRoles != null &&
+                            i < squadSelection.startingRoles.Count ? squadSelection.startingRoles[i] : -1;
                         body.AppendLine((i + 1).ToString("00") + ". #" +
-                            (shirt > 0 ? shirt.ToString("00") : "--") + "  " + name);
+                            (shirt > 0 ? shirt.ToString("00") : "--") + "  " + name +
+                            "  |  " + TacticalRoleLabel(savedRole));
                     }
                 body.AppendLine();
                 body.AppendLine("SAVED SUBSTITUTES  /  " +
@@ -947,8 +950,11 @@ public class BeALegendBootstrap : MonoBehaviour
                         string name = shirt > 0
                             ? BeALegendTeamCatalog.GetMatchPlayerName(squadTeamIndex, shirt)
                             : "PLAYER NO LONGER IN THIS CLUB ROSTER";
+                        int savedRole = squadSelection.substituteRoles != null &&
+                            i < squadSelection.substituteRoles.Count ? squadSelection.substituteRoles[i] : -1;
                         body.AppendLine("B" + (i + 1).ToString("00") + ". #" +
-                            (shirt > 0 ? shirt.ToString("00") : "--") + "  " + name);
+                            (shirt > 0 ? shirt.ToString("00") : "--") + "  " + name +
+                            "  |  " + TacticalRoleLabel(savedRole));
                     }
                 body.AppendLine();
                 int selectedRole = squadSelection != null &&
@@ -1619,7 +1625,7 @@ public class BeALegendBootstrap : MonoBehaviour
             for (int i = 0; i < roles.Length; i++)
                 if (roles[i] == currentRole) { next = (i + 1) % roles.Length; break; }
             CareerProgression.SetCareerSquadRole(clubId, squadSwapIndex, roles[next]);
-            ApplyCareerTacticalRoles(homeTeam, clubId);
+            ApplyCareerTacticalRoles(homeTeam, clubId, homeFormation, true);
             showCareerPage(1);
         });
         swapSquadPlayersButton.onClick.AddListener(() => {
@@ -2091,23 +2097,84 @@ public class BeALegendBootstrap : MonoBehaviour
         }
     }
 
-    static void ApplyCareerTacticalRoles(List<Transform> starters, string clubId)
+    static float GetRoleLaneOffset(int ordinal, int count, float halfWidth)
+    {
+        if (count <= 1) return 0f;
+        return -halfWidth + (2f * halfWidth * ordinal / (count - 1));
+    }
+
+    static void ApplyCareerTacticalRoles(List<Transform> starters, string clubId,
+        int formation, bool isHome)
     {
         if (starters == null) return;
         CareerClubSquadSelection selection = CareerProgression.GetCareerSquadSelection(clubId);
-        if (selection == null || selection.startingRoles == null) return;
-        for (int i = 0; i < starters.Count && i < selection.startingXI.Count; i++)
+        float ownHalf = isHome ? -1f : 1f;
+        float attack = -ownHalf;
+        int roleCount = Enum.GetValues(typeof(FootballerTacticalRole)).Length;
+        FootballerTacticalRole[] roles = new FootballerTacticalRole[starters.Count];
+        int[] counts = new int[roleCount];
+        int[] ordinals = new int[starters.Count];
+
+        for (int i = 0; i < starters.Count; i++)
+        {
+            Transform player = starters[i];
+            FootballerAgent agent = player != null ? player.GetComponent<FootballerAgent>() : null;
+            if (agent == null) continue;
+            int savedRole = selection != null && selection.startingRoles != null &&
+                i < selection.startingRoles.Count ? selection.startingRoles[i] : -1;
+            FootballerTacticalRole role = agent.TacticalRole;
+            if (savedRole >= 0 && savedRole < roleCount &&
+                (i > 0 || savedRole == (int)FootballerTacticalRole.Goalkeeper) &&
+                (i == 0 || savedRole != (int)FootballerTacticalRole.Goalkeeper))
+                role = (FootballerTacticalRole)savedRole;
+            if (i == 0) role = FootballerTacticalRole.Goalkeeper;
+            if ((int)role < 0 || (int)role >= roleCount)
+                role = FootballerTacticalRole.CentralMidfielder;
+            roles[i] = role;
+            ordinals[i] = counts[(int)role]++;
+        }
+
+        for (int i = 0; i < starters.Count; i++)
         {
             Transform player = starters[i];
             if (player == null) continue;
             FootballerAgent agent = player.GetComponent<FootballerAgent>();
-            int role = i < selection.startingRoles.Count ? selection.startingRoles[i] : -1;
-            if (agent == null || role < 0 ||
-                role >= Enum.GetValues(typeof(FootballerTacticalRole)).Length)
-                continue;
-            if (i == 0 && role != (int)FootballerTacticalRole.Goalkeeper) continue;
-            if (i > 0 && role == (int)FootballerTacticalRole.Goalkeeper) continue;
-            agent.SetTacticalRole((FootballerTacticalRole)role);
+            if (agent == null) continue;
+            FootballerTacticalRole role = roles[i];
+            int ordinal = ordinals[i];
+            int count = Mathf.Max(1, counts[(int)role]);
+            float x;
+            float z;
+            float width;
+            switch (role)
+            {
+                case FootballerTacticalRole.Goalkeeper:
+                    x = ownHalf * 46f; z = 0f; break;
+                case FootballerTacticalRole.Defender:
+                    x = ownHalf * 31f; width = 25f;
+                    z = GetRoleLaneOffset(ordinal, count, width); break;
+                case FootballerTacticalRole.HoldingMidfielder:
+                    x = ownHalf * (formation == 2 ? 20f : 19f); width = 11f;
+                    z = GetRoleLaneOffset(ordinal, count, width); break;
+                case FootballerTacticalRole.CentralMidfielder:
+                    x = ownHalf * (formation == 0 ? 17f : 20f); width = 17f;
+                    z = GetRoleLaneOffset(ordinal, count, width); break;
+                case FootballerTacticalRole.WideMidfielder:
+                    x = ownHalf * 19f; width = 25f;
+                    z = GetRoleLaneOffset(ordinal, count, width); break;
+                case FootballerTacticalRole.AttackingMidfielder:
+                    x = ownHalf * (formation == 2 ? 10f : 13f); width = 20f;
+                    z = GetRoleLaneOffset(ordinal, count, width); break;
+                case FootballerTacticalRole.Forward:
+                    x = ownHalf * (formation == 1 ? 7f : 6f); width = 10f;
+                    z = GetRoleLaneOffset(ordinal, count, width); break;
+                default:
+                    x = ownHalf * 7f; width = 19f;
+                    z = GetRoleLaneOffset(ordinal, count, width); break;
+            }
+            agent.SetTacticalRole(role);
+            agent.SetFormationPosition(new Vector3(x, 0.9f, z),
+                new Vector3(attack, 0f, 0f));
         }
     }
 
