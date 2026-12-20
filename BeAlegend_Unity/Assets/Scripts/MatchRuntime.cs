@@ -4275,7 +4275,8 @@ public void Dribble()
     {
         if (p == null || p.match != this || ball == null ||
             !p.isActiveAndEnabled || !p.gameObject.activeInHierarchy ||
-            p.IsSentOff || p.IsRecoveringBalance || p.IsGoalkeeper)
+            p.IsSentOff || p.IsRecoveringBalance || p.IsGoalkeeper ||
+            IsOffsideCandidate(p))
             return false;
         Transform[] team = p.home ? home : away;
         if (team == null) return false;
@@ -4307,7 +4308,7 @@ public void Dribble()
             if (otherAgent == null || otherAgent.match != this ||
                 !otherAgent.isActiveAndEnabled || otherAgent.home != p.home ||
                 otherAgent.IsSentOff || otherAgent.IsRecoveringBalance ||
-                otherAgent.IsGoalkeeper) continue;
+                otherAgent.IsGoalkeeper || IsOffsideCandidate(otherAgent)) continue;
 
             Vector3 otherPosition = other.position;
             if (!IsFiniteVector(otherPosition)) continue;
