@@ -14,12 +14,28 @@ public class BeALegendBootstrap : MonoBehaviour
     Text halfTimeScoreText;
     bool gameBuilt;
     BeALegendMatchAudio matchAudio;
+    bool resumeAfterApplicationPause;
 
     void OnApplicationPause(bool paused)
     {
         if (paused)
+        {
             BeALegendPlayerSettings.SavePendingChanges();
-        AudioListener.pause = paused || Time.timeScale <= 0f;
+
+            // Freeze gameplay only if it was actively running. Do not convert
+            // an intentional menu/half-time pause into a resumable match.
+            resumeAfterApplicationPause = Time.timeScale > 0f;
+            if (resumeAfterApplicationPause)
+                Time.timeScale = 0f;
+
+            AudioListener.pause = true;
+            return;
+        }
+
+        if (resumeAfterApplicationPause)
+            Time.timeScale = 1f;
+        resumeAfterApplicationPause = false;
+        AudioListener.pause = Time.timeScale <= 0f;
     }
 
     void OnApplicationQuit()
