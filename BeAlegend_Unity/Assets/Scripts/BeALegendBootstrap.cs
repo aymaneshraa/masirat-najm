@@ -647,13 +647,16 @@ public class BeALegendBootstrap : MonoBehaviour
             int shirt = agent.number;
             float x;
             float z = 0f;
+            FootballerTacticalRole tacticalRole = FootballerTacticalRole.CentralMidfielder;
 
             if (shirt == 1)
             {
+                tacticalRole = FootballerTacticalRole.Goalkeeper;
                 x = ownHalf * 46f;
             }
             else if (shirt >= 2 && shirt <= 5)
             {
+                tacticalRole = FootballerTacticalRole.Defender;
                 int slot = shirt - 2;
                 x = ownHalf * 31f;
                 z = defenderZ[slot];
@@ -663,12 +666,18 @@ public class BeALegendBootstrap : MonoBehaviour
                 if (shirt <= 8)
                 {
                     int slot = Mathf.Clamp(shirt - 6, 0, 2);
+                    tacticalRole = shirt == 6
+                        ? FootballerTacticalRole.HoldingMidfielder
+                        : FootballerTacticalRole.CentralMidfielder;
                     x = ownHalf * 17f;
                     z = midfield433Z[slot];
                 }
                 else
                 {
                     int slot = Mathf.Clamp(shirt - 9, 0, 2);
+                    tacticalRole = shirt == 10
+                        ? FootballerTacticalRole.Forward
+                        : FootballerTacticalRole.WideForward;
                     x = ownHalf * 7f;
                     z = forward433Z[slot];
                 }
@@ -678,11 +687,16 @@ public class BeALegendBootstrap : MonoBehaviour
                 if (shirt <= 9)
                 {
                     int slot = Mathf.Clamp(shirt - 6, 0, 3);
+                    tacticalRole = shirt == 7
+                        ? FootballerTacticalRole.HoldingMidfielder
+                        : shirt == 8 ? FootballerTacticalRole.CentralMidfielder
+                        : FootballerTacticalRole.WideMidfielder;
                     x = ownHalf * 19f;
                     z = midfield442Z[slot];
                 }
                 else
                 {
+                    tacticalRole = FootballerTacticalRole.Forward;
                     int slot = Mathf.Clamp(shirt - 10, 0, 1);
                     x = ownHalf * 7f;
                     z = forward442Z[slot];
@@ -692,23 +706,27 @@ public class BeALegendBootstrap : MonoBehaviour
             {
                 if (shirt <= 7)
                 {
+                    tacticalRole = FootballerTacticalRole.HoldingMidfielder;
                     int slot = Mathf.Clamp(shirt - 6, 0, 1);
                     x = ownHalf * 20f;
                     z = midfield4231Z[slot];
                 }
                 else if (shirt <= 10)
                 {
+                    tacticalRole = FootballerTacticalRole.AttackingMidfielder;
                     int slot = Mathf.Clamp(shirt - 8, 0, 2);
                     x = ownHalf * 10f;
                     z = attackingMidZ[slot];
                 }
                 else
                 {
+                    tacticalRole = FootballerTacticalRole.Forward;
                     x = ownHalf * 5f;
                     z = 0f;
                 }
             }
 
+            agent.SetTacticalRole(tacticalRole);
             Vector3 position = new Vector3(x, 0.9f, z);
             Vector3 facing = new Vector3(attack, 0f, 0f);
             agent.SetFormationPosition(position, facing);
