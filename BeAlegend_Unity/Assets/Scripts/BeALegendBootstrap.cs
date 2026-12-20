@@ -244,7 +244,7 @@ public class BeALegendBootstrap : MonoBehaviour
         line.positionCount = 33;
         line.startWidth = 0.11f;
         line.endWidth = 0.11f;
-        line.material = Mat(Color.white);
+        line.sharedMaterial = Mat(Color.white);
         // The D is the outside portion of a 9.15m radius circle around the spot.
         float centerX = side * 41.5f;
         for (int i = 0; i <= 32; i++)
@@ -305,7 +305,7 @@ public class BeALegendBootstrap : MonoBehaviour
                 line.positionCount = segments + 1;
                 line.startWidth = 0.10f;
                 line.endWidth = 0.10f;
-                line.material = Mat(Color.white);
+                line.sharedMaterial = Mat(Color.white);
                 for (int i = 0; i <= segments; i++)
                 {
                     float angle = (Mathf.PI * 0.5f) * i / segments;
@@ -329,13 +329,13 @@ public class BeALegendBootstrap : MonoBehaviour
     {
         var go=new GameObject("Center Circle"); var lr=go.AddComponent<LineRenderer>();
         lr.useWorldSpace=true; lr.loop=true; lr.positionCount=64; lr.startWidth=.12f; lr.endWidth=.12f;
-        lr.material=Mat(Color.white);
+        lr.sharedMaterial=Mat(Color.white);
         for(int i=0;i<64;i++){float a=i*Mathf.PI*2/64;lr.SetPosition(i,center+new Vector3(Mathf.Cos(a)*r,0,Mathf.Sin(a)*r));}
     }
     void Line(string n,Vector3 a,Vector3 b)
     {
         var go=new GameObject(n); var lr=go.AddComponent<LineRenderer>();
-        lr.positionCount=2;lr.SetPosition(0,a);lr.SetPosition(1,b);lr.startWidth=.12f;lr.endWidth=.12f;lr.material=Mat(Color.white);
+        lr.positionCount=2;lr.SetPosition(0,a);lr.SetPosition(1,b);lr.startWidth=.12f;lr.endWidth=.12f;lr.sharedMaterial=Mat(Color.white);
     }
     void BuildGoal(int side)
     {
@@ -349,7 +349,7 @@ public class BeALegendBootstrap : MonoBehaviour
     }
     GameObject MakeCube(string n,Vector3 pos,Vector3 scale,Color color)
     {
-        var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=n;g.transform.position=pos;g.transform.localScale=scale;g.GetComponent<Renderer>().material=Mat(color);return g;
+        var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=n;g.transform.position=pos;g.transform.localScale=scale;g.GetComponent<Renderer>().sharedMaterial=Mat(color);return g;
     }
     Material Mat(Color c)
     {
