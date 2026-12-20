@@ -111,9 +111,16 @@ public class BroadcastCamera : MonoBehaviour
         // A restart camera can be configured with a zero offset, placing the
         // camera at its focus. Avoid feeding a zero/invalid direction to
         // LookRotation, which would emit warnings and can produce an invalid view.
-        if (IsFiniteVector(lookDirection) && lookDirection.sqrMagnitude > 0.0001f)
+        float lookDirectionSqrMagnitude = lookDirection.sqrMagnitude;
+        if (IsFiniteVector(lookDirection) && IsFiniteValue(lookDirectionSqrMagnitude) &&
+            lookDirectionSqrMagnitude > 0.0001f)
         {
-            Quaternion desiredRotation = Quaternion.LookRotation(lookDirection, Vector3.up);
+            Vector3 forward = lookDirection / Mathf.Sqrt(lookDirectionSqrMagnitude);
+            // LookRotation cannot construct a stable basis when forward and up
+            // are parallel (for example, a vertically aligned restart camera).
+            Vector3 up = Mathf.Abs(Vector3.Dot(forward, Vector3.up)) > 0.999f
+                ? Vector3.forward : Vector3.up;
+            Quaternion desiredRotation = Quaternion.LookRotation(forward, up);
             transform.rotation = Quaternion.Slerp(transform.rotation, desiredRotation,
                 (restartViewActive ? 5.5f : 4f) * Time.deltaTime);
         }
