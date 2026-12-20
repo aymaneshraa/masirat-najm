@@ -2,6 +2,15 @@ using UnityEngine;
 
 public class FootballerAgent : MonoBehaviour
 {
+    // Shared lane templates avoid allocating a fresh direction array during every AI dribble scan.
+    static readonly Vector2[] AIDribbleLaneOffsets =
+    {
+        new Vector2(1f, 0f),
+        new Vector2(1f, 0.72f),
+        new Vector2(1f, -0.72f),
+        new Vector2(0.55f, 1f),
+        new Vector2(0.55f, -1f)
+    };
     public bool home;
     public int number;
     public string displayName = "Player";
@@ -2989,19 +2998,13 @@ public class FootballerAgent : MonoBehaviour
         }
         if (nearestPressure > 5.2f) return false;
 
-        Vector3[] lanes =
-        {
-            new Vector3(attack, 0f, 0f),
-            new Vector3(attack, 0f, 0.72f).normalized,
-            new Vector3(attack, 0f, -0.72f).normalized,
-            new Vector3(attack * 0.55f, 0f, 1f).normalized,
-            new Vector3(attack * 0.55f, 0f, -1f).normalized
-        };
-
-        Vector3 bestDirection = lanes[0];
+        Vector3 bestDirection = new Vector3(attack, 0f, 0f);
         float bestScore = float.NegativeInfinity;
-        foreach (Vector3 lane in lanes)
+        for (int laneIndex = 0; laneIndex < AIDribbleLaneOffsets.Length; laneIndex++)
         {
+            Vector2 laneOffset = AIDribbleLaneOffsets[laneIndex];
+            Vector3 lane = new Vector3(
+                laneOffset.x * attack, 0f, laneOffset.y).normalized;
             float clearance = 7f;
             float forwardProgress = lane.x * attack;
             foreach (Transform defender in opponents)
