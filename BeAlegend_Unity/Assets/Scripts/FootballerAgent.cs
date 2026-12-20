@@ -2227,7 +2227,7 @@ public class FootballerAgent : MonoBehaviour
         recoveryAnimationPending = false;
         planarMoveVelocity = Vector3.zero;
         if (animationDriver != null)
-            animationDriver.SetLocomotion(0f, false);
+            animationDriver.ClearPendingActions();
     }
 
     void UpdateSlideTackle()
