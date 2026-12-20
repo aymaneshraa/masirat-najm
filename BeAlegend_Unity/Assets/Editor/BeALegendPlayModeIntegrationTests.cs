@@ -934,6 +934,18 @@ public static class BeALegendPlayModeIntegrationTests
 
         Check(stadiums.Length == 1 && stadiums[0].isActiveAndEnabled,
             "Stadium presentation", "The runtime scene should contain one enabled stadium presentation; found " + stadiums.Length + ".");
+        if (stadiums.Length == 1 && stadiums[0] != null)
+        {
+            Transform combinedNets = stadiums[0].transform.Find("Goal Nets Combined");
+            MeshFilter netMesh = combinedNets != null ? combinedNets.GetComponent<MeshFilter>() : null;
+            MeshRenderer netRenderer = combinedNets != null ? combinedNets.GetComponent<MeshRenderer>() : null;
+            LineRenderer[] individualNetLines =
+                stadiums[0].GetComponentsInChildren<LineRenderer>(true);
+            Check(combinedNets != null && netMesh != null && netMesh.sharedMesh != null &&
+                netMesh.sharedMesh.vertexCount > 0 && netMesh.sharedMesh.subMeshCount > 0 &&
+                netRenderer != null && netRenderer.enabled && individualNetLines.Length == 0,
+                "Batched goal net geometry", "Both goals should use one combined visible mesh renderer and no per-string LineRenderers.");
+        }
         Check(directionalLights >= 1, "Pitch directional lighting",
             "At least one enabled directional light should illuminate the playing surface; found " + directionalLights + ".");
 
