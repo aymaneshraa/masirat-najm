@@ -99,6 +99,7 @@ public static class BeALegendPlayModeIntegrationTests
         report.Length = 0;
 
         RunAudit("Bootstrap and match", AuditBootstrapAndMatch);
+        RunAudit("Match audio feedback", AuditMatchAudioFeedback);
         RunAudit("Roster ownership", AuditRosterOwnership);
         RunAudit("AI participation", AuditAiParticipation);
         RunAudit("Broadcast camera", AuditBroadcastCamera);
@@ -192,6 +193,36 @@ public static class BeALegendPlayModeIntegrationTests
                 found.Add(component);
         }
         return found.ToArray();
+    }
+
+
+    static void AuditMatchAudioFeedback()
+    {
+        BeALegendMatchAudio[] audioSystems = FindActiveSceneObjects<BeALegendMatchAudio>();
+        Check(audioSystems.Length == 1,
+            "Runtime match audio system",
+            "The bootstrap must create exactly one match audio system.");
+        if (audioSystems.Length != 1) return;
+
+        AudioSource[] sources = audioSystems[0].GetComponents<AudioSource>();
+        bool hasLoopingAmbience = false;
+        bool hasOneShotCueSource = false;
+        for (int i = 0; i < sources.Length; i++)
+        {
+            AudioSource source = sources[i];
+            if (source == null || source.clip == null) continue;
+            if (source.loop && source.clip.length >= 3f)
+                hasLoopingAmbience = true;
+            if (!source.loop)
+                hasOneShotCueSource = true;
+        }
+
+        Check(hasLoopingAmbience,
+            "Stadium ambience source",
+            "A looping ambience clip must be attached and playing during the match.");
+        Check(hasOneShotCueSource,
+            "Match event cue source",
+            "A one-shot source must be available for goals and referee whistles.");
     }
 
     static void AuditBootstrapAndMatch()
