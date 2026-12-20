@@ -102,6 +102,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("Match audio feedback", AuditMatchAudioFeedback);
         RunAudit("Application suspend and resume", AuditApplicationSuspendResume);
         RunAudit("Roster ownership", AuditRosterOwnership);
+        RunAudit("New match identity isolation", AuditNewMatchClearsPreviousIdentity);
         RunAudit("AI participation", AuditAiParticipation);
         RunAudit("Broadcast camera", AuditBroadcastCamera);
         RunAudit("Animation rig", AuditAnimationRig);
