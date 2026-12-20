@@ -585,13 +585,17 @@ public class BeALegendBootstrap : MonoBehaviour
         game.RefreshKickoffFormationPositions();
         Action<bool> refreshTeams = isHome => {
             if (isHome) {
-                homeTeamLabel.text = "HOME: " + teamNames[homeChoice];
+                string homeClubId = BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
+                homeTeamLabel.text = "HOME: " + teamNames[homeChoice] +
+                    (CareerProgression.IsSecondDivisionTeam(homeClubId) ? "  [D2]" : "  [D1]");
                 ApplyTeamKit(homeTeam, teamColors[homeChoice]);
                 ApplyTeamKit(homeBench, teamColors[homeChoice]);
                 ApplyTeamIdentity(homeTeam, homeBench, homeChoice, true);
                 game.homeTeamName = teamNames[homeChoice];
             } else {
-                awayTeamLabel.text = "AWAY: " + teamNames[awayChoice];
+                string awayClubId = BeALegendTeamCatalog.GetMatchTeamStableId(awayChoice);
+                awayTeamLabel.text = "AWAY: " + teamNames[awayChoice] +
+                    (CareerProgression.IsSecondDivisionTeam(awayClubId) ? "  [D2]" : "  [D1]");
                 ApplyTeamKit(awayTeam, teamColors[awayChoice]);
                 ApplyTeamKit(awayBench, teamColors[awayChoice]);
                 ApplyTeamIdentity(awayTeam, awayBench, awayChoice, false);
