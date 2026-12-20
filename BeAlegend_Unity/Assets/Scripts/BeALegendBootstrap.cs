@@ -20,6 +20,8 @@ public class BeALegendBootstrap : MonoBehaviour
     bool resumeAfterApplicationPause;
     bool applicationPaused;
     bool matchStarted;
+    const float MatchAutoSaveIntervalSeconds = 30f;
+    float nextMatchAutoSaveAt;
     string activeMatchId;
     string activeHomeTeamId;
     string activeAwayTeamId;
@@ -89,6 +91,13 @@ public class BeALegendBootstrap : MonoBehaviour
     {
         if (matchAudio != null && runtimeMatch != null)
             matchAudio.Tick(runtimeMatch);
+
+        if (!applicationPaused && matchStarted && runtimeMatch != null &&
+            !runtimeMatch.IsMatchEnded && Time.unscaledTime >= nextMatchAutoSaveAt)
+        {
+            nextMatchAutoSaveAt = Time.unscaledTime + MatchAutoSaveIntervalSeconds;
+            TryAutoSaveActiveMatch();
+        }
 
         if (runtimeMatch == null || halfTimePanel == null)
             return;
@@ -1201,6 +1210,7 @@ public class BeALegendBootstrap : MonoBehaviour
             // The pre-match roster, team identity, and formation controls must
             // not remain editable when the same menu is reused as the pause menu.
             matchStarted = true;
+            nextMatchAutoSaveAt = Time.unscaledTime + MatchAutoSaveIntervalSeconds;
             activeHomeTeamId = BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
             activeAwayTeamId = BeALegendTeamCatalog.GetMatchTeamStableId(awayChoice);
             activeMatchId = "match-" + activeHomeTeamId + "-" + activeAwayTeamId + "-" + DateTime.UtcNow.Ticks;
@@ -1237,6 +1247,7 @@ public class BeALegendBootstrap : MonoBehaviour
             }
 
             matchStarted = true;
+            nextMatchAutoSaveAt = Time.unscaledTime + MatchAutoSaveIntervalSeconds;
             activeMatchId = game.CurrentMatchId;
             activeHomeTeamId = homeId;
             activeAwayTeamId = awayId;
@@ -1261,7 +1272,10 @@ public class BeALegendBootstrap : MonoBehaviour
             if (string.IsNullOrEmpty(activeMatchId))
                 activeMatchId = "match-" + activeHomeTeamId + "-" + activeAwayTeamId + "-" + DateTime.UtcNow.Ticks;
             if (game.TrySaveCurrentMatch(activeMatchId, activeHomeTeamId, activeAwayTeamId, out saveReason))
+            {
+                nextMatchAutoSaveAt = Time.unscaledTime + MatchAutoSaveIntervalSeconds;
                 subtitle.text = "MATCH SAVED - YOU CAN CONTINUE IT LATER";
+            }
             else
                 subtitle.text = "SAVE FAILED: " + saveReason;
         });
