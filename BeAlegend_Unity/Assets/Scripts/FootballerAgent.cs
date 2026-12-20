@@ -2908,6 +2908,9 @@ public class FootballerAgent : MonoBehaviour
         Vector3 toBall = match.ball.position - transform.position;
         Vector3 flatToBall = toBall;
         flatToBall.y = 0f;
+        Vector3 reboundAttackTarget;
+        bool selectedForKeeperRebound = match.TryGetGoalkeeperReboundAttackTarget(
+            this, match.ball.position, out reboundAttackTarget);
 
         // Contest a reachable aerial ball when this player is the closest teammate.
         // Players are kinematic in this prototype, so the ball receives the heading impulse
@@ -2926,7 +2929,11 @@ public class FootballerAgent : MonoBehaviour
             return;
         }
 
-        if (toBall.magnitude > 1.65f || !match.IsNearestTeammate(this)) return;
+        // During a fresh goalkeeper parry, the designated rebound runner keeps
+        // contact priority even if another teammate is marginally closer to the
+        // ball's instantaneous position than to the shared predicted drop point.
+        if (toBall.magnitude > 1.65f ||
+            (!selectedForKeeperRebound && !match.IsNearestTeammate(this))) return;
         float attack = AttackDirection;
 
         float distanceToGoal = Mathf.Abs((attack * 52.5f) - transform.position.x);
@@ -2935,9 +2942,17 @@ public class FootballerAgent : MonoBehaviour
         Transform receiver = FindAdvancedTeammate(attack);
         bool inShootingRange = distanceToGoal < 27f;
         bool clearShotLane = inShootingRange && IsShootingLaneClear(attack, opponents);
+        bool reboundSecondTouch = selectedForKeeperRebound;
+        bool goodReboundShotAngle = Mathf.Abs(transform.position.z) < 14f;
 
-        // Prefer a real attempt when the lane is open, especially inside the box.
-        if (clearShotLane && (distanceToGoal < 17f || nearestPressure > 2.2f))
+        // A selected rebound runner may shoot a little earlier than in settled
+        // possession, but only with a clear lane, a central enough angle and
+        // enough separation to complete the contact animation safely.
+        bool shouldShootRebound = reboundSecondTouch && goodReboundShotAngle &&
+            distanceToGoal < 19f && nearestPressure > 1.35f && clearShotLane;
+        bool shouldShootNormally = !reboundSecondTouch && clearShotLane &&
+            (distanceToGoal < 17f || nearestPressure > 2.2f);
+        if (shouldShootRebound || shouldShootNormally)
         {
             Vector3 goal = new Vector3(attack * 52.5f, 0f,
                 Mathf.Clamp(-transform.position.z * 0.34f, -3.1f, 3.1f));
