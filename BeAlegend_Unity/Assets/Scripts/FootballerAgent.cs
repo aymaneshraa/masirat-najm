@@ -1956,9 +1956,20 @@ public class FootballerAgent : MonoBehaviour
             }
             else
             {
-                // Everyone else preserves a useful support lane instead of
-                // following the ball across the pitch.
-                target = GetOffBallSupportPosition(ballPos, attack);
+                // During a dangerous low cross or a loose rebound, keep
+                // the remaining defenders spread across the goalmouth lanes.
+                Vector3 groundBallCoverTarget;
+                if (match.TryGetDefensiveGroundBallCoverTarget(
+                    this, ballPos, attack, out groundBallCoverTarget))
+                {
+                    target = groundBallCoverTarget;
+                }
+                else
+                {
+                    // Everyone else preserves a useful support lane instead of
+                    // following the ball across the pitch.
+                    target = GetOffBallSupportPosition(ballPos, attack);
+                }
 
                 // One away outfielder can screen a nearby passing lane. Include
                 // this player in the search so the selected screening role can
@@ -2486,7 +2497,23 @@ public class FootballerAgent : MonoBehaviour
             return crossTarget;
         }
 
+        Vector3 groundBallCoverTarget;
+        if (match != null &&
+            match.TryGetDefensiveGroundBallCoverTarget(
+                this, ballPos, attack, out groundBallCoverTarget))
+        {
+            Vector3 groundTarget = groundBallCoverTarget;
+            float groundGoalSideLimit = ballPos.x - attack * 1.8f;
+            if ((groundTarget.x - groundGoalSideLimit) * attack > 0f)
+                groundTarget.x = groundGoalSideLimit;
+            groundTarget.x = Mathf.Clamp(groundTarget.x, -48f, 48f);
+            groundTarget.z = Mathf.Clamp(groundTarget.z, -28f, 28f);
+            return groundTarget;
+        }
+
         Transform markedOpponent = match != null
+            ? match.GetDefensiveMarkingTarget(this, ballPos, attack)
+            : null;        Transform markedOpponent = match != null
             ? match.GetDefensiveMarkingTarget(this, ballPos, attack)
             : null;
 
