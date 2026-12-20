@@ -896,6 +896,110 @@ public static class CareerProgression
         return true;
     }
 
+    /// <summary>
+    /// Commits the match history, player rewards, and an optional season fixture
+    /// in one career-save write. Also repairs saves produced by the former
+    /// two-step flow, where RegisterMatch succeeded but the fixture write did not.
+    /// </summary>
+    public static bool RegisterCompletedMatch(string matchId, string fixtureId,
+        string homeTeamName, string awayTeamName, int homeGoals, int awayGoals)
+    {
+        Load();
+        if (string.IsNullOrWhiteSpace(matchId))
+            return false;
+        matchId = matchId.Trim();
+
+        CareerSeasonFixture fixture = null;
+        if (!string.IsNullOrWhiteSpace(fixtureId))
+        {
+            fixtureId = fixtureId.Trim();
+            if (!string.Equals(fixtureId, matchId, StringComparison.Ordinal) ||
+                homeGoals < 0 || awayGoals < 0)
+                return false;
+            foreach (CareerSeasonFixture candidate in data.seasonFixtures)
+                if (candidate != null && string.Equals(candidate.fixtureId, fixtureId,
+                    StringComparison.Ordinal))
+                {
+                    fixture = candidate;
+                    break;
+                }
+            if (fixture == null && data.secondDivisionFixtures != null)
+                foreach (CareerSeasonFixture candidate in data.secondDivisionFixtures)
+                    if (candidate != null && string.Equals(candidate.fixtureId, fixtureId,
+                        StringComparison.Ordinal))
+                    {
+                        fixture = candidate;
+                        break;
+                    }
+            if (fixture != null && fixture.played)
+                return false;
+        }
+
+        bool alreadyRegistered = data.registeredMatchIds.Contains(matchId);
+        if (alreadyRegistered)
+        {
+            // Recover the old split-save failure without granting appearance,
+            // XP, coins, or result rewards a second time.
+            if (fixture == null)
+                return false;
+            fixture.homeGoals = homeGoals;
+            fixture.awayGoals = awayGoals;
+            fixture.matchId = matchId;
+            fixture.played = true;
+            CompleteSeasonRound(fixture.round);
+            Save();
+            return true;
+        }
+
+        homeGoals = Mathf.Max(0, homeGoals);
+        awayGoals = Mathf.Max(0, awayGoals);
+        data.registeredMatchIds.Add(matchId);
+        data.recentMatches.Insert(0, new CareerMatchResult
+        {
+            matchId = matchId,
+            homeTeamName = string.IsNullOrWhiteSpace(homeTeamName) ? "HOME" : homeTeamName.Trim(),
+            awayTeamName = string.IsNullOrWhiteSpace(awayTeamName) ? "AWAY" : awayTeamName.Trim(),
+            homeGoals = homeGoals,
+            awayGoals = awayGoals,
+            completedUtcTicks = DateTime.UtcNow.Ticks
+        });
+        if (data.recentMatches.Count > 25)
+            data.recentMatches.RemoveRange(25, data.recentMatches.Count - 25);
+
+        data.appearances = AddSaturated(data.appearances, 1);
+        data.experience = AddSaturated(data.experience, 100);
+        data.coins = AddSaturated(data.coins, 25);
+        if (homeGoals > awayGoals)
+        {
+            data.wins = AddSaturated(data.wins, 1);
+            data.experience = AddSaturated(data.experience, 100);
+            data.coins = AddSaturated(data.coins, 50);
+        }
+        else if (homeGoals == awayGoals)
+        {
+            data.draws = AddSaturated(data.draws, 1);
+            data.experience = AddSaturated(data.experience, 40);
+            data.coins = AddSaturated(data.coins, 20);
+        }
+        else
+        {
+            data.losses = AddSaturated(data.losses, 1);
+        }
+
+        if (fixture != null)
+        {
+            fixture.homeGoals = homeGoals;
+            fixture.awayGoals = awayGoals;
+            fixture.matchId = matchId;
+            fixture.played = true;
+            CompleteSeasonRound(fixture.round);
+        }
+
+        RecalculateLevel();
+        Save();
+        return true;
+    }
+
     // Compatibility entry point for older callers that do not own a match identity.
     public static void RegisterMatch(int homeGoals, int awayGoals)
     {
