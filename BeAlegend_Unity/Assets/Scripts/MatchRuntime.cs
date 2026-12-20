@@ -2418,6 +2418,17 @@ public class MatchRuntime : MonoBehaviour
         ball.AddForce(distributionImpulse, ForceMode.VelocityChange);
     }
 
+    static Vector3 ClampGoalkeeperDistributionTarget(Vector3 target)
+    {
+        if (!IsFiniteVector(target))
+            return Vector3.zero;
+
+        // Keep the pass target inside the playable pitch with a small safety margin.
+        target.x = Mathf.Clamp(target.x, -48.5f, 48.5f);
+        target.z = Mathf.Clamp(target.z, -30.5f, 30.5f);
+        return target;
+    }
+
     Vector3 BuildGoalkeeperDistributionImpulse(FootballerAgent keeper)
     {
         // Distribution may be requested by a delayed keeper event; never
@@ -2456,6 +2467,7 @@ public class MatchRuntime : MonoBehaviour
                 if (IsFiniteValue(receiverForwardSqrMagnitude) &&
                     receiverForwardSqrMagnitude > 0.01f)
                     target += receiverForward.normalized * 0.65f;
+                target = ClampGoalkeeperDistributionTarget(target);
                 if (!IsFiniteVector(target)) continue;
                 float pressure = 0f;
                 if (opponents != null)
