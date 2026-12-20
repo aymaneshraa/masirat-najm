@@ -13,6 +13,8 @@ jobs:
     timeout-minutes: 120
     env:
       UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
     steps:
       - name: Check out project
         uses: actions/checkout@v4
@@ -20,8 +22,15 @@ jobs:
       - name: Check Unity license secret
         shell: bash
         run: |
-          if [[ -z "${UNITY_LICENSE:-}" ]]; then
-            echo "::error::Missing UNITY_LICENSE repository secret. Add the Unity license file contents in Settings > Secrets and variables > Actions."
+          missing=0
+          for name in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing required repository secret: ${name}"
+              missing=1
+            fi
+          done
+          if [[ "$missing" -ne 0 ]]; then
+            echo "Add the full contents of a valid Unity Personal .ulf file as UNITY_LICENSE, plus UNITY_EMAIL and UNITY_PASSWORD."
             exit 1
           fi
 
@@ -29,6 +38,8 @@ jobs:
         uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           projectPath: BeAlegend_Unity
           unityVersion: 6000.6.12f1
@@ -37,7 +48,7 @@ jobs:
           buildMethod: BeALegendCIBuilder.BuildAndroid
           buildsPath: Builds
           buildName: MasiratNajm
-          androidAppBundle: false
+          androidExportType: androidPackage
           allowDirtyBuild: true
 
       - name: Upload debug APK
