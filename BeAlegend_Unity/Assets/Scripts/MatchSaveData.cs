@@ -167,7 +167,7 @@ public sealed class MatchSaveData
         if (!string.IsNullOrWhiteSpace(pendingPassPlayerId))
         {
             bool pendingPassHasTrackedStats = false;
-            for (int i = 0; i < playerStats.Count; i++)
+            for (int i = 0; playerStats != null && i < playerStats.Count; i++)
                 if (playerStats[i] != null &&
                     playerStats[i].playerId == pendingPassPlayerId &&
                     playerStats[i].isHome)
