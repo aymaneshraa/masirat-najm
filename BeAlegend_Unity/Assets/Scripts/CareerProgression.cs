@@ -10,6 +10,7 @@ public class CareerMatchPlayerStats
     public bool isHome;
     public int goals;
     public int shots;
+    public int shotsOnTarget;
     public int passes;
     public int completedPasses;
     public int failedPasses;
