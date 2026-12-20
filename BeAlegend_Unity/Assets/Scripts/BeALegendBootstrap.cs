@@ -10,6 +10,17 @@ public class BeALegendBootstrap : MonoBehaviour
     GameObject halfTimePanel;
     Text halfTimeScoreText;
 
+    void OnApplicationPause(bool paused)
+    {
+        if (paused)
+            BeALegendPlayerSettings.SavePendingChanges();
+    }
+
+    void OnApplicationQuit()
+    {
+        BeALegendPlayerSettings.SavePendingChanges();
+    }
+
     void Update()
     {
         if (runtimeMatch == null || halfTimePanel == null)
@@ -551,6 +562,7 @@ public class BeALegendBootstrap : MonoBehaviour
         startButton.onClick.AddListener(() => {
             // The pre-match roster, team identity, and formation controls must
             // not remain editable when the same menu is reused as the pause menu.
+            BeALegendPlayerSettings.SavePendingChanges();
             matchDurationSlider.interactable = false;
             homeCycle.interactable = false;
             awayCycle.interactable = false;
@@ -592,7 +604,10 @@ public class BeALegendBootstrap : MonoBehaviour
             BeALegendPlayerSettings.MinimumMatchDurationMinutes,
             BeALegendPlayerSettings.MaximumMatchDurationMinutes, true);
         var closeSettings = CreateMenuButton(settingsPanel.transform, "BACK", new Vector2(.35f,.02f), new Vector2(.65f,.08f));
-        closeSettings.onClick.AddListener(() => settingsPanel.SetActive(false));
+        closeSettings.onClick.AddListener(() => {
+            BeALegendPlayerSettings.SavePendingChanges();
+            settingsPanel.SetActive(false);
+        });
         settingsButton.onClick.AddListener(() => settingsPanel.SetActive(true));
 
         var pauseButton = CreateMenuButton(canvas.transform, "PAUSE", new Vector2(.88f,.91f), new Vector2(.985f,.985f));
