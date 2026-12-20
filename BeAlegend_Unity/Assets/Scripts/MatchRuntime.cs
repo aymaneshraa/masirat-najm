@@ -1512,10 +1512,14 @@ public class MatchRuntime : MonoBehaviour
 
     bool IsEligibleGoalkeeperBallHolder(FootballerAgent keeper)
     {
+        // A held-ball pose writes directly to the Rigidbody position each frame.
+        // Reject a keeper whose transform became non-finite after the catch so
+        // LateUpdate cancels possession instead of propagating NaN/Infinity to the ball.
         return keeper != null && keeper.number == 1 &&
             keeper.isActiveAndEnabled && !keeper.IsSentOff &&
             keeper.gameObject.activeInHierarchy && keeper.match == this &&
-            IsCurrentMatchRosterPlayer(keeper) && !keeper.IsRecoveringBalance;
+            IsCurrentMatchRosterPlayer(keeper) && !keeper.IsRecoveringBalance &&
+            IsFiniteVector(keeper.transform.position);
     }
 
     public bool TryBeginGoalkeeperBallHold(FootballerAgent keeper, float holdDuration)
