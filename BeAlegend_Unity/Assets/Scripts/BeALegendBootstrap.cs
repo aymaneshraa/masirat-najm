@@ -935,9 +935,14 @@ public class BeALegendBootstrap : MonoBehaviour
                             : "PLAYER NO LONGER IN THIS CLUB ROSTER";
                         int savedRole = squadSelection.startingRoles != null &&
                             i < squadSelection.startingRoles.Count ? squadSelection.startingRoles[i] : -1;
+                        FootballerAgent displayedAgent = i < homeTeam.Count && homeTeam[i] != null
+                            ? homeTeam[i].GetComponent<FootballerAgent>() : null;
+                        string roleLabel = savedRole >= 0 ? TacticalRoleLabel(savedRole) :
+                            (displayedAgent != null ? TacticalRoleLabel((int)displayedAgent.TacticalRole) :
+                                "FORMATION DEFAULT");
                         body.AppendLine((i + 1).ToString("00") + ". #" +
                             (shirt > 0 ? shirt.ToString("00") : "--") + "  " + name +
-                            "  |  " + TacticalRoleLabel(savedRole));
+                            "  |  " + roleLabel);
                     }
                 body.AppendLine();
                 body.AppendLine("SAVED SUBSTITUTES  /  " +
@@ -954,7 +959,7 @@ public class BeALegendBootstrap : MonoBehaviour
                             i < squadSelection.substituteRoles.Count ? squadSelection.substituteRoles[i] : -1;
                         body.AppendLine("B" + (i + 1).ToString("00") + ". #" +
                             (shirt > 0 ? shirt.ToString("00") : "--") + "  " + name +
-                            "  |  " + TacticalRoleLabel(savedRole));
+                            "  |  " + (savedRole >= 0 ? TacticalRoleLabel(savedRole) : "FLEX / BENCH"));
                     }
                 body.AppendLine();
                 int selectedRole = squadSelection != null &&
