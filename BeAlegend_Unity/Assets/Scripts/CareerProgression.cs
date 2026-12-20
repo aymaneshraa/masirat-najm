@@ -1058,6 +1058,7 @@ public static class CareerProgression
                 isHome = source.isHome,
                 goals = Mathf.Max(0, source.goals),
                 shots = Mathf.Max(0, source.shots),
+                shotsOnTarget = Mathf.Clamp(source.shotsOnTarget, 0, Mathf.Max(0, source.shots)),
                 passes = Mathf.Max(0, source.passes),
                 completedPasses = Mathf.Clamp(source.completedPasses, 0, Mathf.Max(0, source.passes)),
                 failedPasses = Mathf.Clamp(source.failedPasses, 0, Mathf.Max(0, source.passes) - Mathf.Clamp(source.completedPasses, 0, Mathf.Max(0, source.passes))),
