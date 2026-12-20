@@ -127,6 +127,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("Career match result idempotency", AuditCareerMatchResultIdempotency);
         RunAudit("Career season round-robin integrity", AuditCareerSeasonRoundRobinIntegrity);
         RunAudit("Career season fixture result registration", AuditCareerSeasonFixtureResultRegistration);
+        RunAudit("Career completed match atomic persistence", AuditCareerCompletedMatchAtomicPersistence);
         RunAudit("Two-division season schedule and table", AuditTwoDivisionSeasonScheduleAndTable);
         RunAudit("AuditPlayerSettingsPersistence", AuditPlayerSettingsPersistence);
         RunAudit("AuditTeamCatalogAndMatchPreferences", AuditTeamCatalogAndMatchPreferences);
@@ -1699,6 +1700,112 @@ public static class BeALegendPlayModeIntegrationTests
         catch (Exception exception)
         {
             Check(false, "Career season round-robin integrity",
+                "The audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (hadPrimary) PlayerPrefs.SetString(primaryKey, oldPrimary);
+            else PlayerPrefs.DeleteKey(primaryKey);
+            if (hadBackup) PlayerPrefs.SetString(backupKey, oldBackup);
+            else PlayerPrefs.DeleteKey(backupKey);
+            dataField.SetValue(null, previousData);
+            PlayerPrefs.Save();
+        }
+    }
+
+    static void AuditCareerCompletedMatchAtomicPersistence()
+    {
+        const string primaryKey = "BE_A_LEGEND_CAREER_V1";
+        const string backupKey = "BE_A_LEGEND_CAREER_V1_BACKUP";
+        bool hadPrimary = PlayerPrefs.HasKey(primaryKey);
+        bool hadBackup = PlayerPrefs.HasKey(backupKey);
+        string oldPrimary = PlayerPrefs.GetString(primaryKey, "");
+        string oldBackup = PlayerPrefs.GetString(backupKey, "");
+        FieldInfo dataField = typeof(CareerProgression).GetField(
+            "data", BindingFlags.Static | BindingFlags.NonPublic);
+        if (dataField == null)
+        {
+            Check(false, "Atomic career completion setup",
+                "The audit could not isolate the cached career save.");
+            return;
+        }
+        object previousData = dataField.GetValue(null);
+        try
+        {
+            PlayerPrefs.DeleteKey(primaryKey);
+            PlayerPrefs.DeleteKey(backupKey);
+            dataField.SetValue(null, null);
+
+            string clubId = BeALegendTeamCatalog.GetTeamStableId(0);
+            bool created = CareerProgression.EnsureSeason(clubId);
+            CareerSeasonFixture fixture = CareerProgression.Data.seasonFixtures.Find(x =>
+                x != null && !x.played &&
+                (x.homeTeamId == clubId || x.awayTeamId == clubId));
+            string fixtureId = fixture != null ? fixture.fixtureId : "";
+            bool first = created && fixture != null &&
+                CareerProgression.RegisterCompletedMatch(
+                    fixtureId, fixtureId, "AUDIT HOME", "AUDIT AWAY", 2, 0);
+
+            // Force a fresh deserialize: history/rewards and the league result
+            // must already be committed together in the persisted payload.
+            dataField.SetValue(null, null);
+            CareerSaveData reloaded = CareerProgression.Data;
+            CareerSeasonFixture persistedFixture = reloaded.seasonFixtures.Find(x =>
+                x != null && x.fixtureId == fixtureId);
+            bool atomicReload = first && persistedFixture != null &&
+                persistedFixture.played && persistedFixture.homeGoals == 2 &&
+                persistedFixture.awayGoals == 0 &&
+                persistedFixture.matchId == fixtureId &&
+                reloaded.registeredMatchIds.Contains(fixtureId) &&
+                reloaded.appearances == 1 && reloaded.wins == 1 &&
+                reloaded.experience == 200 && reloaded.coins == 75;
+            int savedExperience = reloaded.experience;
+            int savedCoins = reloaded.coins;
+            int savedAppearances = reloaded.appearances;
+            bool duplicateRejected = !CareerProgression.RegisterCompletedMatch(
+                fixtureId, fixtureId, "AUDIT HOME", "AUDIT AWAY", 2, 0);
+            CareerSaveData afterDuplicate = CareerProgression.Data;
+            bool noDuplicateRewards = afterDuplicate.experience == savedExperience &&
+                afterDuplicate.coins == savedCoins &&
+                afterDuplicate.appearances == savedAppearances &&
+                afterDuplicate.recentMatches.Count == 1;
+            Check(atomicReload && duplicateRejected && noDuplicateRewards,
+                "Career completion survives reload and rejects duplicate rewards",
+                "One persisted save must contain the fixture score, match history, appearance, XP and coins; replaying the same match ID must not grant anything twice.");
+
+            // Reproduce a legacy save interrupted after RegisterMatch's write
+            // but before RegisterSeasonFixtureResult's separate write.
+            CareerSeasonFixture recoveryFixture = CareerProgression.Data.seasonFixtures.Find(x =>
+                x != null && !x.played && x.round == 2 &&
+                (x.homeTeamId == clubId || x.awayTeamId == clubId));
+            string recoveryId = recoveryFixture != null ? recoveryFixture.fixtureId : "";
+            bool legacyHistorySaved = recoveryFixture != null &&
+                CareerProgression.RegisterMatch(
+                    recoveryId, "LEGACY HOME", "LEGACY AWAY", 1, 0);
+            CareerSaveData legacy = CareerProgression.Data;
+            int legacyExperience = legacy.experience;
+            int legacyCoins = legacy.coins;
+            int legacyAppearances = legacy.appearances;
+            dataField.SetValue(null, null);
+            bool repaired = legacyHistorySaved &&
+                CareerProgression.RegisterCompletedMatch(
+                    recoveryId, recoveryId, "LEGACY HOME", "LEGACY AWAY", 1, 0);
+            CareerSaveData repairedData = CareerProgression.Data;
+            CareerSeasonFixture repairedFixture = repairedData.seasonFixtures.Find(x =>
+                x != null && x.fixtureId == recoveryId);
+            bool recoveredWithoutRewards = repaired && repairedFixture != null &&
+                repairedFixture.played && repairedFixture.homeGoals == 1 &&
+                repairedFixture.awayGoals == 0 &&
+                repairedData.experience == legacyExperience &&
+                repairedData.coins == legacyCoins &&
+                repairedData.appearances == legacyAppearances;
+            Check(recoveredWithoutRewards,
+                "Legacy interrupted completion is repaired without duplicate rewards",
+                "A previously recorded match with an unplayed fixture must finish the league update after reload without paying the player twice.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Atomic career completion",
                 "The audit raised " + exception.GetType().Name + ": " + exception.Message);
         }
         finally
