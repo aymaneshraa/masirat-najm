@@ -1943,20 +1943,53 @@ public static class BeALegendPlayModeIntegrationTests
             PlayerPrefs.DeleteKey(primaryKey);
             PlayerPrefs.DeleteKey(backupKey);
             dataField.SetValue(null, null);
-            string clubId = BeALegendTeamCatalog.GetTeamStableId(
-                BeALegendTeamCatalog.TeamCount - 1);
+            string clubId = BeALegendTeamCatalog.GetSecondDivisionTeamStableId(0);
             bool created = CareerProgression.EnsureSeason(clubId);
             CareerSaveData season = CareerProgression.Data;
             Check(created && season.secondDivisionFixtures != null &&
-                season.secondDivisionFixtures.Count == 2,
-                "Second division double round-robin schedule",
-                "The two second-tier clubs must meet twice, once at each home ground.");
+                season.secondDivisionFixtures.Count == 10,
+                "Second division full ten-round schedule",
+                "A second-tier career must have one playable fixture in every season round.");
             bool uniqueIds = season.secondDivisionFixtures != null &&
-                season.secondDivisionFixtures.Count == 2 &&
-                season.secondDivisionFixtures[0].fixtureId != season.secondDivisionFixtures[1].fixtureId &&
-                season.secondDivisionFixtures[0].homeTeamId != season.secondDivisionFixtures[1].homeTeamId;
-            Check(uniqueIds, "Second division fixture identity and reverse leg",
-                "The return leg must reverse home and away and use its own stable fixture identity.");
+                season.secondDivisionFixtures.Count == 10;
+            HashSet<string> lowerFixtureIds = new HashSet<string>();
+            for (int i = 0; i < season.secondDivisionFixtures.Count; i++)
+            {
+                CareerSeasonFixture fixture = season.secondDivisionFixtures[i];
+                uniqueIds &= fixture != null && fixture.round == i + 1 &&
+                    lowerFixtureIds.Add(fixture.fixtureId) &&
+                    fixture.homeTeamId != fixture.awayTeamId &&
+                    (i == 0 || fixture.homeTeamId != season.secondDivisionFixtures[i - 1].homeTeamId);
+            }
+            Check(uniqueIds, "Second division ten-round fixture identity and alternating venues",
+                "Every round needs a unique fixture ID, a valid round number and alternating home/away clubs.");
+
+            CareerSeasonFixture legacyFirst = season.secondDivisionFixtures[0];
+            CareerSeasonFixture legacySecond = season.secondDivisionFixtures[1];
+            season.secondDivisionFixtures = new List<CareerSeasonFixture> {
+                new CareerSeasonFixture {
+                    fixtureId = legacyFirst.fixtureId, round = legacyFirst.round,
+                    homeTeamId = legacyFirst.homeTeamId, awayTeamId = legacyFirst.awayTeamId,
+                    played = true, homeGoals = 3, awayGoals = 1, matchId = "legacy-div2-r01"
+                },
+                new CareerSeasonFixture {
+                    fixtureId = legacySecond.fixtureId, round = legacySecond.round,
+                    homeTeamId = legacySecond.homeTeamId, awayTeamId = legacySecond.awayTeamId
+                }
+            };
+            bool migrated = CareerProgression.EnsureSeason(clubId);
+            season = CareerProgression.Data;
+            bool preservedLegacyResult = migrated && season.secondDivisionFixtures.Count == 10 &&
+                season.secondDivisionFixtures[0].played &&
+                season.secondDivisionFixtures[0].homeGoals == 3 &&
+                season.secondDivisionFixtures[0].awayGoals == 1 &&
+                season.secondDivisionFixtures[0].matchId == "legacy-div2-r01";
+            Check(preservedLegacyResult, "Legacy two-match schedule migrates without losing played result",
+                "Existing round-one and round-two lower-tier results must survive expansion to ten rounds.");
+            season.secondDivisionFixtures[0].played = false;
+            season.secondDivisionFixtures[0].homeGoals = 0;
+            season.secondDivisionFixtures[0].awayGoals = 0;
+            season.secondDivisionFixtures[0].matchId = string.Empty;
             List<string> table = CareerProgression.BuildSecondDivisionStandings();
             Check(table != null && table.Count == BeALegendTeamCatalog.SecondDivisionTeamCount &&
                 table[0].Contains("PTS:0") && table[1].Contains("PTS:0"),
@@ -1967,33 +2000,36 @@ public static class BeALegendPlayModeIntegrationTests
                 BeALegendTeamCatalog.GetSecondDivisionTeamName(0);
             Check(namesResolved, "Second division stable ID resolves to club name",
                 "Career fixtures and standings must resolve lower-tier IDs to their catalog display names.");
-            string lowerTierFixtureId = season.secondDivisionFixtures[0].fixtureId;
-            season.registeredMatchIds.Add(lowerTierFixtureId);
-            bool lowerTierResultRecorded = CareerProgression.RegisterSeasonFixtureResult(
-                lowerTierFixtureId, lowerTierFixtureId, 1, 0);
-            Check(lowerTierResultRecorded &&
-                CareerProgression.Data.secondDivisionFixtures[0].played,
-                "Second division match result registration",
-                "A played lower-tier fixture must accept the same protected result-registration path as first-tier matches.");
-
+            List<string> originalFirstDivision = new List<string>(season.firstDivisionTeamIds);
+            List<string> originalSecondDivision = new List<string>(season.secondDivisionTeamIds);
             string relegatedClubId = season.firstDivisionTeamIds[season.firstDivisionTeamIds.Count - 1];
-            string promotedClubId = season.secondDivisionTeamIds[0];
+            string promotedClubId = clubId;
             int relegatedMatchIndex = CareerProgression.GetMatchTeamIndexById(relegatedClubId);
             string originalPlayerId = BeALegendTeamCatalog.GetMatchStablePlayerId(
                 relegatedMatchIndex, 1);
             int promotedMatchIndex = CareerProgression.GetMatchTeamIndexById(promotedClubId);
             string originalPromotedPlayerId = BeALegendTeamCatalog.GetMatchStablePlayerId(
                 promotedMatchIndex, 1);
-            season.seasonComplete = true;
-            season.pendingPromotedTeamId = promotedClubId;
-            season.pendingRelegatedTeamId = relegatedClubId;
-            season.completedSeasons.Add(new CareerSeasonArchive {
-                seasonNumber = season.seasonNumber,
-                teamId = relegatedClubId,
-                finalTable = new List<string> { "ARCHIVE-SNAPSHOT-UNCHANGED" },
-                firstDivisionTeamIds = new List<string>(season.firstDivisionTeamIds),
-                secondDivisionTeamIdsSnapshot = new List<string>(season.secondDivisionTeamIds)
-            });
+            bool allTenRoundsPlayed = true;
+            for (int round = 1; round <= 10; round++)
+            {
+                CareerSeasonFixture fixture = season.secondDivisionFixtures.Find(x =>
+                    x != null && x.round == round);
+                if (fixture == null) { allTenRoundsPlayed = false; break; }
+                season.registeredMatchIds.Add(fixture.fixtureId);
+                int homeGoals = fixture.homeTeamId == clubId ? 2 : 0;
+                int awayGoals = fixture.awayTeamId == clubId ? 2 : 0;
+                bool recorded = CareerProgression.RegisterSeasonFixtureResult(
+                    fixture.fixtureId, fixture.fixtureId, homeGoals, awayGoals);
+                allTenRoundsPlayed &= recorded;
+            }
+            season = CareerProgression.Data;
+            Check(allTenRoundsPlayed && season.seasonComplete &&
+                season.seasonCurrentRound == 11 &&
+                season.secondDivisionFixtures.TrueForAll(x => x != null && x.played) &&
+                season.pendingPromotedTeamId == clubId,
+                "Second division career completes all ten rounds and wins promotion",
+                "A lower-tier player must be able to play every round, close the season and earn promotion through results.");
             bool rollover = CareerProgression.StartNewSeason(relegatedClubId);
             CareerSaveData nextSeason = CareerProgression.Data;
             bool exchanged = rollover &&
@@ -2010,7 +2046,8 @@ public static class BeALegendPlayModeIntegrationTests
                 "The combined division membership must still contain every known club exactly once.");
             Check(exchanged, "Promotion and relegation exchange active division membership",
                 "The second-tier champion replaces the first-tier last-place club only when the next season starts.");
-            Check(nextSeason.seasonTeamId == relegatedClubId &&
+            Check(nextSeason.seasonTeamId == promotedClubId &&
+                CareerProgression.IsFirstDivisionTeam(promotedClubId) &&
                 CareerProgression.IsSecondDivisionTeam(relegatedClubId) &&
                 BeALegendTeamCatalog.GetMatchStablePlayerId(
                     CareerProgression.GetMatchTeamIndexById(relegatedClubId), 1) == originalPlayerId &&
@@ -2019,14 +2056,17 @@ public static class BeALegendPlayModeIntegrationTests
                 "Promoted and relegated club/player identities are preserved",
                 "Both clubs keep their stable club IDs and all 16 roster player IDs when their division changes.");
             Check(nextSeason.seasonFixtures.Count == 20 &&
-                nextSeason.secondDivisionFixtures.Count == 2,
+                nextSeason.secondDivisionFixtures.Count == 10,
                 "New season schedules use exchanged membership",
-                "Both division schedules must be regenerated from the post-movement membership snapshots.");
+                "Both divisions regenerate complete ten-round schedules after promotion and relegation.");
             bool archivePreserved = nextSeason.completedSeasons.Count == 1 &&
-                nextSeason.completedSeasons[0].finalTable.Count == 1 &&
-                nextSeason.completedSeasons[0].finalTable[0] == "ARCHIVE-SNAPSHOT-UNCHANGED" &&
+                nextSeason.completedSeasons[0].finalTable.Count > 0 &&
+                nextSeason.completedSeasons[0].firstDivisionTeamIds.Count == originalFirstDivision.Count &&
+                nextSeason.completedSeasons[0].secondDivisionTeamIdsSnapshot.Count == originalSecondDivision.Count &&
                 nextSeason.completedSeasons[0].firstDivisionTeamIds.Contains(relegatedClubId) &&
-                !nextSeason.completedSeasons[0].firstDivisionTeamIds.Contains(promotedClubId);
+                !nextSeason.completedSeasons[0].firstDivisionTeamIds.Contains(promotedClubId) &&
+                nextSeason.completedSeasons[0].secondDivisionTeamIdsSnapshot.Contains(promotedClubId) &&
+                !nextSeason.completedSeasons[0].secondDivisionTeamIdsSnapshot.Contains(relegatedClubId);
             Check(archivePreserved, "Previous season archive remains immutable after rollover",
                 "The archived table and division membership snapshot must still describe the completed season.");
             bool secondApplyRejected = !CareerProgression.StartNewSeason(relegatedClubId) &&
