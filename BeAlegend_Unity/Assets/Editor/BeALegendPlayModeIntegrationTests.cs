@@ -310,6 +310,37 @@ public static class BeALegendPlayModeIntegrationTests
             (match.away == null ? "null" : match.away.Length.ToString()) + ".");
     }
 
+    static void AuditNewMatchClearsPreviousIdentity()
+    {
+        GameObject owner = new GameObject("New Match Identity Reset Audit");
+        try
+        {
+            MatchRuntime runtime = owner.AddComponent<MatchRuntime>();
+            MethodInfo reset = typeof(MatchRuntime).GetMethod(
+                "ResetCurrentMatchIdentity", BindingFlags.Instance | BindingFlags.NonPublic);
+            Check(reset != null, "New match identity reset hook",
+                "The audit must locate the current match identity reset hook.");
+            if (reset == null) return;
+
+            typeof(MatchRuntime).GetProperty("CurrentMatchId").GetSetMethod(true)
+                .Invoke(runtime, new object[] { "previous-saved-match" });
+            reset.Invoke(runtime, null);
+            Check(string.IsNullOrEmpty(runtime.CurrentMatchId),
+                "New match does not inherit previous match identity",
+                "Initializing a new fixture must clear the previously restored match ID.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "New match identity reset lifecycle",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (Application.isPlaying) UnityEngine.Object.Destroy(owner);
+            else UnityEngine.Object.DestroyImmediate(owner);
+        }
+    }
+
     static void AuditRosterOwnership()
     {
         MatchRuntime[] matches = FindActiveSceneObjects<MatchRuntime>();
