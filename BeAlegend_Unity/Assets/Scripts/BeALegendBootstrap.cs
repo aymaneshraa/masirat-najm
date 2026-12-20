@@ -964,10 +964,9 @@ public class BeALegendBootstrap : MonoBehaviour
                     Vector3 mapPosition = mapAgent != null ? mapAgent.FormationPosition :
                         homeTeam[mapIndex].position;
                     RectTransform mapButtonRect = mapButton.GetComponent<RectTransform>();
-                    float mapX = Mathf.Clamp01(.5f + mapPosition.z / 76f);
-                    float mapY = Mathf.Clamp01(.5f - mapPosition.x / 112f);
-                    mapButtonRect.anchorMin = new Vector2(mapX - .055f, mapY - .045f);
-                    mapButtonRect.anchorMax = new Vector2(mapX + .055f, mapY + .045f);
+                    Vector2 mapAnchor = GetCareerFormationMapAnchor(mapPosition);
+                    mapButtonRect.anchorMin = mapAnchor - new Vector2(.055f,.045f);
+                    mapButtonRect.anchorMax = mapAnchor + new Vector2(.055f,.045f);
                     mapButtonRect.offsetMin = mapButtonRect.offsetMax = Vector2.zero;
                     Image mapButtonImage = mapButton.GetComponent<Image>();
                     mapButtonImage.color = mapIndex == squadSwapIndex
@@ -2165,6 +2164,13 @@ public class BeALegendBootstrap : MonoBehaviour
             Vector3 facing = new Vector3(attack, 0f, 0f);
             agent.SetFormationPosition(position, facing);
         }
+    }
+
+    static Vector2 GetCareerFormationMapAnchor(Vector3 formationPosition)
+    {
+        return new Vector2(
+            Mathf.Clamp01(.5f + formationPosition.z / 76f),
+            Mathf.Clamp01(.5f - formationPosition.x / 112f));
     }
 
     static float GetRoleLaneOffset(int ordinal, int count, float halfWidth)
