@@ -745,7 +745,10 @@ public class BeALegendBootstrap : MonoBehaviour
             "START NEW SEASON", new Vector2(.59f,.37f), new Vector2(.91f,.46f));
         startNewSeasonButton.gameObject.SetActive(false);
         startNewSeasonButton.onClick.AddListener(() => {
-            string selectedClubId = BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
+            CareerSaveData currentCareer = CareerProgression.Data;
+            string selectedClubId = !string.IsNullOrWhiteSpace(currentCareer.seasonTeamId)
+                ? currentCareer.seasonTeamId
+                : BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
             if (!CareerProgression.StartNewSeason(selectedClubId)) return;
             CareerSaveData restartedSeason = CareerProgression.Data;
             refreshTeams(true);
@@ -797,8 +800,11 @@ public class BeALegendBootstrap : MonoBehaviour
             if (page == 0) {
                 careerPageTitle.text = "CAREER OVERVIEW";
                 CareerSaveData overviewCareer = CareerProgression.Data;
+                string overviewClubName = !string.IsNullOrWhiteSpace(overviewCareer.seasonTeamId)
+                    ? CareerProgression.GetTeamNameById(overviewCareer.seasonTeamId)
+                    : teamNames[homeChoice];
                 careerPageBody.text =
-                    "CLUB: " + teamNames[homeChoice] + "\n" +
+                    "CLUB: " + overviewClubName + "\n" +
                     "SELECTED MATCH: " + teamNames[homeChoice] + "  vs  " + teamNames[awayChoice] + "\n" +
                     BuildNextFixtureSummary(overviewCareer) + "\n\n" +
                     "SQUAD SIZE: " + homeTeam.Count + " PLAYERS\n" +
@@ -872,7 +878,10 @@ public class BeALegendBootstrap : MonoBehaviour
                 careerPageBody.text = history.ToString();
             } else {
                 careerPageTitle.text = "SEASON FIXTURES & TABLE";
-                string clubId = BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
+                CareerSaveData existingCareer = CareerProgression.Data;
+                string clubId = !string.IsNullOrWhiteSpace(existingCareer.seasonTeamId)
+                    ? existingCareer.seasonTeamId
+                    : BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
                 if (!CareerProgression.EnsureSeason(clubId)) {
                     careerPageBody.text = "SEASON SCHEDULE COULD NOT BE CREATED.";
                     return;
@@ -933,7 +942,7 @@ public class BeALegendBootstrap : MonoBehaviour
                 System.Text.StringBuilder seasonText = new System.Text.StringBuilder();
                 seasonText.AppendLine("LEAGUE: " + season.firstDivisionTeamIds.Count +
                     " CLUBS  /  DOUBLE ROUND ROBIN");
-                seasonText.AppendLine("YOUR CLUB: " + teamNames[homeChoice]);
+                seasonText.AppendLine("YOUR CLUB: " + CareerProgression.GetTeamNameById(clubId));
                 seasonText.AppendLine("YOUR DIVISION: " +
                     (CareerProgression.IsSecondDivisionTeam(clubId)
                         ? "SECOND DIVISION" : "FIRST DIVISION"));
@@ -1074,7 +1083,11 @@ public class BeALegendBootstrap : MonoBehaviour
             new Vector2(.38f,.035f), new Vector2(.62f,.115f));
         closeCareer.onClick.AddListener(() => careerPanel.SetActive(false));
         careerButton.onClick.AddListener(() => {
-            CareerProgression.EnsureSeason(BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice));
+            CareerSaveData currentCareer = CareerProgression.Data;
+            string clubId = !string.IsNullOrWhiteSpace(currentCareer.seasonTeamId)
+                ? currentCareer.seasonTeamId
+                : BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
+            CareerProgression.EnsureSeason(clubId);
             showCareerPage(0);
             careerPanel.SetActive(true);
         });
