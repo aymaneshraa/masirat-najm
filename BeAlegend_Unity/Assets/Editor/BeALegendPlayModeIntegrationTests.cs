@@ -126,6 +126,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditCareerProgressionState", AuditCareerProgressionState);
         RunAudit("Career match result idempotency", AuditCareerMatchResultIdempotency);
         RunAudit("Per-match player statistics persistence", AuditCareerMatchPlayerStatsPersistence);
+        RunAudit("Event-based match ratings and player of the match", AuditEventBasedPlayerRatings);
         RunAudit("Pass outcomes require the next real touch", AuditPassOutcomeTracking);
         RunAudit("Shot on target requires a verified keeper contact or goal", AuditShotOnTargetTracking);
         RunAudit("Interceptions and loose-ball recoveries require controlled possession", AuditInterceptionAndRecoveryTracking);
@@ -1634,6 +1635,79 @@ public static class BeALegendPlayModeIntegrationTests
             dataField.SetValue(null, previousData);
             PlayerPrefs.Save();
         }
+    }
+
+    static void AuditEventBasedPlayerRatings()
+    {
+        float missingRating = CareerProgression.CalculatePerformanceRating(null);
+        float emptyRating = CareerProgression.CalculatePerformanceRating(
+            new CareerMatchPlayerStats { playerId = "rating-empty" });
+        float scorerRating = CareerProgression.CalculatePerformanceRating(
+            new CareerMatchPlayerStats
+            {
+                playerId = "rating-scorer",
+                goals = 1,
+                shots = 2,
+                shotsOnTarget = 1,
+                completedPasses = 8,
+                failedPasses = 2
+            });
+        float defenderRating = CareerProgression.CalculatePerformanceRating(
+            new CareerMatchPlayerStats
+            {
+                playerId = "rating-defender",
+                successfulTackles = 3,
+                interceptions = 2,
+                ballRecoveries = 2,
+                dribbles = 1
+            });
+        Check(missingRating < 0f && emptyRating < 0f,
+            "Missing or empty performance rows receive no rating",
+            "A rating must not be fabricated when the player has no recorded match events.");
+        Check(scorerRating >= 5f && scorerRating <= 10f &&
+            defenderRating >= 5f && defenderRating <= 10f,
+            "Event-based rating remains inside the documented scale",
+            "Recorded attacking and defensive events must produce bounded 5.0 to 10.0 ratings.");
+        int eligible;
+        CareerMatchPlayerStats best = CareerProgression.GetBestRatedPlayer(
+            new List<CareerMatchPlayerStats>
+            {
+                new CareerMatchPlayerStats { playerId = "rating-empty" },
+                new CareerMatchPlayerStats
+                {
+                    playerId = "rating-scorer",
+                    goals = 1,
+                    shots = 2,
+                    shotsOnTarget = 1,
+                    completedPasses = 8,
+                    failedPasses = 2
+                },
+                new CareerMatchPlayerStats
+                {
+                    playerId = "rating-defender",
+                    successfulTackles = 3,
+                    interceptions = 2,
+                    ballRecoveries = 2,
+                    dribbles = 1
+                }
+            }, out eligible);
+        Check(eligible == 2 && best != null && best.playerId == "rating-scorer",
+            "Player of the match excludes untracked rows and selects the top rating",
+            "Only players with recorded events may compete; the highest calculated rating wins.");
+        int oneEligible;
+        CareerMatchPlayerStats solo = CareerProgression.GetBestRatedPlayer(
+            new List<CareerMatchPlayerStats>
+            {
+                new CareerMatchPlayerStats
+                {
+                    playerId = "rating-solo",
+                    successfulTackles = 1
+                },
+                new CareerMatchPlayerStats { playerId = "rating-no-data" }
+            }, out oneEligible);
+        Check(oneEligible == 1 && solo != null && solo.playerId == "rating-solo",
+            "Single eligible player is identified without forcing an award",
+            "The selector returns the only eligible row, while the UI separately requires at least two players to award Player of the Match.");
     }
 
     static void AuditCareerMatchPlayerStatsPersistence()
