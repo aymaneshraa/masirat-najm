@@ -1798,10 +1798,10 @@ public static class BeALegendPlayModeIntegrationTests
 
             pendingField.SetValue(runtime, passer.StablePlayerId);
             resolve.Invoke(runtime, new object[] { passer, true });
-            Check((pendingField.GetValue(runtime) as string) == passer.StablePlayerId &&
-                passerStats.completedPasses == 1 && passerStats.failedPasses == 1,
+            Check(string.IsNullOrEmpty(pendingField.GetValue(runtime) as string) &&
+                passerStats.completedPasses == 1 && passerStats.failedPasses == 2,
                 "Passer touching the ball again does not self-complete",
-                "A repeated touch by the original passer cannot be counted as a completed pass.");
+                "A deliberate touch by the original passer closes the attempt as unsuccessful, never as a completed pass.");
         }
         catch (Exception exception)
         {
