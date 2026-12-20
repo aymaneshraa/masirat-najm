@@ -1736,7 +1736,7 @@ public static class CareerProgression
     static CareerClubSquadSelection CloneSquadSelection(CareerClubSquadSelection source)
     {
         if (source == null) return null;
-        return new CareerClubSquadSelection
+        CareerClubSquadSelection clone = new CareerClubSquadSelection
         {
             clubId = source.clubId,
             startingXI = source.startingXI != null
@@ -1747,14 +1747,21 @@ public static class CareerProgression
                 ? new List<int>(source.startingRoles) : new List<int>(),
             substituteRoles = source.substituteRoles != null
                 ? new List<int>(source.substituteRoles) : new List<int>(),
-            formationPositions = source.formationPositions != null
-                ? source.formationPositions.Where(x => x != null).Select(x =>
-                    new CareerFormationPlayerPosition
-                    {
-                        playerId = x.playerId, localX = x.localX, lateralZ = x.lateralZ
-                    }).ToList()
-                : new List<CareerFormationPlayerPosition>()
+            formationPositions = new List<CareerFormationPlayerPosition>()
         };
+        if (source.formationPositions != null)
+            for (int i = 0; i < source.formationPositions.Count; i++)
+            {
+                CareerFormationPlayerPosition position = source.formationPositions[i];
+                if (position == null) continue;
+                clone.formationPositions.Add(new CareerFormationPlayerPosition
+                {
+                    playerId = position.playerId,
+                    localX = position.localX,
+                    lateralZ = position.lateralZ
+                });
+            }
+        return clone;
     }
 
     public static CareerClubSquadSelection GetCareerSquadSelection(string clubId)
