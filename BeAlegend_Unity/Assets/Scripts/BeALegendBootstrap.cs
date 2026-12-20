@@ -783,8 +783,13 @@ public class BeALegendBootstrap : MonoBehaviour
                         completedText.AppendLine("RELEGATED: " + CareerProgression.GetTeamNameById(latest.relegatedId));
                         completedText.AppendLine("PROMOTED: " + CareerProgression.GetTeamNameById(latest.promotedId));
                         completedText.AppendLine();
-                        completedText.AppendLine("FINAL LEAGUE TABLE");
+                        completedText.AppendLine("FINAL FIRST DIVISION TABLE");
                         foreach (string row in latest.finalTable) completedText.AppendLine(row);
+                        completedText.AppendLine();
+                        completedText.AppendLine("FINAL SECOND DIVISION TABLE");
+                        if (latest.secondDivisionFinalTable != null)
+                            foreach (string row in latest.secondDivisionFinalTable)
+                                completedText.AppendLine(row);
                     }
                     completedText.AppendLine();
                     completedText.AppendLine("PROMOTION AND RELEGATION WILL BE APPLIED WHEN THE NEXT SEASON STARTS.");
