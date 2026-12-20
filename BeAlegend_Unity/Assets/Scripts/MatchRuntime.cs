@@ -235,7 +235,6 @@ public class MatchRuntime : MonoBehaviour
         int assignmentCount = Mathf.Min(defenderCount, attackerCount);
         for (int d = 0; d < defenderCount; d++) defensiveMarkingDefenderAssigned[d] = false;
         for (int a = 0; a < attackerCount; a++) defensiveMarkingAttackerAssigned[a] = false;
-        for (int a = 0; a < attackerCount; a++) defensiveMarkingAttackerAssigned[a] = false;
         for (int assignment = 0; assignment < assignmentCount; assignment++)
         {
             int bestDefender = -1;
