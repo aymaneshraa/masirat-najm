@@ -53,6 +53,7 @@ public static class BeALegendCIBuilder
             PlayerSettings.SetScriptingBackend(
                 NamedBuildTarget.Android,
                 ScriptingImplementation.IL2CPP);
+            EditorUserBuildSettings.buildAppBundle = false;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
