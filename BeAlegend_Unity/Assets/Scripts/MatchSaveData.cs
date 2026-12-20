@@ -46,6 +46,10 @@ public sealed class MatchSaveData
         HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
         HashSet<int> homeShirtNumbers = new HashSet<int>();
         HashSet<int> awayShirtNumbers = new HashSet<int>();
+        int homePlayerCount = 0;
+        int awayPlayerCount = 0;
+        int homeActiveCount = 0;
+        int awayActiveCount = 0;
         for (int i = 0; i < players.Count; i++)
         {
             MatchSavePlayerData player = players[i];
@@ -56,6 +60,21 @@ public sealed class MatchSaveData
             HashSet<int> teamShirtNumbers = player.isHome ? homeShirtNumbers : awayShirtNumbers;
             if (!teamShirtNumbers.Add(player.shirtNumber))
                 return Fail("Duplicate shirt number within the same team.", out reason);
+            if (player.isHome)
+            {
+                homePlayerCount++;
+                if (player.isActive) homeActiveCount++;
+            }
+            else
+            {
+                awayPlayerCount++;
+                if (player.isActive) awayActiveCount++;
+            }
+            if (homePlayerCount > BeALegendTeamCatalog.SquadSize ||
+                awayPlayerCount > BeALegendTeamCatalog.SquadSize)
+                return Fail("A saved team exceeds the configured squad size.", out reason);
+            if (homeActiveCount > 11 || awayActiveCount > 11)
+                return Fail("A saved team has more than eleven active match players.", out reason);
             if (player.yellowCards < 0 || player.yellowCards > 2)
                 return Fail("Invalid yellow card count.", out reason);
             if (!IsFinite(player.position.x) || !IsFinite(player.position.y) || !IsFinite(player.position.z))
@@ -76,6 +95,8 @@ public sealed class MatchSaveData
             if (player.yellowCards == 2 && !player.isSentOff)
                 return Fail("A player with two yellow cards must be dismissed.", out reason);
         }
+        if (homePlayerCount == 0 || awayPlayerCount == 0)
+            return Fail("Both teams must have players in the saved roster.", out reason);
         if (hasBallSnapshot && (!IsFinite(ballPosition.x) || !IsFinite(ballPosition.y) || !IsFinite(ballPosition.z) ||
             !IsFinite(ballVelocity.x) || !IsFinite(ballVelocity.y) || !IsFinite(ballVelocity.z)))
             return Fail("Invalid ball snapshot.", out reason);
