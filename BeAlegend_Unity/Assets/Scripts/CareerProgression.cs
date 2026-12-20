@@ -27,6 +27,18 @@ public class CareerSeasonFixture
 }
 
 [Serializable]
+public class CareerSeasonArchive
+{
+    public int seasonNumber;
+    public string teamId;
+    public string championId;
+    public string runnerUpId;
+    public string relegatedId;
+    public List<string> finalTable = new List<string>();
+    public List<CareerSeasonFixture> fixtures = new List<CareerSeasonFixture>();
+}
+
+[Serializable]
 public class CareerSaveData
 {
     public int level = 1, experience, appearances, wins, draws, losses, goals, coins, shots, passes, successfulTackles, dribbles;
@@ -34,7 +46,10 @@ public class CareerSaveData
     public List<string> registeredMatchIds = new List<string>();
     public string seasonTeamId;
     public int seasonCurrentRound = 1;
+    public int seasonNumber = 1;
+    public bool seasonComplete;
     public List<CareerSeasonFixture> seasonFixtures = new List<CareerSeasonFixture>();
+    public List<CareerSeasonArchive> completedSeasons = new List<CareerSeasonArchive>();
 }
 
 public static class CareerProgression
@@ -260,7 +275,9 @@ public static class CareerProgression
         // Keep every completed match ID, even when its detailed history row
         // ages out of the 25-result presentation window.
         if (target.seasonTeamId == null) target.seasonTeamId = string.Empty;
-        target.seasonCurrentRound = Mathf.Clamp(target.seasonCurrentRound, 1, 10);
+        target.seasonCurrentRound = Mathf.Clamp(target.seasonCurrentRound, 1, 11);
+        target.seasonNumber = Mathf.Max(1, target.seasonNumber);
+        if (target.completedSeasons == null) target.completedSeasons = new List<CareerSeasonArchive>();
         if (target.seasonFixtures == null) target.seasonFixtures = new List<CareerSeasonFixture>();
         HashSet<string> fixtureIds = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < target.seasonFixtures.Count;)
@@ -384,9 +401,116 @@ public static class CareerProgression
         fixture.awayGoals = awayGoals;
         fixture.matchId = matchId;
         fixture.played = true;
-        data.seasonCurrentRound = Mathf.Clamp(fixture.round + 1, 1, 10);
+        CompleteSeasonRound(fixture.round);
         Save();
         return true;
+    }
+
+    static int StableFixtureValue(string value, int salt)
+    {
+        unchecked
+        {
+            int hash = 17 + salt * 31;
+            if (value == null) return hash & 0x7fffffff;
+            for (int i = 0; i < value.Length; i++)
+                hash = hash * 31 + value[i];
+            return hash & 0x7fffffff;
+        }
+    }
+
+    static void CompleteSeasonRound(int round)
+    {
+        if (data.seasonComplete || round != data.seasonCurrentRound) return;
+        // The player's fixture is the trigger. Remaining fixtures are simulated
+        // exactly once and their scores are reproducible after save/load.
+        foreach (CareerSeasonFixture item in data.seasonFixtures)
+        {
+            if (item == null || item.round != round || item.played) continue;
+            int seed = StableFixtureValue(item.fixtureId, data.seasonNumber * 97 + round);
+            item.homeGoals = seed % 4;
+            item.awayGoals = (seed / 7) % 4;
+            item.matchId = "sim-" + item.fixtureId;
+            item.played = true;
+        }
+        foreach (CareerSeasonFixture item in data.seasonFixtures)
+            if (item != null && item.round == round && !item.played)
+                return;
+
+        if (round >= 10)
+        {
+            ArchiveCompletedSeason();
+            data.seasonComplete = true;
+            data.seasonCurrentRound = 11;
+        }
+        else data.seasonCurrentRound = round + 1;
+    }
+
+    static void ArchiveCompletedSeason()
+    {
+        List<string> table = BuildStandings();
+        List<string> ids = new List<string>();
+        for (int i = 0; i < BeALegendTeamCatalog.TeamCount; i++)
+            ids.Add(BeALegendTeamCatalog.GetTeamStableId(i));
+        ids.Sort((x, y) => {
+            int[] a = GetTeamTotals(x), b = GetTeamTotals(y);
+            int points = b[6].CompareTo(a[6]);
+            if (points != 0) return points;
+            int gd = (b[4] - b[5]).CompareTo(a[4] - a[5]);
+            return gd != 0 ? gd : string.CompareOrdinal(GetTeamNameById(x), GetTeamNameById(y));
+        });
+        CareerSeasonArchive archive = new CareerSeasonArchive
+        {
+            seasonNumber = data.seasonNumber,
+            teamId = data.seasonTeamId,
+            championId = ids.Count > 0 ? ids[0] : string.Empty,
+            runnerUpId = ids.Count > 1 ? ids[1] : string.Empty,
+            relegatedId = ids.Count > 0 ? ids[ids.Count - 1] : string.Empty,
+            finalTable = new List<string>(table),
+            fixtures = new List<CareerSeasonFixture>()
+        };
+        foreach (CareerSeasonFixture fixture in data.seasonFixtures)
+            if (fixture != null)
+                archive.fixtures.Add(JsonUtility.FromJson<CareerSeasonFixture>(
+                    JsonUtility.ToJson(fixture)));
+        data.completedSeasons.Add(archive);
+    }
+
+    static int[] GetTeamTotals(string teamId)
+    {
+        int[] totals = new int[7];
+        foreach (CareerSeasonFixture f in data.seasonFixtures)
+        {
+            if (f == null || !f.played) continue;
+            if (f.homeTeamId == teamId)
+            {
+                totals[0]++; totals[4] += f.homeGoals; totals[5] += f.awayGoals;
+                if (f.homeGoals > f.awayGoals) { totals[1]++; totals[6] += 3; }
+                else if (f.homeGoals == f.awayGoals) { totals[2]++; totals[6]++; }
+                else totals[3]++;
+            }
+            else if (f.awayTeamId == teamId)
+            {
+                totals[0]++; totals[4] += f.awayGoals; totals[5] += f.homeGoals;
+                if (f.awayGoals > f.homeGoals) { totals[1]++; totals[6] += 3; }
+                else if (f.awayGoals == f.homeGoals) { totals[2]++; totals[6]++; }
+                else totals[3]++;
+            }
+        }
+        return totals;
+    }
+
+    public static bool StartNewSeason(string playerTeamId)
+    {
+        Load();
+        if (!data.seasonComplete || string.IsNullOrWhiteSpace(playerTeamId) ||
+            data.seasonTeamId != playerTeamId) return false;
+        data.seasonNumber = AddSaturated(data.seasonNumber, 1);
+        data.seasonCurrentRound = 1;
+        data.seasonComplete = false;
+        data.seasonFixtures = BuildDoubleRoundRobin();
+        Save();
+        return data.seasonFixtures.Count ==
+            BeALegendTeamCatalog.TeamCount * (BeALegendTeamCatalog.TeamCount - 1);
     }
 
     public static string GetTeamNameById(string teamId)
