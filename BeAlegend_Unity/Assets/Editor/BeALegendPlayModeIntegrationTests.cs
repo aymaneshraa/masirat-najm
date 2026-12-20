@@ -135,6 +135,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditMinimumPlayersToContinueMatch", AuditMinimumPlayersToContinueMatch);
         RunAudit("Stable roster player identities", AuditStableRosterPlayerIdentities);
         RunAudit("Live match snapshot capture", AuditLiveMatchSnapshotCapture);
+        RunAudit("Live match save restoration", AuditLiveMatchSaveRestoration);
         RunAudit("Versioned match save data", AuditVersionedMatchSaveData);
         RunAudit("AuditBroadcastCameraAspectFraming", AuditBroadcastCameraAspectFraming);
         RunAudit("AuditDuelContactFiniteInputs", AuditDuelContactFiniteInputs);
@@ -2500,6 +2501,93 @@ public static class BeALegendPlayModeIntegrationTests
             {
                 UnityEngine.Object.DestroyImmediate(owner);
             }
+        }
+    }
+
+    static void AuditLiveMatchSaveRestoration()
+    {
+        GameObject owner = new GameObject("Live Match Save Restoration Audit");
+        GameObject homeObject = new GameObject("Restore Home Player");
+        GameObject awayObject = new GameObject("Restore Away Player");
+        GameObject ballObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        homeObject.transform.SetParent(owner.transform, true);
+        awayObject.transform.SetParent(owner.transform, true);
+        ballObject.transform.SetParent(owner.transform, true);
+        try
+        {
+            MatchRuntime runtime = owner.AddComponent<MatchRuntime>();
+            FootballerAgent homeAgent = homeObject.AddComponent<FootballerAgent>();
+            FootballerAgent awayAgent = awayObject.AddComponent<FootballerAgent>();
+            homeAgent.home = true;
+            homeAgent.number = 1;
+            homeAgent.match = runtime;
+            homeAgent.SetStablePlayerId("restore-home.player.01");
+            homeAgent.CaptureFormationPosition();
+            awayAgent.home = false;
+            awayAgent.number = 1;
+            awayAgent.match = runtime;
+            awayAgent.SetStablePlayerId("restore-away.player.01");
+            awayAgent.CaptureFormationPosition();
+            runtime.home = new Transform[] { homeObject.transform };
+            runtime.away = new Transform[] { awayObject.transform };
+            runtime.ball = ballObject.AddComponent<Rigidbody>();
+            runtime.homeScore = 4;
+            runtime.awayScore = 2;
+
+            MatchSaveData snapshot;
+            string reason;
+            bool captured = runtime.TryCreateMatchSaveData(
+                "restore-audit", "restore-home", "restore-away",
+                out snapshot, out reason);
+            Check(captured, "Restore audit snapshot captured", reason);
+            if (!captured) return;
+
+            snapshot.homeScore = 1;
+            snapshot.awayScore = 3;
+            snapshot.elapsedSeconds = 1250f;
+            snapshot.ballPosition = new Vector3(8f, 1f, -4f);
+            snapshot.ballVelocity = new Vector3(2f, 0f, 1f);
+            snapshot.players[0].position = new Vector3(5f, 0.9f, 2f);
+            snapshot.players[1].position = new Vector3(-5f, 0.9f, -2f);
+
+            homeObject.transform.position = Vector3.zero;
+            awayObject.transform.position = Vector3.zero;
+            runtime.homeScore = 0;
+            runtime.awayScore = 0;
+            bool restored = runtime.TryRestoreMatchSaveData(
+                snapshot, "restore-home", "restore-away", out reason);
+            Check(restored, "Live match snapshot restores", reason);
+            if (restored)
+            {
+                Check(runtime.homeScore == 1 && runtime.awayScore == 3 &&
+                    Mathf.Abs(runtime.MatchClockSeconds - (1250f / 3600f * 5400f)) < 0.1f,
+                    "Restored score and match clock",
+                    "The saved score and elapsed match time are applied to the live runtime.");
+                Check(Vector3.Distance(homeObject.transform.position,
+                    snapshot.players[0].position) < 0.001f &&
+                    Vector3.Distance(awayObject.transform.position,
+                    snapshot.players[1].position) < 0.001f,
+                    "Restored player transforms",
+                    "Both saved player positions are restored.");
+                Check(Vector3.Distance(runtime.ball.position,
+                    snapshot.ballPosition) < 0.001f &&
+                    Vector3.Distance(runtime.ball.velocity,
+                    snapshot.ballVelocity) < 0.001f,
+                    "Restored ball state",
+                    "The ball position and linear velocity are restored.");
+            }
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Live match save restoration",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(owner);
+            else
+                UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
