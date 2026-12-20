@@ -128,6 +128,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("Per-match player statistics persistence", AuditCareerMatchPlayerStatsPersistence);
         RunAudit("Pass outcomes require the next real touch", AuditPassOutcomeTracking);
         RunAudit("Shot on target requires a verified keeper contact or goal", AuditShotOnTargetTracking);
+        RunAudit("Interceptions and loose-ball recoveries require controlled possession", AuditInterceptionAndRecoveryTracking);
         RunAudit("Career season round-robin integrity", AuditCareerSeasonRoundRobinIntegrity);
         RunAudit("Career season fixture result registration", AuditCareerSeasonFixtureResultRegistration);
         RunAudit("Career completed match atomic persistence", AuditCareerCompletedMatchAtomicPersistence);
@@ -1891,6 +1892,93 @@ public static class BeALegendPlayModeIntegrationTests
         catch (Exception exception)
         {
             Check(false, "Shot on target audit",
+                "The audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(owner);
+        }
+    }
+
+    static void AuditInterceptionAndRecoveryTracking()
+    {
+        GameObject owner = new GameObject("Interception And Recovery Audit");
+        GameObject homeObject = new GameObject("Controlled Home Player");
+        GameObject awayObject = new GameObject("Previous Away Touch");
+        homeObject.transform.SetParent(owner.transform, true);
+        awayObject.transform.SetParent(owner.transform, true);
+        try
+        {
+            MatchRuntime runtime = owner.AddComponent<MatchRuntime>();
+            FootballerAgent homePlayer = homeObject.AddComponent<FootballerAgent>();
+            FootballerAgent awayPlayer = awayObject.AddComponent<FootballerAgent>();
+            homePlayer.home = true;
+            homePlayer.match = runtime;
+            homePlayer.SetStablePlayerId("turnover-audit.home.player");
+            awayPlayer.home = false;
+            awayPlayer.match = runtime;
+            awayPlayer.SetStablePlayerId("turnover-audit.away.player");
+
+            FieldInfo homeField = typeof(MatchRuntime).GetField(
+                "home", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo awayField = typeof(MatchRuntime).GetField(
+                "away", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo controlledField = typeof(MatchRuntime).GetField(
+                "controlledIndex", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo lastTouchField = typeof(MatchRuntime).GetField(
+                "lastBallTouchPlayer", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo lastSideField = typeof(MatchRuntime).GetField(
+                "lastTouchHome", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo statsField = typeof(MatchRuntime).GetField(
+                "matchPlayerStats", BindingFlags.Instance | BindingFlags.NonPublic);
+            Check(homeField != null && awayField != null && controlledField != null &&
+                lastTouchField != null && lastSideField != null && statsField != null,
+                "Turnover audit access",
+                "The audit needs the live roster, manual-control index, previous touch and performance ledger.");
+            if (homeField == null || awayField == null || controlledField == null ||
+                lastTouchField == null || lastSideField == null || statsField == null) return;
+
+            homeField.SetValue(runtime, new Transform[] { homeObject.transform });
+            awayField.SetValue(runtime, new Transform[] { awayObject.transform });
+            controlledField.SetValue(runtime, 0);
+            lastTouchField.SetValue(runtime, awayPlayer);
+            lastSideField.SetValue(runtime, false);
+            List<CareerMatchPlayerStats> stats =
+                statsField.GetValue(runtime) as List<CareerMatchPlayerStats>;
+            Check(stats != null, "Turnover stat ledger exists",
+                "Controlled turnover events must update the same match performance ledger.");
+            if (stats == null) return;
+
+            runtime.RecordBallTouch(homePlayer, true, true);
+            CareerMatchPlayerStats playerStats = stats.Find(x =>
+                x != null && x.playerId == homePlayer.StablePlayerId);
+            Check(playerStats != null && playerStats.interceptions == 1 &&
+                playerStats.ballRecoveries == 0,
+                "Controlled deliberate opponent reception records one interception",
+                "A live controlled reception after an opponent touch is credited as an interception.");
+
+            lastTouchField.SetValue(runtime, awayPlayer);
+            lastSideField.SetValue(runtime, false);
+            runtime.RecordBallTouch(homePlayer, false, true);
+            Check(playerStats.interceptions == 1 && playerStats.ballRecoveries == 1,
+                "Loose-ball possession records a recovery, not an interception",
+                "A non-deliberate controlled possession change increments only ball recoveries.");
+
+            lastTouchField.SetValue(runtime, awayPlayer);
+            lastSideField.SetValue(runtime, false);
+            runtime.RecordBallTouch(homePlayer, false, false);
+            Check(playerStats.interceptions == 1 && playerStats.ballRecoveries == 1,
+                "Incidental touch does not award a recovery",
+                "A touch without verified controlled possession cannot inflate recovery totals.");
+
+            runtime.RecordBallTouch(homePlayer, false, true);
+            Check(playerStats.interceptions == 1 && playerStats.ballRecoveries == 1,
+                "Repeated same-side touch does not duplicate a turnover",
+                "The turnover counter is awarded only on a change from the opponent side.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Interception and recovery tracking audit",
                 "The audit raised " + exception.GetType().Name + ": " + exception.Message);
         }
         finally
