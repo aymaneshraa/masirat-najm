@@ -1714,6 +1714,35 @@ public static class CareerProgression
             data.clubSquadSelections.Add(selection);
             Save();
         }
+        bool reconciled = false;
+        HashSet<string> availableIds = new HashSet<string>(StringComparer.Ordinal);
+        for (int shirt = 1; shirt <= BeALegendTeamCatalog.SquadSize; shirt++)
+        {
+            string availableId = BeALegendTeamCatalog.GetMatchStablePlayerId(teamIndex, shirt);
+            if (!string.IsNullOrWhiteSpace(availableId)) availableIds.Add(availableId);
+        }
+        for (int i = selection.startingXI.Count - 1; i >= 0; i--)
+            if (!availableIds.Contains(selection.startingXI[i]))
+            { selection.startingXI.RemoveAt(i); reconciled = true; }
+        for (int i = selection.substitutes.Count - 1; i >= 0; i--)
+            if (!availableIds.Contains(selection.substitutes[i]) ||
+                selection.startingXI.Contains(selection.substitutes[i]))
+            { selection.substitutes.RemoveAt(i); reconciled = true; }
+        HashSet<string> selectedIds = new HashSet<string>(selection.startingXI, StringComparer.Ordinal);
+        selectedIds.UnionWith(selection.substitutes);
+        for (int shirt = 1; shirt <= BeALegendTeamCatalog.SquadSize; shirt++)
+        {
+            string availableId = BeALegendTeamCatalog.GetMatchStablePlayerId(teamIndex, shirt);
+            if (string.IsNullOrWhiteSpace(availableId) || !selectedIds.Add(availableId)) continue;
+            if (selection.startingXI.Count < 11)
+                selection.startingXI.Add(availableId);
+            else if (selection.substitutes.Count < 5)
+                selection.substitutes.Add(availableId);
+            else
+                break;
+            reconciled = true;
+        }
+        if (reconciled) Save();
         return CloneSquadSelection(selection);
     }
 
