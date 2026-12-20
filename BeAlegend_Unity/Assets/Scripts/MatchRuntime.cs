@@ -3649,7 +3649,7 @@ public void Dribble()
         }
         else if (poke)
         {
-            RecordBallTouch(tacklerAgent);
+            RecordBallTouch(tacklerAgent, false);
             Vector3 looseDirection = (ball.position - target.position);
             looseDirection.y = 0f;
             if (looseDirection.sqrMagnitude < 0.01f) looseDirection = tackleDirection;
@@ -3861,7 +3861,7 @@ public void Dribble()
         else
             Debug.Log(fallbackMessage);
 
-        RecordBallTouch(source, false);
+        RecordBallTouch(source);
         MarkOffsideCandidates(source);
         if (registerCareerStat) RecordControlledPlayerAction(source, shot ? "SHOT" : "PASS");
         ApplyBallImpulse(impulse, shot, registerCareerStat, !shot);
@@ -4379,7 +4379,7 @@ public void Dribble()
 
         if (confirmedCleanWin)
         {
-            RecordBallTouch(source);
+            RecordBallTouch(source, false);
             Vector3 release = new Vector3(attack, 0f,
                 Mathf.Clamp(direction.z * 0.28f, -0.35f, 0.35f)).normalized;
             ball.velocity = Vector3.zero;
@@ -4400,7 +4400,7 @@ public void Dribble()
         }
         else if (confirmedPoke)
         {
-            RecordBallTouch(source);
+            RecordBallTouch(source, false);
             Vector3 looseDirection = ball.position - target.position;
             looseDirection.y = 0f;
             if (looseDirection.sqrMagnitude < 0.01f) looseDirection = direction;
