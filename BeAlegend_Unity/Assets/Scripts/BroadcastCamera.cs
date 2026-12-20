@@ -52,6 +52,18 @@ public class BroadcastCamera : MonoBehaviour
         return !float.IsNaN(value) && !float.IsInfinity(value);
     }
 
+    internal static float GetAspectCompensation(float aspect)
+    {
+        if (!IsFiniteValue(aspect) || aspect <= 0.01f)
+            return 1f;
+
+        // Keep the broadcast composition close to its 16:9 framing on
+        // narrower screens by moving back along the same camera direction.
+        // Wide screens retain the authored distance instead of zooming in.
+        const float referenceAspect = 16f / 9f;
+        return Mathf.Clamp(referenceAspect / aspect, 1f, 3.5f);
+    }
+
     void LateUpdate()
     {
         if (restartViewActive &&
@@ -62,12 +74,14 @@ public class BroadcastCamera : MonoBehaviour
         }
         if (!restartViewActive && !target) return;
 
+        float aspect = cam != null ? cam.aspect : 16f / 9f;
+        float aspectCompensation = GetAspectCompensation(aspect);
         Vector3 focus;
         Vector3 desired;
         if (restartViewActive)
         {
             focus = restartFocus;
-            desired = focus + restartOffset;
+            desired = focus + restartOffset * aspectCompensation;
         }
         else
         {
@@ -92,7 +106,9 @@ public class BroadcastCamera : MonoBehaviour
             ? Mathf.Clamp(followSmooth, 0.05f, 3f) : 0.55f;
 
         if (!restartViewActive)
-            desired = focus + new Vector3(0f, safeHeight, safeSidelineOffset);
+            desired = focus + new Vector3(
+                0f, safeHeight * aspectCompensation,
+                safeSidelineOffset * aspectCompensation);
         if (!IsFiniteVector(desired))
             return;
 
