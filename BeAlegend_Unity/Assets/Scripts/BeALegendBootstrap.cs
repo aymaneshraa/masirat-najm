@@ -736,6 +736,7 @@ public class BeALegendBootstrap : MonoBehaviour
             homeFormationLabel.text = "HOME FORMATION: " + formationNames[homeFormation];
             BeALegendPlayerSettings.SetFormations(homeFormation, awayFormation);
             ApplyTeamFormation(homeTeam, homeFormation, true);
+            ApplyCareerTacticalRoles(homeTeam, BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice));
             game.RefreshKickoffFormationPositions();
         });
         awayFormationButton.onClick.AddListener(() => {
@@ -756,6 +757,7 @@ public class BeALegendBootstrap : MonoBehaviour
                 ApplyTeamKit(homeTeam, teamColors[homeChoice]);
                 ApplyTeamKit(homeBench, teamColors[homeChoice]);
                 ApplyTeamIdentity(homeTeam, homeBench, homeChoice, true);
+                ApplyCareerTacticalRoles(homeTeam, homeClubId);
                 game.homeTeamName = teamNames[homeChoice];
             } else {
                 string awayClubId = BeALegendTeamCatalog.GetMatchTeamStableId(awayChoice);
@@ -870,7 +872,9 @@ public class BeALegendBootstrap : MonoBehaviour
         var swapSquadPlayersButton = CreateMenuButton(careerPanel.transform,
             "SWAP XI / BENCH", new Vector2(.30f,.14f), new Vector2(.70f,.22f));
         var nextSquadSwapButton = CreateMenuButton(careerPanel.transform,
-            "NEXT SLOT", new Vector2(.73f,.14f), new Vector2(.96f,.22f));
+            "NEXT SLOT", new Vector2(.58f,.14f), new Vector2(.76f,.22f));
+        var cycleSquadRoleButton = CreateMenuButton(careerPanel.transform,
+            "CYCLE ROLE", new Vector2(.79f,.14f), new Vector2(.96f,.22f));
         previousSquadSwapButton.gameObject.SetActive(false);
         swapSquadPlayersButton.gameObject.SetActive(false);
         nextSquadSwapButton.gameObject.SetActive(false);
@@ -888,6 +892,7 @@ public class BeALegendBootstrap : MonoBehaviour
             previousSquadSwapButton.gameObject.SetActive(false);
             swapSquadPlayersButton.gameObject.SetActive(false);
             nextSquadSwapButton.gameObject.SetActive(false);
+            cycleSquadRoleButton.gameObject.SetActive(false);
             careerPageBody.fontSize = page == 6 ? 15 : ((page == 5 || (page == 8 || page == 9)) ? 14 : ((page == 3 || page == 7) ? 15 : 20));
             if (page == 0) {
                 careerPageTitle.text = "CAREER OVERVIEW";
@@ -946,15 +951,21 @@ public class BeALegendBootstrap : MonoBehaviour
                             (shirt > 0 ? shirt.ToString("00") : "--") + "  " + name);
                     }
                 body.AppendLine();
+                int selectedRole = squadSelection != null &&
+                    squadSwapIndex < squadSelection.startingRoles.Count
+                    ? squadSelection.startingRoles[squadSwapIndex] : -1;
                 body.AppendLine("SELECTED PAIR: STARTER " + (squadSwapIndex + 1) +
                     "  <->  SUBSTITUTE " + (squadSwapIndex + 1));
-                body.AppendLine("Use SWAP XI / BENCH to exchange the selected players. Changes are saved.");
+                body.AppendLine("STARTER ROLE: " + TacticalRoleLabel(selectedRole));
+                body.AppendLine("Use SWAP XI / BENCH to exchange players; CYCLE ROLE changes the selected starter role.");
+
                 careerPageBody.text = body.ToString();
                 bool canSwap = squadSelection != null &&
                     squadSelection.startingXI.Count > 0 && squadSelection.substitutes.Count > 0;
                 previousSquadSwapButton.gameObject.SetActive(canSwap);
                 swapSquadPlayersButton.gameObject.SetActive(canSwap);
                 nextSquadSwapButton.gameObject.SetActive(canSwap);
+                cycleSquadRoleButton.gameObject.SetActive(canSwap && squadSwapIndex > 0);
                 if (canSwap)
                     squadSwapIndex = Mathf.Clamp(squadSwapIndex,
                         0, Mathf.Min(squadSelection.startingXI.Count,
@@ -1583,6 +1594,34 @@ public class BeALegendBootstrap : MonoBehaviour
             squadSwapIndex = max <= 0 ? 0 : (squadSwapIndex + 1) % (max + 1);
             showCareerPage(1);
         });
+        cycleSquadRoleButton.onClick.AddListener(() => {
+            CareerSaveData current = CareerProgression.Data;
+            string clubId = !string.IsNullOrWhiteSpace(current.seasonTeamId)
+                ? current.seasonTeamId : BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
+            int currentRole = CareerProgression.GetCareerSquadRole(clubId, squadSwapIndex);
+            if (currentRole < 0)
+            {
+                FootballerAgent currentAgent = squadSwapIndex < homeTeam.Count && homeTeam[squadSwapIndex] != null
+                    ? homeTeam[squadSwapIndex].GetComponent<FootballerAgent>() : null;
+                currentRole = currentAgent != null ? (int)currentAgent.TacticalRole :
+                    (int)FootballerTacticalRole.CentralMidfielder;
+            }
+            int[] roles = {
+                (int)FootballerTacticalRole.Defender,
+                (int)FootballerTacticalRole.HoldingMidfielder,
+                (int)FootballerTacticalRole.CentralMidfielder,
+                (int)FootballerTacticalRole.WideMidfielder,
+                (int)FootballerTacticalRole.AttackingMidfielder,
+                (int)FootballerTacticalRole.Forward,
+                (int)FootballerTacticalRole.WideForward
+            };
+            int next = 0;
+            for (int i = 0; i < roles.Length; i++)
+                if (roles[i] == currentRole) { next = (i + 1) % roles.Length; break; }
+            CareerProgression.SetCareerSquadRole(clubId, squadSwapIndex, roles[next]);
+            ApplyCareerTacticalRoles(homeTeam, clubId);
+            showCareerPage(1);
+        });
         swapSquadPlayersButton.onClick.AddListener(() => {
             CareerSaveData current = CareerProgression.Data;
             string clubId = !string.IsNullOrWhiteSpace(current.seasonTeamId)
@@ -2050,6 +2089,38 @@ public class BeALegendBootstrap : MonoBehaviour
             Vector3 facing = new Vector3(attack, 0f, 0f);
             agent.SetFormationPosition(position, facing);
         }
+    }
+
+    static void ApplyCareerTacticalRoles(List<Transform> starters, string clubId)
+    {
+        if (starters == null) return;
+        CareerClubSquadSelection selection = CareerProgression.GetCareerSquadSelection(clubId);
+        if (selection == null || selection.startingRoles == null) return;
+        for (int i = 0; i < starters.Count && i < selection.startingXI.Count; i++)
+        {
+            Transform player = starters[i];
+            if (player == null) continue;
+            FootballerAgent agent = player.GetComponent<FootballerAgent>();
+            int role = i < selection.startingRoles.Count ? selection.startingRoles[i] : -1;
+            if (agent == null || role < 0 ||
+                role >= Enum.GetValues(typeof(FootballerTacticalRole)).Length)
+                continue;
+            if (i == 0 && role != (int)FootballerTacticalRole.Goalkeeper) continue;
+            if (i > 0 && role == (int)FootballerTacticalRole.Goalkeeper) continue;
+            agent.SetTacticalRole((FootballerTacticalRole)role);
+        }
+    }
+
+    static string TacticalRoleLabel(int role)
+    {
+        if (role < 0 || role >= Enum.GetValues(typeof(FootballerTacticalRole)).Length)
+            return "FORMATION DEFAULT";
+        return ((FootballerTacticalRole)role).ToString().ToUpperInvariant()
+            .Replace("HOLDINGMIDFIELDER", "HOLDING MIDFIELDER")
+            .Replace("CENTRALMIDFIELDER", "CENTRAL MIDFIELDER")
+            .Replace("WIDEMIDFIELDER", "WIDE MIDFIELDER")
+            .Replace("ATTACKINGMIDFIELDER", "ATTACKING MIDFIELDER")
+            .Replace("WIDEFORWARD", "WIDE FORWARD");
     }
 
     void ApplyTeamIdentity(List<Transform> starters, List<Transform> substitutes,
