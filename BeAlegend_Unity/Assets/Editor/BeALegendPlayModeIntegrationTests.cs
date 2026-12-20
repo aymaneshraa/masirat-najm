@@ -134,6 +134,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditBroadcastCameraAspectFraming", AuditBroadcastCameraAspectFraming);
         RunAudit("AuditDuelContactFiniteInputs", AuditDuelContactFiniteInputs);
         RunAudit("AuditMatchEndClearsQueuedPlayerActions", AuditMatchEndClearsQueuedPlayerActions);
+        RunAudit("AuditGoalkeeperCooldownRequiresAcceptedAction", AuditGoalkeeperCooldownRequiresAcceptedAction);
 
         report.AppendLine();
         report.AppendLine("PLAY MODE INTEGRATION RESULT: " +
@@ -465,6 +466,49 @@ public static class BeALegendPlayModeIntegrationTests
         catch (Exception exception)
         {
             Check(false, "Match-end queued action cleanup",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(owner);
+            else
+                UnityEngine.Object.DestroyImmediate(owner);
+        }
+    }
+
+
+    static void AuditGoalkeeperCooldownRequiresAcceptedAction()
+    {
+        GameObject owner = new GameObject("Goalkeeper Cooldown Audit");
+        try
+        {
+            FootballerAgent agent = owner.AddComponent<FootballerAgent>();
+            FieldInfo cooldownField = typeof(FootballerAgent).GetField(
+                "nextAITouchTime", BindingFlags.Instance | BindingFlags.NonPublic);
+            MethodInfo registerMethod = typeof(FootballerAgent).GetMethod(
+                "RegisterGoalkeeperActionCooldown", BindingFlags.Instance | BindingFlags.NonPublic);
+            Check(cooldownField != null && registerMethod != null,
+                "Goalkeeper cooldown audit access",
+                "The audit requires the cooldown state and action-registration helper.");
+            if (cooldownField == null || registerMethod == null) return;
+
+            cooldownField.SetValue(agent, -10f);
+            bool rejectedResult = (bool)registerMethod.Invoke(agent, new object[] { false, 1.5f });
+            float afterRejectedAction = (float)cooldownField.GetValue(agent);
+            Check(!rejectedResult && Mathf.Approximately(afterRejectedAction, -10f),
+                "Rejected keeper action does not start cooldown",
+                "An unavailable or rejected animation must not lock the goalkeeper out of another attempt.");
+
+            bool acceptedResult = (bool)registerMethod.Invoke(agent, new object[] { true, 0.75f });
+            float afterAcceptedAction = (float)cooldownField.GetValue(agent);
+            Check(acceptedResult && afterAcceptedAction >= Time.time + 0.74f,
+                "Accepted keeper action starts cooldown",
+                "A real goalkeeper action retains its intended anti-repeat delay.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Goalkeeper cooldown acceptance audit",
                 "Audit raised " + exception.GetType().Name + ": " + exception.Message);
         }
         finally
