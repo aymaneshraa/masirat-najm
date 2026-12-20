@@ -203,7 +203,7 @@ public class BeALegendBootstrap : MonoBehaviour
                     "  INT " + stats.interceptions + "  REC " + stats.ballRecoveries +
                     "  D " + stats.dribbles);
             }
-            summary.AppendLine("P = ATTEMPTS  /  OK = TEAMMATE RECEPTION  /  INT = OPPONENT PASS INTERCEPTED  /  REC = LOOSE BALL RECOVERED");
+            summary.AppendLine("P = ATTEMPTS  /  OK = TEAMMATE RECEPTION  /  INT = OPPOSITION BALL INTERCEPTED  /  REC = LOOSE BALL RECOVERED");
         }
         summary.AppendLine();
         summary.AppendLine(BuildNextFixtureSummary(career));
