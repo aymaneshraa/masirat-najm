@@ -2686,6 +2686,19 @@ public static class BeALegendPlayModeIntegrationTests
             "Missing opponent roster rejected",
             "A match save must contain at least one player for each team.");
 
+        MatchSaveData counterWithoutOutgoing = JsonUtility.FromJson<MatchSaveData>(json);
+        counterWithoutOutgoing.homeSubstitutionsUsed = 1;
+        Check(!counterWithoutOutgoing.IsValid(out _),
+            "Substitution counter without retired player rejected",
+            "The saved substitution counter must match the number of players marked as substituted out.");
+
+        MatchSaveData outgoingWithoutCounter = JsonUtility.FromJson<MatchSaveData>(json);
+        outgoingWithoutCounter.players[0].wasSubstitutedOut = true;
+        outgoingWithoutCounter.players[0].isActive = false;
+        Check(!outgoingWithoutCounter.IsValid(out _),
+            "Retired player without substitution counter rejected",
+            "A substituted-out player must be represented by the matching team substitution counter.");
+
         MatchSaveData future = JsonUtility.FromJson<MatchSaveData>(json);
         future.schemaVersion = MatchSaveData.CurrentSchemaVersion + 1;
         Check(!future.IsValid(out _),
