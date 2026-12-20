@@ -133,6 +133,38 @@ public static class CareerProgression
         return Mathf.Clamp(score, 5f, 10f);
     }
 
+    /// <summary>
+    /// Returns up to maxMatches valid ratings for one stable player ID, newest first.
+    /// Matches without that player's recorded events are skipped, not treated as zero.
+    /// </summary>
+    public static List<float> GetRecentPlayerRatings(string playerId,
+        IList<CareerMatchResult> matches, int maxMatches)
+    {
+        List<float> ratings = new List<float>();
+        if (string.IsNullOrWhiteSpace(playerId) || matches == null || maxMatches <= 0)
+            return ratings;
+        for (int i = 0; i < matches.Count && ratings.Count < maxMatches; i++)
+        {
+            CareerMatchResult match = matches[i];
+            if (match == null || match.playerStats == null) continue;
+            CareerMatchPlayerStats player = match.playerStats.Find(x =>
+                x != null && string.Equals(x.playerId, playerId, StringComparison.Ordinal));
+            float rating = CalculatePerformanceRating(player);
+            if (rating >= 0f) ratings.Add(rating);
+        }
+        return ratings;
+    }
+
+    public static float CalculateAverageRating(IList<float> ratings)
+    {
+        if (ratings == null || ratings.Count == 0) return -1f;
+        float total = 0f;
+        for (int i = 0; i < ratings.Count; i++)
+            if (ratings[i] >= 0f) total += ratings[i];
+            else return -1f;
+        return total / ratings.Count;
+    }
+
     /// <summary>Returns the highest-rated eligible player; ties prefer goals then shots on target.</summary>
     public static CareerMatchPlayerStats GetBestRatedPlayer(
         IList<CareerMatchPlayerStats> playerStats, out int eligibleCount)
