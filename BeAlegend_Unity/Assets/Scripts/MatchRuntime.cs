@@ -967,6 +967,58 @@ public class MatchRuntime : MonoBehaviour
         }
     }
 
+    const int MinimumPlayersToContinueMatch = 7;
+
+    int CountEligiblePlayers(Transform[] roster, bool expectedHome)
+    {
+        if (roster == null)
+            return 0;
+
+        int count = 0;
+        for (int i = 0; i < roster.Length; i++)
+        {
+            Transform entry = roster[i];
+            FootballerAgent agent = entry != null
+                ? entry.GetComponent<FootballerAgent>() : null;
+            if (agent == null || agent.match != this ||
+                agent.home != expectedHome || !agent.isActiveAndEnabled ||
+                !agent.gameObject.activeInHierarchy || agent.IsSentOff)
+                continue;
+            count++;
+        }
+        return count;
+    }
+
+    bool HasMinimumPlayersToContinue()
+    {
+        return CountEligiblePlayers(home, true) >= MinimumPlayersToContinueMatch &&
+            CountEligiblePlayers(away, false) >= MinimumPlayersToContinueMatch;
+    }
+
+    void CheckMinimumPlayersAfterDismissal()
+    {
+        if (matchEnded || HasMinimumPlayersToContinue())
+            return;
+
+        int homeCount = CountEligiblePlayers(home, true);
+        int awayCount = CountEligiblePlayers(away, false);
+        string shortTeam = homeCount < MinimumPlayersToContinueMatch
+            ? homeTeamName : awayTeamName;
+        int remaining = Mathf.Min(homeCount, awayCount);
+
+        Debug.LogWarning("[Be A Legend] Match abandoned: " + shortTeam +
+            " has fewer than " + MinimumPlayersToContinueMatch +
+            " eligible players (" + remaining + " minimum across teams).");
+
+        // The competition's administrative forfeit score is not defined here.
+        // Preserve the on-pitch score and terminate play rather than inventing
+        // a scoreline or allowing an invalid match to continue.
+        FinishMatch();
+        if (scoreText)
+            scoreText.text = "MATCH ABANDONED — " + shortTeam +
+                " BELOW 7 PLAYERS   " + homeScore + " - " + awayScore;
+    }
+
     void RebalanceTeamAfterDismissal(FootballerAgent dismissed)
     {
         if (dismissed == null || dismissed.IsGoalkeeper ||
@@ -5011,6 +5063,7 @@ public void Dribble()
             Debug.Log("[Be A Legend] " + cardText + " for " +
                 (offender.home ? "Home" : "Away") + " #" + offender.number +
                 ". Reason: " + reason, offender);
+            CheckMinimumPlayersAfterDismissal();
             return;
         }
         yellowCards[offender] = previousYellows + 1;
