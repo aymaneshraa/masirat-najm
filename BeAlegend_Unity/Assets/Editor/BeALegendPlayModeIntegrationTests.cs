@@ -2629,6 +2629,27 @@ public static class BeALegendPlayModeIntegrationTests
 
         Check(data.IsValid(out string validReason),
             "Valid versioned match snapshot accepted", validReason);
+
+        MatchSaveData missingControlledPlayer = JsonUtility.FromJson<MatchSaveData>(
+            JsonUtility.ToJson(data));
+        missingControlledPlayer.controlledHomePlayerId = "home-club.unknown";
+        Check(!missingControlledPlayer.IsValid(out _),
+            "Unknown controlled player identity rejected",
+            "A save cannot restore manual control to a player absent from the roster.");
+
+        MatchSaveData controlledBenchPlayer = JsonUtility.FromJson<MatchSaveData>(
+            JsonUtility.ToJson(data));
+        controlledBenchPlayer.players[0].isActive = false;
+        controlledBenchPlayer.players.Add(new MatchSavePlayerData
+        {
+            stablePlayerId = "home-club.player.02",
+            isHome = true,
+            shirtNumber = 2,
+            isActive = true
+        });
+        Check(!controlledBenchPlayer.IsValid(out _),
+            "Inactive controlled player rejected",
+            "The controlled player identity must refer to an active home player.");
         string json = JsonUtility.ToJson(data);
         MatchSaveData restored = JsonUtility.FromJson<MatchSaveData>(json);
         Check(restored != null && restored.schemaVersion == MatchSaveData.CurrentSchemaVersion &&
