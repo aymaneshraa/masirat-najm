@@ -163,7 +163,12 @@ public static class MatchSaveStore
         string json = JsonUtility.ToJson(data);
         if (string.IsNullOrEmpty(json)) { reason = "Serialization returned empty data."; return false; }
         string previous = PlayerPrefs.GetString(PrimaryKey, string.Empty);
-        if (!string.IsNullOrEmpty(previous)) PlayerPrefs.SetString(BackupKey, previous);
+        MatchSaveData previousData;
+        string previousReason;
+        // Never replace a known-good backup with a corrupt or obsolete primary.
+        // This matters when a new valid match is saved after a damaged slot is found.
+        if (TryParse(previous, out previousData, out previousReason))
+            PlayerPrefs.SetString(BackupKey, previous);
         PlayerPrefs.SetString(PrimaryKey, json);
         PlayerPrefs.Save();
         reason = string.Empty;
