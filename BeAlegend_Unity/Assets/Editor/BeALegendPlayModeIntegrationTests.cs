@@ -2598,6 +2598,7 @@ public static class BeALegendPlayModeIntegrationTests
         {
             matchId = "audit-match-001",
             homeTeamId = "home-club",
+            controlledHomePlayerId = "home-club.player.01",
             awayTeamId = "away-club",
             homeTeamName = "HOME",
             awayTeamName = "AWAY",
@@ -2746,6 +2747,7 @@ public static class BeALegendPlayModeIntegrationTests
             {
                 matchId = "audit-backup-first",
                 homeTeamId = "audit-home",
+                controlledHomePlayerId = "audit-home.player.01",
                 awayTeamId = "audit-away",
                 homeTeamName = "HOME",
                 awayTeamName = "AWAY",
