@@ -475,6 +475,7 @@ public class MatchRuntime : MonoBehaviour
         pendingSlideTackleOwner != null || goalkeeperBallHoldActive;
     const float MaximumFootContactDistance = 1.35f;
     const float MaximumAnimatedBallActionDistance = 1.85f;
+    const float MaximumGoalkeeperHoldCoordinate = 1000f;
     private static bool IsFiniteValue(float value)
     {
         return !float.IsNaN(value) && !float.IsInfinity(value);
@@ -1519,7 +1520,10 @@ public class MatchRuntime : MonoBehaviour
             keeper.isActiveAndEnabled && !keeper.IsSentOff &&
             keeper.gameObject.activeInHierarchy && keeper.match == this &&
             IsCurrentMatchRosterPlayer(keeper) && !keeper.IsRecoveringBalance &&
-            IsFiniteVector(keeper.transform.position);
+            IsFiniteVector(keeper.transform.position) &&
+            Mathf.Abs(keeper.transform.position.x) <= MaximumGoalkeeperHoldCoordinate &&
+            Mathf.Abs(keeper.transform.position.y) <= MaximumGoalkeeperHoldCoordinate &&
+            Mathf.Abs(keeper.transform.position.z) <= MaximumGoalkeeperHoldCoordinate;
     }
 
     public bool TryBeginGoalkeeperBallHold(FootballerAgent keeper, float holdDuration)
