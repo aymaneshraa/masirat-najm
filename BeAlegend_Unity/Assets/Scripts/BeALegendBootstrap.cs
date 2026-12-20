@@ -636,10 +636,10 @@ public class BeALegendBootstrap : MonoBehaviour
             if (page == 0) {
                 careerPageTitle.text = "CAREER OVERVIEW";
                 careerPageBody.text =
-                    "CLUB: " + teamNames[homeChoice] + "\\n" +
-                    "NEXT FIXTURE: " + teamNames[homeChoice] + "  vs  " + teamNames[awayChoice] + "\\n\\n" +
-                    "SQUAD SIZE: " + homeTeam.Count + " PLAYERS\\n" +
-                    "BENCH: " + (homeBench == null ? 0 : homeBench.Count) + " PLAYERS\\n\\n" +
+                    "CLUB: " + teamNames[homeChoice] + "\n" +
+                    "NEXT FIXTURE: " + teamNames[homeChoice] + "  vs  " + teamNames[awayChoice] + "\n\n" +
+                    "SQUAD SIZE: " + homeTeam.Count + " PLAYERS\n" +
+                    "BENCH: " + (homeBench == null ? 0 : homeBench.Count) + " PLAYERS\n\n" +
                     "Your career hub is connected to the selected club and current squad. " +
                     "Season progression, contracts and transfer negotiations are not yet enabled.";
             } else if (page == 1) {
@@ -660,8 +660,8 @@ public class BeALegendBootstrap : MonoBehaviour
             } else {
                 careerPageTitle.text = "CLUB TACTICS";
                 careerPageBody.text =
-                    "HOME FORMATION: " + formationNames[homeFormation] + "\\n" +
-                    "AWAY FORMATION: " + formationNames[awayFormation] + "\\n\\n" +
+                    "HOME FORMATION: " + formationNames[homeFormation] + "\n" +
+                    "AWAY FORMATION: " + formationNames[awayFormation] + "\n\n" +
                     "Use the formation controls on the main screen to change the team's shape. " +
                     "Squad and captain management remain available from the main menu.";
             }
