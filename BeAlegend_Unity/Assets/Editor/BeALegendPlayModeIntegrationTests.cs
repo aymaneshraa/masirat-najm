@@ -115,6 +115,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditKickoffPhase", AuditKickoffPhase);
         RunAudit("AuditStadiumAndPitchFoundation", AuditStadiumAndPitchFoundation);
         RunAudit("AuditBootstrapMaterialReuse", AuditBootstrapMaterialReuse);
+        RunAudit("AuditPlayerPrefabLoadCache", AuditPlayerPrefabLoadCache);
         RunAudit("AuditCareerProgressionState", AuditCareerProgressionState);
         RunAudit("AuditPlayerSettingsPersistence", AuditPlayerSettingsPersistence);
         RunAudit("AuditTeamCatalogAndMatchPreferences", AuditTeamCatalogAndMatchPreferences);
@@ -944,6 +945,27 @@ public static class BeALegendPlayModeIntegrationTests
         Check(first != null && ReferenceEquals(first, second),
             "Bootstrap shared material reuse",
             "Repeated requests for the same color should return the same cached Material instance.");
+    }
+
+    static void AuditPlayerPrefabLoadCache()
+    {
+        BeALegendBootstrap[] bootstraps = FindActiveSceneObjects<BeALegendBootstrap>();
+        BeALegendBootstrap bootstrap = bootstraps.Length > 0 ? bootstraps[0] : null;
+        if (bootstrap == null)
+        {
+            Check(false, "Bootstrap player prefab cache", "The active runtime bootstrap must exist.");
+            return;
+        }
+
+        FieldInfo prefabField = typeof(BeALegendBootstrap).GetField(
+            "cachedPlayerPrefab", BindingFlags.Instance | BindingFlags.NonPublic);
+        GameObject cached = prefabField != null
+            ? prefabField.GetValue(bootstrap) as GameObject
+            : null;
+        GameObject expected = Resources.Load<GameObject>("Players/BeALegendPlayer");
+        Check(prefabField != null && cached == expected,
+            "Bootstrap player prefab cache",
+            "The runtime bootstrap should retain the shared Resources prefab reference loaded for the match.");
     }
 
     static void AuditStadiumAndPitchFoundation()
