@@ -4379,8 +4379,10 @@ public void Dribble()
         Debug.Log("[Be A Legend] Foul awarded for a reckless slide challenge. Free kick to " +
             (tackler.home ? "Away" : "Home") + ".", tackler);
         bool awardedHome = !tackler.home;
-        string cardNotice = directRed
-            ? (GetYellowCardCount(tackler) > 0 ? "SECOND YELLOW / RED" : "RED CARD")
+        // A straight red remains a straight-red notice even if the player
+        // already had a yellow; only dismissal caused by a second yellow uses
+        // the combined second-yellow/red wording.
+        string cardNotice = directRed ? "RED CARD"
             : tackler.IsSentOff ? "SECOND YELLOW / RED"
             : (GetYellowCardCount(tackler) > 0 ? "YELLOW CARD" : "");
         if (!string.IsNullOrEmpty(cardNotice))
