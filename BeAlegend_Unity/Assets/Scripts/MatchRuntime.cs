@@ -601,7 +601,7 @@ public class MatchRuntime : MonoBehaviour
         // selected player must remain the controlled player while MoveUser()
         // applies its recovery lock, rather than silently falling through to AI.
         return agent != null && agent.isActiveAndEnabled && agent.home &&
-            agent.number != 1 && !agent.IsSentOff && agent.match == this &&
+            !agent.IsGoalkeeper && !agent.IsSentOff && agent.match == this &&
             IsCurrentMatchRosterPlayer(agent) && IsFiniteVector(candidate.position);
     }
 
@@ -1626,7 +1626,7 @@ public class MatchRuntime : MonoBehaviour
         // A held-ball pose writes directly to the Rigidbody position each frame.
         // Reject a keeper whose transform became non-finite after the catch so
         // LateUpdate cancels possession instead of propagating NaN/Infinity to the ball.
-        return keeper != null && keeper.number == 1 &&
+        return keeper != null && keeper.IsGoalkeeper &&
             keeper.isActiveAndEnabled && !keeper.IsSentOff &&
             keeper.gameObject.activeInHierarchy && keeper.match == this &&
             IsCurrentMatchRosterPlayer(keeper) && !keeper.IsRecoveringBalance &&
@@ -1988,7 +1988,7 @@ public class MatchRuntime : MonoBehaviour
             FootballerAgent preferredReceiver = team[8].GetComponent<FootballerAgent>();
             if (IsEligibleRestartPlayer(preferredReceiver) &&
                 IsFiniteVector(team[8].position) && preferredReceiver.home == kickoffTeamHome &&
-                preferredReceiver.number != 1 && preferredReceiver != kicker)
+                !preferredReceiver.IsGoalkeeper && preferredReceiver != kicker)
                 receiver = team[8];
         }
         if (receiver == null && team != null)
@@ -2000,7 +2000,7 @@ public class MatchRuntime : MonoBehaviour
                     !IsFiniteVector(candidate.position)) continue;
                 FootballerAgent candidateAgent = candidate.GetComponent<FootballerAgent>();
                 if (!IsEligibleRestartPlayer(candidateAgent) ||
-                    candidateAgent.home != kickoffTeamHome || candidateAgent.number == 1)
+                    candidateAgent.home != kickoffTeamHome || candidateAgent.IsGoalkeeper)
                     continue;
                 float distance = Vector3.Distance(candidate.position, kicker.transform.position);
                 if (distance < nearest)
@@ -2063,7 +2063,7 @@ public class MatchRuntime : MonoBehaviour
         // who has been sent off. Select the closest active outfielder instead.
         FootballerAgent preferred = kickingTeam.Length > 9 && kickingTeam[9] != null
             ? kickingTeam[9].GetComponent<FootballerAgent>() : null;
-        if (IsEligibleRestartPlayer(preferred) && preferred.home == kickoffTeamHome && preferred.number != 1)
+        if (IsEligibleRestartPlayer(preferred) && preferred.home == kickoffTeamHome && !preferred.IsGoalkeeper)
             kickoffTaker = preferred;
         else
         {
@@ -2072,7 +2072,7 @@ public class MatchRuntime : MonoBehaviour
             {
                 if (candidate == null) continue;
                 FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-                if (!IsEligibleRestartPlayer(agent) || agent.home != kickoffTeamHome || agent.number == 1) continue;
+                if (!IsEligibleRestartPlayer(agent) || agent.home != kickoffTeamHome || agent.IsGoalkeeper) continue;
                 Vector2 candidateGroundPosition = new Vector2(candidate.position.x, candidate.position.z);
                 float distance = candidateGroundPosition.sqrMagnitude;
                 if (distance < nearest)
@@ -2101,7 +2101,7 @@ public class MatchRuntime : MonoBehaviour
             FootballerAgent preferredReceiver = kickingTeam[8].GetComponent<FootballerAgent>();
             if (IsEligibleRestartPlayer(preferredReceiver) &&
                 preferredReceiver.home == kickoffTeamHome &&
-                preferredReceiver.number != 1 && preferredReceiver != kickoffTaker)
+                !preferredReceiver.IsGoalkeeper && preferredReceiver != kickoffTaker)
                 receiver = kickingTeam[8];
         }
         if (receiver == null)
@@ -2111,7 +2111,7 @@ public class MatchRuntime : MonoBehaviour
             {
                 if (candidate == null || candidate == kicker) continue;
                 FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-                if (!IsEligibleRestartPlayer(agent) || agent.home != kickoffTeamHome || agent.number == 1) continue;
+                if (!IsEligibleRestartPlayer(agent) || agent.home != kickoffTeamHome || agent.IsGoalkeeper) continue;
                 Vector2 candidateGroundPosition = new Vector2(candidate.position.x, candidate.position.z);
                 Vector2 kickerGroundPosition = new Vector2(kicker.position.x, kicker.position.z);
                 float distance = (candidateGroundPosition - kickerGroundPosition).sqrMagnitude;
@@ -2452,7 +2452,7 @@ public void Dribble()
 
         if (aim.sqrMagnitude < .1f) aim = p.forward;
         Vector3 impulse = aim.normalized * finalPower + Vector3.up * finalLift;
-        bool registerCareerStat = actor == null || actor.number != 1;
+        bool registerCareerStat = actor == null || !actor.IsGoalkeeper;
         PlayBallContactAction(actor, shot ? "Shoot" : "Pass",
             impulse, shot, registerCareerStat, 1.0f);
     }
@@ -3118,7 +3118,7 @@ public void Dribble()
             IsCurrentMatchRosterPlayer(receiver) &&
             receiver.isActiveAndEnabled && receiver.gameObject.activeInHierarchy &&
             !receiver.IsSentOff && !receiver.IsRecoveringBalance &&
-            receiver.home == passer.home && receiver.number != 1 &&
+            receiver.home == passer.home && !receiver.IsGoalkeeper &&
             !IsOffsideCandidate(receiver);
     }
 
@@ -3755,7 +3755,7 @@ public void Dribble()
     {
         if (p == null || p.match != this || ball == null ||
             !p.isActiveAndEnabled || !p.gameObject.activeInHierarchy ||
-            p.IsSentOff || p.IsRecoveringBalance || p.number == 1)
+            p.IsSentOff || p.IsRecoveringBalance || p.IsGoalkeeper)
             return false;
         Transform[] team = p.home ? home : away;
         if (team == null) return false;
@@ -3787,7 +3787,7 @@ public void Dribble()
             if (otherAgent == null || otherAgent.match != this ||
                 !otherAgent.isActiveAndEnabled || otherAgent.home != p.home ||
                 otherAgent.IsSentOff || otherAgent.IsRecoveringBalance ||
-                otherAgent.number == 1) continue;
+                otherAgent.IsGoalkeeper) continue;
 
             Vector3 otherPosition = other.position;
             if (!IsFiniteVector(otherPosition)) continue;
@@ -4534,7 +4534,7 @@ public void Dribble()
                     continue;
                 FootballerAgent candidate = defender.GetComponent<FootballerAgent>();
                 if (!IsEligibleRestartPlayer(candidate) || candidate.home != defendingHome ||
-                    candidate.number == 1 || !IsFiniteVector(defender.position))
+                    candidate.IsGoalkeeper || !IsFiniteVector(defender.position))
                     continue;
                 Vector2 defenderGroundPosition = new Vector2(defender.position.x, defender.position.z);
                 Vector2 wallGroundPosition = new Vector2(wallCenter.x, wallCenter.z);
@@ -4694,10 +4694,10 @@ public void Dribble()
                 !IsFiniteVector(candidate.position)) continue;
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
             if (!IsEligibleRestartPlayer(agent) || agent.home != expectedHome) continue;
-            if (goalkeeper && agent.number == 1)
+            if (goalkeeper && agent.IsGoalkeeper)
                 return agent;
 
-            if (agent.number == 1) continue;
+            if (agent.IsGoalkeeper) continue;
             Vector2 candidateGroundPosition = new Vector2(candidate.position.x, candidate.position.z);
             Vector2 referenceGroundPosition = new Vector2(reference.x, reference.z);
             float distance = (candidateGroundPosition - referenceGroundPosition).sqrMagnitude;
