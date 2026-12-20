@@ -21,6 +21,24 @@ public class CareerMatchPlayerStats
 }
 
 [Serializable]
+public class CareerPlayerCareerStats
+{
+    public string playerId;
+    public string playerName;
+    public int matchesTracked;
+    public int goals;
+    public int shots;
+    public int shotsOnTarget;
+    public int passes;
+    public int completedPasses;
+    public int failedPasses;
+    public int successfulTackles;
+    public int interceptions;
+    public int ballRecoveries;
+    public int dribbles;
+}
+
+[Serializable]
 public class CareerMatchResult
 {
     public string matchId;
@@ -29,6 +47,7 @@ public class CareerMatchResult
     public int homeGoals;
     public int awayGoals;
     public long completedUtcTicks;
+    public bool careerPlayerTotalsApplied;
     public List<CareerMatchPlayerStats> playerStats = new List<CareerMatchPlayerStats>();
 }
 
@@ -67,6 +86,7 @@ public class CareerSaveData
 {
     public int level = 1, experience, appearances, wins, draws, losses, goals, coins, shots, passes, successfulTackles, dribbles;
     public List<CareerMatchResult> recentMatches = new List<CareerMatchResult>();
+    public List<CareerPlayerCareerStats> playerCareerStats = new List<CareerPlayerCareerStats>();
     public List<string> registeredMatchIds = new List<string>();
     public string seasonTeamId;
     public int seasonCurrentRound = 1;
@@ -280,6 +300,35 @@ public static class CareerProgression
         target.dribbles = Mathf.Max(0, target.dribbles);
         if (target.recentMatches == null)
             target.recentMatches = new List<CareerMatchResult>();
+        if (target.playerCareerStats == null)
+            target.playerCareerStats = new List<CareerPlayerCareerStats>();
+        HashSet<string> seenCareerPlayers = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < target.playerCareerStats.Count;)
+        {
+            CareerPlayerCareerStats player = target.playerCareerStats[i];
+            if (player == null || string.IsNullOrWhiteSpace(player.playerId) ||
+                !seenCareerPlayers.Add(player.playerId.Trim()))
+            {
+                target.playerCareerStats.RemoveAt(i);
+                continue;
+            }
+            player.playerId = player.playerId.Trim();
+            player.playerName = string.IsNullOrWhiteSpace(player.playerName)
+                ? player.playerId : player.playerName.Trim();
+            player.matchesTracked = Mathf.Max(0, player.matchesTracked);
+            player.goals = Mathf.Max(0, player.goals);
+            player.shots = Mathf.Max(0, player.shots);
+            player.shotsOnTarget = Mathf.Clamp(player.shotsOnTarget, 0, player.shots);
+            player.passes = Mathf.Max(0, player.passes);
+            player.completedPasses = Mathf.Clamp(player.completedPasses, 0, player.passes);
+            player.failedPasses = Mathf.Clamp(player.failedPasses, 0,
+                player.passes - player.completedPasses);
+            player.successfulTackles = Mathf.Max(0, player.successfulTackles);
+            player.interceptions = Mathf.Max(0, player.interceptions);
+            player.ballRecoveries = Mathf.Max(0, player.ballRecoveries);
+            player.dribbles = Mathf.Max(0, player.dribbles);
+            i++;
+        }
         HashSet<string> seenMatchIds = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < target.recentMatches.Count;)
         {
@@ -1042,9 +1091,17 @@ public static class CareerProgression
         if (result == null)
             return false;
 
-        if (result.playerStats == null)
-            result.playerStats = new List<CareerMatchPlayerStats>();
-        result.playerStats.Clear();
+        Dictionary<string, CareerMatchPlayerStats> previous =
+            new Dictionary<string, CareerMatchPlayerStats>(StringComparer.Ordinal);
+        if (result.playerStats != null)
+            for (int i = 0; i < result.playerStats.Count; i++)
+            {
+                CareerMatchPlayerStats old = result.playerStats[i];
+                if (old != null && !string.IsNullOrWhiteSpace(old.playerId))
+                    previous[old.playerId.Trim()] = old;
+            }
+
+        List<CareerMatchPlayerStats> replacement = new List<CareerMatchPlayerStats>();
         HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < playerStats.Count; i++)
         {
@@ -1052,7 +1109,7 @@ public static class CareerProgression
             if (source == null || string.IsNullOrWhiteSpace(source.playerId) ||
                 !seen.Add(source.playerId.Trim()))
                 continue;
-            result.playerStats.Add(new CareerMatchPlayerStats
+            replacement.Add(new CareerMatchPlayerStats
             {
                 playerId = source.playerId.Trim(),
                 playerName = string.IsNullOrWhiteSpace(source.playerName)
@@ -1070,8 +1127,64 @@ public static class CareerProgression
                 dribbles = Mathf.Max(0, source.dribbles)
             });
         }
+
+        HashSet<string> allPlayerIds = new HashSet<string>(previous.Keys, StringComparer.Ordinal);
+        for (int i = 0; i < replacement.Count; i++)
+            allPlayerIds.Add(replacement[i].playerId);
+        foreach (string playerId in allPlayerIds)
+        {
+            CareerMatchPlayerStats oldStats;
+            previous.TryGetValue(playerId, out oldStats);
+            CareerMatchPlayerStats newStats = replacement.Find(x =>
+                string.Equals(x.playerId, playerId, StringComparison.Ordinal));
+            CareerPlayerCareerStats aggregate = data.playerCareerStats.Find(x =>
+                x != null && string.Equals(x.playerId, playerId, StringComparison.Ordinal));
+            if (aggregate == null)
+            {
+                aggregate = new CareerPlayerCareerStats { playerId = playerId };
+                data.playerCareerStats.Add(aggregate);
+            }
+            aggregate.playerName = newStats != null ? newStats.playerName :
+                (oldStats != null ? oldStats.playerName : playerId);
+            if (result.careerPlayerTotalsApplied)
+            {
+                ApplyCareerPlayerStatDelta(aggregate, oldStats, -1);
+                if (oldStats != null) aggregate.matchesTracked = Mathf.Max(0, aggregate.matchesTracked - 1);
+            }
+            if (newStats != null)
+            {
+                ApplyCareerPlayerStatDelta(aggregate, newStats, 1);
+                aggregate.matchesTracked = AddSaturated(aggregate.matchesTracked, 1);
+            }
+        }
+
+        result.playerStats = replacement;
+        result.careerPlayerTotalsApplied = true;
         Save();
         return true;
+    }
+
+    static void ApplyCareerPlayerStatDelta(CareerPlayerCareerStats target,
+        CareerMatchPlayerStats source, int direction)
+    {
+        if (target == null || source == null) return;
+        target.goals = ApplyCareerDelta(target.goals, source.goals, direction);
+        target.shots = ApplyCareerDelta(target.shots, source.shots, direction);
+        target.shotsOnTarget = ApplyCareerDelta(target.shotsOnTarget, source.shotsOnTarget, direction);
+        target.passes = ApplyCareerDelta(target.passes, source.passes, direction);
+        target.completedPasses = ApplyCareerDelta(target.completedPasses, source.completedPasses, direction);
+        target.failedPasses = ApplyCareerDelta(target.failedPasses, source.failedPasses, direction);
+        target.successfulTackles = ApplyCareerDelta(target.successfulTackles, source.successfulTackles, direction);
+        target.interceptions = ApplyCareerDelta(target.interceptions, source.interceptions, direction);
+        target.ballRecoveries = ApplyCareerDelta(target.ballRecoveries, source.ballRecoveries, direction);
+        target.dribbles = ApplyCareerDelta(target.dribbles, source.dribbles, direction);
+    }
+
+    static int ApplyCareerDelta(int current, int amount, int direction)
+    {
+        long value = (long)Mathf.Max(0, current) +
+            (long)Mathf.Max(0, amount) * direction;
+        return (int)Math.Max(0L, Math.Min((long)int.MaxValue, value));
     }
 
     // Compatibility entry point for older callers that do not own a match identity.
