@@ -638,7 +638,8 @@ public class BeALegendBootstrap : MonoBehaviour
                 careerPageTitle.text = "CAREER OVERVIEW";
                 careerPageBody.text =
                     "CLUB: " + teamNames[homeChoice] + "\n" +
-                    "NEXT FIXTURE: " + teamNames[homeChoice] + "  vs  " + teamNames[awayChoice] + "\n\n" +
+                    "SELECTED MATCH: " + teamNames[homeChoice] + "  vs  " + teamNames[awayChoice] + "\n" +
+                    "FIXTURE SCHEDULING: NOT YET AVAILABLE\n\n" +
                     "SQUAD SIZE: " + homeTeam.Count + " PLAYERS\n" +
                     "BENCH: " + (homeBench == null ? 0 : homeBench.Count) + " PLAYERS\n\n" +
                     "Your career hub is connected to the selected club and current squad. " +
