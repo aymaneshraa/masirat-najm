@@ -192,8 +192,12 @@ public class BeALegendBootstrap : MonoBehaviour
                 string passAccuracy = resolvedPasses > 0
                     ? (stats.completedPasses * 100f / resolvedPasses).ToString("F0") + "%"
                     : "--";
+                string shotAccuracy = stats.shots > 0
+                    ? (stats.shotsOnTarget * 100f / stats.shots).ToString("F0") + "%"
+                    : "--";
                 summary.AppendLine(stats.playerName + "  |  G " + stats.goals +
-                    "  SH " + stats.shots + "  P " + stats.passes +
+                    "  SH " + stats.shots + " (" + stats.shotsOnTarget +
+                    " ON TARGET, " + shotAccuracy + ")  P " + stats.passes +
                     "  (" + stats.completedPasses + " OK / " + stats.failedPasses +
                     " LOST, " + passAccuracy + ")  T " + stats.successfulTackles +
                     "  D " + stats.dribbles);
