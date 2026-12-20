@@ -635,6 +635,18 @@ public class BeALegendBootstrap : MonoBehaviour
         var playSeasonFixtureButton = CreateMenuButton(careerPanel.transform,
             "PLAY NEXT FIXTURE", new Vector2(.59f,.48f), new Vector2(.91f,.57f));
         playSeasonFixtureButton.gameObject.SetActive(false);
+        var startNewSeasonButton = CreateMenuButton(careerPanel.transform,
+            "START NEW SEASON", new Vector2(.59f,.37f), new Vector2(.91f,.46f));
+        startNewSeasonButton.gameObject.SetActive(false);
+        startNewSeasonButton.onClick.AddListener(() => {
+            string selectedClubId = BeALegendTeamCatalog.GetTeamStableId(homeChoice);
+            if (!CareerProgression.StartNewSeason(selectedClubId)) return;
+            startNewSeasonButton.gameObject.SetActive(false);
+            playSeasonFixtureButton.gameObject.SetActive(true);
+            careerPageTitle.text = "NEW SEASON STARTED";
+            careerPageBody.text = "SEASON " + CareerProgression.Data.seasonNumber +
+                " IS READY. PLAY YOUR NEXT FIXTURE TO BEGIN ROUND 1.";
+        });
         playSeasonFixtureButton.onClick.AddListener(() => {
             if (selectedSeasonFixture == null || selectedSeasonFixture.played)
                 return;
@@ -742,6 +754,29 @@ public class BeALegendBootstrap : MonoBehaviour
                 }
                 CareerSaveData season = CareerProgression.Data;
                 selectedSeasonFixture = null;
+                if (season.seasonComplete) {
+                    playSeasonFixtureButton.gameObject.SetActive(false);
+                    startNewSeasonButton.gameObject.SetActive(true);
+                    CareerSeasonArchive latest = season.completedSeasons != null &&
+                        season.completedSeasons.Count > 0
+                        ? season.completedSeasons[season.completedSeasons.Count - 1] : null;
+                    System.Text.StringBuilder completedText = new System.Text.StringBuilder();
+                    completedText.AppendLine("SEASON " + season.seasonNumber + " COMPLETE");
+                    if (latest != null) {
+                        completedText.AppendLine("CHAMPIONS: " + CareerProgression.GetTeamNameById(latest.championId));
+                        completedText.AppendLine("RUNNER-UP: " + CareerProgression.GetTeamNameById(latest.runnerUpId));
+                        completedText.AppendLine("RELEGATED: " + CareerProgression.GetTeamNameById(latest.relegatedId));
+                        completedText.AppendLine();
+                        completedText.AppendLine("FINAL LEAGUE TABLE");
+                        foreach (string row in latest.finalTable) completedText.AppendLine(row);
+                    }
+                    completedText.AppendLine();
+                    completedText.AppendLine("ONE CLUB IS RELEGATED EACH SEASON IN THIS FIVE-CLUB CAREER LEAGUE.");
+                    completedText.AppendLine("START A NEW SEASON TO KEEP PLAYING. THE ARCHIVE WILL BE PRESERVED.");
+                    careerPageBody.text = completedText.ToString();
+                    return;
+                }
+                startNewSeasonButton.gameObject.SetActive(false);
                 foreach (CareerSeasonFixture candidate in season.seasonFixtures) {
                     if (candidate != null && !candidate.played &&
                         (candidate.homeTeamId == clubId || candidate.awayTeamId == clubId)) {
