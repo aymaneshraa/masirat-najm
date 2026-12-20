@@ -73,7 +73,90 @@ public static class BeALegendTeamCatalog
         }
     };
 
+    // Second-tier clubs are catalogued separately until the career scheduler
+    // supports multiple divisions. Keeping them outside TeamCount preserves
+    // legacy first-division indices and saved team selections.
+    public const int SecondDivisionTeamCount = 2;
+
+    static readonly string[] secondDivisionTeamNames =
+    {
+        "NILE CAPITAL FC",
+        "SINAI RANGERS"
+    };
+
+    static readonly string[] secondDivisionTeamIds =
+    {
+        "nile-capital-fc",
+        "sinai-rangers"
+    };
+
+    static readonly Color[] secondDivisionTeamColors =
+    {
+        new Color32(95, 55, 145, 255),
+        new Color32(20, 135, 145, 255)
+    };
+
+    static readonly string[,] secondDivisionPlayerNames =
+    {
+        {
+            "Maher Taha", "Fouad Samir", "Khaled Nasser", "Bishoy Adel",
+            "Hossam Wael", "Ramy Fawzy", "Atef Galal", "Mazen Riad",
+            "Saber Amin", "Yehia Emad", "Tamer Lotfy", "Nabil Ezz",
+            "Ashraf Hany", "Mina Rauf", "Hady Mostafa", "Amgad Saeed"
+        },
+        {
+            "Salem Younis", "Badr Mahmoud", "Ayman Farag", "Zein Ashour",
+            "Rashad Nabil", "Taha Medhat", "Fares Kamel", "Yasser Eid",
+            "Maged Soliman", "Nour ElDin Ali", "Hany Saber", "Adel Refaat",
+            "Rami Saad", "Karim Anwar", "Sami Hossam", "Emad Fathy"
+        }
+    };
+
     static readonly string[] formationNames = { "4-3-3", "4-4-2", "4-2-3-1" };
+
+    public static bool IsValidSecondDivisionTeamIndex(int index)
+    {
+        return index >= 0 && index < SecondDivisionTeamCount;
+    }
+
+    public static string GetSecondDivisionTeamName(int index)
+    {
+        return IsValidSecondDivisionTeamIndex(index)
+            ? secondDivisionTeamNames[index] : "UNKNOWN SECOND DIVISION CLUB";
+    }
+
+    public static string GetSecondDivisionTeamStableId(int index)
+    {
+        return IsValidSecondDivisionTeamIndex(index)
+            ? secondDivisionTeamIds[index] : string.Empty;
+    }
+
+    public static Color GetSecondDivisionTeamColor(int index)
+    {
+        return IsValidSecondDivisionTeamIndex(index)
+            ? secondDivisionTeamColors[index] : Color.white;
+    }
+
+    public static string GetSecondDivisionStablePlayerId(int teamIndex, int shirtNumber)
+    {
+        if (!IsValidSecondDivisionTeamIndex(teamIndex) ||
+            shirtNumber < 1 || shirtNumber > SquadSize) return string.Empty;
+        return secondDivisionTeamIds[teamIndex] + ".player." + shirtNumber.ToString("00");
+    }
+
+    public static string GetSecondDivisionPlayerName(int teamIndex, int shirtNumber)
+    {
+        if (!IsValidSecondDivisionTeamIndex(teamIndex) ||
+            shirtNumber < 1 || shirtNumber > SquadSize) return string.Empty;
+        return secondDivisionPlayerNames[teamIndex, shirtNumber - 1];
+    }
+
+    public static bool IsSecondDivisionTeamId(string teamId)
+    {
+        for (int i = 0; i < SecondDivisionTeamCount; i++)
+            if (secondDivisionTeamIds[i] == teamId) return true;
+        return false;
+    }
 
     public static bool IsValidTeamIndex(int index)
     {
