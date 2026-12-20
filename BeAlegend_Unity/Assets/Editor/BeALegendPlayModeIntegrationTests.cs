@@ -101,6 +101,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("Bootstrap and match", AuditBootstrapAndMatch);
         RunAudit("Match audio feedback", AuditMatchAudioFeedback);
         RunAudit("Application suspend and resume", AuditApplicationSuspendResume);
+        RunAudit("Suspend auto-save requires active match", AuditSuspendAutoSaveRequiresActiveMatch);
         RunAudit("Roster ownership", AuditRosterOwnership);
         RunAudit("New match identity isolation", AuditNewMatchClearsPreviousIdentity);
         RunAudit("AI participation", AuditAiParticipation);
@@ -293,6 +294,44 @@ public static class BeALegendPlayModeIntegrationTests
         {
             Time.timeScale = originalScale;
             AudioListener.pause = originalAudioPause;
+        }
+    }
+
+    static void AuditSuspendAutoSaveRequiresActiveMatch()
+    {
+        BeALegendBootstrap[] bootstraps = FindActiveSceneObjects<BeALegendBootstrap>();
+        Check(bootstraps.Length == 1,
+            "Suspend auto-save bootstrap",
+            "The active scene must contain exactly one bootstrap for the suspend auto-save guard audit.");
+        if (bootstraps.Length != 1) return;
+
+        BeALegendBootstrap bootstrap = bootstraps[0];
+        FieldInfo startedField = typeof(BeALegendBootstrap).GetField(
+            "matchStarted", BindingFlags.Instance | BindingFlags.NonPublic);
+        MethodInfo saveMethod = typeof(BeALegendBootstrap).GetMethod(
+            "TryAutoSaveActiveMatch", BindingFlags.Instance | BindingFlags.NonPublic);
+        Check(startedField != null && saveMethod != null,
+            "Suspend auto-save guard access",
+            "The audit requires the active-match flag and auto-save helper.");
+        if (startedField == null || saveMethod == null) return;
+
+        object previousStarted = startedField.GetValue(bootstrap);
+        try
+        {
+            startedField.SetValue(bootstrap, false);
+            bool saved = (bool)saveMethod.Invoke(bootstrap, null);
+            Check(!saved,
+                "Pre-match menu never writes a match auto-save",
+                "Application suspension before Kick Off must not create or replace a saved match.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Suspend auto-save guard",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            startedField.SetValue(bootstrap, previousStarted);
         }
     }
 
