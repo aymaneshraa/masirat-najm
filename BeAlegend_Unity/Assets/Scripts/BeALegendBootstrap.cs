@@ -213,6 +213,23 @@ public class BeALegendBootstrap : MonoBehaviour
             }
             summary.AppendLine("Accuracy is based only on resolved attempts. N/A means no valid attempts were recorded.");
             summary.AppendLine("Interceptions require controlled possession after an opponent touch; recoveries are loose-ball wins.");
+            summary.AppendLine();
+            summary.AppendLine("EVENT-BASED PLAYER RATINGS  /  5.0-10.0");
+            int eligiblePlayers;
+            CareerMatchPlayerStats bestRated = CareerProgression.GetBestRatedPlayer(
+                completedMatch.playerStats, out eligiblePlayers);
+            foreach (CareerMatchPlayerStats ratedPlayer in completedMatch.playerStats)
+            {
+                float rating = CareerProgression.CalculatePerformanceRating(ratedPlayer);
+                if (rating < 0f) continue;
+                summary.AppendLine(ratedPlayer.playerName + "  " + rating.ToString("F1") + "/10");
+            }
+            if (eligiblePlayers >= 2 && bestRated != null)
+                summary.AppendLine("PLAYER OF THE MATCH: " + bestRated.playerName +
+                    "  (" + CareerProgression.CalculatePerformanceRating(bestRated).ToString("F1") + "/10)");
+            else
+                summary.AppendLine("PLAYER OF THE MATCH: NOT AWARDED — INSUFFICIENT PLAYER PERFORMANCE DATA.");
+            summary.AppendLine("Ratings are estimates from recorded events only, not minutes-adjusted official ratings.");
         }
         summary.AppendLine();
         summary.AppendLine(BuildNextFixtureSummary(career));
@@ -1209,6 +1226,8 @@ public class BeALegendBootstrap : MonoBehaviour
             profile.AppendLine("LAST 5 TRACKED MATCHES");
             int trackedRecent = 0;
             int bestGoals = -1;
+            float ratingTotal = 0f;
+            int ratedMatches = 0;
             string bestMatchLabel = "NOT AVAILABLE";
             if (!string.IsNullOrWhiteSpace(stablePlayerId) && profileSave.recentMatches != null)
             {
@@ -1220,6 +1239,12 @@ public class BeALegendBootstrap : MonoBehaviour
                         x != null && string.Equals(x.playerId, stablePlayerId, StringComparison.Ordinal));
                     if (playerMatch == null) continue;
                     trackedRecent++;
+                    float matchRating = CareerProgression.CalculatePerformanceRating(playerMatch);
+                    if (matchRating >= 0f)
+                    {
+                        ratingTotal += matchRating;
+                        ratedMatches++;
+                    }
                     string matchDate = match.completedUtcTicks > DateTime.MinValue.Ticks &&
                         match.completedUtcTicks <= DateTime.MaxValue.Ticks
                         ? new DateTime(match.completedUtcTicks, DateTimeKind.Utc)
@@ -1231,7 +1256,8 @@ public class BeALegendBootstrap : MonoBehaviour
                     profile.AppendLine("G " + playerMatch.goals + "  SH " +
                         playerMatch.shots + "  PASS " + playerMatch.completedPasses +
                         "/" + (playerMatch.completedPasses + playerMatch.failedPasses) +
-                        "  TKL " + playerMatch.successfulTackles);
+                        "  TKL " + playerMatch.successfulTackles +
+                        (matchRating >= 0f ? "  RATING " + matchRating.ToString("F1") : "  RATING N/A"));
                     if (playerMatch.goals > bestGoals)
                     {
                         bestGoals = playerMatch.goals;
@@ -1243,6 +1269,9 @@ public class BeALegendBootstrap : MonoBehaviour
                 profile.AppendLine("NO RECENT MATCH PERFORMANCE IS STORED FOR THIS PLAYER.");
             else
             {
+                profile.AppendLine("AVERAGE EVENT RATING: " + (ratedMatches > 0
+                    ? (ratingTotal / ratedMatches).ToString("F1") + "/10"
+                    : "N/A — NO RATED EVENTS"));
                 profile.AppendLine();
                 profile.AppendLine("BEST RECENT GOAL RETURN: " + bestMatchLabel);
             }
