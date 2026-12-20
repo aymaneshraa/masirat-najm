@@ -1777,7 +1777,13 @@ public static class BeALegendPlayModeIntegrationTests
                 "A pass outcome must be resolved from a subsequent live player touch.");
             if (resolve == null) return;
 
-            resolve.Invoke(runtime, new object[] { receiver });
+            resolve.Invoke(runtime, new object[] { receiver, false });
+            bool incidentalTouchIgnored = passerStats.completedPasses == 0 &&
+                passerStats.failedPasses == 0 &&
+                (pendingField.GetValue(runtime) as string) == passer.StablePlayerId;
+            Check(incidentalTouchIgnored, "Incidental teammate deflection does not complete a pass",
+                "Only a deliberate or cushioned controlled reception can complete the pass.");
+            resolve.Invoke(runtime, new object[] { receiver, true });
             bool completed = passerStats.completedPasses == 1 &&
                 passerStats.failedPasses == 0 &&
                 string.IsNullOrEmpty(pendingField.GetValue(runtime) as string);
@@ -1785,13 +1791,13 @@ public static class BeALegendPlayModeIntegrationTests
                 "The tracked passer receives one completed pass only when a teammate controls the next touch.");
 
             pendingField.SetValue(runtime, passer.StablePlayerId);
-            resolve.Invoke(runtime, new object[] { opponent });
+            resolve.Invoke(runtime, new object[] { opponent, false });
             Check(passerStats.completedPasses == 1 && passerStats.failedPasses == 1,
                 "Opponent next touch marks the pass unsuccessful",
                 "An opponent's first touch resolves the attempt as unsuccessful without inflating completed passes.");
 
             pendingField.SetValue(runtime, passer.StablePlayerId);
-            resolve.Invoke(runtime, new object[] { passer });
+            resolve.Invoke(runtime, new object[] { passer, true });
             Check((pendingField.GetValue(runtime) as string) == passer.StablePlayerId &&
                 passerStats.completedPasses == 1 && passerStats.failedPasses == 1,
                 "Passer touching the ball again does not self-complete",
