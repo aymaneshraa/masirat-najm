@@ -6193,10 +6193,8 @@ public void Dribble()
         matchEnded = true;
         if (string.IsNullOrWhiteSpace(CurrentMatchId))
             CurrentMatchId = System.Guid.NewGuid().ToString("N");
-        CareerProgression.RegisterMatch(CurrentMatchId, homeTeamName,
-            awayTeamName, homeScore, awayScore);
-        CareerProgression.RegisterSeasonFixtureResult(CurrentMatchId,
-            CurrentMatchId, homeScore, awayScore);
+        CareerProgression.RegisterCompletedMatch(CurrentMatchId,
+            CurrentMatchId, homeTeamName, awayTeamName, homeScore, awayScore);
         if(scoreText)scoreText.text=$"FULL TIME   {homeScore} - {awayScore}";
         if (ball != null)
         {
