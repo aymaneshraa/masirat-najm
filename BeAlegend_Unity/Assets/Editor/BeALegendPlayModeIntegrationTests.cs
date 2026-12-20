@@ -2495,16 +2495,10 @@ public static class BeALegendPlayModeIntegrationTests
             if (Application.isPlaying)
             {
                 UnityEngine.Object.Destroy(owner);
-                UnityEngine.Object.Destroy(homeObject);
-                UnityEngine.Object.Destroy(awayObject);
-                UnityEngine.Object.Destroy(ballObject);
             }
             else
             {
                 UnityEngine.Object.DestroyImmediate(owner);
-                UnityEngine.Object.DestroyImmediate(homeObject);
-                UnityEngine.Object.DestroyImmediate(awayObject);
-                UnityEngine.Object.DestroyImmediate(ballObject);
             }
         }
     }
