@@ -159,7 +159,8 @@ public sealed class MatchSaveData
                     return Fail("Player statistics must reference a saved home-team player.", out reason);
                 if (stats.goals < 0 || stats.shots < 0 || stats.shotsOnTarget < 0 ||
                     stats.shotsOnTarget > stats.shots || stats.passes < 0 ||
-                    stats.successfulTackles < 0 || stats.dribbles < 0 ||
+                    stats.successfulTackles < 0 || stats.interceptions < 0 ||
+                    stats.ballRecoveries < 0 || stats.dribbles < 0 ||
                     stats.completedPasses < 0 || stats.failedPasses < 0 ||
                     stats.completedPasses > stats.passes ||
                     stats.failedPasses > stats.passes - stats.completedPasses)
