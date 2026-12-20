@@ -636,10 +636,12 @@ public class BeALegendBootstrap : MonoBehaviour
         squadButton.onClick.AddListener(() => { refreshRoster(); squadPanel.SetActive(true); });
 
         Slider matchDurationSlider = null;
+        bool matchStarted = false;
         var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.20f,.115f), new Vector2(.48f,.185f));
         startButton.onClick.AddListener(() => {
             // The pre-match roster, team identity, and formation controls must
             // not remain editable when the same menu is reused as the pause menu.
+            matchStarted = true;
             BeALegendPlayerSettings.SavePendingChanges();
             matchDurationSlider.interactable = false;
             homeCycle.interactable = false;
@@ -664,6 +666,7 @@ public class BeALegendBootstrap : MonoBehaviour
                 return;
             }
 
+            matchStarted = true;
             BeALegendPlayerSettings.SavePendingChanges();
             matchDurationSlider.interactable = false;
             homeCycle.interactable = false;
@@ -675,7 +678,22 @@ public class BeALegendBootstrap : MonoBehaviour
             menu.SetActive(false);
         });
 
-        var settingsButton = CreateMenuButton(menu.transform, "SETTINGS", new Vector2(.35f,.035f), new Vector2(.65f,.105f));
+        var settingsButton = CreateMenuButton(menu.transform, "SETTINGS", new Vector2(.20f,.035f), new Vector2(.48f,.105f));
+        var saveMatchButton = CreateMenuButton(menu.transform, "SAVE MATCH",
+            new Vector2(.52f,.035f), new Vector2(.80f,.105f));
+        saveMatchButton.onClick.AddListener(() => {
+            if (!matchStarted || game.IsMatchEnded)
+                return;
+            string homeId = BeALegendTeamCatalog.GetTeamStableId(homeChoice);
+            string awayId = BeALegendTeamCatalog.GetTeamStableId(awayChoice);
+            string saveReason;
+            string matchId = "match-" + homeId + "-" + awayId + "-" + DateTime.UtcNow.Ticks;
+            if (game.TrySaveCurrentMatch(matchId, homeId, awayId, out saveReason))
+                subtitle.text = "MATCH SAVED - YOU CAN CONTINUE IT LATER";
+            else
+                subtitle.text = "SAVE FAILED: " + saveReason;
+        });
+        saveMatchButton.gameObject.SetActive(false);
         var settingsPanel = new GameObject("Settings Panel", typeof(Image));
         settingsPanel.transform.SetParent(menu.transform, false);
         var settingsRect = settingsPanel.GetComponent<RectTransform>();
@@ -723,6 +741,7 @@ public class BeALegendBootstrap : MonoBehaviour
             AudioListener.pause = paused;
             Time.timeScale = paused ? 0f : 1f;
             menu.SetActive(paused);
+            saveMatchButton.gameObject.SetActive(paused && matchStarted && !game.IsMatchEnded);
             if (paused) subtitle.text = "MATCH PAUSED";
             else subtitle.text = "THE ROAD TO FOOTBALL LEGEND";
         });
