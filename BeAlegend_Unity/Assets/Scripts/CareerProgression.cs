@@ -133,6 +133,14 @@ public class CareerRosterAssignment
 }
 
 [Serializable]
+public class CareerClubSquadSelection
+{
+    public string clubId;
+    public List<string> startingXI = new List<string>();
+    public List<string> substitutes = new List<string>();
+}
+
+[Serializable]
 public class CareerSaveData
 {
     public int level = 1, experience, appearances, wins, draws, losses, goals, coins, shots, passes, successfulTackles, dribbles;
@@ -144,6 +152,7 @@ public class CareerSaveData
     public List<CareerTransferOffer> transferOffers = new List<CareerTransferOffer>();
     public List<CareerPlayerContract> playerContracts = new List<CareerPlayerContract>();
     public List<CareerRosterAssignment> rosterAssignments = new List<CareerRosterAssignment>();
+    public List<CareerClubSquadSelection> clubSquadSelections = new List<CareerClubSquadSelection>();
     public List<string> registeredMatchIds = new List<string>();
     public string seasonTeamId;
     public int seasonCurrentRound = 1;
@@ -456,6 +465,23 @@ public static class CareerProgression
             target.playerContracts = new List<CareerPlayerContract>();
         if (target.rosterAssignments == null)
             target.rosterAssignments = new List<CareerRosterAssignment>();
+        if (target.clubSquadSelections == null)
+            target.clubSquadSelections = new List<CareerClubSquadSelection>();
+        HashSet<string> seenSquadClubs = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < target.clubSquadSelections.Count;)
+        {
+            CareerClubSquadSelection selection = target.clubSquadSelections[i];
+            if (selection == null || !BeALegendTeamCatalog.IsKnownMatchTeamId(selection.clubId) ||
+                !seenSquadClubs.Add(selection.clubId))
+            {
+                target.clubSquadSelections.RemoveAt(i);
+                continue;
+            }
+            if (selection.startingXI == null) selection.startingXI = new List<string>();
+            if (selection.substitutes == null) selection.substitutes = new List<string>();
+            NormalizeSquadSelectionIds(selection.startingXI, selection.substitutes);
+            i++;
+        }
         HashSet<string> seenOffers = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < target.transferOffers.Count;)
         {
@@ -1619,6 +1645,113 @@ public static class CareerProgression
         CareerPlayerContract contract = data.playerContracts.Find(x =>
             x != null && x.playerId == playerId && x.active);
         return contract != null ? contract.clubId : string.Empty;
+    }
+
+    static void NormalizeSquadSelectionIds(List<string> starters, List<string> substitutes)
+    {
+        HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < starters.Count;)
+        {
+            string id = starters[i] == null ? string.Empty : starters[i].Trim();
+            if (string.IsNullOrWhiteSpace(id) || !seen.Add(id))
+            {
+                starters.RemoveAt(i);
+                continue;
+            }
+            starters[i] = id;
+            i++;
+        }
+        for (int i = 0; i < substitutes.Count;)
+        {
+            string id = substitutes[i] == null ? string.Empty : substitutes[i].Trim();
+            if (string.IsNullOrWhiteSpace(id) || !seen.Add(id))
+            {
+                substitutes.RemoveAt(i);
+                continue;
+            }
+            substitutes[i] = id;
+            i++;
+        }
+    }
+
+    static CareerClubSquadSelection CloneSquadSelection(CareerClubSquadSelection source)
+    {
+        if (source == null) return null;
+        return new CareerClubSquadSelection
+        {
+            clubId = source.clubId,
+            startingXI = source.startingXI != null
+                ? new List<string>(source.startingXI) : new List<string>(),
+            substitutes = source.substitutes != null
+                ? new List<string>(source.substitutes) : new List<string>()
+        };
+    }
+
+    public static CareerClubSquadSelection GetCareerSquadSelection(string clubId)
+    {
+        Load();
+        NormalizeData();
+        if (!BeALegendTeamCatalog.IsKnownMatchTeamId(clubId)) return null;
+        CareerClubSquadSelection selection = data.clubSquadSelections.Find(x =>
+            x != null && x.clubId == clubId);
+        if (selection == null)
+        {
+            int teamIndex = -1;
+            for (int i = 0; i < BeALegendTeamCatalog.MatchTeamCount; i++)
+                if (BeALegendTeamCatalog.GetMatchTeamStableId(i) == clubId)
+                { teamIndex = i; break; }
+            if (teamIndex < 0) return null;
+            selection = new CareerClubSquadSelection { clubId = clubId };
+            for (int shirt = 1; shirt <= BeALegendTeamCatalog.SquadSize; shirt++)
+            {
+                string playerId = BeALegendTeamCatalog.GetMatchStablePlayerId(teamIndex, shirt);
+                if (string.IsNullOrWhiteSpace(playerId)) continue;
+                if (selection.startingXI.Count < 11)
+                    selection.startingXI.Add(playerId);
+                else if (selection.substitutes.Count < 5)
+                    selection.substitutes.Add(playerId);
+            }
+            data.clubSquadSelections.Add(selection);
+            Save();
+        }
+        return CloneSquadSelection(selection);
+    }
+
+    public static bool SwapCareerSquadPlayers(string clubId, int starterIndex, int substituteIndex)
+    {
+        Load();
+        NormalizeData();
+        if (!BeALegendTeamCatalog.IsKnownMatchTeamId(clubId)) return false;
+        CareerClubSquadSelection selection = data.clubSquadSelections.Find(x =>
+            x != null && x.clubId == clubId);
+        if (selection == null)
+        {
+            GetCareerSquadSelection(clubId);
+            selection = data.clubSquadSelections.Find(x => x != null && x.clubId == clubId);
+        }
+        if (selection == null || selection.startingXI == null || selection.substitutes == null ||
+            starterIndex < 0 || starterIndex >= selection.startingXI.Count ||
+            substituteIndex < 0 || substituteIndex >= selection.substitutes.Count)
+            return false;
+        string starterId = selection.startingXI[starterIndex];
+        string substituteId = selection.substitutes[substituteIndex];
+        if (string.IsNullOrWhiteSpace(starterId) || string.IsNullOrWhiteSpace(substituteId) ||
+            BeALegendTeamCatalog.GetMatchRosterSlotForPlayer(starterId,
+                GetMatchTeamIndex(clubId)) < 0 ||
+            BeALegendTeamCatalog.GetMatchRosterSlotForPlayer(substituteId,
+                GetMatchTeamIndex(clubId)) < 0)
+            return false;
+        selection.startingXI[starterIndex] = substituteId;
+        selection.substitutes[substituteIndex] = starterId;
+        Save();
+        return true;
+    }
+
+    static int GetMatchTeamIndex(string clubId)
+    {
+        for (int i = 0; i < BeALegendTeamCatalog.MatchTeamCount; i++)
+            if (BeALegendTeamCatalog.GetMatchTeamStableId(i) == clubId) return i;
+        return -1;
     }
 
     public static List<CareerRosterAssignment> GetRosterAssignments()
