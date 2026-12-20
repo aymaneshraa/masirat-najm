@@ -1927,6 +1927,42 @@ public static class BeALegendPlayModeIntegrationTests
             BeALegendTeamCatalog.SquadSize == 16,
             "Club catalog dimensions", "The prototype catalog must expose five clubs with 16 players each.");
 
+        Check(BeALegendTeamCatalog.SecondDivisionTeamCount == 2 &&
+            BeALegendTeamCatalog.TeamCount == 5,
+            "Independent second division catalog",
+            "Two second-tier clubs must be available without changing the five legacy first-tier team indices.");
+
+        HashSet<string> allClubIds = new HashSet<string>();
+        for (int i = 0; i < BeALegendTeamCatalog.TeamCount; i++)
+            allClubIds.Add(BeALegendTeamCatalog.GetTeamStableId(i));
+        for (int team = 0; team < BeALegendTeamCatalog.SecondDivisionTeamCount; team++)
+        {
+            string clubId = BeALegendTeamCatalog.GetSecondDivisionTeamStableId(team);
+            string clubName = BeALegendTeamCatalog.GetSecondDivisionTeamName(team);
+            bool identityUnique = !string.IsNullOrWhiteSpace(clubId) &&
+                allClubIds.Add(clubId);
+            HashSet<string> squadIds = new HashSet<string>();
+            HashSet<string> squadNames = new HashSet<string>();
+            for (int shirt = 1; shirt <= BeALegendTeamCatalog.SquadSize; shirt++)
+            {
+                string playerId = BeALegendTeamCatalog.GetSecondDivisionStablePlayerId(team, shirt);
+                string playerName = BeALegendTeamCatalog.GetSecondDivisionPlayerName(team, shirt);
+                if (!string.IsNullOrWhiteSpace(playerId)) squadIds.Add(playerId);
+                if (!string.IsNullOrWhiteSpace(playerName)) squadNames.Add(playerName);
+            }
+            Check(identityUnique && !string.IsNullOrWhiteSpace(clubName),
+                "Second division club identity " + team,
+                "Each lower-tier club must have a non-empty stable ID and display name unique across both divisions.");
+            Check(squadIds.Count == BeALegendTeamCatalog.SquadSize &&
+                squadNames.Count == BeALegendTeamCatalog.SquadSize,
+                "Second division complete squad " + team,
+                "Each second-tier club must expose 16 distinct player IDs and names.");
+            Check(BeALegendTeamCatalog.GetSecondDivisionStablePlayerId(team, 1) !=
+                BeALegendTeamCatalog.GetStablePlayerId(0, 1),
+                "Second division player namespace " + team,
+                "Second-tier player identities must not collide with existing first-tier player IDs.");
+        }
+
         for (int team = 0; team < BeALegendTeamCatalog.TeamCount; team++)
         {
             string teamName = BeALegendTeamCatalog.GetTeamName(team);
