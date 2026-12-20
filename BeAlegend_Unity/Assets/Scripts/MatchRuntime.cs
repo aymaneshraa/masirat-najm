@@ -3240,7 +3240,10 @@ public void Dribble()
         controlledVelocity = Vector3.ClampMagnitude(controlledVelocity, 4.1f);
         ball.velocity = new Vector3(controlledVelocity.x, currentVelocity.y, controlledVelocity.z);
 
-        if (registerCareerStat)
+        // Career dribble credit belongs only to the currently controlled home player.
+        // Animation callbacks and public gameplay entry points can outlive or bypass
+        // the original input owner, so enforce ownership at the final successful-touch boundary.
+        if (registerCareerStat && source.home && IsControlled(source))
             CareerProgression.RegisterDribble();
         return true;
     }
