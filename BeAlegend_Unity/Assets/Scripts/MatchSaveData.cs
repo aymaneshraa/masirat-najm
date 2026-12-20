@@ -155,24 +155,66 @@ public static class MatchSaveStore
 {
     public const string PrimaryKey = "BE_A_LEGEND_MATCH_SAVE_V1";
     public const string BackupKey = "BE_A_LEGEND_MATCH_SAVE_V1_BACKUP";
+    public const string PendingKey = "BE_A_LEGEND_MATCH_SAVE_V1_PENDING";
 
     public static bool Save(MatchSaveData data, out string reason)
     {
         if (data == null || !data.IsValid(out reason)) return false;
-        data.savedUtcTicks = DateTime.UtcNow.Ticks;
-        string json = JsonUtility.ToJson(data);
-        if (string.IsNullOrEmpty(json)) { reason = "Serialization returned empty data."; return false; }
-        string previous = PlayerPrefs.GetString(PrimaryKey, string.Empty);
-        MatchSaveData previousData;
-        string previousReason;
-        // Never replace a known-good backup with a corrupt or obsolete primary.
-        // This matters when a new valid match is saved after a damaged slot is found.
-        if (TryParse(previous, out previousData, out previousReason))
-            PlayerPrefs.SetString(BackupKey, previous);
-        PlayerPrefs.SetString(PrimaryKey, json);
-        PlayerPrefs.Save();
-        reason = string.Empty;
-        return true;
+        try
+        {
+            data.savedUtcTicks = DateTime.UtcNow.Ticks;
+            string json = JsonUtility.ToJson(data);
+            if (string.IsNullOrEmpty(json))
+            {
+                reason = "Serialization returned empty data.";
+                return false;
+            }
+
+            // Phase 1: persist and validate a recoverable candidate before touching
+            // either committed slot. If the app stops here, TryLoad can inspect it.
+            PlayerPrefs.SetString(PendingKey, json);
+            PlayerPrefs.Save();
+            MatchSaveData pendingData;
+            string pendingReason;
+            if (!TryParse(PlayerPrefs.GetString(PendingKey, string.Empty),
+                out pendingData, out pendingReason))
+            {
+                reason = "Staged save could not be verified: " + pendingReason;
+                return false;
+            }
+
+            // Preserve only a validated committed primary as the previous snapshot.
+            string previous = PlayerPrefs.GetString(PrimaryKey, string.Empty);
+            MatchSaveData previousData;
+            string previousReason;
+            if (TryParse(previous, out previousData, out previousReason))
+                PlayerPrefs.SetString(BackupKey, previous);
+
+            // Phase 2: commit the candidate. The pending copy remains until the
+            // committed primary has been read back and validated successfully.
+            PlayerPrefs.SetString(PrimaryKey, json);
+            PlayerPrefs.Save();
+            MatchSaveData committedData;
+            string committedReason;
+            if (!TryParse(PlayerPrefs.GetString(PrimaryKey, string.Empty),
+                out committedData, out committedReason))
+            {
+                reason = "Committed save could not be verified; staged copy retained: " +
+                    committedReason;
+                return false;
+            }
+
+            PlayerPrefs.DeleteKey(PendingKey);
+            PlayerPrefs.Save();
+            reason = string.Empty;
+            return true;
+        }
+        catch (Exception exception)
+        {
+            reason = "Save interrupted; a staged recovery copy may remain: " +
+                exception.GetType().Name;
+            return false;
+        }
     }
 
     public static bool TryLoad(out MatchSaveData data, out string reason)
@@ -180,11 +222,57 @@ public static class MatchSaveStore
         data = null;
         string primaryReason;
         if (TryParse(PlayerPrefs.GetString(PrimaryKey, string.Empty), out data, out primaryReason))
-        { reason = string.Empty; return true; }
+        {
+            // A valid committed primary wins over any uncommitted pending candidate.
+            try
+            {
+                if (PlayerPrefs.HasKey(PendingKey))
+                {
+                    PlayerPrefs.DeleteKey(PendingKey);
+                    PlayerPrefs.Save();
+                }
+            }
+            catch (Exception) { }
+            reason = string.Empty;
+            return true;
+        }
+
+        string pendingReason;
+        if (TryParse(PlayerPrefs.GetString(PendingKey, string.Empty), out data, out pendingReason))
+        {
+            // Recover a fully written candidate when the primary is missing/corrupt.
+            try
+            {
+                string pending = PlayerPrefs.GetString(PendingKey, string.Empty);
+                PlayerPrefs.SetString(PrimaryKey, pending);
+                PlayerPrefs.Save();
+                MatchSaveData promoted;
+                string promotedReason;
+                if (TryParse(PlayerPrefs.GetString(PrimaryKey, string.Empty),
+                    out promoted, out promotedReason))
+                {
+                    PlayerPrefs.DeleteKey(PendingKey);
+                    PlayerPrefs.Save();
+                    data = promoted;
+                    reason = "Primary save rejected; recovered and promoted staged save.";
+                    return true;
+                }
+                reason = "Recovered staged save; primary promotion could not be verified.";
+                return true;
+            }
+            catch (Exception exception)
+            {
+                reason = "Recovered staged save in memory; promotion failed: " +
+                    exception.GetType().Name;
+                return true;
+            }
+        }
+
         string backupReason;
         if (TryParse(PlayerPrefs.GetString(BackupKey, string.Empty), out data, out backupReason))
-        { reason = "Primary save rejected; restored validated backup."; return true; }
-        reason = "No valid match save. Primary: " + primaryReason + " Backup: " + backupReason;
+        { reason = "Primary and staged saves rejected; restored validated backup."; return true; }
+        reason = "No valid match save. Primary: " + primaryReason +
+            " Pending: " + pendingReason + " Backup: " + backupReason;
         data = null;
         return false;
     }
@@ -203,6 +291,7 @@ public static class MatchSaveStore
     {
         PlayerPrefs.DeleteKey(PrimaryKey);
         PlayerPrefs.DeleteKey(BackupKey);
+        PlayerPrefs.DeleteKey(PendingKey);
         PlayerPrefs.Save();
     }
 }
