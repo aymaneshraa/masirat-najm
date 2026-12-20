@@ -5158,6 +5158,11 @@ public void Dribble()
             dogso ? "denial of an obvious goal-scoring opportunity" :
             excessiveForce ? "excessive force from behind" : "reckless slide tackle");
 
+        // A dismissal can end the match when it leaves a team below seven.
+        // Do not continue into advantage/free-kick setup after full time.
+        if (matchEnded)
+            return true;
+
         if (fouledPlayer != null)
             fouledPlayer.ApplyDuelContact(-tackleDirection, 0.78f);
 
