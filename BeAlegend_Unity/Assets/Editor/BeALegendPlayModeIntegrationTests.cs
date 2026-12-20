@@ -3440,6 +3440,10 @@ public static class BeALegendPlayModeIntegrationTests
             if (lastTouchField != null) lastTouchField.SetValue(runtime, homeAgent);
             if (pendingPassField != null)
                 pendingPassField.SetValue(runtime, homeAgent.StablePlayerId);
+            FieldInfo pendingShotField = typeof(MatchRuntime).GetField(
+                "pendingShotPlayerId", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (pendingShotField != null)
+                pendingShotField.SetValue(runtime, homeAgent.StablePlayerId);
 
             MatchSaveData snapshot;
             string reason;
@@ -3452,6 +3456,7 @@ public static class BeALegendPlayModeIntegrationTests
                 snapshot.playerStats.Count == 1 &&
                 snapshot.playerStats[0].playerId == homeAgent.StablePlayerId &&
                 snapshot.playerStats[0].shots == 2 &&
+                snapshot.pendingShotPlayerId == homeAgent.StablePlayerId &&
                 snapshot.playerStats[0].completedPasses == 3 &&
                 snapshot.pendingPassPlayerId == homeAgent.StablePlayerId &&
                 snapshot.lastBallTouchPlayerId == homeAgent.StablePlayerId,
@@ -3660,6 +3665,7 @@ public static class BeALegendPlayModeIntegrationTests
                     isHome = true,
                     goals = 2,
                     shots = 7,
+                    shotsOnTarget = 4,
                     passes = 11,
                     completedPasses = 8,
                     failedPasses = 2,
@@ -3669,6 +3675,7 @@ public static class BeALegendPlayModeIntegrationTests
             };
             snapshot.lastBallTouchPlayerId = homeAgent.StablePlayerId;
             snapshot.pendingPassPlayerId = homeAgent.StablePlayerId;
+            snapshot.pendingShotPlayerId = homeAgent.StablePlayerId;
             snapshot.ballPosition = new Vector3(8f, 1f, -4f);
             snapshot.ballVelocity = new Vector3(2f, 0f, 1f);
             snapshot.players[0].position = new Vector3(5f, 0.9f, 2f);
@@ -3736,6 +3743,10 @@ public static class BeALegendPlayModeIntegrationTests
                 Check(restoredStats != null && restoredStats.Count == 1 &&
                     restoredStats[0].playerId == homeAgent.StablePlayerId &&
                     restoredStats[0].goals == 2 && restoredStats[0].shots == 7 &&
+                    restoredStats[0].shotsOnTarget == 4 &&
+                    typeof(MatchRuntime).GetField("pendingShotPlayerId",
+                        BindingFlags.Instance | BindingFlags.NonPublic).GetValue(runtime) as string
+                        == homeAgent.StablePlayerId &&
                     restoredStats[0].passes == 11 &&
                     restoredStats[0].completedPasses == 8 &&
                     restoredStats[0].failedPasses == 2 &&
@@ -3807,6 +3818,7 @@ public static class BeALegendPlayModeIntegrationTests
                     isHome = true,
                     goals = 1,
                     shots = 2,
+                    shotsOnTarget = 1,
                     passes = 3,
                     completedPasses = 2,
                     failedPasses = 1,
@@ -3846,6 +3858,13 @@ public static class BeALegendPlayModeIntegrationTests
             "Player statistics cannot be assigned to an away or unknown roster member",
             "The career performance snapshot is restricted to the user's home-team player identities.");
 
+        MatchSaveData impossibleShotAccuracy = JsonUtility.FromJson<MatchSaveData>(
+            JsonUtility.ToJson(data));
+        impossibleShotAccuracy.playerStats[0].shotsOnTarget = 3;
+        Check(!impossibleShotAccuracy.IsValid(out _),
+            "Shots on target cannot exceed shot attempts",
+            "The saved performance snapshot rejects an impossible accuracy numerator.");
+
         MatchSaveData invalidBallSpin = JsonUtility.FromJson<MatchSaveData>(
             JsonUtility.ToJson(data));
         invalidBallSpin.hasBallSnapshot = true;
@@ -3882,6 +3901,8 @@ public static class BeALegendPlayModeIntegrationTests
             restored.players[0].stablePlayerId == "home-club.player.01" &&
             restored.playerStats != null && restored.playerStats.Count == 1 &&
             restored.playerStats[0].playerId == "home-club.player.01" &&
+            restored.playerStats[0].shotsOnTarget == 1 &&
+            restored.pendingShotPlayerId == "home-club.player.01" &&
             restored.playerStats[0].shotsOnTarget == 1 &&
             restored.pendingShotPlayerId == "home-club.player.01" &&
             restored.playerStats[0].passes == 3 &&
