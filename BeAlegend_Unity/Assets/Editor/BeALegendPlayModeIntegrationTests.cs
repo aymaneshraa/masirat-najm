@@ -127,6 +127,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("Career match result idempotency", AuditCareerMatchResultIdempotency);
         RunAudit("Per-match player statistics persistence", AuditCareerMatchPlayerStatsPersistence);
         RunAudit("Pass outcomes require the next real touch", AuditPassOutcomeTracking);
+        RunAudit("Shot on target requires a verified keeper contact or goal", AuditShotOnTargetTracking);
         RunAudit("Career season round-robin integrity", AuditCareerSeasonRoundRobinIntegrity);
         RunAudit("Career season fixture result registration", AuditCareerSeasonFixtureResultRegistration);
         RunAudit("Career completed match atomic persistence", AuditCareerCompletedMatchAtomicPersistence);
@@ -1808,6 +1809,82 @@ public static class BeALegendPlayModeIntegrationTests
         catch (Exception exception)
         {
             Check(false, "Pass outcome tracking audit",
+                "The audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(owner);
+        }
+    }
+
+    static void AuditShotOnTargetTracking()
+    {
+        GameObject owner = new GameObject("Shot On Target Audit");
+        GameObject keeperObject = new GameObject("Away Goalkeeper");
+        try
+        {
+            MatchRuntime runtime = owner.AddComponent<MatchRuntime>();
+            FootballerAgent keeper = keeperObject.AddComponent<FootballerAgent>();
+            keeper.home = false;
+            keeper.match = runtime;
+            FieldInfo roleField = typeof(FootballerAgent).GetField(
+                "tacticalRole", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo statsField = typeof(MatchRuntime).GetField(
+                "matchPlayerStats", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo pendingField = typeof(MatchRuntime).GetField(
+                "pendingShotPlayerId", BindingFlags.Instance | BindingFlags.NonPublic);
+            List<CareerMatchPlayerStats> stats = statsField != null
+                ? statsField.GetValue(runtime) as List<CareerMatchPlayerStats> : null;
+            Check(roleField != null && stats != null && pendingField != null,
+                "Shot outcome audit access",
+                "The audit requires the goalkeeper role, tracked statistics, and pending shot identity.");
+            if (roleField == null || stats == null || pendingField == null) return;
+
+            roleField.SetValue(keeper, FootballerTacticalRole.Goalkeeper);
+            CareerMatchPlayerStats shooter = new CareerMatchPlayerStats
+            {
+                playerId = "shot-audit.home.shooter",
+                playerName = "Shooter",
+                isHome = true,
+                shots = 2
+            };
+            stats.Add(shooter);
+            MethodInfo resolveKeeper = typeof(MatchRuntime).GetMethod(
+                "ResolvePendingShotOnGoalkeeperContact",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            MethodInfo resolveGoal = typeof(MatchRuntime).GetMethod(
+                "ResolvePendingShotAsGoal", BindingFlags.Instance | BindingFlags.NonPublic);
+            Check(resolveKeeper != null && resolveGoal != null,
+                "Shot outcome resolvers exist",
+                "Only confirmed goal or opposing goalkeeper contact can credit a shot on target.");
+            if (resolveKeeper == null || resolveGoal == null) return;
+
+            pendingField.SetValue(runtime, shooter.playerId);
+            resolveKeeper.Invoke(runtime, new object[] { keeper });
+            resolveKeeper.Invoke(runtime, new object[] { keeper });
+            Check(shooter.shotsOnTarget == 1 &&
+                string.IsNullOrEmpty(pendingField.GetValue(runtime) as string),
+                "Verified keeper contact counts one shot on target",
+                "Repeated callbacks cannot credit the same pending shot twice.");
+
+            pendingField.SetValue(runtime, shooter.playerId);
+            resolveGoal.Invoke(runtime, null);
+            resolveGoal.Invoke(runtime, null);
+            Check(shooter.shotsOnTarget == 2 &&
+                string.IsNullOrEmpty(pendingField.GetValue(runtime) as string),
+                "Goal counts once as a shot on target",
+                "The pending shot identity is consumed after the goal outcome.");
+
+            pendingField.SetValue(runtime, shooter.playerId);
+            resolveKeeper.Invoke(runtime, new object[] { null });
+            Check(shooter.shotsOnTarget == 2 &&
+                string.IsNullOrEmpty(pendingField.GetValue(runtime) as string),
+                "Non-goalkeeper contact does not count as a shot on target",
+                "A blocked or deflected attempt is excluded from the on-target numerator.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Shot on target audit",
                 "The audit raised " + exception.GetType().Name + ": " + exception.Message);
         }
         finally
