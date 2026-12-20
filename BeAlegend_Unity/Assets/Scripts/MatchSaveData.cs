@@ -30,6 +30,9 @@ public sealed class MatchSaveData
     public Vector3 ballAngularVelocity;
     public bool hasBallSnapshot;
     public string controlledHomePlayerId;
+    // Optional in legacy schema-v1 saves; stores the current performance snapshot.
+    public List<CareerMatchPlayerStats> playerStats = new List<CareerMatchPlayerStats>();
+    public string lastBallTouchPlayerId;
 
     public bool IsValid(out string reason)
     {
@@ -131,6 +134,42 @@ public sealed class MatchSaveData
             !IsFinite(ballVelocity.x) || !IsFinite(ballVelocity.y) || !IsFinite(ballVelocity.z) ||
             !IsFinite(ballAngularVelocity.x) || !IsFinite(ballAngularVelocity.y) || !IsFinite(ballAngularVelocity.z)))
             return Fail("Invalid ball snapshot.", out reason);
+
+        if (playerStats != null)
+        {
+            HashSet<string> statPlayerIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < playerStats.Count; i++)
+            {
+                CareerMatchPlayerStats stats = playerStats[i];
+                if (stats == null || string.IsNullOrWhiteSpace(stats.playerId) ||
+                    !statPlayerIds.Add(stats.playerId.Trim()))
+                    return Fail("Missing or duplicate player-stat identity.", out reason);
+                bool foundHomePlayer = false;
+                for (int j = 0; j < players.Count; j++)
+                    if (players[j].stablePlayerId == stats.playerId.Trim() && players[j].isHome)
+                    {
+                        foundHomePlayer = true;
+                        break;
+                    }
+                if (!foundHomePlayer)
+                    return Fail("Player statistics must reference a saved home-team player.", out reason);
+                if (stats.goals < 0 || stats.shots < 0 || stats.passes < 0 ||
+                    stats.successfulTackles < 0 || stats.dribbles < 0)
+                    return Fail("Negative player performance counter.", out reason);
+            }
+        }
+        if (!string.IsNullOrWhiteSpace(lastBallTouchPlayerId))
+        {
+            bool touchPlayerFound = false;
+            for (int i = 0; i < players.Count; i++)
+                if (players[i].stablePlayerId == lastBallTouchPlayerId)
+                {
+                    touchPlayerFound = true;
+                    break;
+                }
+            if (!touchPlayerFound)
+                return Fail("Last ball-touch identity is absent from the saved roster.", out reason);
+        }
         reason = string.Empty;
         return true;
     }
