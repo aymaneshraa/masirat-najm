@@ -657,24 +657,69 @@ public class BeALegendBootstrap : MonoBehaviour
                 body.AppendLine("SUBSTITUTES");
                 body.AppendLine(FormatSubstituteNumbers(homeBench));
                 careerPageBody.text = body.ToString();
-            } else {
+            } else if (page == 2) {
                 careerPageTitle.text = "CLUB TACTICS";
                 careerPageBody.text =
                     "HOME FORMATION: " + formationNames[homeFormation] + "\n" +
                     "AWAY FORMATION: " + formationNames[awayFormation] + "\n\n" +
                     "Use the formation controls on the main screen to change the team's shape. " +
                     "Squad and captain management remain available from the main menu.";
+            } else {
+                showPlayerProfile();
             }
         };
+        int profilePlayerIndex = 0;
+        Action showPlayerProfile = () => {
+            careerPageTitle.text = "PLAYER PROFILE";
+            if (homeTeam == null || homeTeam.Count == 0) {
+                careerPageBody.text = "NO FIRST-TEAM PLAYERS ARE AVAILABLE.";
+                return;
+            }
+            profilePlayerIndex = (profilePlayerIndex % homeTeam.Count + homeTeam.Count) % homeTeam.Count;
+            Transform selectedPlayer = homeTeam[profilePlayerIndex];
+            FootballerAgent agent = selectedPlayer != null
+                ? selectedPlayer.GetComponent<FootballerAgent>() : null;
+            if (agent == null) {
+                careerPageBody.text = "PLAYER DATA IS UNAVAILABLE.";
+                return;
+            }
+            careerPageBody.text =
+                "CLUB: " + teamNames[homeChoice] + "\n\n" +
+                "PLAYER: " + agent.displayName + "\n" +
+                "SHIRT NUMBER: #" + agent.number.ToString("00") + "\n" +
+                "TACTICAL ROLE: " + agent.TacticalRole.ToString().ToUpperInvariant() + "\n" +
+                "CAPTAIN: " + (agent.isCaptain ? "YES" : "NO") + "\n" +
+                "SQUAD STATUS: " + (agent.IsSentOff ? "SENT OFF" :
+                    (selectedPlayer.gameObject.activeInHierarchy ? "ACTIVE" : "INACTIVE")) + "\n" +
+                "PLAYER ID: " + (string.IsNullOrWhiteSpace(agent.StablePlayerId)
+                    ? "NOT ASSIGNED" : agent.StablePlayerId) + "\n\n" +
+                "PROFILE DATA IS READ FROM THE CURRENT SQUAD. SEASON APPEARANCES, " +
+                "RATINGS AND PERSONAL CAREER RECORDS WILL BE ADDED WITH THE CAREER SAVE SYSTEM.";
+        };
         var careerOverviewTab = CreateMenuButton(careerPanel.transform, "OVERVIEW",
-            new Vector2(.08f,.15f), new Vector2(.32f,.23f));
+            new Vector2(.035f,.15f), new Vector2(.245f,.23f));
         var careerSquadTab = CreateMenuButton(careerPanel.transform, "SQUAD",
-            new Vector2(.36f,.15f), new Vector2(.60f,.23f));
+            new Vector2(.275f,.15f), new Vector2(.485f,.23f));
         var careerTacticsTab = CreateMenuButton(careerPanel.transform, "TACTICS",
-            new Vector2(.64f,.15f), new Vector2(.88f,.23f));
+            new Vector2(.515f,.15f), new Vector2(.725f,.23f));
+        var careerProfileTab = CreateMenuButton(careerPanel.transform, "PROFILE",
+            new Vector2(.755f,.15f), new Vector2(.965f,.23f));
         careerOverviewTab.onClick.AddListener(() => showCareerPage(0));
         careerSquadTab.onClick.AddListener(() => showCareerPage(1));
         careerTacticsTab.onClick.AddListener(() => showCareerPage(2));
+        careerProfileTab.onClick.AddListener(() => showCareerPage(3));
+        var previousProfilePlayer = CreateMenuButton(careerPanel.transform, "PREVIOUS",
+            new Vector2(.055f,.035f), new Vector2(.255f,.115f));
+        previousProfilePlayer.onClick.AddListener(() => {
+            profilePlayerIndex = (profilePlayerIndex - 1 + homeTeam.Count) % homeTeam.Count;
+            showPlayerProfile();
+        });
+        var nextProfilePlayer = CreateMenuButton(careerPanel.transform, "NEXT",
+            new Vector2(.745f,.035f), new Vector2(.945f,.115f));
+        nextProfilePlayer.onClick.AddListener(() => {
+            profilePlayerIndex = (profilePlayerIndex + 1) % homeTeam.Count;
+            showPlayerProfile();
+        });
         var closeCareer = CreateMenuButton(careerPanel.transform, "BACK",
             new Vector2(.38f,.035f), new Vector2(.62f,.115f));
         closeCareer.onClick.AddListener(() => careerPanel.SetActive(false));
