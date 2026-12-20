@@ -6,6 +6,7 @@ using UnityEngine;
 /// </summary>
 public static class BeALegendPlayerSettings
 {
+    static bool hasPendingContinuousChanges;
     public const string VersionKey = "BE_A_LEGEND_SETTINGS_VERSION";
     const int CurrentVersion = 2;
 
@@ -165,7 +166,7 @@ public static class BeALegendPlayerSettings
             return;
         PlayerPrefs.SetFloat(MatchDurationMinutesKey,
             Mathf.Clamp(value, MinimumMatchDurationMinutes, MaximumMatchDurationMinutes));
-        PlayerPrefs.Save();
+        hasPendingContinuousChanges = true;
     }
 
     static bool NormalizeStoredFloat(string key, float fallback, float minimum, float maximum)
@@ -185,12 +186,20 @@ public static class BeALegendPlayerSettings
         return true;
     }
 
+    public static void SavePendingChanges()
+    {
+        if (!hasPendingContinuousChanges)
+            return;
+        PlayerPrefs.Save();
+        hasPendingContinuousChanges = false;
+    }
+
     public static void SetMasterVolume(float value)
     {
         if (!IsFinite(value))
             return;
         PlayerPrefs.SetFloat(MasterVolumeKey, Mathf.Clamp(value, 0f, 1f));
-        PlayerPrefs.Save();
+        hasPendingContinuousChanges = true;
     }
 
     public static void SetCameraHeight(float value)
@@ -198,7 +207,7 @@ public static class BeALegendPlayerSettings
         if (!IsFinite(value))
             return;
         PlayerPrefs.SetFloat(CameraHeightKey, Mathf.Clamp(value, 12f, 35f));
-        PlayerPrefs.Save();
+        hasPendingContinuousChanges = true;
     }
 
     public static void SetCameraSidelineOffset(float value)
@@ -206,6 +215,6 @@ public static class BeALegendPlayerSettings
         if (!IsFinite(value))
             return;
         PlayerPrefs.SetFloat(CameraSidelineKey, Mathf.Clamp(value, -70f, -30f));
-        PlayerPrefs.Save();
+        hasPendingContinuousChanges = true;
     }
 }
