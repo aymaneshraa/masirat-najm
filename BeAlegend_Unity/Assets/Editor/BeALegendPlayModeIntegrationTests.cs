@@ -1787,16 +1787,20 @@ public static class BeALegendPlayModeIntegrationTests
                 !BeALegendTeamCatalog.IsPlayerProjectedInMatchRoster(targetId, "alexandria-mariners") &&
                 BeALegendTeamCatalog.IsPlayerProjectedInMatchRoster(
                     BeALegendTeamCatalog.GetStablePlayerId(0, 9), "cairo-falcons") &&
-                BeALegendTeamCatalog.IsPlayerProjectedInMatchRoster(
-                    BeALegendTeamCatalog.GetStablePlayerId(2, 16), "delta-rovers");
+                !BeALegendTeamCatalog.IsPlayerProjectedInMatchRoster(
+                    BeALegendTeamCatalog.GetStablePlayerId(0, 16), "cairo-falcons");
             CareerSaveData restored = JsonUtility.FromJson<CareerSaveData>(
                 JsonUtility.ToJson(agreed));
             bool persisted = restored != null && restored.transferOffers != null &&
                 restored.transferOffers.Count == 1 && restored.transferOffers[0].status == 1 &&
                 restored.playerContracts != null && restored.playerContracts.Count == 1 &&
                 restored.playerContracts[0].playerId == targetId &&
-                restored.rosterAssignments != null && restored.rosterAssignments.Count == 1 &&
-                restored.rosterAssignments[0].currentClubId == "cairo-falcons";
+                restored.rosterAssignments != null && restored.rosterAssignments.Count == 2 &&
+                restored.rosterAssignments.Exists(x => x != null &&
+                    x.playerId == targetId && x.currentClubId == "cairo-falcons") &&
+                restored.rosterAssignments.Exists(x => x != null &&
+                    x.playerId == BeALegendTeamCatalog.GetStablePlayerId(0, 16) &&
+                    x.currentClubId == "delta-rovers");
             Check(offerValid,
                 "Scouted player can receive a budget-checked transfer offer",
                 "A completed roster-context report should create one pending offer with explicit prototype terms.");
