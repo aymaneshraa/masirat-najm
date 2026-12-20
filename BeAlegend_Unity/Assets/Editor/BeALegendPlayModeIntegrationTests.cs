@@ -2757,6 +2757,34 @@ public static class BeALegendPlayModeIntegrationTests
             awayObject.transform.position = Vector3.zero;
             runtime.homeScore = 0;
             runtime.awayScore = 0;
+
+            // Simulate stale per-player actions that must never survive loading
+            // a snapshot. These are intentionally transient and are not saved.
+            FieldInfo pendingContactField = typeof(FootballerAgent).GetField(
+                "pendingBallContact", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo slideTackleField = typeof(FootballerAgent).GetField(
+                "slideTackleActive", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo goalkeeperDiveField = typeof(FootballerAgent).GetField(
+                "goalkeeperDiveActive", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo recoveryPendingField = typeof(FootballerAgent).GetField(
+                "recoveryAnimationPending", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo planarVelocityField = typeof(FootballerAgent).GetField(
+                "planarMoveVelocity", BindingFlags.Instance | BindingFlags.NonPublic);
+            Check(pendingContactField != null && slideTackleField != null &&
+                goalkeeperDiveField != null && recoveryPendingField != null &&
+                planarVelocityField != null,
+                "Restore transient-state audit access",
+                "The audit must reach every non-persistent player action state.");
+            if (pendingContactField == null || slideTackleField == null ||
+                goalkeeperDiveField == null || recoveryPendingField == null ||
+                planarVelocityField == null) return;
+
+            pendingContactField.SetValue(homeAgent, true);
+            slideTackleField.SetValue(homeAgent, true);
+            goalkeeperDiveField.SetValue(homeAgent, true);
+            recoveryPendingField.SetValue(homeAgent, true);
+            planarVelocityField.SetValue(homeAgent, new Vector3(3f, 0f, -2f));
+
             bool restored = runtime.TryRestoreMatchSaveData(
                 snapshot, "restore-home", "restore-away", out reason);
             Check(restored, "Live match snapshot restores", reason);
@@ -2780,6 +2808,17 @@ public static class BeALegendPlayModeIntegrationTests
                     snapshot.ballAngularVelocity) < 0.001f,
                     "Restored ball state including spin",
                     "The ball position, linear velocity, and angular velocity are restored.");
+
+                Check(!homeAgent.IsWaitingForBallContact &&
+                    !(bool)slideTackleField.GetValue(homeAgent) &&
+                    !(bool)goalkeeperDiveField.GetValue(homeAgent) &&
+                    !(bool)recoveryPendingField.GetValue(homeAgent),
+                    "Restoration retires transient player actions",
+                    "Queued ball contact, slide tackle, goalkeeper dive, and pending recovery animation must not resume from the previous session.");
+                Check(homeAgent.CurrentPlanarMovementVelocity.sqrMagnitude < 0.0001f &&
+                    !homeAgent.IsRecoveringBalance,
+                    "Restoration clears player movement and recovery locks",
+                    "A restored player starts from a neutral movement state without stale knockdown/get-up timers.");
             }
         }
         catch (Exception exception)
