@@ -198,7 +198,7 @@ public class BeALegendBootstrap : MonoBehaviour
                     " LOST, " + passAccuracy + ")  T " + stats.successfulTackles +
                     "  D " + stats.dribbles);
             }
-            summary.AppendLine("P = ATTEMPTS  /  OK = DIFFERENT TEAMMATE CONTROLLED THE NEXT TOUCH  /  FAILED = NO COMPLETING TEAMMATE TOUCH");
+            summary.AppendLine("P = ATTEMPTS  /  OK = DIFFERENT TEAMMATE CONTROLLED THE RECEPTION  /  FAILED = NO COMPLETING TEAMMATE TOUCH");
         }
         summary.AppendLine();
         summary.AppendLine(BuildNextFixtureSummary(career));
