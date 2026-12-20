@@ -1912,6 +1912,17 @@ public class FootballerAgent : MonoBehaviour
             target = new Vector3(ownX + attack * advance, .9f, keeperZ);
             if (Mathf.Abs(ballPos.x - ownX) < 10f && shotTowardGoal)
                 target.x += attack * .35f;
+
+            // Claim a reachable, central aerial cross before it drops into the six-yard box.
+            Vector3 crossInterceptionTarget;
+            float crossInterceptionTime;
+            if (TryGetGoalkeeperCrossInterceptionTarget(
+                ballPos, ballVelocity, out crossInterceptionTarget, out crossInterceptionTime))
+            {
+                target = new Vector3(
+                    crossInterceptionTarget.x, 0.9f, crossInterceptionTarget.z);
+                goalkeeperTrackingShot = true;
+            }
         }
         else if (IsOpponentInPossession(ballPos))
         {
@@ -3047,6 +3058,54 @@ public class FootballerAgent : MonoBehaviour
         return true;
     }
 
+    bool TryGetGoalkeeperCrossInterceptionTarget(
+        Vector3 ballPosition, Vector3 ballVelocity,
+        out Vector3 interceptionTarget, out float timeToIntercept)
+    {
+        interceptionTarget = Vector3.zero;
+        timeToIntercept = 0f;
+        if (!IsGoalkeeper || match == null || match.ball == null ||
+            !isActiveAndEnabled || !gameObject.activeInHierarchy ||
+            sentOff || IsBalanceRecovering() ||
+            float.IsNaN(ballPosition.x) || float.IsInfinity(ballPosition.x) ||
+            float.IsNaN(ballPosition.y) || float.IsInfinity(ballPosition.y) ||
+            float.IsNaN(ballPosition.z) || float.IsInfinity(ballPosition.z) ||
+            float.IsNaN(ballVelocity.x) || float.IsInfinity(ballVelocity.x) ||
+            float.IsNaN(ballVelocity.y) || float.IsInfinity(ballVelocity.y) ||
+            float.IsNaN(ballVelocity.z) || float.IsInfinity(ballVelocity.z))
+            return false;
+
+        // Only claim a descending delivery travelling into the central six-yard area.
+        if (ballPosition.y < 1.9f || ballPosition.y > 8.5f ||
+            ballVelocity.y >= 1.1f ||
+            ballVelocity.x * -AttackDirection <= 0.35f)
+            return false;
+
+        const float catchHeight = 1.65f;
+        float discriminant = ballVelocity.y * ballVelocity.y +
+            19.6f * (ballPosition.y - catchHeight);
+        if (discriminant < 0f) return false;
+        float flightTime = (ballVelocity.y + Mathf.Sqrt(discriminant)) / 9.8f;
+        if (flightTime < 0.12f || flightTime > 1.85f) return false;
+
+        Vector3 predicted = ballPosition + ballVelocity * flightTime;
+        float ownGoalX = -AttackDirection * 49.2f;
+        float goalDepth = (predicted.x - ownGoalX) * AttackDirection;
+        if (goalDepth < 1.0f || goalDepth > 8.5f ||
+            Mathf.Abs(predicted.z) > 3.65f)
+            return false;
+
+        Vector3 planarOffset = predicted - transform.position;
+        planarOffset.y = 0f;
+        float reachableDistance = Mathf.Min(11.5f, 1.25f + 5.2f * flightTime);
+        if (planarOffset.magnitude > reachableDistance)
+            return false;
+
+        interceptionTarget = predicted;
+        timeToIntercept = flightTime;
+        return true;
+    }
+
     void BeginGoalkeeperDive(float predictedCrossingZ, float timeToGoal, bool lowSave)
     {
         if (!IsGoalkeeper)
@@ -3114,6 +3173,35 @@ public class FootballerAgent : MonoBehaviour
         Vector3 ballVelocity = match.ball.velocity;
         float ownX = -AttackDirection * 49.2f;
         bool defendingRightGoal = AttackDirection < 0f;
+
+        // A keeper has priority on a reachable central cross once it enters
+        // catching range; defenders retain the separate post and box-cover lanes.
+        Vector3 crossInterceptionTarget;
+        float crossInterceptionTime;
+        if (TryGetGoalkeeperCrossInterceptionTarget(
+                ballPosition, ballVelocity,
+                out crossInterceptionTarget, out crossInterceptionTime) &&
+            crossInterceptionTime <= 0.58f &&
+            ballPosition.y >= 0.75f && ballPosition.y <= 2.75f &&
+            ballVelocity.magnitude <= 16f)
+        {
+            Vector3 keeperToCross = ballPosition - transform.position;
+            keeperToCross.y = 0f;
+            if (keeperToCross.magnitude <= 2.05f)
+            {
+                Vector3 crossClearance = new Vector3(
+                    AttackDirection, 0.24f,
+                    Mathf.Abs(ballPosition.z) < 1.5f
+                        ? AttackDirection * 0.72f
+                        : -Mathf.Sign(ballPosition.z) * 0.58f).normalized * 8.2f;
+                if (match.TryPlayGoalkeeperContactAction(
+                    this, "Catch", crossClearance, 0.82f, 0.80f, 1f))
+                {
+                    nextAITouchTime = Time.time + 1.55f;
+                    return;
+                }
+            }
+        }
 
         // Secure a slow rebound or loose ball near the keeper before an attacker
         // can take a second touch. The ball is attached only at the Catch event.
