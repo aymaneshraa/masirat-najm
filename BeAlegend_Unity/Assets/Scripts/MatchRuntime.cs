@@ -1851,7 +1851,8 @@ public class MatchRuntime : MonoBehaviour
             return;
         }
 
-        UpdateGoalkeeperBallHoldPose();
+        if (!UpdateGoalkeeperBallHoldPose())
+            return;
         if (Time.time >= goalkeeperBallHoldUntil)
             ReleaseGoalkeeperBallHold();
     }
@@ -2333,16 +2334,17 @@ public class MatchRuntime : MonoBehaviour
         goalkeeperBallHolder = keeper;
         goalkeeperBallHoldActive = true;
         goalkeeperBallHoldUntil = Time.time + Mathf.Clamp(holdDuration, 0.35f, 1.6f);
-        UpdateGoalkeeperBallHoldPose();
+        if (!UpdateGoalkeeperBallHoldPose())
+            return false;
         return true;
     }
 
-    void UpdateGoalkeeperBallHoldPose()
+    bool UpdateGoalkeeperBallHoldPose()
     {
         // Keep this low-level pose update safe even when called outside
         // the normal LateUpdate/release lifecycle checks.
         if (!IsEligibleGoalkeeperBallHolder(goalkeeperBallHolder) || ball == null)
-            return;
+            return false;
 
         // The ball is held in front of the keeper's chest. Team direction is
         // used rather than the player's local axes so both goals behave alike.
@@ -2359,9 +2361,10 @@ public class MatchRuntime : MonoBehaviour
             goalkeeperBallHoldActive = false;
             goalkeeperBallHoldUntil = 0f;
             RestoreGoalkeeperHeldBall();
-            return;
+            return false;
         }
         ball.position = holdPosition;
+        return true;
     }
 
     void RestoreGoalkeeperHeldBall()
@@ -2395,7 +2398,8 @@ public class MatchRuntime : MonoBehaviour
             return;
         }
 
-        UpdateGoalkeeperBallHoldPose();
+        if (!UpdateGoalkeeperBallHoldPose())
+            return;
         Vector3 distributionImpulse = BuildGoalkeeperDistributionImpulse(keeper);
         if (!IsFiniteVector(distributionImpulse))
         {
