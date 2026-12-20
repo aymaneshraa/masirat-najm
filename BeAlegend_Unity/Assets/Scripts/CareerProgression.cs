@@ -47,6 +47,25 @@ public static class CareerProgression
         NormalizeData();
     }
 
+    static bool HasRequiredSaveFields(string json)
+    {
+        // JsonUtility can deserialize an empty or partial object into a
+        // default-valued CareerSaveData. Such a payload is not a valid save:
+        // accepting it would suppress recovery from the last known-good backup.
+        string[] requiredFields =
+        {
+            "level", "experience", "appearances", "wins", "draws", "losses",
+            "goals", "coins", "shots", "passes", "successfulTackles", "dribbles"
+        };
+        for (int i = 0; i < requiredFields.Length; i++)
+        {
+            string fieldToken = "\\"" + requiredFields[i] + "\\"";
+            if (json.IndexOf(fieldToken, StringComparison.Ordinal) < 0)
+                return false;
+        }
+        return true;
+    }
+
     static bool TryParseSave(string json, out CareerSaveData parsed)
     {
         parsed = null;
@@ -54,7 +73,8 @@ public static class CareerProgression
             return false;
 
         string trimmed = json.Trim();
-        if (trimmed.Length < 2 || trimmed[0] != '{' || trimmed[trimmed.Length - 1] != '}')
+        if (trimmed.Length < 2 || trimmed[0] != '{' || trimmed[trimmed.Length - 1] != '}' ||
+            !HasRequiredSaveFields(trimmed))
             return false;
 
         try
