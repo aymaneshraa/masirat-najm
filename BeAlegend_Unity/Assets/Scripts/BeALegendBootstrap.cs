@@ -822,6 +822,18 @@ public class BeALegendBootstrap : MonoBehaviour
         pitchOutlineRect.offsetMin = pitchOutlineRect.offsetMax = Vector2.zero;
         pitchOutline.GetComponent<Image>().color = new Color(.75f,.9f,.78f,.25f);
         Button[] formationPlayerButtons = new Button[11];
+        Button formationNudgeLeft = CreateMenuButton(formationMapPanel.transform, "LEFT",
+            new Vector2(.02f,.005f), new Vector2(.25f,.075f));
+        Button formationNudgeDown = CreateMenuButton(formationMapPanel.transform, "DOWN",
+            new Vector2(.27f,.005f), new Vector2(.49f,.075f));
+        Button formationNudgeUp = CreateMenuButton(formationMapPanel.transform, "UP",
+            new Vector2(.51f,.005f), new Vector2(.73f,.075f));
+        Button formationNudgeRight = CreateMenuButton(formationMapPanel.transform, "RIGHT",
+            new Vector2(.75f,.005f), new Vector2(.98f,.075f));
+        formationNudgeLeft.GetComponentInChildren<Text>().fontSize = 11;
+        formationNudgeDown.GetComponentInChildren<Text>().fontSize = 11;
+        formationNudgeUp.GetComponentInChildren<Text>().fontSize = 11;
+        formationNudgeRight.GetComponentInChildren<Text>().fontSize = 11;
         for (int mapIndex = 0; mapIndex < formationPlayerButtons.Length; mapIndex++)
         {
             Button mapButton = CreateMenuButton(formationMapPanel.transform,
@@ -923,6 +935,10 @@ public class BeALegendBootstrap : MonoBehaviour
             nextSquadSwapButton.gameObject.SetActive(false);
             cycleSquadRoleButton.gameObject.SetActive(false);
             formationMapPanel.SetActive(page == 1);
+            formationNudgeLeft.gameObject.SetActive(page == 1);
+            formationNudgeDown.gameObject.SetActive(page == 1);
+            formationNudgeUp.gameObject.SetActive(page == 1);
+            formationNudgeRight.gameObject.SetActive(page == 1);
             careerPageBody.fontSize = page == 6 ? 15 : ((page == 5 || (page == 8 || page == 9)) ? 14 : ((page == 3 || page == 7) ? 15 : 20));
             if (page == 0) {
                 careerPageTitle.text = "CAREER OVERVIEW";
@@ -1697,6 +1713,36 @@ public class BeALegendBootstrap : MonoBehaviour
             ApplyCareerTacticalRoles(homeTeam, clubId, homeFormation, true);
             showCareerPage(1);
         });
+        Action<int, int> nudgeSelectedFormationPlayer = (longitudinalStep, lateralStep) => {
+            CareerSaveData current = CareerProgression.Data;
+            string clubId = !string.IsNullOrWhiteSpace(current.seasonTeamId)
+                ? current.seasonTeamId : BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
+            if (squadSwapIndex < 0 || squadSwapIndex >= homeTeam.Count ||
+                homeTeam[squadSwapIndex] == null) return;
+            FootballerAgent selectedAgent = homeTeam[squadSwapIndex].GetComponent<FootballerAgent>();
+            CareerClubSquadSelection selection = CareerProgression.GetCareerSquadSelection(clubId);
+            if (selectedAgent == null || selection == null ||
+                squadSwapIndex >= selection.startingXI.Count) return;
+            string playerId = selection.startingXI[squadSwapIndex];
+            Vector3 localPosition;
+            if (!CareerProgression.GetCareerFormationPosition(clubId, playerId,
+                out localPosition))
+                localPosition = new Vector3(-selectedAgent.FormationPosition.x,
+                    .9f, selectedAgent.FormationPosition.z);
+            float nextX = localPosition.x - longitudinalStep * 2.5f;
+            float nextZ = localPosition.z + lateralStep * 2.5f;
+            if (!CareerProgression.SetCareerFormationPosition(clubId, playerId, nextX, nextZ))
+            {
+                subtitle.text = "POSITION NOT SAVED: KEEP PLAYERS 4M APART.";
+                return;
+            }
+            ApplyCareerTacticalRoles(homeTeam, clubId, homeFormation, true);
+            showCareerPage(1);
+        };
+        formationNudgeLeft.onClick.AddListener(() => nudgeSelectedFormationPlayer(0, -1));
+        formationNudgeRight.onClick.AddListener(() => nudgeSelectedFormationPlayer(0, 1));
+        formationNudgeUp.onClick.AddListener(() => nudgeSelectedFormationPlayer(1, 0));
+        formationNudgeDown.onClick.AddListener(() => nudgeSelectedFormationPlayer(-1, 0));
         swapSquadPlayersButton.onClick.AddListener(() => {
             CareerSaveData current = CareerProgression.Data;
             string clubId = !string.IsNullOrWhiteSpace(current.seasonTeamId)
@@ -2249,6 +2295,16 @@ public class BeALegendBootstrap : MonoBehaviour
                     z = GetRoleLaneOffset(ordinal, count, width); break;
             }
             agent.SetTacticalRole(role);
+            string stablePlayerId = selection != null && selection.startingXI != null &&
+                i < selection.startingXI.Count ? selection.startingXI[i] : agent.StablePlayerId;
+            Vector3 manualPosition;
+            if (!string.IsNullOrWhiteSpace(stablePlayerId) &&
+                CareerProgression.GetCareerFormationPosition(clubId, stablePlayerId,
+                    out manualPosition))
+            {
+                x = ownHalf * manualPosition.x;
+                z = manualPosition.z;
+            }
             agent.SetFormationPosition(new Vector3(x, 0.9f, z),
                 new Vector3(attack, 0f, 0f));
         }
