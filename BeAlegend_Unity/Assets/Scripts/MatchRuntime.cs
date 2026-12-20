@@ -1991,6 +1991,7 @@ public class MatchRuntime : MonoBehaviour
         ResetCurrentMatchIdentity();
         lastBallTouchPlayer = null;
         pendingPassPlayerId = null;
+        pendingShotPlayerId = null;
         matchPlayerStats.Clear();
 
         // A reused MatchRuntime may be initialized after full time or half time,
@@ -2399,6 +2400,7 @@ public class MatchRuntime : MonoBehaviour
                     ? int.MaxValue : pendingPassStats.failedPasses + 1;
             pendingPassPlayerId = null;
         }
+        pendingShotPlayerId = null;
         halfTimeActive = true;
         ClearVirtualMovementInput();
         CancelPendingSlideTackleContact(pendingSlideTackleOwner);
@@ -5195,6 +5197,8 @@ public void Dribble()
             // not by whichever teammate happens to be controlled at goal time.
             RecordGoalForTrackedPlayer(lastBallTouchPlayer);
         }
+        else
+            pendingShotPlayerId = null;
 
         // Trigger only real celebration clips present in the imported GLB.
         Transform[] celebratingTeam = homeScored ? home : away;
@@ -5950,6 +5954,7 @@ public void Dribble()
                     ? int.MaxValue : pendingPassStats.failedPasses + 1;
             pendingPassPlayerId = null;
         }
+        pendingShotPlayerId = null;
         setPieceKind = kind;
         setPieceActive = true;
         setPieceTeamHome = awardedHome;
@@ -6431,6 +6436,7 @@ public void Dribble()
                     ? int.MaxValue : pendingPassStats.failedPasses + 1;
             pendingPassPlayerId = null;
         }
+        pendingShotPlayerId = null;
         matchEnded = true;
         if (string.IsNullOrWhiteSpace(CurrentMatchId))
             CurrentMatchId = System.Guid.NewGuid().ToString("N");
