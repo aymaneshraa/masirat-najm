@@ -7,6 +7,7 @@ using System;
 public class BeALegendBootstrap : MonoBehaviour
 {
     static readonly Dictionary<Color, Material> sharedMaterialCache = new Dictionary<Color, Material>();
+    GameObject cachedPlayerPrefab;
     MatchRuntime runtimeMatch;
     GameObject halfTimePanel;
     Text halfTimeScoreText;
@@ -53,6 +54,7 @@ public class BeALegendBootstrap : MonoBehaviour
     void BuildGame()
     {
         BeALegendPlayerSettings.Load();
+        cachedPlayerPrefab = Resources.Load<GameObject>("Players/BeALegendPlayer");
         AudioListener.volume = BeALegendPlayerSettings.MasterVolume;
 
         RenderSettings.ambientLight = new Color(.62f,.66f,.72f);
@@ -107,11 +109,10 @@ public class BeALegendBootstrap : MonoBehaviour
             float z=(col-1.5f)*10f;
             float x=home?-28+row*17:28-row*17;
             if(i==0) { x=home?-46:46; z=0; }
-            GameObject playerPrefab = Resources.Load<GameObject>("Players/BeALegendPlayer");
             GameObject p;
-            if (playerPrefab != null)
+            if (cachedPlayerPrefab != null)
             {
-                p = Instantiate(playerPrefab);
+                p = Instantiate(cachedPlayerPrefab);
                 p.name = (home ? "Home " : "Away ") + (i + 1);
                 p.transform.position = new Vector3(x, .9f, z);
                 p.transform.rotation = Quaternion.identity;
@@ -152,11 +153,10 @@ public class BeALegendBootstrap : MonoBehaviour
         for (int i = 0; i < 5; i++)
         {
             int shirtNumber = 12 + i;
-            GameObject prefab = Resources.Load<GameObject>("Players/BeALegendPlayer");
             GameObject player;
-            if (prefab != null)
+            if (cachedPlayerPrefab != null)
             {
-                player = Instantiate(prefab);
+                player = Instantiate(cachedPlayerPrefab);
                 player.name = (home ? "Home Substitute " : "Away Substitute ") + shirtNumber;
                 player.transform.position = new Vector3(home ? -58f : 58f, .9f, -12f + i * 6f);
                 player.transform.rotation = Quaternion.identity;
