@@ -128,6 +128,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditBootstrapGeneratedRootOwnership", AuditBootstrapGeneratedRootOwnership);
         RunAudit("AuditReplacedOwnedBallRetirement", AuditReplacedOwnedBallRetirement);
         RunAudit("AuditReplacedOwnedRosterRetirement", AuditReplacedOwnedRosterRetirement);
+        RunAudit("AuditSuccessfulSubstitutionLifecycle", AuditSuccessfulSubstitutionLifecycle);
         // NEXT AUDIT CALL
 
         report.AppendLine();
@@ -1812,6 +1813,81 @@ public static class BeALegendPlayModeIntegrationTests
         BroadcastCamera[] cameras = bootstrap.GetComponentsInChildren<BroadcastCamera>(true);
         Check(cameras.Length == 1, "Bootstrap owns broadcast camera",
             "The generated broadcast camera must be retired with the runtime; found " + cameras.Length + ".");
+    }
+
+    static void AuditSuccessfulSubstitutionLifecycle()
+    {
+        GameObject owner = new GameObject("Substitution Lifecycle Audit Runtime");
+        GameObject outgoingObject = new GameObject("Outgoing Player #10");
+        GameObject incomingObject = new GameObject("Incoming Substitute #12");
+        outgoingObject.transform.SetParent(owner.transform, true);
+        incomingObject.transform.SetParent(owner.transform, true);
+
+        FootballerAgent outgoing = outgoingObject.AddComponent<FootballerAgent>();
+        FootballerAgent incoming = incomingObject.AddComponent<FootballerAgent>();
+        incomingObject.SetActive(false);
+
+        try
+        {
+            MatchRuntime runtime = owner.AddComponent<MatchRuntime>();
+            outgoing.home = true;
+            outgoing.number = 10;
+            outgoing.match = runtime;
+            outgoing.CaptureFormationPosition();
+
+            incoming.home = true;
+            incoming.number = 12;
+            incoming.match = runtime;
+            incoming.CaptureFormationPosition();
+
+            runtime.home = new Transform[] { outgoing.transform };
+            FieldInfo benchField = typeof(MatchRuntime).GetField(
+                "homeBench", BindingFlags.Instance | BindingFlags.NonPublic);
+            Check(benchField != null, "Substitution bench audit access",
+                "The test must locate the home reserve list.");
+            if (benchField == null) return;
+
+            List<Transform> bench = benchField.GetValue(runtime) as List<Transform>;
+            Check(bench != null, "Substitution bench list",
+                "The runtime must expose its initialized home bench collection.");
+            if (bench == null) return;
+            bench.Add(incoming.transform);
+
+            bool substituted = runtime.SubstitutePlayer(true, 10, 12);
+            Check(substituted, "Successful substitution accepted",
+                "A valid active outfield player and inactive same-team reserve should complete a substitution.");
+            Check(runtime.home[0] == incoming.transform &&
+                incoming.gameObject.activeInHierarchy && incoming.isActiveAndEnabled &&
+                incoming.match == runtime,
+                "Incoming player activated and registered",
+                "The incoming player must occupy the active squad slot and remain linked to the match.");
+            Check(!outgoingObject.activeInHierarchy && !outgoing.isActiveAndEnabled &&
+                outgoing.match == null,
+                "Outgoing player retired from active play",
+                "The outgoing player must be inactive and detached after OnDisable cleanup.");
+            Check(bench.Count == 1 && bench[0] == outgoing.transform,
+                "Bench reference swapped atomically",
+                "The exact reserve slot must now reference the outgoing player, not the active incoming player.");
+            Check(runtime.HomeSubstitutionsUsed == 1 &&
+                runtime.HomeSubstitutionsRemaining == MatchRuntime.MaximumSubstitutionsPerTeam - 1,
+                "Substitution allowance updated once",
+                "Only a successful substitution should consume one home substitution.");
+            Check(runtime.NextHomeSubstituteNumber == -1,
+                "Substituted-out player cannot re-enter",
+                "A player who has already left during this match must not be offered again as an available reserve.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Successful substitution lifecycle",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(owner);
+            else
+                UnityEngine.Object.DestroyImmediate(owner);
+        }
     }
 
     // NEXT AUDIT METHOD
