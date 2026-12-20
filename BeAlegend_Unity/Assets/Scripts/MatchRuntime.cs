@@ -4264,6 +4264,10 @@ public void Dribble()
         bool dismissed = straightRed || previousYellows >= 1;
         if (dismissed)
         {
+            // A second caution is still a yellow-card event; retain the full
+            // count before dismissing the player. A straight red adds no yellow.
+            if (!straightRed)
+                yellowCards[offender] = previousYellows + 1;
             sentOffPlayers.Add(offender);
             // A dismissed player must not remain in a previously captured
             // offside snapshot after leaving active play.
