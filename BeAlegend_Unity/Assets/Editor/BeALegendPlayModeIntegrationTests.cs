@@ -100,6 +100,7 @@ public static class BeALegendPlayModeIntegrationTests
 
         RunAudit("Bootstrap and match", AuditBootstrapAndMatch);
         RunAudit("Match audio feedback", AuditMatchAudioFeedback);
+        RunAudit("Application suspend and resume", AuditApplicationSuspendResume);
         RunAudit("Roster ownership", AuditRosterOwnership);
         RunAudit("AI participation", AuditAiParticipation);
         RunAudit("Broadcast camera", AuditBroadcastCamera);
@@ -223,6 +224,64 @@ public static class BeALegendPlayModeIntegrationTests
         Check(hasOneShotCueSource,
             "Match event cue source",
             "A one-shot source must be available for goals and referee whistles.");
+    }
+
+    static void AuditApplicationSuspendResume()
+    {
+        BeALegendBootstrap bootstrap = FindActiveSceneObjects<BeALegendBootstrap>()[0];
+        Check(bootstrap != null, "Application lifecycle bootstrap",
+            "The active match scene must contain its bootstrap component.");
+        if (bootstrap == null) return;
+
+        MethodInfo pauseHandler = typeof(BeALegendBootstrap).GetMethod(
+            "OnApplicationPause", BindingFlags.Instance | BindingFlags.NonPublic);
+        Check(pauseHandler != null, "Application pause callback",
+            "The bootstrap must expose its Unity application pause callback.");
+        if (pauseHandler == null) return;
+
+        float originalScale = Time.timeScale;
+        bool originalAudioPause = AudioListener.pause;
+        try
+        {
+            Time.timeScale = 1f;
+            AudioListener.pause = false;
+            pauseHandler.Invoke(bootstrap, new object[] { true });
+            Check(Time.timeScale == 0f,
+                "Background suspends active match",
+                "An actively running match must freeze when the app is suspended.");
+            Check(AudioListener.pause,
+                "Background suspends match audio",
+                "Audio must pause while the application is suspended.");
+
+            pauseHandler.Invoke(bootstrap, new object[] { false });
+            Check(Time.timeScale == 1f,
+                "Foreground resumes active match",
+                "A match that was running before suspension must resume on return.");
+            Check(!AudioListener.pause,
+                "Foreground resumes match audio",
+                "Audio must resume with an active match.");
+
+            Time.timeScale = 0f;
+            AudioListener.pause = true;
+            pauseHandler.Invoke(bootstrap, new object[] { true });
+            pauseHandler.Invoke(bootstrap, new object[] { false });
+            Check(Time.timeScale == 0f,
+                "Intentional pause remains paused",
+                "Returning from background must not resume a menu or half-time pause.");
+            Check(AudioListener.pause,
+                "Intentional pause keeps audio paused",
+                "Audio must remain paused when gameplay was already stopped.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Application suspend and resume",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            Time.timeScale = originalScale;
+            AudioListener.pause = originalAudioPause;
+        }
     }
 
     static void AuditBootstrapAndMatch()
