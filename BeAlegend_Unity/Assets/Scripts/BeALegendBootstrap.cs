@@ -2001,6 +2001,16 @@ public class BeALegendBootstrap : MonoBehaviour
 
             string playerName = BeALegendTeamCatalog.GetMatchPlayerName(teamIndex, agent.number);
             string stableId = BeALegendTeamCatalog.GetMatchStablePlayerId(teamIndex, agent.number);
+            if (string.IsNullOrWhiteSpace(stableId))
+            {
+                agent.displayName = "VACANT ROSTER SLOT";
+                player.gameObject.name = side + " " + clubName + " #" +
+                    agent.number.ToString("00") + " - VACANT";
+                player.gameObject.SetActive(false);
+                continue;
+            }
+
+            player.gameObject.SetActive(true);
             if (!agent.SetStablePlayerId(stableId))
                 Debug.LogError("Could not assign stable roster identity to " + player.name, player);
             agent.displayName = playerName;
