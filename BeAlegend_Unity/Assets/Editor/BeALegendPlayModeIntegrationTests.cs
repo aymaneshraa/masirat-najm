@@ -2748,6 +2748,7 @@ public static class BeALegendPlayModeIntegrationTests
             snapshot.homeScore = 1;
             snapshot.awayScore = 3;
             snapshot.elapsedSeconds = 1250f;
+            snapshot.controlledHomePlayerId = homeAgent.StablePlayerId;
             snapshot.ballPosition = new Vector3(8f, 1f, -4f);
             snapshot.ballVelocity = new Vector3(2f, 0f, 1f);
             snapshot.players[0].position = new Vector3(5f, 0.9f, 2f);
@@ -2800,6 +2801,10 @@ public static class BeALegendPlayModeIntegrationTests
                     snapshot.players[1].position) < 0.001f,
                     "Restored player transforms",
                     "Both saved player positions are restored.");
+
+                Check(runtime.IsControlled(homeAgent),
+                    "Restored manual-control player identity",
+                    "Continue restores the exact eligible home player selected before saving, rather than silently selecting a different teammate.");
                 Check(Vector3.Distance(runtime.ball.position,
                     snapshot.ballPosition) < 0.001f &&
                     Vector3.Distance(runtime.ball.velocity,
