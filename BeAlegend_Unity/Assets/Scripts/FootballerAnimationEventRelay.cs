@@ -95,9 +95,20 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
             contactBoneSearchCompleted = false;
         }
 
-        if (contactBoneSearchCompleted &&
-            (cachedAnimator == null || cachedAnimator.avatar == cachedAvatar))
-            return;
+        if (contactBoneSearchCompleted)
+        {
+            if (cachedAnimator != null && cachedAnimator.avatar == cachedAvatar)
+                return;
+
+            // A missing/destroyed Animator is not a permanent cache hit:
+            // prefabs may receive a replacement Animator after this relay's Awake.
+            if (cachedAnimator == null)
+            {
+                cachedAnimator = hierarchyRoot.GetComponentInChildren<Animator>(true);
+                if (cachedAnimator == null)
+                    return;
+            }
+        }
 
         contactFoot = null;
         contactToe = null;
