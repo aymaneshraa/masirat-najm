@@ -49,21 +49,97 @@ public static class CareerProgression
 
     static bool HasRequiredSaveFields(string json)
     {
-        // JsonUtility can deserialize an empty or partial object into a
-        // default-valued CareerSaveData. Such a payload is not a valid save:
-        // accepting it would suppress recovery from the last known-good backup.
+        // Validate actual top-level property names. A substring search can be
+        // fooled by a save containing the field names only inside a string value.
         string[] requiredFields =
         {
             "level", "experience", "appearances", "wins", "draws", "losses",
             "goals", "coins", "shots", "passes", "successfulTackles", "dribbles"
         };
-        for (int i = 0; i < requiredFields.Length; i++)
+        bool[] found = new bool[requiredFields.Length];
+        int foundCount = 0;
+        int index = 1; // The caller has already verified the opening object brace.
+
+        while (index < json.Length - 1)
         {
-            string fieldToken = "\"" + requiredFields[i] + "\"";
-            if (json.IndexOf(fieldToken, StringComparison.Ordinal) < 0)
+            while (index < json.Length - 1 &&
+                (char.IsWhiteSpace(json[index]) || json[index] == ','))
+                index++;
+            if (index >= json.Length - 1 || json[index] == '}')
+                break;
+            if (json[index] != '"')
+                return false;
+
+            int keyStart = ++index;
+            bool escaped = false;
+            while (index < json.Length)
+            {
+                char current = json[index];
+                if (escaped)
+                    escaped = false;
+                else if (current == '\\')
+                    escaped = true;
+                else if (current == '"')
+                    break;
+                index++;
+            }
+            if (index >= json.Length || json[index] != '"')
+                return false;
+
+            string key = escaped ? string.Empty : json.Substring(keyStart, index - keyStart);
+            index++;
+            while (index < json.Length && char.IsWhiteSpace(json[index]))
+                index++;
+            if (index >= json.Length || json[index] != ':')
+                return false;
+            index++;
+
+            for (int field = 0; field < requiredFields.Length; field++)
+            {
+                if (!found[field] && key == requiredFields[field])
+                {
+                    found[field] = true;
+                    foundCount++;
+                    break;
+                }
+            }
+
+            // Skip the complete property value, respecting quoted strings and
+            // nested arrays/objects so commas inside them cannot mimic siblings.
+            int nestedDepth = 0;
+            bool inString = false;
+            escaped = false;
+            while (index < json.Length)
+            {
+                char current = json[index];
+                if (inString)
+                {
+                    if (escaped)
+                        escaped = false;
+                    else if (current == '\\')
+                        escaped = true;
+                    else if (current == '"')
+                        inString = false;
+                }
+                else if (current == '"')
+                    inString = true;
+                else if (current == '{' || current == '[')
+                    nestedDepth++;
+                else if (current == '}' || current == ']')
+                {
+                    if (nestedDepth == 0)
+                        break;
+                    nestedDepth--;
+                }
+                else if (current == ',' && nestedDepth == 0)
+                    break;
+                index++;
+            }
+            if (inString || nestedDepth != 0)
                 return false;
         }
-        return true;
+
+        return foundCount == requiredFields.Length;
     }
 
     static bool TryParseSave(string json, out CareerSaveData parsed)
