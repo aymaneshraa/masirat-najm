@@ -376,7 +376,7 @@ public static class CareerProgression
         for (int i = 0; i < BeALegendTeamCatalog.TeamCount; i++)
         {
             string id = BeALegendTeamCatalog.GetTeamStableId(i);
-            ids.Add(id); table[id] = new int[6]; // P W D L GF GA PTS
+            ids.Add(id); table[id] = new int[7]; // P W D L GF GA PTS
         }
         foreach (CareerSeasonFixture f in data.seasonFixtures)
         {
@@ -385,12 +385,12 @@ public static class CareerProgression
             int[] h = table[f.homeTeamId], a = table[f.awayTeamId];
             h[0]++; a[0]++; h[4] += f.homeGoals; h[5] += f.awayGoals;
             a[4] += f.awayGoals; a[5] += f.homeGoals;
-            if (f.homeGoals > f.awayGoals) { h[1]++; a[3]++; h[6-1] += 3; }
-            else if (f.homeGoals < f.awayGoals) { a[1]++; h[3]++; a[5] += 0; a[6-1] += 3; }
-            else { h[2]++; a[2]++; h[5]++; a[5]++; }
+            if (f.homeGoals > f.awayGoals) { h[1]++; a[3]++; h[6] += 3; }
+            else if (f.homeGoals < f.awayGoals) { a[1]++; h[3]++; a[6] += 3; }
+            else { h[2]++; a[2]++; h[6]++; a[6]++; }
         }
         ids.Sort((x,y) => {
-            int pts = table[y][5].CompareTo(table[x][5]);
+            int pts = table[y][6].CompareTo(table[x][6]);
             if (pts != 0) return pts;
             int gdX = table[x][4] - table[x][5], gdY = table[y][4] - table[y][5];
             int gd = gdY.CompareTo(gdX);
@@ -400,7 +400,7 @@ public static class CareerProgression
         for (int i=0;i<ids.Count;i++) {
             int[] v=table[ids[i]];
             rows.Add((i+1).ToString("00")+" "+GetTeamNameById(ids[i])+
-                "  P:"+v[0]+" W:"+v[1]+" D:"+v[2]+" L:"+v[3]+" PTS:"+v[5]);
+                "  P:"+v[0]+" W:"+v[1]+" D:"+v[2]+" L:"+v[3]+" GD:"+(v[4]-v[5])+" PTS:"+v[6]);
         }
         return rows;
     }
