@@ -636,7 +636,7 @@ public class BeALegendBootstrap : MonoBehaviour
         squadButton.onClick.AddListener(() => { refreshRoster(); squadPanel.SetActive(true); });
 
         Slider matchDurationSlider = null;
-        var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.35f,.115f), new Vector2(.65f,.185f));
+        var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.20f,.115f), new Vector2(.48f,.185f));
         startButton.onClick.AddListener(() => {
             // The pre-match roster, team identity, and formation controls must
             // not remain editable when the same menu is reused as the pause menu.
@@ -649,6 +649,29 @@ public class BeALegendBootstrap : MonoBehaviour
             squadButton.interactable = false;
             AudioListener.pause = false;
             Time.timeScale = 1f;
+            menu.SetActive(false);
+        });
+
+        var continueButton = CreateMenuButton(menu.transform, "CONTINUE SAVED MATCH",
+            new Vector2(.52f,.115f), new Vector2(.80f,.185f));
+        continueButton.onClick.AddListener(() => {
+            string homeId = BeALegendTeamCatalog.GetTeamStableId(homeChoice);
+            string awayId = BeALegendTeamCatalog.GetTeamStableId(awayChoice);
+            string restoreReason;
+            if (!game.TryLoadAndRestoreCurrentMatch(homeId, awayId, out restoreReason))
+            {
+                subtitle.text = "CONTINUE UNAVAILABLE: " + restoreReason;
+                return;
+            }
+
+            BeALegendPlayerSettings.SavePendingChanges();
+            matchDurationSlider.interactable = false;
+            homeCycle.interactable = false;
+            awayCycle.interactable = false;
+            homeFormationButton.interactable = false;
+            awayFormationButton.interactable = false;
+            squadButton.interactable = false;
+            AudioListener.pause = Time.timeScale <= 0f;
             menu.SetActive(false);
         });
 
