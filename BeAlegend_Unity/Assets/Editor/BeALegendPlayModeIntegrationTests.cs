@@ -1757,6 +1757,50 @@ public static class BeALegendPlayModeIntegrationTests
             Check(created && registered && duplicateRejected && saved,
                 "Career season fixture result registration",
                 "A completed fixture must persist its score once and reject a duplicate result for the same stable fixture identity.");
+            CareerSeasonFixture simulated = result.seasonFixtures.Find(x =>
+                x != null && x.round == 1 && x.played &&
+                x.matchId != null && x.matchId.StartsWith("sim-"));
+            int simulatedHome = simulated != null ? simulated.homeGoals : -1;
+            int simulatedAway = simulated != null ? simulated.awayGoals : -1;
+            bool roundClosed = simulated != null && result.seasonCurrentRound == 2;
+            bool deterministicDuplicate = simulated != null &&
+                !CareerProgression.RegisterSeasonFixtureResult(
+                    simulated.fixtureId, simulated.fixtureId, 1, 1) &&
+                simulated.homeGoals == simulatedHome &&
+                simulated.awayGoals == simulatedAway;
+            Check(roundClosed && deterministicDuplicate,
+                "Career round simulation is one-time and advances",
+                "Completing the user fixture deterministically simulates the other round fixture once; replaying its identity cannot alter the stored score.");
+
+            bool allRoundsCompleted = created;
+            for (int round = 2; round <= 10 && allRoundsCompleted; round++)
+            {
+                CareerSeasonFixture next = CareerProgression.Data.seasonFixtures.Find(x =>
+                    x != null && x.round == round && !x.played);
+                if (next == null)
+                {
+                    allRoundsCompleted = false;
+                    break;
+                }
+                CareerProgression.Data.registeredMatchIds.Add(next.fixtureId);
+                allRoundsCompleted = CareerProgression.RegisterSeasonFixtureResult(
+                    next.fixtureId, next.fixtureId, round % 4, (round + 1) % 4);
+            }
+            CareerSaveData completed = CareerProgression.Data;
+            bool archived = allRoundsCompleted && completed.seasonComplete &&
+                completed.seasonCurrentRound == 11 &&
+                completed.completedSeasons != null &&
+                completed.completedSeasons.Count == 1 &&
+                completed.completedSeasons[0].fixtures.Count == 20 &&
+                completed.completedSeasons[0].finalTable.Count == BeALegendTeamCatalog.TeamCount;
+            bool newSeason = archived && CareerProgression.StartNewSeason(clubId);
+            CareerSaveData restarted = CareerProgression.Data;
+            Check(archived && newSeason && restarted.seasonNumber == 2 &&
+                !restarted.seasonComplete && restarted.seasonCurrentRound == 1 &&
+                restarted.completedSeasons.Count == 1 &&
+                restarted.completedSeasons[0].fixtures.Count == 20,
+                "Season archive survives starting the next season",
+                "The completed season stores an independent fixture snapshot and final table; starting season two creates fresh fixtures without deleting season one's archive.");
         }
         catch (Exception exception)
         {
