@@ -115,6 +115,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditKickoffPhase", AuditKickoffPhase);
         RunAudit("AuditStadiumAndPitchFoundation", AuditStadiumAndPitchFoundation);
         RunAudit("AuditStadiumCrowdShadowCost", AuditStadiumCrowdShadowCost);
+        RunAudit("AuditMobileFloodlightPolicy", AuditMobileFloodlightPolicy);
         RunAudit("AuditBootstrapMaterialReuse", AuditBootstrapMaterialReuse);
         RunAudit("AuditPlayerPrefabLoadCache", AuditPlayerPrefabLoadCache);
         RunAudit("AuditCareerProgressionState", AuditCareerProgressionState);
@@ -1046,6 +1047,37 @@ public static class BeALegendPlayModeIntegrationTests
             "Stadium crowd shadow policy",
             "All batched decorative crowd renderers should skip casting and receiving shadows; renderers=" +
             crowdRenderers + ", compliant=" + allCrowdShadowsDisabled + ".");
+    }
+
+    static void AuditMobileFloodlightPolicy()
+    {
+        Light[] lights = FindActiveSceneObjects<Light>();
+        int floodlights = 0;
+        int enabledFloodlights = 0;
+        bool allWithoutShadows = true;
+
+        for (int i = 0; i < lights.Length; i++)
+        {
+            Light light = lights[i];
+            if (light == null || !light.gameObject.name.StartsWith("Floodlight "))
+                continue;
+
+            floodlights++;
+            if (light.enabled)
+                enabledFloodlights++;
+            if (light.shadows != LightShadows.None)
+                allWithoutShadows = false;
+        }
+
+        bool expectedEnabled = !Application.isMobilePlatform;
+        Check(floodlights == 4, "Stadium floodlight fixtures",
+            "All four stadium floodlight components should exist; found " + floodlights + ".");
+        Check(allWithoutShadows, "Stadium floodlight shadow cost",
+            "Floodlights must not allocate real-time shadow maps.");
+        Check(enabledFloodlights == (expectedEnabled ? 4 : 0),
+            "Platform floodlight policy",
+            "Floodlights should be " + (expectedEnabled ? "enabled on desktop" : "disabled on mobile") +
+            "; enabled=" + enabledFloodlights + "/4.");
     }
 
     static void AuditCareerProgressionState()
