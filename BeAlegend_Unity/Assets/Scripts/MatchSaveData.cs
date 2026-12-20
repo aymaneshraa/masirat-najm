@@ -220,30 +220,17 @@ public static class MatchSaveStore
     public static bool TryLoad(out MatchSaveData data, out string reason)
     {
         data = null;
-        string primaryReason;
-        if (TryParse(PlayerPrefs.GetString(PrimaryKey, string.Empty), out data, out primaryReason))
-        {
-            // A valid committed primary wins over any uncommitted pending candidate.
-            try
-            {
-                if (PlayerPrefs.HasKey(PendingKey))
-                {
-                    PlayerPrefs.DeleteKey(PendingKey);
-                    PlayerPrefs.Save();
-                }
-            }
-            catch (Exception) { }
-            reason = string.Empty;
-            return true;
-        }
 
+        // A validated pending payload is newer than the committed primary:
+        // it is written and flushed before Save starts changing committed slots.
+        // Prefer it even when the previous primary is still valid (interruption
+        // may have happened before the primary commit began).
+        string pending = PlayerPrefs.GetString(PendingKey, string.Empty);
         string pendingReason;
-        if (TryParse(PlayerPrefs.GetString(PendingKey, string.Empty), out data, out pendingReason))
+        if (TryParse(pending, out data, out pendingReason))
         {
-            // Recover a fully written candidate when the primary is missing/corrupt.
             try
             {
-                string pending = PlayerPrefs.GetString(PendingKey, string.Empty);
                 PlayerPrefs.SetString(PrimaryKey, pending);
                 PlayerPrefs.Save();
                 MatchSaveData promoted;
@@ -254,25 +241,32 @@ public static class MatchSaveStore
                     PlayerPrefs.DeleteKey(PendingKey);
                     PlayerPrefs.Save();
                     data = promoted;
-                    reason = "Primary save rejected; recovered and promoted staged save.";
+                    reason = "Recovered and promoted the newest staged save.";
                     return true;
                 }
-                reason = "Recovered staged save; primary promotion could not be verified.";
+                reason = "Newest staged save recovered in memory; promotion could not be verified.";
                 return true;
             }
             catch (Exception exception)
             {
-                reason = "Recovered staged save in memory; promotion failed: " +
+                reason = "Newest staged save recovered in memory; promotion failed: " +
                     exception.GetType().Name;
                 return true;
             }
         }
 
+        string primaryReason;
+        if (TryParse(PlayerPrefs.GetString(PrimaryKey, string.Empty), out data, out primaryReason))
+        {
+            reason = string.Empty;
+            return true;
+        }
+
         string backupReason;
         if (TryParse(PlayerPrefs.GetString(BackupKey, string.Empty), out data, out backupReason))
         { reason = "Primary and staged saves rejected; restored validated backup."; return true; }
-        reason = "No valid match save. Primary: " + primaryReason +
-            " Pending: " + pendingReason + " Backup: " + backupReason;
+        reason = "No valid match save. Pending: " + pendingReason +
+            " Primary: " + primaryReason + " Backup: " + backupReason;
         data = null;
         return false;
     }
