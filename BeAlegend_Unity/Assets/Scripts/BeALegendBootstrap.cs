@@ -590,6 +590,11 @@ public class BeALegendBootstrap : MonoBehaviour
 
         var pauseButton = CreateMenuButton(canvas.transform, "PAUSE", new Vector2(.88f,.91f), new Vector2(.985f,.985f));
         pauseButton.onClick.AddListener(() => {
+            // Half-time and full-time are terminal pause states owned by
+            // MatchRuntime; the pause control must not resume simulation there.
+            if (game.IsHalfTime || game.IsMatchEnded)
+                return;
+
             bool paused = Time.timeScale > 0f;
             Time.timeScale = paused ? 0f : 1f;
             menu.SetActive(paused);
