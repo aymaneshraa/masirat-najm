@@ -94,12 +94,43 @@ public class CareerScoutingTarget
 }
 
 [Serializable]
+public class CareerTransferOffer
+{
+    public string playerId;
+    public string playerName;
+    public string sellingClubId;
+    public string buyingClubId;
+    public int transferFee;
+    public int weeklyWage;
+    public int contractSeasons;
+    // 0 = pending, 1 = accepted, 2 = rejected.
+    public int status;
+}
+
+[Serializable]
+public class CareerPlayerContract
+{
+    public string playerId;
+    public string playerName;
+    public string previousClubId;
+    public string clubId;
+    public int transferFee;
+    public int weeklyWage;
+    public int remainingSeasons;
+    public bool active;
+}
+
+[Serializable]
 public class CareerSaveData
 {
     public int level = 1, experience, appearances, wins, draws, losses, goals, coins, shots, passes, successfulTackles, dribbles;
     public List<CareerMatchResult> recentMatches = new List<CareerMatchResult>();
     public List<CareerPlayerCareerStats> playerCareerStats = new List<CareerPlayerCareerStats>();
     public List<CareerScoutingTarget> scoutingTargets = new List<CareerScoutingTarget>();
+    // Separate club transfer funds from the player's personal reward coins.
+    public int clubTransferBudget = 5000;
+    public List<CareerTransferOffer> transferOffers = new List<CareerTransferOffer>();
+    public List<CareerPlayerContract> playerContracts = new List<CareerPlayerContract>();
     public List<string> registeredMatchIds = new List<string>();
     public string seasonTeamId;
     public int seasonCurrentRound = 1;
@@ -403,6 +434,55 @@ public static class CareerProgression
             target.playerCareerStats = new List<CareerPlayerCareerStats>();
         if (target.scoutingTargets == null)
             target.scoutingTargets = new List<CareerScoutingTarget>();
+        target.clubTransferBudget = Mathf.Clamp(target.clubTransferBudget, 0, 100000000);
+        if (target.transferOffers == null)
+            target.transferOffers = new List<CareerTransferOffer>();
+        if (target.playerContracts == null)
+            target.playerContracts = new List<CareerPlayerContract>();
+        HashSet<string> seenOffers = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < target.transferOffers.Count;)
+        {
+            CareerTransferOffer offer = target.transferOffers[i];
+            if (offer == null || string.IsNullOrWhiteSpace(offer.playerId) ||
+                string.IsNullOrWhiteSpace(offer.sellingClubId) ||
+                string.IsNullOrWhiteSpace(offer.buyingClubId) ||
+                offer.sellingClubId == offer.buyingClubId ||
+                !seenOffers.Add(offer.playerId.Trim()))
+            {
+                target.transferOffers.RemoveAt(i);
+                continue;
+            }
+            offer.playerId = offer.playerId.Trim();
+            offer.playerName = string.IsNullOrWhiteSpace(offer.playerName)
+                ? offer.playerId : offer.playerName.Trim();
+            offer.transferFee = Mathf.Clamp(offer.transferFee, 0, 100000000);
+            offer.weeklyWage = Mathf.Clamp(offer.weeklyWage, 0, 10000000);
+            offer.contractSeasons = Mathf.Clamp(offer.contractSeasons, 1, 10);
+            offer.status = Mathf.Clamp(offer.status, 0, 2);
+            i++;
+        }
+        HashSet<string> seenContracts = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < target.playerContracts.Count;)
+        {
+            CareerPlayerContract contract = target.playerContracts[i];
+            if (contract == null || string.IsNullOrWhiteSpace(contract.playerId) ||
+                string.IsNullOrWhiteSpace(contract.clubId) ||
+                !seenContracts.Add(contract.playerId.Trim()))
+            {
+                target.playerContracts.RemoveAt(i);
+                continue;
+            }
+            contract.playerId = contract.playerId.Trim();
+            contract.playerName = string.IsNullOrWhiteSpace(contract.playerName)
+                ? contract.playerId : contract.playerName.Trim();
+            contract.previousClubId = contract.previousClubId == null
+                ? string.Empty : contract.previousClubId.Trim();
+            contract.clubId = contract.clubId.Trim();
+            contract.transferFee = Mathf.Clamp(contract.transferFee, 0, 100000000);
+            contract.weeklyWage = Mathf.Clamp(contract.weeklyWage, 0, 10000000);
+            contract.remainingSeasons = Mathf.Clamp(contract.remainingSeasons, 0, 10);
+            i++;
+        }
         HashSet<string> seenScoutingPlayers = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < target.scoutingTargets.Count;)
         {
@@ -1392,6 +1472,90 @@ public static class CareerProgression
             case 1: return "IDENTITY VERIFIED";
             case 2: return "SQUAD CONTEXT CHECKED";
             default: return "REPORT COMPLETE";
+        }
+    }
+
+    public static bool CreateTransferOffer(string playerId, string buyingClubId)
+    {
+        Load();
+        NormalizeData();
+        if (string.IsNullOrWhiteSpace(playerId) || string.IsNullOrWhiteSpace(buyingClubId) ||
+            !BeALegendTeamCatalog.IsKnownMatchTeamId(buyingClubId) ||
+            !IsFirstDivisionTeam(buyingClubId) && !IsSecondDivisionTeam(buyingClubId))
+            return false;
+        CareerScoutingTarget prospect = data.scoutingTargets.Find(x =>
+            x != null && x.playerId == playerId && x.scoutingStage >= 2);
+        if (prospect == null || prospect.clubId == buyingClubId ||
+            data.transferOffers.Exists(x => x != null && x.playerId == playerId && x.status == 0) ||
+            data.playerContracts.Exists(x => x != null && x.playerId == playerId && x.active))
+            return false;
+        // These are prototype negotiation terms, not an estimate of real player value.
+        data.transferOffers.Add(new CareerTransferOffer
+        {
+            playerId = prospect.playerId,
+            playerName = prospect.playerName,
+            sellingClubId = prospect.clubId,
+            buyingClubId = buyingClubId,
+            transferFee = 250,
+            weeklyWage = 15,
+            contractSeasons = 2,
+            status = 0
+        });
+        Save();
+        return true;
+    }
+
+    public static bool RespondToTransferOffer(string playerId, bool accept)
+    {
+        Load();
+        NormalizeData();
+        if (string.IsNullOrWhiteSpace(playerId)) return false;
+        CareerTransferOffer offer = data.transferOffers.Find(x =>
+            x != null && x.playerId == playerId && x.status == 0);
+        if (offer == null) return false;
+        if (accept)
+        {
+            if (data.clubTransferBudget < offer.transferFee ||
+                data.playerContracts.Exists(x => x != null && x.playerId == playerId && x.active))
+                return false;
+            data.clubTransferBudget -= offer.transferFee;
+            data.playerContracts.Add(new CareerPlayerContract
+            {
+                playerId = offer.playerId,
+                playerName = offer.playerName,
+                previousClubId = offer.sellingClubId,
+                clubId = offer.buyingClubId,
+                transferFee = offer.transferFee,
+                weeklyWage = offer.weeklyWage,
+                remainingSeasons = offer.contractSeasons,
+                active = true
+            });
+            offer.status = 1;
+        }
+        else
+        {
+            offer.status = 2;
+        }
+        Save();
+        return true;
+    }
+
+    public static string GetRegisteredPlayerClubId(string playerId)
+    {
+        Load();
+        if (string.IsNullOrWhiteSpace(playerId)) return string.Empty;
+        CareerPlayerContract contract = data.playerContracts.Find(x =>
+            x != null && x.playerId == playerId && x.active);
+        return contract != null ? contract.clubId : string.Empty;
+    }
+
+    public static string GetTransferOfferStatusLabel(int status)
+    {
+        switch (Mathf.Clamp(status, 0, 2))
+        {
+            case 0: return "OFFER PENDING";
+            case 1: return "CONTRACT AGREED";
+            default: return "OFFER REJECTED";
         }
     }
 
