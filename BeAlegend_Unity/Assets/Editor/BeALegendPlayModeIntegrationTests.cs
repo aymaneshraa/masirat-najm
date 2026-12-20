@@ -129,6 +129,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("Event-based match ratings and player of the match", AuditEventBasedPlayerRatings);
         RunAudit("Player recent form ordering and averages", AuditPlayerRecentForm);
         RunAudit("Scouting shortlist identity and save integrity", AuditScoutingShortlistIntegrity);
+        RunAudit("Transfer offers and contract agreement persistence", AuditTransferOfferContractLifecycle);
         RunAudit("Pass outcomes require the next real touch", AuditPassOutcomeTracking);
         RunAudit("Shot on target requires a verified keeper contact or goal", AuditShotOnTargetTracking);
         RunAudit("Interceptions and loose-ball recoveries require controlled possession", AuditInterceptionAndRecoveryTracking);
@@ -1701,6 +1702,93 @@ public static class BeALegendPlayModeIntegrationTests
             CareerProgression.GetScoutingStageLabel(3) == "REPORT COMPLETE",
             "Scouting stages have explicit progress labels",
             "The report pipeline must expose its current stage without inventing ability ratings.");
+    }
+
+    static void AuditTransferOfferContractLifecycle()
+    {
+        const string primaryKey = "BE_A_LEGEND_CAREER_V1";
+        const string backupKey = "BE_A_LEGEND_CAREER_V1_BACKUP";
+        bool hadPrimary = PlayerPrefs.HasKey(primaryKey);
+        bool hadBackup = PlayerPrefs.HasKey(backupKey);
+        string oldPrimary = PlayerPrefs.GetString(primaryKey, "");
+        string oldBackup = PlayerPrefs.GetString(backupKey, "");
+        FieldInfo dataField = typeof(CareerProgression).GetField("data",
+            BindingFlags.Static | BindingFlags.NonPublic);
+        if (dataField == null)
+        {
+            Check(false, "Transfer lifecycle setup",
+                "The audit could not isolate the cached career save.");
+            return;
+        }
+        object previousData = dataField.GetValue(null);
+        string targetId = BeALegendTeamCatalog.GetMatchStablePlayerId(1, 9);
+        try
+        {
+            CareerSaveData seed = new CareerSaveData
+            {
+                seasonTeamId = "cairo-falcons",
+                firstDivisionTeamIds = new List<string> { "cairo-falcons", "alexandria-mariners" },
+                scoutingTargets = new List<CareerScoutingTarget>
+                {
+                    new CareerScoutingTarget
+                    {
+                        playerId = targetId,
+                        playerName = BeALegendTeamCatalog.GetMatchPlayerName(1, 9),
+                        clubId = "alexandria-mariners",
+                        shirtNumber = 9,
+                        scoutingStage = 2
+                    }
+                }
+            };
+            PlayerPrefs.SetString(primaryKey, JsonUtility.ToJson(seed));
+            PlayerPrefs.DeleteKey(backupKey);
+            dataField.SetValue(null, null);
+            bool created = CareerProgression.CreateTransferOffer(targetId, "cairo-falcons");
+            CareerSaveData offered = CareerProgression.Data;
+            CareerTransferOffer offer = offered.transferOffers.Find(x =>
+                x != null && x.playerId == targetId);
+            bool offerValid = created && offer != null && offer.status == 0 &&
+                offer.transferFee == 250 && offered.clubTransferBudget == 5000;
+            bool accepted = CareerProgression.RespondToTransferOffer(targetId, true);
+            CareerSaveData agreed = CareerProgression.Data;
+            CareerPlayerContract contract = agreed.playerContracts.Find(x =>
+                x != null && x.playerId == targetId && x.active);
+            bool agreementValid = accepted && contract != null &&
+                contract.previousClubId == "alexandria-mariners" &&
+                contract.clubId == "cairo-falcons" &&
+                contract.weeklyWage == 15 && contract.remainingSeasons == 2 &&
+                agreed.clubTransferBudget == 4750 &&
+                CareerProgression.GetRegisteredPlayerClubId(targetId) == "cairo-falcons";
+            CareerSaveData restored = JsonUtility.FromJson<CareerSaveData>(
+                JsonUtility.ToJson(agreed));
+            bool persisted = restored != null && restored.transferOffers != null &&
+                restored.transferOffers.Count == 1 && restored.transferOffers[0].status == 1 &&
+                restored.playerContracts != null && restored.playerContracts.Count == 1 &&
+                restored.playerContracts[0].playerId == targetId;
+            Check(offerValid,
+                "Scouted player can receive a budget-checked transfer offer",
+                "A completed roster-context report should create one pending offer with explicit prototype terms.");
+            Check(agreementValid,
+                "Accepted transfer creates a saved contract and deducts club funds",
+                "Acceptance must atomically record the destination club, contract terms and transfer fee.");
+            Check(persisted,
+                "Transfer offer and contract survive JSON serialization",
+                "The transfer ledger and agreement must remain available after save reload.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Transfer offer and contract lifecycle",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (hadPrimary) PlayerPrefs.SetString(primaryKey, oldPrimary);
+            else PlayerPrefs.DeleteKey(primaryKey);
+            if (hadBackup) PlayerPrefs.SetString(backupKey, oldBackup);
+            else PlayerPrefs.DeleteKey(backupKey);
+            dataField.SetValue(null, previousData);
+            PlayerPrefs.Save();
+        }
     }
 
     static void AuditPlayerRecentForm()
