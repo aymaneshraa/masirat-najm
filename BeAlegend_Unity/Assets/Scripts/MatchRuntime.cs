@@ -707,13 +707,15 @@ public class MatchRuntime : MonoBehaviour
 
     void ResolvePendingPassOnTouch(FootballerAgent nextPlayer)
     {
-        if (string.IsNullOrWhiteSpace(pendingPassPlayerId) || nextPlayer == null ||
-            string.Equals(pendingPassPlayerId, nextPlayer.StablePlayerId, StringComparison.Ordinal))
+        if (string.IsNullOrWhiteSpace(pendingPassPlayerId) || nextPlayer == null)
             return;
         CareerMatchPlayerStats passerStats = FindTrackedPlayerStats(pendingPassPlayerId);
         if (passerStats != null)
         {
-            if (nextPlayer.home)
+            bool differentTeammate = nextPlayer.home &&
+                !string.Equals(pendingPassPlayerId, nextPlayer.StablePlayerId,
+                    StringComparison.Ordinal);
+            if (differentTeammate)
                 passerStats.completedPasses = passerStats.completedPasses == int.MaxValue
                     ? int.MaxValue : passerStats.completedPasses + 1;
             else
@@ -1246,6 +1248,17 @@ public class MatchRuntime : MonoBehaviour
         yellowCards.Clear();
         sentOffPlayers.Clear();
         substitutedOutPlayers.Clear();
+        // A pass ending out of play or in a whistle cannot be credited by the
+        // restart taker's touch; close its pending outcome before the restart.
+        if (!string.IsNullOrWhiteSpace(pendingPassPlayerId))
+        {
+            CareerMatchPlayerStats pendingPassStats =
+                FindTrackedPlayerStats(pendingPassPlayerId);
+            if (pendingPassStats != null)
+                pendingPassStats.failedPasses = pendingPassStats.failedPasses == int.MaxValue
+                    ? int.MaxValue : pendingPassStats.failedPasses + 1;
+            pendingPassPlayerId = null;
+        }
         ClearOffsideState();
         advantageActive = false;
         advantageTeamTouched = false;
