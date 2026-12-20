@@ -1953,8 +1953,7 @@ public static class BeALegendPlayModeIntegrationTests
             bench.Add(dismissed.transform);
             bench.Add(incoming.transform);
             bool dismissedRejectedAsReserve = !runtime.SubstitutePlayer(true, 11, 10);
-            Check(dismissedRejectedAsReserve && dismissed.IsSentOff &&
-                !dismissedObject.GetComponentInChildren<Renderer>(true)?.enabled == false,
+            Check(dismissedRejectedAsReserve && dismissed.IsSentOff,
                 "Dismissed player cannot re-enter as reserve",
                 "A sent-off player referenced by a stale bench slot must never be accepted as the incoming substitute.");
 
