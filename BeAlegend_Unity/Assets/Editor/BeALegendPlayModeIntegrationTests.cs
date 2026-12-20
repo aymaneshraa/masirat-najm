@@ -130,6 +130,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("Player recent form ordering and averages", AuditPlayerRecentForm);
         RunAudit("Scouting shortlist identity and save integrity", AuditScoutingShortlistIntegrity);
         RunAudit("Transfer offers and contract agreement persistence", AuditTransferOfferContractLifecycle);
+        RunAudit("Career formation map coordinate projection", AuditCareerFormationMapProjection);
         RunAudit("Pass outcomes require the next real touch", AuditPassOutcomeTracking);
         RunAudit("Shot on target requires a verified keeper contact or goal", AuditShotOnTargetTracking);
         RunAudit("Interceptions and loose-ball recoveries require controlled possession", AuditInterceptionAndRecoveryTracking);
@@ -1702,6 +1703,40 @@ public static class BeALegendPlayModeIntegrationTests
             CareerProgression.GetScoutingStageLabel(3) == "REPORT COMPLETE",
             "Scouting stages have explicit progress labels",
             "The report pipeline must expose its current stage without inventing ability ratings.");
+    }
+
+    static void AuditCareerFormationMapProjection()
+    {
+        MethodInfo projection = typeof(BeALegendBootstrap).GetMethod(
+            "GetCareerFormationMapAnchor", BindingFlags.Static | BindingFlags.NonPublic);
+        if (projection == null)
+        {
+            Check(false, "Formation map projection helper exists",
+                "The career squad map needs a deterministic coordinate projection.");
+            return;
+        }
+
+        Vector2 keeper = (Vector2)projection.Invoke(null,
+            new object[] { new Vector3(-46f, .9f, 0f) });
+        Vector2 leftLane = (Vector2)projection.Invoke(null,
+            new object[] { new Vector3(-20f, .9f, -25f) });
+        Vector2 rightLane = (Vector2)projection.Invoke(null,
+            new object[] { new Vector3(-20f, .9f, 25f) });
+        Vector2 extreme = (Vector2)projection.Invoke(null,
+            new object[] { new Vector3(10000f, .9f, -10000f) });
+
+        Check(keeper.x >= 0f && keeper.x <= 1f && keeper.y >= 0f &&
+            keeper.y <= 1f && keeper.y > .8f,
+            "Goalkeeper maps inside the defensive end of the mini pitch",
+            "Pitch coordinates are normalized to the map panel without leaving its bounds.");
+        Check(leftLane.x < .2f && rightLane.x > .8f &&
+            Mathf.Abs(leftLane.y - rightLane.y) < .001f,
+            "Opposite wide lanes remain separated on the mini pitch",
+            "The pitch projection preserves lateral spacing between players.");
+        Check(extreme.x >= 0f && extreme.x <= 1f &&
+            extreme.y >= 0f && extreme.y <= 1f,
+            "Extreme formation coordinates are clamped to the pitch map",
+            "No player marker may be positioned outside the selectable map surface.");
     }
 
     static void AuditTransferOfferContractLifecycle()
