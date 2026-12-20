@@ -2849,7 +2849,11 @@ public void Dribble()
             // the ball carrier absorbs the body contact and loses balance.
             if (targetAgent != null) targetAgent.ApplyDuelContact(-tackleDirection, 0.82f);
             else target.position -= tackleDirection * 0.18f;
-            CareerProgression.RegisterSuccessfulTackle();
+            // Career progression belongs only to the manually controlled home player.
+            // This compatibility fallback can also resolve AI tackles when an animation
+            // relay is unavailable, so it must use the same ownership gate as the event path.
+            if (tacklerAgent != null && tacklerAgent.home && IsControlled(tacklerAgent))
+                CareerProgression.RegisterSuccessfulTackle();
         }
         else if (poke)
         {
