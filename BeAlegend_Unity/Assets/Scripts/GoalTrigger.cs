@@ -55,10 +55,31 @@ public class GoalTrigger : MonoBehaviour
             cachedMatch.IsMatchEnded || cachedMatch.ball != ballBody)
             return;
 
-        // Prefer the marker's root collider bounds so a child trigger/collider
-        // cannot make only part of a compound ball appear to have crossed the line.
-        Collider boundsCollider = marker.GetComponent<Collider>();
-        Bounds ballBounds = boundsCollider != null ? boundsCollider.bounds : other.bounds;
+        // A compound ball can distribute its physical shape across several
+        // child colliders. Measure their combined bounds, not just the collider
+        // that happened to enter this trigger (or an unrelated root collider).
+        Collider[] ballColliders = ballBody.GetComponentsInChildren<Collider>(true);
+        Bounds ballBounds = other.bounds;
+        bool hasBallBounds = false;
+        for (int i = 0; i < ballColliders.Length; i++)
+        {
+            Collider candidate = ballColliders[i];
+            if (candidate == null || !candidate.enabled ||
+                !candidate.gameObject.activeInHierarchy || candidate.isTrigger ||
+                candidate.attachedRigidbody != ballBody)
+                continue;
+
+            if (!hasBallBounds)
+            {
+                ballBounds = candidate.bounds;
+                hasBallBounds = true;
+            }
+            else
+            {
+                ballBounds.Encapsulate(candidate.bounds);
+            }
+        }
+
         Vector3 center = ballBounds.center;
         Vector3 extents = ballBounds.extents;
         if (!IsFiniteVector(center) || !IsFiniteVector(extents))
