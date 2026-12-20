@@ -2973,6 +2973,28 @@ public static class BeALegendPlayModeIntegrationTests
                 reason.Contains("backup"),
                 "Last known-good backup survives a later save",
                 "The backup remains recoverable even after a valid new snapshot was written over a corrupt primary.");
+
+            // Simulate interruption after the staged write but before primary commit.
+            MatchSaveData staged = JsonUtility.FromJson<MatchSaveData>(
+                JsonUtility.ToJson(second));
+            staged.matchId = "audit-staged-recovery";
+            staged.homeScore = 4;
+            PlayerPrefs.SetString(MatchSaveStore.PendingKey, JsonUtility.ToJson(staged));
+            PlayerPrefs.SetString(MatchSaveStore.PrimaryKey, "{interrupted-commit");
+            PlayerPrefs.Save();
+            recovered = MatchSaveStore.TryLoad(out loaded, out reason);
+            Check(recovered && loaded != null &&
+                loaded.matchId == "audit-staged-recovery" && reason.Contains("staged"),
+                "Interrupted commit recovers validated staged save",
+                "A valid staged candidate must be recovered when the primary slot is damaged.");
+            MatchSaveData promoted;
+            string promotedReason;
+            bool promotedValid = MatchSaveStore.TryLoad(out promoted, out promotedReason);
+            Check(promotedValid && promoted != null &&
+                promoted.matchId == "audit-staged-recovery" &&
+                !PlayerPrefs.HasKey(MatchSaveStore.PendingKey),
+                "Recovered staged save becomes committed primary",
+                "Successful recovery promotes the staged payload and clears its journal key.");
         }
         finally
         {
