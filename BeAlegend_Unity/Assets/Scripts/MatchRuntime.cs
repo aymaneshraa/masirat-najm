@@ -231,8 +231,10 @@ public class MatchRuntime : MonoBehaviour
             }
         }
 
-        // Re-run the same greedy pass to recover this defender's unique assigned attacker.
+        // Assign no more than one attacker to each defender and vice versa.
+        int assignmentCount = Mathf.Min(defenderCount, attackerCount);
         for (int d = 0; d < defenderCount; d++) defensiveMarkingDefenderAssigned[d] = false;
+        for (int a = 0; a < attackerCount; a++) defensiveMarkingAttackerAssigned[a] = false;
         for (int a = 0; a < attackerCount; a++) defensiveMarkingAttackerAssigned[a] = false;
         for (int assignment = 0; assignment < assignmentCount; assignment++)
         {
