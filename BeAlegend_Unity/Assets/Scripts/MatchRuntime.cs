@@ -707,6 +707,21 @@ public class MatchRuntime : MonoBehaviour
         else if (action == "GOAL") stats.goals = stats.goals == int.MaxValue ? int.MaxValue : stats.goals + 1;
     }
 
+    void RecordGoalForTrackedPlayer(FootballerAgent player)
+    {
+        if (player == null || !player.home ||
+            string.IsNullOrWhiteSpace(player.StablePlayerId))
+            return;
+        for (int i = 0; i < matchPlayerStats.Count; i++)
+        {
+            CareerMatchPlayerStats stats = matchPlayerStats[i];
+            if (stats == null || stats.playerId != player.StablePlayerId)
+                continue;
+            stats.goals = stats.goals == int.MaxValue ? int.MaxValue : stats.goals + 1;
+            return;
+        }
+    }
+
     public void RecordBallTouch(FootballerAgent player, bool deliberatePlay = true)
     {
         if (matchEnded || halfTimeActive)
@@ -5024,9 +5039,10 @@ public void Dribble()
         if (homeScored)
         {
             CareerProgression.RegisterGoal();
-            if (lastBallTouchPlayer != null && lastBallTouchPlayer.home &&
-                IsControlled(lastBallTouchPlayer))
-                RecordControlledPlayerAction(lastBallTouchPlayer, "GOAL");
+            // A player may be switched out after the shot but before the ball
+            // crosses the line. Credit the tracked shooter by stable identity,
+            // not by whichever teammate happens to be controlled at goal time.
+            RecordGoalForTrackedPlayer(lastBallTouchPlayer);
         }
 
         // Trigger only real celebration clips present in the imported GLB.
