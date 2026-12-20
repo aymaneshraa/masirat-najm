@@ -778,7 +778,7 @@ public class MatchRuntime : MonoBehaviour
         }
     }
 
-    public void RecordBallTouch(FootballerAgent player, bool deliberatePlay = true)
+    public void RecordBallTouch(FootballerAgent player, bool deliberatePlay = true, bool controlledRecovery = false)
     {
         if (matchEnded || halfTimeActive)
             return;
@@ -794,12 +794,27 @@ public class MatchRuntime : MonoBehaviour
             for (int i = 0; i < touchRoster.Length; i++)
                 if (touchRoster[i] == player.transform) { belongsToRoster = true; break; }
         if (!belongsToRoster) return;
+        bool possessionSideChanged = player.home != lastTouchHome;
+        FootballerAgent previousTouchPlayer = lastBallTouchPlayer;
+        if (possessionSideChanged && previousTouchPlayer != null &&
+            previousTouchPlayer.home != player.home && player.home && IsControlled(player))
+        {
+            CareerMatchPlayerStats recoveryStats = GetOrCreateControlledPlayerStats(player);
+            if (recoveryStats != null)
+            {
+                if (deliberatePlay && controlledRecovery)
+                    recoveryStats.interceptions = recoveryStats.interceptions == int.MaxValue
+                        ? int.MaxValue : recoveryStats.interceptions + 1;
+                else if (controlledRecovery)
+                    recoveryStats.ballRecoveries = recoveryStats.ballRecoveries == int.MaxValue
+                        ? int.MaxValue : recoveryStats.ballRecoveries + 1;
+            }
+        }
         ResolvePendingPassOnTouch(player, deliberatePlay);
         // A keeper's verified contact is a shot on target (save/catch).
         // Any other live player touch ends the pending shot as blocked/deflected.
         if (!string.IsNullOrWhiteSpace(pendingShotPlayerId))
             ResolvePendingShotOnGoalkeeperContact(player);
-        bool possessionSideChanged = player.home != lastTouchHome;
         if (possessionSideChanged)
         {
             // End the former side's close-control input history when the ball
@@ -1012,7 +1027,7 @@ public class MatchRuntime : MonoBehaviour
             (1.0f - upwardBounceBlend * 0.42f);
         ball.velocity = new Vector3(cushioned.x, cushionedVerticalSpeed, cushioned.z);
         receiver.NotifyGroundReceptionTouch();
-        RecordBallTouch(receiver, true);
+        RecordBallTouch(receiver, true, true);
         return true;
     }
 
@@ -1035,7 +1050,7 @@ public class MatchRuntime : MonoBehaviour
         // A close-control touch is not a pass or deliberate play to a teammate.
         // Keep any existing offside phase intact; candidates are created only
         // when a player actually releases the ball with a pass, shot or header.
-        RecordBallTouch(player);
+        RecordBallTouch(player, false, true);
     }
 
     void ShowRefereeStatus(string message, float duration = 2.6f)
@@ -1123,6 +1138,8 @@ public class MatchRuntime : MonoBehaviour
                 goals = source.goals,
                 shots = source.shots,
                 shotsOnTarget = source.shotsOnTarget,
+                interceptions = source.interceptions,
+                ballRecoveries = source.ballRecoveries,
                 passes = source.passes,
                 completedPasses = source.completedPasses,
                 failedPasses = source.failedPasses,
@@ -1359,6 +1376,8 @@ public class MatchRuntime : MonoBehaviour
                     goals = source.goals,
                     shots = source.shots,
                     shotsOnTarget = source.shotsOnTarget,
+                    interceptions = source.interceptions,
+                    ballRecoveries = source.ballRecoveries,
                     passes = source.passes,
                     completedPasses = source.completedPasses,
                     failedPasses = source.failedPasses,
@@ -3608,7 +3627,7 @@ public void Dribble()
 
         if (cleanWin)
         {
-            RecordBallTouch(tacklerAgent);
+            RecordBallTouch(tacklerAgent, false);
             Vector3 release = new Vector3(attack, 0f,
                 Mathf.Clamp(tackleDirection.z * 0.28f, -0.35f, 0.35f)).normalized;
             ball.velocity = Vector3.zero;
@@ -3842,7 +3861,7 @@ public void Dribble()
         else
             Debug.Log(fallbackMessage);
 
-        RecordBallTouch(source);
+        RecordBallTouch(source, false);
         MarkOffsideCandidates(source);
         if (registerCareerStat) RecordControlledPlayerAction(source, shot ? "SHOT" : "PASS");
         ApplyBallImpulse(impulse, shot, registerCareerStat, !shot);
