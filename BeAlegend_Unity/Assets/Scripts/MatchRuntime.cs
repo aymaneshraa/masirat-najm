@@ -1357,6 +1357,15 @@ public class MatchRuntime : MonoBehaviour
         advantageFoulPosition = Vector3.zero;
         lastTouchHome = true;
         lastBallTouchAt = -10f;
+        // A reused match must not inherit a recent goalkeeper parry or its
+        // attacker assignment; otherwise the new match can treat unrelated
+        // early play as a continuation of the previous match's rebound.
+        lastGoalkeeperParryAt = -10f;
+        lastGoalkeeperParryHome = false;
+        goalkeeperReboundRunner = null;
+        goalkeeperReboundRunnerHome = false;
+        goalkeeperReboundRunnerParryAt = -10f;
+        nextGoalkeeperReboundRunnerEvaluationAt = 0f;
         refereeStatusText = null;
         refereeStatusUntil = 0f;
         setPieceKind = SetPieceKind.None;
