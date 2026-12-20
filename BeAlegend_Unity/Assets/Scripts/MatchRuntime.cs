@@ -1252,6 +1252,11 @@ public class MatchRuntime : MonoBehaviour
         return true;
     }
 
+    void ResetCurrentMatchIdentity()
+    {
+        CurrentMatchId = null;
+    }
+
     bool AddLiveRosterIdentities(IList<Transform> roster, bool expectedHome,
         Dictionary<string, FootballerAgent> players, out string reason)
     {
@@ -1797,6 +1802,10 @@ public class MatchRuntime : MonoBehaviour
             Debug.LogError("[Be A Legend] Match initialization rejected: " + rosterError, this);
             return;
         }
+
+        // A successful new-match initialization starts a new logical identity.
+        // Do not let a previously loaded match ID leak into the new fixture.
+        ResetCurrentMatchIdentity();
 
         // A reused MatchRuntime may be initialized after full time or half time,
         // both of which freeze the global clock. A new validated match must
