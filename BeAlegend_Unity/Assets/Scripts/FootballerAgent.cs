@@ -3311,7 +3311,27 @@ public class FootballerAgent : MonoBehaviour
     void ClampPitch()
     {
         Vector3 p = transform.position;
-        p.x = Mathf.Clamp(p.x, -51, 51); p.y = .9f; p.z = Mathf.Clamp(p.z, -33, 33);
+        // A corrupted player root must not feed NaN/Infinity into the next
+        // movement, marking, collision, or animation update. Prefer this
+        // player's captured formation slot; use the pitch origin only when
+        // no valid formation position was captured.
+        if (float.IsNaN(p.x) || float.IsInfinity(p.x) ||
+            float.IsNaN(p.y) || float.IsInfinity(p.y) ||
+            float.IsNaN(p.z) || float.IsInfinity(p.z))
+        {
+            Vector3 fallback = formationCaptured ? formationPosition : Vector3.zero;
+            if (float.IsNaN(fallback.x) || float.IsInfinity(fallback.x) ||
+                float.IsNaN(fallback.y) || float.IsInfinity(fallback.y) ||
+                float.IsNaN(fallback.z) || float.IsInfinity(fallback.z))
+                fallback = Vector3.zero;
+            p = fallback;
+            planarMoveVelocity = Vector3.zero;
+            slideTackleActive = false;
+            goalkeeperDiveActive = false;
+        }
+        p.x = Mathf.Clamp(p.x, -51, 51);
+        p.y = .9f;
+        p.z = Mathf.Clamp(p.z, -33, 33);
         transform.position = p;
     }
 }
