@@ -313,7 +313,19 @@ public class MatchRuntime : MonoBehaviour
         float speedNow = planarVelocity.magnitude;
         if (speedNow < 0.45f || speedNow > 18f ||
             ballPosition.y < -0.05f || ballPosition.y > 4.2f)
+        {
+            // The rebound is no longer in a playable tracking state. Do not
+            // let a runner assignment survive a settled, excessive, or invalid
+            // ball state and become active again after an unrelated touch.
+            if (goalkeeperReboundRunnerHome == requestingAttacker.home &&
+                Mathf.Abs(goalkeeperReboundRunnerParryAt - lastGoalkeeperParryAt) < 0.0001f)
+            {
+                goalkeeperReboundRunner = null;
+                goalkeeperReboundRunnerParryAt = -10f;
+                nextGoalkeeperReboundRunnerEvaluationAt = 0f;
+            }
             return false;
+        }
 
         float predictionTime = Mathf.Clamp(0.34f - speedNow * 0.009f, 0.18f, 0.34f);
         Vector3 predicted = ballPosition + planarVelocity * predictionTime;
@@ -331,6 +343,7 @@ public class MatchRuntime : MonoBehaviour
             goalkeeperReboundRunner.home == requestingAttacker.home &&
             goalkeeperReboundRunner.isActiveAndEnabled &&
             goalkeeperReboundRunner.gameObject.activeInHierarchy &&
+            IsCurrentMatchRosterPlayer(goalkeeperReboundRunner) &&
             !goalkeeperReboundRunner.IsGoalkeeper &&
             !goalkeeperReboundRunner.IsSentOff &&
             !goalkeeperReboundRunner.IsRecoveringBalance;
@@ -374,7 +387,8 @@ public class MatchRuntime : MonoBehaviour
                 continue;
             FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
             if (agent == null || agent.match != this ||
-                agent.home != requestingAttacker.home || agent.IsGoalkeeper ||
+                agent.home != requestingAttacker.home ||
+                !IsCurrentMatchRosterPlayer(agent) || agent.IsGoalkeeper ||
                 !agent.isActiveAndEnabled || agent.IsSentOff ||
                 agent.IsRecoveringBalance)
                 continue;
