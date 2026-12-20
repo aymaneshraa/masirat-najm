@@ -151,19 +151,18 @@ public class BeALegendBootstrap : MonoBehaviour
             career.experience + " XP  /  " + career.coins + " COINS");
         summary.AppendLine();
 
-        string clubId = career.seasonTeamId;
-        if (string.IsNullOrWhiteSpace(clubId))
-        {
-            summary.AppendLine("NEXT FIXTURE: OPEN CAREER HUB TO VIEW YOUR SCHEDULE.");
-            return summary.ToString();
-        }
-        if (career.seasonComplete)
-        {
-            summary.AppendLine("NEXT FIXTURE: SEASON COMPLETE.");
-            summary.AppendLine("START THE NEXT SEASON FROM THE SEASON TAB.");
-            return summary.ToString();
-        }
+        summary.AppendLine(BuildNextFixtureSummary(career));
+        return summary.ToString();
+    }
 
+    string BuildNextFixtureSummary(CareerSaveData career)
+    {
+        if (career == null || string.IsNullOrWhiteSpace(career.seasonTeamId))
+            return "NEXT FIXTURE: OPEN CAREER HUB TO VIEW YOUR SCHEDULE.";
+        if (career.seasonComplete)
+            return "NEXT FIXTURE: SEASON COMPLETE. START THE NEXT SEASON FROM THE SEASON TAB.";
+
+        string clubId = career.seasonTeamId;
         bool secondDivision = CareerProgression.IsSecondDivisionTeam(clubId);
         List<CareerSeasonFixture> fixtures = secondDivision
             ? career.secondDivisionFixtures : career.seasonFixtures;
@@ -175,16 +174,15 @@ public class BeALegendBootstrap : MonoBehaviour
                     (next == null || fixture.round < next.round))
                     next = fixture;
 
-        if (next == null)
-            summary.AppendLine("NEXT FIXTURE: NO UNPLAYED FIXTURE FOUND.");
-        else
-            summary.AppendLine("NEXT FIXTURE: ROUND " + next.round.ToString("00") +
+        string nextLine = next == null
+            ? "NEXT FIXTURE: NO UNPLAYED FIXTURE FOUND."
+            : "NEXT FIXTURE: ROUND " + next.round.ToString("00") +
                 "  " + CareerProgression.GetTeamNameById(next.homeTeamId) +
-                " vs " + CareerProgression.GetTeamNameById(next.awayTeamId));
-        summary.AppendLine(secondDivision
+                " vs " + CareerProgression.GetTeamNameById(next.awayTeamId);
+        return nextLine + "\n" + (secondDivision
             ? "DIVISION: SECOND DIVISION  /  10 FIXTURES"
             : "DIVISION: FIRST DIVISION  /  20 FIXTURES");
-        return summary.ToString();
+    }
     }
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -781,10 +779,11 @@ public class BeALegendBootstrap : MonoBehaviour
             careerPageBody.fontSize = page == 6 ? 15 : 20;
             if (page == 0) {
                 careerPageTitle.text = "CAREER OVERVIEW";
+                CareerSaveData overviewCareer = CareerProgression.Data;
                 careerPageBody.text =
                     "CLUB: " + teamNames[homeChoice] + "\n" +
                     "SELECTED MATCH: " + teamNames[homeChoice] + "  vs  " + teamNames[awayChoice] + "\n" +
-                    "SEASON FIXTURES: AVAILABLE IN THE SEASON TAB\n\n" +
+                    BuildNextFixtureSummary(overviewCareer) + "\n\n" +
                     "SQUAD SIZE: " + homeTeam.Count + " PLAYERS\n" +
                     "BENCH: " + (homeBench == null ? 0 : homeBench.Count) + " PLAYERS\n\n" +
                     "Your career hub is connected to the selected club and current squad. " +
