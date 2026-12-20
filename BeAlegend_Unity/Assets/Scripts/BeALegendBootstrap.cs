@@ -666,7 +666,7 @@ public class BeALegendBootstrap : MonoBehaviour
                 if (shirt <= 8)
                 {
                     int slot = Mathf.Clamp(shirt - 6, 0, 2);
-                    tacticalRole = shirt == 6
+                    tacticalRole = shirt == 7
                         ? FootballerTacticalRole.HoldingMidfielder
                         : FootballerTacticalRole.CentralMidfielder;
                     x = ownHalf * 17f;
