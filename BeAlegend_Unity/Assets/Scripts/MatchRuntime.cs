@@ -705,14 +705,15 @@ public class MatchRuntime : MonoBehaviour
         return null;
     }
 
-    void ResolvePendingPassOnTouch(FootballerAgent nextPlayer)
+    void ResolvePendingPassOnTouch(FootballerAgent nextPlayer, bool deliberatePlay)
     {
-        if (string.IsNullOrWhiteSpace(pendingPassPlayerId) || nextPlayer == null)
+        if (string.IsNullOrWhiteSpace(pendingPassPlayerId) || nextPlayer == null ||
+            (nextPlayer.home && !deliberatePlay))
             return;
         CareerMatchPlayerStats passerStats = FindTrackedPlayerStats(pendingPassPlayerId);
         if (passerStats != null)
         {
-            bool differentTeammate = nextPlayer.home &&
+            bool differentTeammate = nextPlayer.home && deliberatePlay &&
                 !string.Equals(pendingPassPlayerId, nextPlayer.StablePlayerId,
                     StringComparison.Ordinal);
             if (differentTeammate)
@@ -769,7 +770,7 @@ public class MatchRuntime : MonoBehaviour
             for (int i = 0; i < touchRoster.Length; i++)
                 if (touchRoster[i] == player.transform) { belongsToRoster = true; break; }
         if (!belongsToRoster) return;
-        ResolvePendingPassOnTouch(player);
+        ResolvePendingPassOnTouch(player, deliberatePlay);
         bool possessionSideChanged = player.home != lastTouchHome;
         if (possessionSideChanged)
         {
@@ -983,7 +984,7 @@ public class MatchRuntime : MonoBehaviour
             (1.0f - upwardBounceBlend * 0.42f);
         ball.velocity = new Vector3(cushioned.x, cushionedVerticalSpeed, cushioned.z);
         receiver.NotifyGroundReceptionTouch();
-        RecordBallTouch(receiver, false);
+        RecordBallTouch(receiver, true);
         return true;
     }
 
