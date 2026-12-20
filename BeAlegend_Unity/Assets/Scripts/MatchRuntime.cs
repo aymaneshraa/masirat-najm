@@ -4235,7 +4235,7 @@ public void Dribble()
                 !IsCurrentMatchRosterPlayer(defenderAgent) ||
                 !defenderAgent.isActiveAndEnabled || defenderAgent.IsSentOff ||
                 defenderAgent.IsRecoveringBalance || defenderAgent.home != offender.home ||
-                defenderAgent.number == 1 || !IsFiniteVector(defender.position))
+                !IsFiniteVector(defender.position))
                 continue;
             float defenderProgress = attackSign * defender.position.x;
             if (defenderProgress > attackerProgress + 0.6f &&
