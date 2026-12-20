@@ -63,6 +63,7 @@ public class MatchRuntime : MonoBehaviour
         new HashSet<FootballerAgent>();
     readonly List<FootballerAgent> offsideCandidates =
         new List<FootballerAgent>();
+    readonly List<float> offsideDefenderProgressCache = new List<float>(16);
     bool offsideCheckActive;
     bool offsideTeamHome;
 
@@ -4018,7 +4019,8 @@ public void Dribble()
         Transform[] attackers = passer.home ? home : away;
         if (defenders == null || attackers == null) return;
 
-        List<float> defenderProgress = new List<float>();
+        offsideDefenderProgressCache.Clear();
+        List<float> defenderProgress = offsideDefenderProgressCache;
         foreach (Transform defender in defenders)
         {
             if (defender == null || !defender.gameObject.activeInHierarchy) continue;
