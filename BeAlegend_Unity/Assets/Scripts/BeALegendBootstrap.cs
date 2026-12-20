@@ -19,6 +19,7 @@ public class BeALegendBootstrap : MonoBehaviour
     {
         if (paused)
             BeALegendPlayerSettings.SavePendingChanges();
+        AudioListener.pause = paused || Time.timeScale <= 0f;
     }
 
     void OnApplicationQuit()
@@ -630,6 +631,7 @@ public class BeALegendBootstrap : MonoBehaviour
             homeFormationButton.interactable = false;
             awayFormationButton.interactable = false;
             squadButton.interactable = false;
+            AudioListener.pause = false;
             Time.timeScale = 1f;
             menu.SetActive(false);
         });
@@ -679,6 +681,7 @@ public class BeALegendBootstrap : MonoBehaviour
                 return;
 
             bool paused = Time.timeScale > 0f;
+            AudioListener.pause = paused;
             Time.timeScale = paused ? 0f : 1f;
             menu.SetActive(paused);
             if (paused) subtitle.text = "MATCH PAUSED";
@@ -688,6 +691,7 @@ public class BeALegendBootstrap : MonoBehaviour
         // The game world is ready behind the title screen; simulation begins
         // only after the player presses Kick Off.
         Time.timeScale = 0f;
+        AudioListener.pause = true;
     }
 
     static string FormatSubstituteNumbers(List<Transform> bench)
