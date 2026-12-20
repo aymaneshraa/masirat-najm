@@ -1129,6 +1129,24 @@ public class MatchRuntime : MonoBehaviour
         CancelPendingSlideTackleContact(agent);
         agent.NotifyManualControlChanged(true);
         agent.match = null;
+
+        // Players generated beneath this MatchRuntime belong to the old match.
+        // Keep reusable roster entries and externally-owned players untouched,
+        // but retire old owned objects so they cannot remain visible/collidable.
+        RetirePreviousOwnedMatchPlayer(player);
+    }
+
+    void RetirePreviousOwnedMatchPlayer(Transform previousPlayer)
+    {
+        if (previousPlayer == null || !previousPlayer.IsChildOf(transform))
+            return;
+
+        GameObject previousPlayerObject = previousPlayer.gameObject;
+        previousPlayerObject.SetActive(false);
+        if (Application.isPlaying)
+            Destroy(previousPlayerObject);
+        else
+            DestroyImmediate(previousPlayerObject);
     }
 
     void DetachPreviousMatchRoster(HashSet<Transform> nextRoster)
