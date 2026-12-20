@@ -740,6 +740,11 @@ public class MatchRuntime : MonoBehaviour
             return;
         }
 
+        // A reused MatchRuntime may be initialized after full time or half time,
+        // both of which freeze the global clock. A new validated match must
+        // restore normal simulation before its players and ball are activated.
+        Time.timeScale = 1f;
+
         // Retire animation-driven ball and tackle contacts before replacing
         // the previous teams; queued AnimationEvents must not resolve in the new match.
         FootballerAgent previousBallContactOwner = pendingBallContactOwner;
