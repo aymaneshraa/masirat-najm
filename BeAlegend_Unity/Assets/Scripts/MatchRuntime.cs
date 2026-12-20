@@ -4641,7 +4641,7 @@ public void Dribble()
         }
         if (!setPieceTeamHome)
         {
-            float attackingGoalX = setPieceTeamHome ? 52.5f : -52.5f;
+            float attackingGoalX = GetAttackDirection(setPieceTeamHome) * 52.5f;
             bool directFreeKick = setPieceKind == SetPieceKind.FreeKick &&
                 !setPieceIsIndirectFreeKick && ball != null &&
                 Mathf.Abs(attackingGoalX - ball.position.x) <= 27f;
