@@ -1,5 +1,17 @@
 using UnityEngine;
 
+public enum FootballerTacticalRole
+{
+    Goalkeeper,
+    Defender,
+    HoldingMidfielder,
+    CentralMidfielder,
+    WideMidfielder,
+    AttackingMidfielder,
+    Forward,
+    WideForward
+}
+
 public class FootballerAgent : MonoBehaviour
 {
     // Shared lane templates avoid allocating a fresh direction array during every AI dribble scan.
@@ -20,8 +32,19 @@ public class FootballerAgent : MonoBehaviour
     Vector3 formationPosition;
     Quaternion formationRotation;
     bool formationCaptured;
+    FootballerTacticalRole tacticalRole = FootballerTacticalRole.CentralMidfielder;
     public Vector3 FormationPosition => formationPosition;
     public Quaternion FormationRotation => formationRotation;
+    public FootballerTacticalRole TacticalRole => tacticalRole;
+    public bool IsGoalkeeper => tacticalRole == FootballerTacticalRole.Goalkeeper;
+    public bool IsHoldingMidfielder => tacticalRole == FootballerTacticalRole.HoldingMidfielder;
+    public bool IsAttackingMidfielder => tacticalRole == FootballerTacticalRole.AttackingMidfielder;
+    public bool IsMidfielder => tacticalRole == FootballerTacticalRole.HoldingMidfielder ||
+        tacticalRole == FootballerTacticalRole.CentralMidfielder ||
+        tacticalRole == FootballerTacticalRole.WideMidfielder ||
+        tacticalRole == FootballerTacticalRole.AttackingMidfielder;
+    public bool IsForward => tacticalRole == FootballerTacticalRole.Forward ||
+        tacticalRole == FootballerTacticalRole.WideForward;
     Vector3 planarMoveVelocity;
     bool hasLastDribbleContactFoot;
     bool lastDribbleContactWasLeft;
@@ -344,6 +367,11 @@ public class FootballerAgent : MonoBehaviour
         formationPosition = transform.position;
         formationRotation = transform.rotation;
         formationCaptured = true;
+    }
+
+    public void SetTacticalRole(FootballerTacticalRole role)
+    {
+        tacticalRole = role;
     }
 
     public void SetFormationPosition(Vector3 position, Vector3 facing)
@@ -1824,7 +1852,7 @@ public class FootballerAgent : MonoBehaviour
         Vector3 target;
         bool pressingOpponent = false;
         bool goalkeeperTrackingShot = false;
-        if (number == 1)
+        if (IsGoalkeeper)
         {
             float ownX = -AttackDirection * 47.5f;
             Vector3 ballVelocity = match.ball.velocity;
@@ -1928,7 +1956,7 @@ public class FootballerAgent : MonoBehaviour
                                 !teammateAgent.isActiveAndEnabled ||
                                 !teammate.gameObject.activeInHierarchy ||
                                 teammateAgent.IsSentOff || teammateAgent.IsRecoveringBalance ||
-                                teammateAgent.home != home || teammateAgent.number == 1 ||
+                                teammateAgent.home != home || teammateAgent.IsGoalkeeper ||
                                 match.IsNearestTeammate(teammateAgent))
                                 continue;
 
@@ -1954,11 +1982,11 @@ public class FootballerAgent : MonoBehaviour
             }
         }
         Vector3 interceptionTarget;
-        if (number != 1 && TryGetPassInterceptionTarget(out interceptionTarget))
+        if (!IsGoalkeeper && TryGetPassInterceptionTarget(out interceptionTarget))
             target = Vector3.Lerp(target, interceptionTarget, 0.72f);
 
         Vector3 aerialReceptionTarget;
-        if (number != 1 && TryGetAerialReceptionTarget(out aerialReceptionTarget))
+        if (!IsGoalkeeper && TryGetAerialReceptionTarget(out aerialReceptionTarget))
             target = Vector3.Lerp(target, aerialReceptionTarget, 0.82f);
 
         target.y = .9f;
@@ -1969,13 +1997,13 @@ public class FootballerAgent : MonoBehaviour
         Vector2 playerToBall = new Vector2(
             transform.position.x - ballPos.x, transform.position.z - ballPos.z);
         float distanceToBall = playerToBall.magnitude;
-        float pace = number == 1
+        float pace = IsGoalkeeper
             ? (goalkeeperTrackingShot ? 6.0f : 5.0f)
             : pressingOpponent ? speed * 1.10f
             : speed * (distanceToBall < 12f ? 0.9f : 0.68f);
         Vector3 desiredAIVelocity = delta.sqrMagnitude > .12f
             ? Vector3.ClampMagnitude(delta.normalized * pace, pace) : Vector3.zero;
-        float accelerationTarget = number == 1
+        float accelerationTarget = IsGoalkeeper
             ? (goalkeeperTrackingShot ? 16f : 12f)
             : pressingOpponent ? 14f : 10.5f;
         float aiAcceleration = desiredAIVelocity.sqrMagnitude > planarMoveVelocity.sqrMagnitude
@@ -1983,7 +2011,7 @@ public class FootballerAgent : MonoBehaviour
         planarMoveVelocity = Vector3.MoveTowards(planarMoveVelocity, desiredAIVelocity,
             aiAcceleration * Time.deltaTime);
         transform.position += planarMoveVelocity * Time.deltaTime;
-        if (number == 1)
+        if (IsGoalkeeper)
             Face(new Vector3(AttackDirection, 0f, 0f));
         else if (planarMoveVelocity.sqrMagnitude > 0.04f)
             Face(planarMoveVelocity);
@@ -1991,7 +2019,7 @@ public class FootballerAgent : MonoBehaviour
         if (animationDriver != null)
             animationDriver.SetLocomotion(planarMoveVelocity.magnitude / 7.54f, false);
         ClampPitch();
-        if (number == 1) TryGoalkeeperSave();
+        if (IsGoalkeeper) TryGoalkeeperSave();
         else
         {
             TryAIDefensiveChallenge();
@@ -2062,7 +2090,7 @@ public class FootballerAgent : MonoBehaviour
             if (agent == null || agent.match != match ||
                 !agent.isActiveAndEnabled || !teammate.gameObject.activeInHierarchy ||
                 agent.IsSentOff || agent.IsRecoveringBalance ||
-                agent.home != home || agent.number == 1) continue;
+                agent.home != home || agent.IsGoalkeeper) continue;
             float otherScore = agent.EstimateAITravelTimeToPoint(
                 predicted, match.ball.position);
             if (otherScore <= 0.60f && otherScore + 0.08f < myScore)
@@ -2428,7 +2456,7 @@ public class FootballerAgent : MonoBehaviour
             {
                 if (!IsTacticallyAvailableOpponent(opponent)) continue;
                 FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
-                if (opponentAgent.number == 1) continue;
+                if (opponentAgent.IsGoalkeeper) continue;
 
                 // Prioritize opponents who are advanced and near our defensive lane.
                 float opponentProgress = opponent.position.x * -attack;
@@ -2458,7 +2486,7 @@ public class FootballerAgent : MonoBehaviour
                             !teammateAgent.isActiveAndEnabled ||
                             !teammate.gameObject.activeInHierarchy || teammateAgent.IsSentOff ||
                             teammateAgent.IsRecoveringBalance ||
-                            teammateAgent.home != home || teammateAgent.number == 1) continue;
+                            teammateAgent.home != home || teammateAgent.IsGoalkeeper) continue;
                         Vector3 teammateToOpponent = opponent.position - teammate.position;
                         teammateToOpponent.y = 0f;
                         float teammateDistance = teammateToOpponent.magnitude;
@@ -2531,10 +2559,10 @@ public class FootballerAgent : MonoBehaviour
         float ownNearestDistance = GetNearestTeamBallDistance(teammates, ballPos);
         float opponentNearestDistance = GetNearestTeamBallDistance(opponents, ballPos);
         bool teamHasBall = ownNearestDistance <= opponentNearestDistance + 0.75f;
-        if (teamHasBall && number != 1)
+        if (teamHasBall && !IsGoalkeeper)
         {
-            bool holdingMidfielder = number == 6 || number == 8;
-            bool attackingMidfielder = number == 10;
+            bool holdingMidfielder = IsHoldingMidfielder;
+            bool attackingMidfielder = IsAttackingMidfielder;
             float runAmount = Mathf.Clamp((ballProgress - playerProgress) * 0.16f + 2.2f, 1.4f, 4.2f);
 
             // Keep one or two midfielders available behind the ball as safe
@@ -2561,7 +2589,7 @@ public class FootballerAgent : MonoBehaviour
 
         // In the attacking third, forwards time diagonal runs beyond the defensive line.
         // Each runner gets a distinct lane so the box is attacked with staggered options.
-        if (teamHasBall && number != 1 && ballProgress > 24f && playerProgress > 15f)
+        if (teamHasBall && !IsGoalkeeper && ballProgress > 24f && playerProgress > 15f)
         {
             Vector3 penaltyRun = GetPenaltyAreaRunTarget(ballPos, attack, opponents);
             target = Vector3.Lerp(target, penaltyRun, 0.68f);
@@ -2611,7 +2639,7 @@ public class FootballerAgent : MonoBehaviour
         float distanceToGoal = Mathf.Abs(goalX - ballPos.x);
         float desiredForward = Mathf.Clamp(distanceToGoal * 0.28f, 3.5f, 8.5f);
         bool centralForward = Mathf.Abs(formationPosition.z) <= 8f &&
-            number != 6 && number != 8 && number != 10;
+            !IsMidfielder;
         bool wideRunner = Mathf.Abs(formationPosition.z) > 8f;
 
         // The central striker attacks the goal line more directly, while wide
@@ -2783,7 +2811,7 @@ public class FootballerAgent : MonoBehaviour
             if (agent == null || agent.match != match ||
                 !agent.isActiveAndEnabled || !teammate.gameObject.activeInHierarchy ||
                 agent.IsSentOff || agent.IsRecoveringBalance ||
-                agent.home != home || agent.number == 1) continue;
+                agent.home != home || agent.IsGoalkeeper) continue;
 
             Vector3 offset = landingPoint - teammate.position;
             offset.y = 0f;
@@ -2827,9 +2855,9 @@ public class FootballerAgent : MonoBehaviour
             // Prefer a receiver who can meet the ball with a little space,
             // rather than sending every teammate into the same crowded drop zone.
             float rolePenalty = 0f;
-            if (number == 9 || number == 10)
+            if (agent.IsForward || agent.IsAttackingMidfielder)
                 rolePenalty = -0.28f;
-            else if (number == 6)
+            else if (agent.IsHoldingMidfielder)
                 rolePenalty = 0.18f;
 
             float score = distance - Mathf.Clamp(forwardPosition, -4f, 8f) * 0.12f +
@@ -2863,7 +2891,7 @@ public class FootballerAgent : MonoBehaviour
         // explicit team guard as well as the controlled-player guard so a future
         // control-routing change cannot turn a home player into an AI kicker.
         if (home) return;
-        if (number == 1 || match.IsBallContactPending || Time.time < nextAITouchTime) return;
+        if (IsGoalkeeper || match.IsBallContactPending || Time.time < nextAITouchTime) return;
         Vector3 toBall = match.ball.position - transform.position;
         Vector3 flatToBall = toBall;
         flatToBall.y = 0f;
@@ -3050,7 +3078,7 @@ public class FootballerAgent : MonoBehaviour
 
     void BeginGoalkeeperDive(float predictedCrossingZ, float timeToGoal, bool lowSave)
     {
-        if (number != 1)
+        if (!IsGoalkeeper)
             return;
 
         float reachScale = lowSave ? 0.98f : 0.82f;
