@@ -1621,6 +1621,22 @@ public static class CareerProgression
         return contract != null ? contract.clubId : string.Empty;
     }
 
+    public static List<CareerRosterAssignment> GetRosterAssignments()
+    {
+        Load();
+        List<CareerRosterAssignment> result = new List<CareerRosterAssignment>();
+        if (data.rosterAssignments == null) return result;
+        foreach (CareerRosterAssignment assignment in data.rosterAssignments)
+        {
+            if (assignment == null || !assignment.active ||
+                string.IsNullOrWhiteSpace(assignment.playerId))
+                continue;
+            result.Add(JsonUtility.FromJson<CareerRosterAssignment>(
+                JsonUtility.ToJson(assignment)));
+        }
+        return result;
+    }
+
     public static CareerRosterAssignment GetRosterAssignment(string playerId)
     {
         Load();
