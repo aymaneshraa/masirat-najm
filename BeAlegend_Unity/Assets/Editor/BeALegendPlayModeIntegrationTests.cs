@@ -2666,7 +2666,7 @@ public static class BeALegendPlayModeIntegrationTests
             "A team cannot contain more players than the configured squad capacity.");
 
         MatchSaveData tooManyActive = JsonUtility.FromJson<MatchSaveData>(json);
-        for (int shirt = 2; shirt <= 11; shirt++)
+        for (int shirt = 2; shirt <= 12; shirt++)
         {
             tooManyActive.players.Add(new MatchSavePlayerData
             {
