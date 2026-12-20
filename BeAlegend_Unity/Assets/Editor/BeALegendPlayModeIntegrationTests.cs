@@ -1827,6 +1827,62 @@ public static class BeALegendPlayModeIntegrationTests
                     (int)FootballerTacticalRole.WideForward &&
                 roleSwappedSelection.substituteRoles[1] ==
                     (int)FootballerTacticalRole.AttackingMidfielder;
+            bool formationPlacementValid = false;
+            List<GameObject> placementObjects = new List<GameObject>();
+            try
+            {
+                List<Transform> placementTeam = new List<Transform>();
+                for (int playerIndex = 0; playerIndex < 11; playerIndex++)
+                {
+                    GameObject playerObject = new GameObject("Formation Role Audit " + playerIndex);
+                    placementObjects.Add(playerObject);
+                    FootballerAgent agent = playerObject.AddComponent<FootballerAgent>();
+                    agent.number = playerIndex + 1;
+                    FootballerTacticalRole defaultRole = playerIndex == 0
+                        ? FootballerTacticalRole.Goalkeeper
+                        : playerIndex <= 4 ? FootballerTacticalRole.Defender
+                        : playerIndex <= 6 ? FootballerTacticalRole.HoldingMidfielder
+                        : FootballerTacticalRole.CentralMidfielder;
+                    agent.SetTacticalRole(defaultRole);
+                    placementTeam.Add(playerObject.transform);
+                }
+                MethodInfo placementMethod = typeof(BeALegendBootstrap).GetMethod(
+                    "ApplyCareerTacticalRoles", BindingFlags.Static | BindingFlags.NonPublic);
+                if (placementMethod != null)
+                {
+                    placementMethod.Invoke(null, new object[] {
+                        placementTeam, "cairo-falcons", 0, true
+                    });
+                    HashSet<string> uniquePositions = new HashSet<string>();
+                    bool allPlaced = true;
+                    for (int playerIndex = 0; playerIndex < placementTeam.Count; playerIndex++)
+                    {
+                        Transform playerTransform = placementTeam[playerIndex];
+                        FootballerAgent agent = playerTransform.GetComponent<FootballerAgent>();
+                        Vector3 position = agent.FormationPosition;
+                        string positionKey = position.x.ToString("F2") + "/" +
+                            position.z.ToString("F2");
+                        if (!uniquePositions.Add(positionKey) ||
+                            float.IsNaN(position.x) || float.IsInfinity(position.x) ||
+                            float.IsNaN(position.z) || float.IsInfinity(position.z))
+                            allPlaced = false;
+                    }
+                    formationPlacementValid = allPlaced && uniquePositions.Count == 11 &&
+                        placementTeam[0].GetComponent<FootballerAgent>().IsGoalkeeper &&
+                        placementTeam[0].GetComponent<FootballerAgent>().FormationPosition.x < -40f &&
+                        placementTeam[1].GetComponent<FootballerAgent>().TacticalRole ==
+                            FootballerTacticalRole.WideForward;
+                }
+            }
+            finally
+            {
+                foreach (GameObject placementObject in placementObjects)
+                    if (placementObject != null)
+                    {
+                        if (Application.isPlaying) UnityEngine.Object.Destroy(placementObject);
+                        else UnityEngine.Object.DestroyImmediate(placementObject);
+                    }
+            }
             CareerSaveData restored = JsonUtility.FromJson<CareerSaveData>(
                 JsonUtility.ToJson(agreed));
             bool persisted = restored != null && restored.transferOffers != null &&
@@ -1867,6 +1923,9 @@ public static class BeALegendPlayModeIntegrationTests
             Check(roleRules && rolesFollowPlayers,
                 "Tactical role constraints and player role ownership survive XI/bench swaps",
                 "Outfield players cannot be assigned as goalkeepers; saved roles must move with the player during a substitution-list swap.");
+            Check(formationPlacementValid,
+                "Saved tactical roles produce eleven unique and valid formation positions",
+                "The goalkeeper remains in goal, the saved wide-forward role is applied, and every starter receives a finite non-overlapping lane position.");
         }
         catch (Exception exception)
         {
