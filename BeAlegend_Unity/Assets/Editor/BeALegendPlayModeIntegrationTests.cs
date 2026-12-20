@@ -2834,6 +2834,14 @@ public static class BeALegendPlayModeIntegrationTests
         Check(data.IsValid(out string validReason),
             "Valid versioned match snapshot accepted", validReason);
 
+        MatchSaveData invalidBallSpin = JsonUtility.FromJson<MatchSaveData>(
+            JsonUtility.ToJson(data));
+        invalidBallSpin.hasBallSnapshot = true;
+        invalidBallSpin.ballAngularVelocity = new Vector3(float.NaN, 0f, 0f);
+        Check(!invalidBallSpin.IsValid(out _),
+            "Non-finite saved ball spin rejected",
+            "A snapshot cannot restore a ball with invalid angular velocity.");
+
         MatchSaveData missingControlledPlayer = JsonUtility.FromJson<MatchSaveData>(
             JsonUtility.ToJson(data));
         missingControlledPlayer.controlledHomePlayerId = "home-club.unknown";
