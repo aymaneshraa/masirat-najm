@@ -1739,12 +1739,11 @@ public static class BeALegendPlayModeIntegrationTests
             string clubId = BeALegendTeamCatalog.GetTeamStableId(0);
             bool created = CareerProgression.EnsureSeason(clubId);
             CareerSeasonFixture fixture = CareerProgression.Data.seasonFixtures.Find(x =>
-                x != null && !x.played &&
-                (x.homeTeamId == clubId || x.awayTeamId == clubId));
+                x != null && !x.played && x.awayTeamId == clubId);
             string fixtureId = fixture != null ? fixture.fixtureId : "";
             bool first = created && fixture != null &&
                 CareerProgression.RegisterCompletedMatch(
-                    fixtureId, fixtureId, "AUDIT HOME", "AUDIT AWAY", 2, 0);
+                    fixtureId, fixtureId, "AUDIT HOME", "AUDIT AWAY", 0, 2);
 
             // Force a fresh deserialize: history/rewards and the league result
             // must already be committed together in the persisted payload.
@@ -1752,13 +1751,14 @@ public static class BeALegendPlayModeIntegrationTests
             CareerSaveData reloaded = CareerProgression.Data;
             CareerSeasonFixture persistedFixture = reloaded.seasonFixtures.Find(x =>
                 x != null && x.fixtureId == fixtureId);
-            bool atomicReload = first && persistedFixture != null &&
-                persistedFixture.played && persistedFixture.homeGoals == 2 &&
-                persistedFixture.awayGoals == 0 &&
+            bool atomicReload = first && fixture != null &&
+                persistedFixture != null && persistedFixture.played &&
+                persistedFixture.homeGoals == 0 && persistedFixture.awayGoals == 2 &&
                 persistedFixture.matchId == fixtureId &&
                 reloaded.registeredMatchIds.Contains(fixtureId) &&
                 reloaded.appearances == 1 && reloaded.wins == 1 &&
-                reloaded.experience == 200 && reloaded.coins == 75;
+                reloaded.losses == 0 && reloaded.experience == 200 &&
+                reloaded.coins == 75;
             int savedExperience = reloaded.experience;
             int savedCoins = reloaded.coins;
             int savedAppearances = reloaded.appearances;
@@ -1771,7 +1771,7 @@ public static class BeALegendPlayModeIntegrationTests
                 afterDuplicate.recentMatches.Count == 1;
             Check(atomicReload && duplicateRejected && noDuplicateRewards,
                 "Career completion survives reload and rejects duplicate rewards",
-                "One persisted save must contain the fixture score, match history, appearance, XP and coins; replaying the same match ID must not grant anything twice.");
+                "A player-club away win must persist with the correct career win, match history, appearance, XP and coins; replaying the same match ID must not grant anything twice.");
 
             // Reproduce a legacy save interrupted after RegisterMatch's write
             // but before RegisterSeasonFixtureResult's separate write.
