@@ -14,11 +14,27 @@ public class CareerMatchResult
 }
 
 [Serializable]
+public class CareerSeasonFixture
+{
+    public string fixtureId;
+    public int round;
+    public string homeTeamId;
+    public string awayTeamId;
+    public bool played;
+    public int homeGoals;
+    public int awayGoals;
+    public string matchId;
+}
+
+[Serializable]
 public class CareerSaveData
 {
     public int level = 1, experience, appearances, wins, draws, losses, goals, coins, shots, passes, successfulTackles, dribbles;
     public List<CareerMatchResult> recentMatches = new List<CareerMatchResult>();
     public List<string> registeredMatchIds = new List<string>();
+    public string seasonTeamId;
+    public int seasonCurrentRound = 1;
+    public List<CareerSeasonFixture> seasonFixtures = new List<CareerSeasonFixture>();
 }
 
 public static class CareerProgression
@@ -243,6 +259,23 @@ public static class CareerProgression
         }
         // Keep every completed match ID, even when its detailed history row
         // ages out of the 25-result presentation window.
+        if (target.seasonTeamId == null) target.seasonTeamId = string.Empty;
+        target.seasonCurrentRound = Mathf.Clamp(target.seasonCurrentRound, 1, 10);
+        if (target.seasonFixtures == null) target.seasonFixtures = new List<CareerSeasonFixture>();
+        HashSet<string> fixtureIds = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < target.seasonFixtures.Count;)
+        {
+            CareerSeasonFixture fixture = target.seasonFixtures[i];
+            if (fixture == null || string.IsNullOrWhiteSpace(fixture.fixtureId) ||
+                string.IsNullOrWhiteSpace(fixture.homeTeamId) ||
+                string.IsNullOrWhiteSpace(fixture.awayTeamId) ||
+                fixture.homeTeamId == fixture.awayTeamId || fixture.round < 1 ||
+                fixture.round > 10 || (fixture.played &&
+                (fixture.homeGoals < 0 || fixture.awayGoals < 0)) ||
+                !fixtureIds.Add(fixture.fixtureId))
+                target.seasonFixtures.RemoveAt(i);
+            else i++;
+        }
     }
     static int AddSaturated(int current, int amount)
     {
@@ -279,6 +312,99 @@ public static class CareerProgression
         RecalculateLevel();
         Save();
     }
+    public static bool EnsureSeason(string playerTeamId)
+    {
+        Load();
+        if (string.IsNullOrWhiteSpace(playerTeamId)) return false;
+        if (data.seasonTeamId == playerTeamId && data.seasonFixtures != null &&
+            data.seasonFixtures.Count == BeALegendTeamCatalog.TeamCount *
+                (BeALegendTeamCatalog.TeamCount - 1)) return true;
+        data.seasonTeamId = playerTeamId;
+        data.seasonCurrentRound = 1;
+        data.seasonFixtures = BuildDoubleRoundRobin();
+        Save();
+        return data.seasonFixtures.Count ==
+            BeALegendTeamCatalog.TeamCount * (BeALegendTeamCatalog.TeamCount - 1);
+    }
+
+    static List<CareerSeasonFixture> BuildDoubleRoundRobin()
+    {
+        List<string> rotation = new List<string>();
+        for (int i = 0; i < BeALegendTeamCatalog.TeamCount; i++)
+            rotation.Add(BeALegendTeamCatalog.GetTeamStableId(i));
+        if (rotation.Count % 2 != 0) rotation.Add("BYE");
+        int teams = rotation.Count, rounds = rotation.Count - 1;
+        List<CareerSeasonFixture> fixtures = new List<CareerSeasonFixture>();
+        for (int leg = 0; leg < 2; leg++)
+        {
+            List<string> order = new List<string>(rotation);
+            for (int round = 0; round < rounds; round++)
+            {
+                for (int pair = 0; pair < teams / 2; pair++)
+                {
+                    string first = order[pair], second = order[teams - 1 - pair];
+                    if (first == "BYE" || second == "BYE") continue;
+                    bool swap = ((round + pair + leg) % 2) == 1;
+                    string home = swap ? second : first, away = swap ? first : second;
+                    if (leg == 1) { string temp = home; home = away; away = temp; }
+                    int roundNumber = leg * rounds + round + 1;
+                    fixtures.Add(new CareerSeasonFixture {
+                        fixtureId = "season-" + roundNumber.ToString("00") + "-" + home + "-vs-" + away,
+                        round = roundNumber, homeTeamId = home, awayTeamId = away
+                    });
+                }
+                string last = order[teams - 1];
+                order.RemoveAt(teams - 1); order.Insert(1, last);
+            }
+        }
+        return fixtures;
+    }
+
+    public static string GetTeamNameById(string teamId)
+    {
+        for (int i = 0; i < BeALegendTeamCatalog.TeamCount; i++)
+            if (BeALegendTeamCatalog.GetTeamStableId(i) == teamId)
+                return BeALegendTeamCatalog.GetTeamName(i);
+        return "UNKNOWN CLUB";
+    }
+
+    public static List<string> BuildStandings()
+    {
+        Load();
+        List<string> ids = new List<string>();
+        Dictionary<string, int[]> table = new Dictionary<string, int[]>();
+        for (int i = 0; i < BeALegendTeamCatalog.TeamCount; i++)
+        {
+            string id = BeALegendTeamCatalog.GetTeamStableId(i);
+            ids.Add(id); table[id] = new int[6]; // P W D L GF GA PTS
+        }
+        foreach (CareerSeasonFixture f in data.seasonFixtures)
+        {
+            if (f == null || !f.played || !table.ContainsKey(f.homeTeamId) ||
+                !table.ContainsKey(f.awayTeamId)) continue;
+            int[] h = table[f.homeTeamId], a = table[f.awayTeamId];
+            h[0]++; a[0]++; h[4] += f.homeGoals; h[5] += f.awayGoals;
+            a[4] += f.awayGoals; a[5] += f.homeGoals;
+            if (f.homeGoals > f.awayGoals) { h[1]++; a[3]++; h[6-1] += 3; }
+            else if (f.homeGoals < f.awayGoals) { a[1]++; h[3]++; a[5] += 0; a[6-1] += 3; }
+            else { h[2]++; a[2]++; h[5]++; a[5]++; }
+        }
+        ids.Sort((x,y) => {
+            int pts = table[y][5].CompareTo(table[x][5]);
+            if (pts != 0) return pts;
+            int gdX = table[x][4] - table[x][5], gdY = table[y][4] - table[y][5];
+            int gd = gdY.CompareTo(gdX);
+            return gd != 0 ? gd : string.CompareOrdinal(GetTeamNameById(x), GetTeamNameById(y));
+        });
+        List<string> rows = new List<string>();
+        for (int i=0;i<ids.Count;i++) {
+            int[] v=table[ids[i]];
+            rows.Add((i+1).ToString("00")+" "+GetTeamNameById(ids[i])+
+                "  P:"+v[0]+" W:"+v[1]+" D:"+v[2]+" L:"+v[3]+" PTS:"+v[5]);
+        }
+        return rows;
+    }
+
     public static bool RegisterMatch(string matchId, string homeTeamName,
         string awayTeamName, int homeGoals, int awayGoals)
     {
