@@ -3230,9 +3230,9 @@ public class FootballerAgent : MonoBehaviour
         }
     }
 
-    bool RegisterGoalkeeperActionCooldown(bool actionStarted, float cooldown)
+    bool RegisterGoalkeeperActionCooldown(bool contactHandled, float cooldown)
     {
-        if (!actionStarted)
+        if (!contactHandled)
             return false;
 
         nextAITouchTime = Time.time + Mathf.Max(0f, cooldown);
@@ -3268,9 +3268,11 @@ public class FootballerAgent : MonoBehaviour
                     Mathf.Abs(ballPosition.z) < 1.5f
                         ? AttackDirection * 0.72f
                         : -Mathf.Sign(ballPosition.z) * 0.58f).normalized * 8.2f;
-                bool crossCatchStarted = match.TryPlayGoalkeeperContactAction(
-                    this, "Catch", crossClearance, 0.82f, 0.80f, 1f);
-                if (RegisterGoalkeeperActionCooldown(crossCatchStarted, 1.55f))
+                bool crossCatchAnimationStarted;
+                bool crossCatchHandled = match.TryPlayGoalkeeperContactAction(
+                    this, "Catch", crossClearance, 0.82f, 0.80f, 1f,
+                    out crossCatchAnimationStarted);
+                if (RegisterGoalkeeperActionCooldown(crossCatchHandled, 1.55f))
                     return;
             }
         }
@@ -3305,9 +3307,11 @@ public class FootballerAgent : MonoBehaviour
             {
                 Vector3 safeRelease = new Vector3(AttackDirection, 0.22f,
                     Mathf.Abs(ballPosition.z) < 2f ? 0.72f : -Mathf.Sign(ballPosition.z) * 0.65f).normalized;
-                bool looseCatchStarted = match.TryPlayGoalkeeperContactAction(
-                    this, "Catch", safeRelease * 7.2f, 0.82f, 0.80f, 1f);
-                RegisterGoalkeeperActionCooldown(looseCatchStarted, 1.55f);
+                bool looseCatchAnimationStarted;
+                bool looseCatchHandled = match.TryPlayGoalkeeperContactAction(
+                    this, "Catch", safeRelease * 7.2f, 0.82f, 0.80f, 1f,
+                    out looseCatchAnimationStarted);
+                RegisterGoalkeeperActionCooldown(looseCatchHandled, 1.55f);
                 return;
             }
         }
@@ -3353,9 +3357,11 @@ public class FootballerAgent : MonoBehaviour
             Vector3 catchClearance = new Vector3(AttackDirection, 0.24f,
                 Mathf.Abs(ballPosition.z) < 2f ? (AttackDirection * 0.68f) :
                 -Mathf.Sign(ballPosition.z) * 0.55f).normalized * 7.8f;
-            bool aerialCatchStarted = match.TryPlayGoalkeeperContactAction(
-                this, "Catch", catchClearance, 0.82f, 0.80f, 1f);
-            RegisterGoalkeeperActionCooldown(aerialCatchStarted, 1.55f);
+            bool aerialCatchAnimationStarted;
+            bool aerialCatchHandled = match.TryPlayGoalkeeperContactAction(
+                this, "Catch", catchClearance, 0.82f, 0.80f, 1f,
+                out aerialCatchAnimationStarted);
+            RegisterGoalkeeperActionCooldown(aerialCatchHandled, 1.55f);
             return;
         }
 
@@ -3383,9 +3389,12 @@ public class FootballerAgent : MonoBehaviour
         // redirected with less power to avoid unrealistic rebounds.
         float parryPower = Mathf.Lerp(7.6f, 10.5f,
             Mathf.InverseLerp(5f, 24f, shotSpeed));
-        bool saveAnimationStarted = match.TryPlayGoalkeeperContactAction(
-            this, saveAction, clearance * parryPower, 0f, 0.75f, timeToGoal);
-        if (RegisterGoalkeeperActionCooldown(saveAnimationStarted, 1.0f))
+        bool saveAnimationStarted;
+        bool saveContactHandled = match.TryPlayGoalkeeperContactAction(
+            this, saveAction, clearance * parryPower, 0f, 0.75f, timeToGoal,
+            out saveAnimationStarted);
+        RegisterGoalkeeperActionCooldown(saveContactHandled, 1.0f);
+        if (saveAnimationStarted)
             BeginGoalkeeperDive(predictedCrossingZ, timeToGoal, lowSave);
     }
     Transform FindAdvancedTeammate(float attack)
