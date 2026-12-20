@@ -2460,6 +2460,21 @@ public class FootballerAgent : MonoBehaviour
 
     Vector3 GetDefensiveCoverTarget(Vector3 ballPos, float attack)
     {
+        Vector3 crossCoverTarget;
+        if (match != null &&
+            match.TryGetDefensiveCrossCoverTarget(this, ballPos, attack, out crossCoverTarget))
+        {
+            // During a dangerous wide delivery, preserve separate post and box zones
+            // instead of collapsing all cover defenders onto individual runners.
+            Vector3 crossTarget = crossCoverTarget;
+            float crossGoalSideLimit = ballPos.x - attack * 1.8f;
+            if ((crossTarget.x - crossGoalSideLimit) * attack > 0f)
+                crossTarget.x = crossGoalSideLimit;
+            crossTarget.x = Mathf.Clamp(crossTarget.x, -48f, 48f);
+            crossTarget.z = Mathf.Clamp(crossTarget.z, -28f, 28f);
+            return crossTarget;
+        }
+
         Transform markedOpponent = match != null
             ? match.GetDefensiveMarkingTarget(this, ballPos, attack)
             : null;
