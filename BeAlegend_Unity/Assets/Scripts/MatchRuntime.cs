@@ -231,49 +231,6 @@ public class MatchRuntime : MonoBehaviour
             }
         }
 
-        // Greedy minimum-cost matching assigns each live defender and attacker at most once.
-        // Every agent rebuilds the same deterministic team-wide result from the same roster snapshot.
-        int assignmentCount = Mathf.Min(defenderCount, attackerCount);
-        for (int assignment = 0; assignment < assignmentCount; assignment++)
-        {
-            int bestDefender = -1;
-            int bestAttacker = -1;
-            float bestScore = float.MaxValue;
-            int bestDefenderId = int.MaxValue;
-            int bestAttackerId = int.MaxValue;
-            for (int d = 0; d < defenderCount; d++)
-            {
-                if (defensiveMarkingDefenderAssigned[d]) continue;
-                int defenderId = defensiveMarkingDefenders[d].GetInstanceID();
-                for (int a = 0; a < attackerCount; a++)
-                {
-                    if (defensiveMarkingAttackerAssigned[a]) continue;
-                    int attackerId = defensiveMarkingAttackers[a].GetInstanceID();
-                    float score = defensiveMarkingScores[d, a];
-                    bool better = score < bestScore - 0.0001f;
-                    bool tied = Mathf.Abs(score - bestScore) <= 0.0001f;
-                    if (better || (tied && (defenderId < bestDefenderId ||
-                        (defenderId == bestDefenderId && attackerId < bestAttackerId))))
-                    {
-                        bestScore = score;
-                        bestDefender = d;
-                        bestAttacker = a;
-                        bestDefenderId = defenderId;
-                        bestAttackerId = attackerId;
-                    }
-                }
-            }
-            if (bestDefender < 0 || bestAttacker < 0) break;
-            defensiveMarkingDefenderAssigned[bestDefender] = true;
-            defensiveMarkingAttackerAssigned[bestAttacker] = true;
-        }
-
-        for (int d = 0; d < defenderCount; d++)
-            if (defensiveMarkingDefenders[d] == requestingDefender)
-                for (int a = 0; a < attackerCount; a++)
-                    if (defensiveMarkingScores[d, a] == float.MaxValue)
-                        return null;
-
         // Re-run the same greedy pass to recover this defender's unique assigned attacker.
         for (int d = 0; d < defenderCount; d++) defensiveMarkingDefenderAssigned[d] = false;
         for (int a = 0; a < attackerCount; a++) defensiveMarkingAttackerAssigned[a] = false;
