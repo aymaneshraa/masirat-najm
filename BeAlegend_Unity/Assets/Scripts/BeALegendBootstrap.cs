@@ -665,8 +665,23 @@ public class BeALegendBootstrap : MonoBehaviour
                     "AWAY FORMATION: " + formationNames[awayFormation] + "\n\n" +
                     "Use the formation controls on the main screen to change the team's shape. " +
                     "Squad and captain management remain available from the main menu.";
-            } else {
+            } else if (page == 3) {
                 showPlayerProfile();
+            } else {
+                careerPageTitle.text = "CAREER STATISTICS";
+                CareerSaveData stats = CareerProgression.Data;
+                careerPageBody.text =
+                    "OVERALL CAREER RECORD  /  LOCAL PLAYER PROFILE\\n\\n" +
+                    "LEVEL: " + stats.level + "     EXPERIENCE: " + stats.experience + "\\n" +
+                    "APPEARANCES: " + stats.appearances + "\\n" +
+                    "WINS: " + stats.wins + "     DRAWS: " + stats.draws + "     LOSSES: " + stats.losses + "\\n\\n" +
+                    "GOALS: " + stats.goals + "\\n" +
+                    "SHOTS: " + stats.shots + "\\n" +
+                    "PASSES: " + stats.passes + "\\n" +
+                    "SUCCESSFUL TACKLES: " + stats.successfulTackles + "\\n" +
+                    "DRIBBLES: " + stats.dribbles + "\\n\\n" +
+                    "COINS: " + stats.coins + "\\n\\n" +
+                    "NOTE: THESE ARE SAVED CAREER-WIDE TOTALS, NOT INDIVIDUAL PLAYER OR CURRENT-SEASON STATISTICS.";
             }
         };
         int profilePlayerIndex = 0;
@@ -698,17 +713,20 @@ public class BeALegendBootstrap : MonoBehaviour
                 "RATINGS AND PERSONAL CAREER RECORDS WILL BE ADDED WITH THE CAREER SAVE SYSTEM.";
         };
         var careerOverviewTab = CreateMenuButton(careerPanel.transform, "OVERVIEW",
-            new Vector2(.035f,.15f), new Vector2(.245f,.23f));
+            new Vector2(.035f,.15f), new Vector2(.205f,.23f));
         var careerSquadTab = CreateMenuButton(careerPanel.transform, "SQUAD",
-            new Vector2(.275f,.15f), new Vector2(.485f,.23f));
+            new Vector2(.225f,.15f), new Vector2(.395f,.23f));
         var careerTacticsTab = CreateMenuButton(careerPanel.transform, "TACTICS",
-            new Vector2(.515f,.15f), new Vector2(.725f,.23f));
+            new Vector2(.415f,.15f), new Vector2(.585f,.23f));
         var careerProfileTab = CreateMenuButton(careerPanel.transform, "PROFILE",
-            new Vector2(.755f,.15f), new Vector2(.965f,.23f));
+            new Vector2(.605f,.15f), new Vector2(.775f,.23f));
+        var careerStatisticsTab = CreateMenuButton(careerPanel.transform, "STATS",
+            new Vector2(.795f,.15f), new Vector2(.965f,.23f));
         careerOverviewTab.onClick.AddListener(() => showCareerPage(0));
         careerSquadTab.onClick.AddListener(() => showCareerPage(1));
         careerTacticsTab.onClick.AddListener(() => showCareerPage(2));
         careerProfileTab.onClick.AddListener(() => showCareerPage(3));
+        careerStatisticsTab.onClick.AddListener(() => showCareerPage(4));
         var previousProfilePlayer = CreateMenuButton(careerPanel.transform, "PREVIOUS",
             new Vector2(.055f,.035f), new Vector2(.255f,.115f));
         previousProfilePlayer.onClick.AddListener(() => {
