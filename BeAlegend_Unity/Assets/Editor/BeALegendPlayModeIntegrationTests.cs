@@ -1213,6 +1213,18 @@ public static class BeALegendPlayModeIntegrationTests
                 CareerProgression.Data.appearances == 3,
                 "Career recovery rejects incomplete JSON", "An empty object must be rejected so the valid backup is restored.");
 
+            // Field-name text embedded in a string is not a substitute for
+            // actual root properties; reject it and retain the valid backup.
+            PlayerPrefs.SetString(primaryKey,
+                "{\"note\":\"\\\"level\\\", \\\"experience\\\", \\\"appearances\\\", \\\"wins\\\", \\\"draws\\\", \\\"losses\\\", \\\"goals\\\", \\\"coins\\\", \\\"shots\\\", \\\"passes\\\", \\\"successfulTackles\\\", \\\"dribbles\\\"\"}");
+            dataField.SetValue(null, null);
+            CareerProgression.Load();
+            Check(CareerProgression.WasRecoveredFromBackup &&
+                CareerProgression.Data.level == 7 &&
+                CareerProgression.Data.appearances == 3,
+                "Career recovery rejects field-name decoys",
+                "Required career fields must be real top-level JSON properties, not text embedded in another value.");
+
             CareerProgression.Data.level = 8;
             CareerProgression.Save();
             CareerSaveData rotatedBackup = JsonUtility.FromJson<CareerSaveData>(
