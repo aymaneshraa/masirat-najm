@@ -2088,8 +2088,8 @@ public class BeALegendBootstrap : MonoBehaviour
             if (agent == null)
                 continue;
 
-            string stableId = selectedPlayerIds != null && i < selectedPlayerIds.Count
-                ? selectedPlayerIds[i]
+            string stableId = selectedPlayerIds != null
+                ? (i < selectedPlayerIds.Count ? selectedPlayerIds[i] : string.Empty)
                 : BeALegendTeamCatalog.GetMatchStablePlayerId(teamIndex, agent.number);
             int rosterShirt = BeALegendTeamCatalog.GetMatchRosterSlotForPlayer(stableId, teamIndex);
             string playerName = rosterShirt > 0
