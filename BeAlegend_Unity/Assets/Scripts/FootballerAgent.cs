@@ -2520,8 +2520,7 @@ public class FootballerAgent : MonoBehaviour
                 if (assignedToCloserTeammate) continue;
                 float threatBonus = Mathf.Clamp(opponentProgress, -10f, 35f) * 0.12f;
                 float score = distanceToCandidate + laneDistance * 0.38f -
-                    threatBonus + Mathf.Clamp(distanceToBall - 4f, 0f, 18f) * 0.12f +
-                    assignmentPenalty;
+                    threatBonus + Mathf.Clamp(distanceToBall - 4f, 0f, 18f) * 0.12f;
                 if (score < bestScore)
                 {
                     bestScore = score;
