@@ -1802,6 +1802,27 @@ public static class BeALegendPlayModeIntegrationTests
             Check(recoveredWithoutRewards,
                 "Legacy interrupted completion is repaired without duplicate rewards",
                 "A previously recorded match with an unplayed fixture must finish the league update after reload without paying the player twice.");
+
+            CareerSaveData beforeFriendly = CareerProgression.Data;
+            int playedBeforeFriendly = 0;
+            foreach (CareerSeasonFixture item in beforeFriendly.seasonFixtures)
+                if (item != null && item.played) playedBeforeFriendly++;
+            int roundBeforeFriendly = beforeFriendly.seasonCurrentRound;
+            bool friendlyRecorded = CareerProgression.RegisterCompletedMatch(
+                "friendly-audit-match", "friendly-audit-match",
+                "FRIENDLY HOME", "FRIENDLY AWAY", 1, 1);
+            CareerSaveData afterFriendly = CareerProgression.Data;
+            int playedAfterFriendly = 0;
+            foreach (CareerSeasonFixture item in afterFriendly.seasonFixtures)
+                if (item != null && item.played) playedAfterFriendly++;
+            bool friendlyDidNotTouchSeason = friendlyRecorded &&
+                playedAfterFriendly == playedBeforeFriendly &&
+                afterFriendly.seasonCurrentRound == roundBeforeFriendly &&
+                !afterFriendly.seasonFixtures.Exists(x =>
+                    x != null && x.fixtureId == "friendly-audit-match");
+            Check(friendlyDidNotTouchSeason,
+                "Friendly result stays outside the league schedule",
+                "A normal match ID with no scheduled fixture may enter match history but must not mark or advance a career-season fixture.");
         }
         catch (Exception exception)
         {
