@@ -2733,6 +2733,7 @@ public static class BeALegendPlayModeIntegrationTests
             runtime.home = new Transform[] { homeObject.transform };
             runtime.away = new Transform[] { awayObject.transform };
             runtime.ball = ballObject.AddComponent<Rigidbody>();
+            runtime.ball.angularVelocity = new Vector3(0.7f, 1.4f, -0.3f);
             runtime.homeScore = 4;
             runtime.awayScore = 2;
 
@@ -2774,9 +2775,11 @@ public static class BeALegendPlayModeIntegrationTests
                 Check(Vector3.Distance(runtime.ball.position,
                     snapshot.ballPosition) < 0.001f &&
                     Vector3.Distance(runtime.ball.velocity,
-                    snapshot.ballVelocity) < 0.001f,
-                    "Restored ball state",
-                    "The ball position and linear velocity are restored.");
+                    snapshot.ballVelocity) < 0.001f &&
+                    Vector3.Distance(runtime.ball.angularVelocity,
+                    snapshot.ballAngularVelocity) < 0.001f,
+                    "Restored ball state including spin",
+                    "The ball position, linear velocity, and angular velocity are restored.");
             }
         }
         catch (Exception exception)
