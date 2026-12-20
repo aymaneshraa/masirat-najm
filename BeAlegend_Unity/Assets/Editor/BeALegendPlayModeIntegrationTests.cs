@@ -114,6 +114,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditAnimationRelayOwnership", AuditAnimationRelayOwnership);
         RunAudit("AuditKickoffPhase", AuditKickoffPhase);
         RunAudit("AuditStadiumAndPitchFoundation", AuditStadiumAndPitchFoundation);
+        RunAudit("AuditBootstrapMaterialReuse", AuditBootstrapMaterialReuse);
         RunAudit("AuditCareerProgressionState", AuditCareerProgressionState);
         RunAudit("AuditPlayerSettingsPersistence", AuditPlayerSettingsPersistence);
         RunAudit("AuditTeamCatalogAndMatchPreferences", AuditTeamCatalogAndMatchPreferences);
@@ -917,6 +918,31 @@ public static class BeALegendPlayModeIntegrationTests
         Check(match.SetPieceTimeRemaining <= 0f,
             "No stale set-piece countdown",
             "There should be no residual set-piece timer at the opening kickoff.");
+    }
+
+    static void AuditBootstrapMaterialReuse()
+    {
+        BeALegendBootstrap bootstrap = FindActiveSceneObjects<BeALegendBootstrap>()[0];
+        if (bootstrap == null)
+        {
+            Check(false, "Bootstrap shared materials", "The active runtime bootstrap must exist for material-cache verification.");
+            return;
+        }
+
+        MethodInfo materialFactory = typeof(BeALegendBootstrap).GetMethod(
+            "Mat", BindingFlags.Instance | BindingFlags.NonPublic);
+        if (materialFactory == null)
+        {
+            Check(false, "Bootstrap material factory", "The runtime material factory could not be located.");
+            return;
+        }
+
+        Color auditColor = new Color(0.137f, 0.293f, 0.419f, 1f);
+        Material first = materialFactory.Invoke(bootstrap, new object[] { auditColor }) as Material;
+        Material second = materialFactory.Invoke(bootstrap, new object[] { auditColor }) as Material;
+        Check(first != null && ReferenceEquals(first, second),
+            "Bootstrap shared material reuse",
+            "Repeated requests for the same color should return the same cached Material instance.");
     }
 
     static void AuditStadiumAndPitchFoundation()
