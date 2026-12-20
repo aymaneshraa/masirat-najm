@@ -6,6 +6,7 @@ using System;
 
 public class BeALegendBootstrap : MonoBehaviour
 {
+    static readonly Dictionary<Color, Material> sharedMaterialCache = new Dictionary<Color, Material>();
     MatchRuntime runtimeMatch;
     GameObject halfTimePanel;
     Text halfTimeScoreText;
@@ -69,7 +70,7 @@ public class BeALegendBootstrap : MonoBehaviour
 
         var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         ball.name="Match Ball"; ball.transform.position=new Vector3(0,.35f,0); ball.transform.localScale=Vector3.one*.35f;
-        ball.GetComponent<Renderer>().material=Mat(Color.white);
+        ball.GetComponent<Renderer>().sharedMaterial=Mat(Color.white);
         var rb=ball.AddComponent<Rigidbody>(); rb.mass=.43f; rb.drag=.52f; rb.angularDrag=.38f;
         rb.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
         ball.AddComponent<BallMarker>();
@@ -127,7 +128,7 @@ public class BeALegendBootstrap : MonoBehaviour
                 p.name = (home ? "Home " : "Away ") + (i + 1);
                 p.transform.position = new Vector3(x, .9f, z);
                 p.transform.localScale = new Vector3(.72f, .9f, .72f);
-                p.GetComponent<Renderer>().material = Mat(c);
+                p.GetComponent<Renderer>().sharedMaterial = Mat(c);
             }
             Rigidbody body = p.GetComponent<Rigidbody>();
             if (body == null) body = p.AddComponent<Rigidbody>();
@@ -350,7 +351,25 @@ public class BeALegendBootstrap : MonoBehaviour
     {
         var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=n;g.transform.position=pos;g.transform.localScale=scale;g.GetComponent<Renderer>().material=Mat(color);return g;
     }
-    Material Mat(Color c){var m=new Material(Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("Standard"));m.color=c;return m;}
+    Material Mat(Color c)
+    {
+        Material cached;
+        if (sharedMaterialCache.TryGetValue(c, out cached) && cached != null)
+            return cached;
+
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        if (shader == null) shader = Shader.Find("Unlit/Color");
+        if (shader == null)
+        {
+            Debug.LogError("[Be A Legend] No compatible shader is available for runtime materials.", this);
+            return null;
+        }
+
+        Material material = new Material(shader) { color = c };
+        sharedMaterialCache[c] = material;
+        return material;
+    }
     void BuildUI(MatchRuntime game, BroadcastCamera broadcastCamera, List<Transform> homeTeam, List<Transform> awayTeam,
         List<Transform> homeBench, List<Transform> awayBench)
     {
