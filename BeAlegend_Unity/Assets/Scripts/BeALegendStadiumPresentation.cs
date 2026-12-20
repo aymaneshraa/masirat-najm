@@ -367,6 +367,11 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
             light.range = 95f;
             light.spotAngle = 105f;
             light.shadows = LightShadows.None;
+            // The directional sun already illuminates the pitch. Four overlapping
+            // real-time spotlights add substantial per-pixel work on mobile GPUs.
+            // Keep the stadium lamps for desktop, but disable their Light components
+            // on mobile while retaining the visible masts and lamp fixtures.
+            light.enabled = !Application.isMobilePlatform;
             lamp.transform.rotation = Quaternion.LookRotation(new Vector3(-positions[i].x, -20f, -positions[i].z).normalized);
         }
     }
