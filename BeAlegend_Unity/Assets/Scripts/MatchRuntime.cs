@@ -22,6 +22,7 @@ public class MatchRuntime : MonoBehaviour
     public string homeTeamName = "HOME", awayTeamName = "AWAY";
     FootballerAgent pendingBallContactOwner;
     FootballerAgent lastBallTouchPlayer;
+    string pendingPassPlayerId;
     readonly List<CareerMatchPlayerStats> matchPlayerStats = new List<CareerMatchPlayerStats>();
     bool pendingGoalkeeperContact;
     bool pendingGoalkeeperContactIsCatch;
@@ -694,6 +695,34 @@ public class MatchRuntime : MonoBehaviour
         return stats;
     }
 
+    CareerMatchPlayerStats FindTrackedPlayerStats(string playerId)
+    {
+        if (string.IsNullOrWhiteSpace(playerId)) return null;
+        for (int i = 0; i < matchPlayerStats.Count; i++)
+            if (matchPlayerStats[i] != null &&
+                string.Equals(matchPlayerStats[i].playerId, playerId, StringComparison.Ordinal))
+                return matchPlayerStats[i];
+        return null;
+    }
+
+    void ResolvePendingPassOnTouch(FootballerAgent nextPlayer)
+    {
+        if (string.IsNullOrWhiteSpace(pendingPassPlayerId) || nextPlayer == null ||
+            string.Equals(pendingPassPlayerId, nextPlayer.StablePlayerId, StringComparison.Ordinal))
+            return;
+        CareerMatchPlayerStats passerStats = FindTrackedPlayerStats(pendingPassPlayerId);
+        if (passerStats != null)
+        {
+            if (nextPlayer.home)
+                passerStats.completedPasses = passerStats.completedPasses == int.MaxValue
+                    ? int.MaxValue : passerStats.completedPasses + 1;
+            else
+                passerStats.failedPasses = passerStats.failedPasses == int.MaxValue
+                    ? int.MaxValue : passerStats.failedPasses + 1;
+        }
+        pendingPassPlayerId = null;
+    }
+
     void RecordControlledPlayerAction(FootballerAgent player, string action)
     {
         CareerMatchPlayerStats stats = GetOrCreateControlledPlayerStats(player);
@@ -738,6 +767,7 @@ public class MatchRuntime : MonoBehaviour
             for (int i = 0; i < touchRoster.Length; i++)
                 if (touchRoster[i] == player.transform) { belongsToRoster = true; break; }
         if (!belongsToRoster) return;
+        ResolvePendingPassOnTouch(player);
         bool possessionSideChanged = player.home != lastTouchHome;
         if (possessionSideChanged)
         {
@@ -1038,6 +1068,7 @@ public class MatchRuntime : MonoBehaviour
                 : string.Empty,
             lastBallTouchPlayerId = lastBallTouchPlayer != null
                 ? lastBallTouchPlayer.StablePlayerId : string.Empty,
+            pendingPassPlayerId = pendingPassPlayerId ?? string.Empty,
             playerStats = new List<CareerMatchPlayerStats>()
         };
 
@@ -1060,6 +1091,8 @@ public class MatchRuntime : MonoBehaviour
                 goals = source.goals,
                 shots = source.shots,
                 passes = source.passes,
+                completedPasses = source.completedPasses,
+                failedPasses = source.failedPasses,
                 successfulTackles = source.successfulTackles,
                 dribbles = source.dribbles
             });
@@ -1293,11 +1326,14 @@ public class MatchRuntime : MonoBehaviour
                     goals = source.goals,
                     shots = source.shots,
                     passes = source.passes,
+                    completedPasses = source.completedPasses,
+                    failedPasses = source.failedPasses,
                     successfulTackles = source.successfulTackles,
                     dribbles = source.dribbles
                 });
             }
         }
+        pendingPassPlayerId = data.pendingPassPlayerId;
         lastBallTouchPlayer = null;
         if (!string.IsNullOrWhiteSpace(data.lastBallTouchPlayerId) &&
             livePlayers.TryGetValue(data.lastBallTouchPlayerId, out lastBallTouchPlayer))
@@ -1919,6 +1955,7 @@ public class MatchRuntime : MonoBehaviour
         // Do not let a previously loaded match ID leak into the new fixture.
         ResetCurrentMatchIdentity();
         lastBallTouchPlayer = null;
+        pendingPassPlayerId = null;
         matchPlayerStats.Clear();
 
         // A reused MatchRuntime may be initialized after full time or half time,
@@ -4337,6 +4374,13 @@ public void Dribble()
         ball.velocity = Vector3.zero;
         ball.angularVelocity = Vector3.zero;
         ball.AddForce(impulse, ForceMode.VelocityChange);
+
+        if (registerCareerStat && !shot && lastBallTouchPlayer != null &&
+            lastBallTouchPlayer.home && IsControlled(lastBallTouchPlayer) &&
+            FindTrackedPlayerStats(lastBallTouchPlayer.StablePlayerId) != null)
+            pendingPassPlayerId = lastBallTouchPlayer.StablePlayerId;
+        else if (shot)
+            pendingPassPlayerId = null;
 
         if (registerCareerStat)
         {
