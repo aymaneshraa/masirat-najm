@@ -900,7 +900,11 @@ public class BeALegendBootstrap : MonoBehaviour
                 careerPageTitle.text = "MATCH HISTORY";
                 CareerSaveData historyData = CareerProgression.Data;
                 System.Text.StringBuilder history = new System.Text.StringBuilder();
-                history.AppendLine("LATEST COMPLETED CAREER MATCHES");
+                int shownMatches = 0;
+                int totalGoals = 0;
+                int matchesWithPlayerStats = 0;
+                history.AppendLine("CAREER MATCH CENTRE");
+                history.AppendLine("LATEST RESULTS  |  NEWEST FIRST");
                 history.AppendLine();
                 if (historyData.recentMatches == null || historyData.recentMatches.Count == 0)
                     history.AppendLine("NO COMPLETED MATCHES RECORDED YET.");
@@ -910,17 +914,60 @@ public class BeALegendBootstrap : MonoBehaviour
                     {
                         CareerMatchResult result = historyData.recentMatches[i];
                         if (result == null) continue;
+                        shownMatches++;
+                        totalGoals += Mathf.Max(0, result.homeGoals) +
+                            Mathf.Max(0, result.awayGoals);
+                        history.AppendLine("MATCH " + shownMatches.ToString("00"));
                         history.AppendLine(result.homeTeamName + "  " +
-                            result.homeGoals + " - " + result.awayGoals + "  " +
+                            result.homeGoals + "  -  " + result.awayGoals + "  " +
                             result.awayTeamName);
                         if (result.completedUtcTicks > DateTime.MinValue.Ticks &&
                             result.completedUtcTicks <= DateTime.MaxValue.Ticks)
                             history.AppendLine(new DateTime(result.completedUtcTicks,
-                                DateTimeKind.Utc).ToLocalTime().ToString("dd MMM yyyy  HH:mm"));
-                        history.AppendLine();
+                                DateTimeKind.Utc).ToLocalTime().ToString("dd MMM yyyy  |  HH:mm"));
+                        if (result.playerStats != null && result.playerStats.Count > 0)
+                        {
+                            matchesWithPlayerStats++;
+                            history.AppendLine("PLAYER PERFORMANCE");
+                            for (int statIndex = 0; statIndex < result.playerStats.Count; statIndex++)
+                            {
+                                CareerMatchPlayerStats playerStats = result.playerStats[statIndex];
+                                if (playerStats == null) continue;
+                                int resolvedPasses = Mathf.Max(0, playerStats.completedPasses) +
+                                    Mathf.Max(0, playerStats.failedPasses);
+                                string passRate = resolvedPasses > 0
+                                    ? (Mathf.Clamp(playerStats.completedPasses, 0, resolvedPasses) *
+                                        100f / resolvedPasses).ToString("F0") + "%"
+                                    : "N/A";
+                                string shotRate = playerStats.shots > 0
+                                    ? (Mathf.Clamp(playerStats.shotsOnTarget, 0,
+                                        playerStats.shots) * 100f / playerStats.shots).ToString("F0") + "%"
+                                    : "N/A";
+                                history.AppendLine((string.IsNullOrWhiteSpace(playerStats.playerName)
+                                    ? "PLAYER" : playerStats.playerName) +
+                                    "  |  G " + Mathf.Max(0, playerStats.goals) +
+                                    "  |  SH " + Mathf.Max(0, playerStats.shots) +
+                                    " (" + shotRate + ")");
+                                history.AppendLine("PASSES " +
+                                    Mathf.Max(0, playerStats.completedPasses) + "/" +
+                                    resolvedPasses + " (" + passRate + ")" +
+                                    "  |  TACKLES " + Mathf.Max(0, playerStats.successfulTackles) +
+                                    "  |  INT " + Mathf.Max(0, playerStats.interceptions) +
+                                    "  |  REC " + Mathf.Max(0, playerStats.ballRecoveries) +
+                                    "  |  DRIBBLES " + Mathf.Max(0, playerStats.dribbles));
+                            }
+                        }
+                        else
+                            history.AppendLine("PLAYER PERFORMANCE: NOT RECORDED FOR THIS MATCH");
+                        history.AppendLine("----------------------------------------");
                     }
                 }
-                history.AppendLine("SHOWING UP TO 25 MOST RECENT RESULTS.");
+                history.AppendLine();
+                history.AppendLine("RECENT HISTORY SUMMARY");
+                history.AppendLine("MATCHES SHOWN: " + shownMatches);
+                history.AppendLine("TOTAL GOALS IN THESE MATCHES: " + totalGoals);
+                history.AppendLine("MATCHES WITH PLAYER DATA: " + matchesWithPlayerStats);
+                history.AppendLine("SHOWING UP TO 25 MOST RECENT RESULTS. TOTALS ABOVE COVER THIS LIST ONLY.");
                 careerPageBody.text = history.ToString();
             } else {
                 careerPageTitle.text = "SEASON FIXTURES & TABLE";
