@@ -59,7 +59,7 @@ public static class CareerProgression
         };
         for (int i = 0; i < requiredFields.Length; i++)
         {
-            string fieldToken = "\\"" + requiredFields[i] + "\\"";
+            string fieldToken = "\"" + requiredFields[i] + "\"";
             if (json.IndexOf(fieldToken, StringComparison.Ordinal) < 0)
                 return false;
         }
