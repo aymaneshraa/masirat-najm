@@ -995,6 +995,16 @@ public class MatchRuntime : MonoBehaviour
         return true;
     }
 
+    public bool TrySaveCurrentMatch(string matchId, string homeTeamId,
+        string awayTeamId, out string reason)
+    {
+        MatchSaveData snapshot;
+        if (!TryCreateMatchSaveData(matchId, homeTeamId, awayTeamId,
+            out snapshot, out reason))
+            return false;
+        return MatchSaveStore.Save(snapshot, out reason);
+    }
+
     bool AppendSavePlayers(MatchSaveData snapshot, IList<Transform> roster,
         bool expectedHome, HashSet<string> capturedIds, out string reason)
     {
