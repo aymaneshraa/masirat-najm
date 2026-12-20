@@ -132,6 +132,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditDismissalAndSubstitutionIntegrity", AuditDismissalAndSubstitutionIntegrity);
         RunAudit("AuditMinimumPlayersToContinueMatch", AuditMinimumPlayersToContinueMatch);
         RunAudit("AuditBroadcastCameraAspectFraming", AuditBroadcastCameraAspectFraming);
+        RunAudit("AuditDuelContactFiniteInputs", AuditDuelContactFiniteInputs);
 
         report.AppendLine();
         report.AppendLine("PLAY MODE INTEGRATION RESULT: " +
@@ -389,6 +390,50 @@ public static class BeALegendPlayModeIntegrationTests
         Check(invalid == 1f && portrait <= 3.5f,
             "Aspect framing remains bounded",
             "Invalid aspect values fall back safely and extreme portrait ratios cannot produce unbounded camera offsets.");
+    }
+
+
+    static void AuditDuelContactFiniteInputs()
+    {
+        GameObject owner = new GameObject("Duel Contact Input Audit");
+        try
+        {
+            MatchRuntime runtime = owner.AddComponent<MatchRuntime>();
+            GameObject playerObject = new GameObject("Duel Contact Audit Player");
+            playerObject.transform.SetParent(owner.transform, true);
+            FootballerAgent agent = playerObject.AddComponent<FootballerAgent>();
+            agent.match = runtime;
+
+            Vector3 initial = playerObject.transform.position;
+            agent.ApplyDuelContact(Vector3.forward, float.NaN);
+            Check(playerObject.transform.position == initial,
+                "Invalid duel severity is ignored",
+                "NaN severity must not contaminate player position or movement.");
+
+            agent.ApplyDuelContact(
+                new Vector3(float.PositiveInfinity, 0f, 1f), 0.8f);
+            Check(playerObject.transform.position == initial,
+                "Non-finite duel direction is ignored",
+                "Infinite direction components must be rejected before normalization or displacement.");
+
+            agent.ApplyDuelContact(Vector3.forward, 0.5f);
+            Check(IsFiniteVector(playerObject.transform.position) &&
+                playerObject.transform.position != initial,
+                "Finite duel contact remains functional",
+                "A valid direction and severity must still produce a bounded grounded contact response.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Duel contact finite input audit",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(owner);
+            else
+                UnityEngine.Object.DestroyImmediate(owner);
+        }
     }
 
     static void AuditAnimationRig()
