@@ -1645,8 +1645,8 @@ public static class BeALegendPlayModeIntegrationTests
         string alexForward = BeALegendTeamCatalog.GetMatchStablePlayerId(1, 9);
         bool catalogueIdsValid = !string.IsNullOrWhiteSpace(cairoForward) &&
             !string.IsNullOrWhiteSpace(alexForward) && cairoForward != alexForward &&
-            BeALegendTeamCatalog.GetMatchPlayerName(0, 9) == "Omar Nabil" &&
-            BeALegendTeamCatalog.GetMatchPlayerName(1, 9) == "Mahmoud Refaat";
+            BeALegendTeamCatalog.GetMatchPlayerName(0, 9) == "Youssef Ashraf" &&
+            BeALegendTeamCatalog.GetMatchPlayerName(1, 9) == "Bola Maged";
         CareerSaveData scoutingSave = new CareerSaveData
         {
             scoutingTargets = new List<CareerScoutingTarget>
@@ -1654,7 +1654,7 @@ public static class BeALegendPlayModeIntegrationTests
                 new CareerScoutingTarget
                 {
                     playerId = cairoForward,
-                    playerName = "Omar Nabil",
+                    playerName = "Youssef Ashraf",
                     clubId = "cairo-falcons",
                     shirtNumber = 9,
                     scoutingStage = 2
@@ -1670,7 +1670,7 @@ public static class BeALegendPlayModeIntegrationTests
                 new CareerScoutingTarget
                 {
                     playerId = alexForward,
-                    playerName = "Mahmoud Refaat",
+                    playerName = "Bola Maged",
                     clubId = "alexandria-mariners",
                     shirtNumber = 11,
                     scoutingStage = 3
