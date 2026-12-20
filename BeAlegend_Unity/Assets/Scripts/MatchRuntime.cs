@@ -1198,7 +1198,8 @@ public class MatchRuntime : MonoBehaviour
             FootballerAgent agentA = agents[i];
             if (player == null || !player.gameObject.activeInHierarchy ||
                 agentA == null || !agentA.isActiveAndEnabled ||
-                agentA.match != this || agentA.IsSentOff) continue;
+                agentA.match != this || agentA.IsSentOff ||
+                !IsFiniteVector(player.position)) continue;
 
             for (int j = i + 1; j < total; j++)
             {
@@ -1206,7 +1207,8 @@ public class MatchRuntime : MonoBehaviour
                 FootballerAgent agentB = agents[j];
                 if (other == null || !other.gameObject.activeInHierarchy) continue;
                 if (agentB == null || !agentB.isActiveAndEnabled ||
-                    agentB.match != this || agentB.IsSentOff) continue;
+                    agentB.match != this || agentB.IsSentOff ||
+                    !IsFiniteVector(other.position)) continue;
 
                 Vector3 offset = player.position - other.position;
                 offset.y = 0f;
