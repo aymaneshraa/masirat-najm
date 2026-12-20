@@ -2420,7 +2420,11 @@ public class FootballerAgent : MonoBehaviour
         if (!IsActiveOpponent(candidate))
             return false;
         FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
-        return agent != null && !agent.IsRecoveringBalance;
+        // An offside opponent cannot legally challenge or claim possession;
+        // keep them out of tactical pressure decisions while retaining their
+        // physical presence in collision and defensive-line calculations.
+        return agent != null && !agent.IsRecoveringBalance &&
+            !match.IsOffsideCandidate(agent);
     }
 
     bool IsOpponentInPossession(Vector3 ballPos)
