@@ -824,6 +824,9 @@ public class BeALegendBootstrap : MonoBehaviour
                 seasonText.AppendLine("LEAGUE: " + season.firstDivisionTeamIds.Count +
                     " CLUBS  /  DOUBLE ROUND ROBIN");
                 seasonText.AppendLine("YOUR CLUB: " + teamNames[homeChoice]);
+                seasonText.AppendLine("YOUR DIVISION: " +
+                    (CareerProgression.IsSecondDivisionTeam(clubId)
+                        ? "SECOND DIVISION" : "FIRST DIVISION"));
                 seasonText.AppendLine("10 ROUNDS  /  20 FIXTURES");
                 seasonText.AppendLine();
                 seasonText.AppendLine("YOUR CLUB FIXTURES");
