@@ -3607,6 +3607,21 @@ public static class BeALegendPlayModeIntegrationTests
             homeScore = 2,
             awayScore = 1,
             elapsedSeconds = 1830f,
+            lastBallTouchPlayerId = "home-club.player.01",
+            playerStats = new List<CareerMatchPlayerStats>
+            {
+                new CareerMatchPlayerStats
+                {
+                    playerId = "home-club.player.01",
+                    playerName = "Audit Player",
+                    isHome = true,
+                    goals = 1,
+                    shots = 2,
+                    passes = 3,
+                    successfulTackles = 1,
+                    dribbles = 4
+                }
+            },
             matchLengthMinutes = 90f,
             players = new List<MatchSavePlayerData>
             {
@@ -3631,6 +3646,13 @@ public static class BeALegendPlayModeIntegrationTests
 
         Check(data.IsValid(out string validReason),
             "Valid versioned match snapshot accepted", validReason);
+
+        MatchSaveData invalidPlayerStats = JsonUtility.FromJson<MatchSaveData>(
+            JsonUtility.ToJson(data));
+        invalidPlayerStats.playerStats[0].playerId = "away-club.player.01";
+        Check(!invalidPlayerStats.IsValid(out _),
+            "Player statistics cannot be assigned to an away or unknown roster member",
+            "The career performance snapshot is restricted to the user's home-team player identities.");
 
         MatchSaveData invalidBallSpin = JsonUtility.FromJson<MatchSaveData>(
             JsonUtility.ToJson(data));
@@ -3665,7 +3687,11 @@ public static class BeALegendPlayModeIntegrationTests
         Check(restored != null && restored.schemaVersion == MatchSaveData.CurrentSchemaVersion &&
             restored.homeScore == 2 && restored.awayScore == 1 &&
             restored.players != null && restored.players.Count == 2 &&
-            restored.players[0].stablePlayerId == "home-club.player.01",
+            restored.players[0].stablePlayerId == "home-club.player.01" &&
+            restored.playerStats != null && restored.playerStats.Count == 1 &&
+            restored.playerStats[0].playerId == "home-club.player.01" &&
+            restored.playerStats[0].passes == 3 &&
+            restored.lastBallTouchPlayerId == "home-club.player.01",
             "Match snapshot JSON round trip",
             "Schema, score, and stable player references must survive serialization.");
 
