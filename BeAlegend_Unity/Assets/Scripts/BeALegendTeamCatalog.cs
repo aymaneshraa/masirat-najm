@@ -19,6 +19,17 @@ public static class BeALegendTeamCatalog
         "DESERT ATHLETIC"
     };
 
+    // These keys are persistence identifiers. Never derive them from array
+    // position or display name; both may change without changing player identity.
+    static readonly string[] teamStableIds =
+    {
+        "cairo-falcons",
+        "alexandria-mariners",
+        "delta-rovers",
+        "canal-united",
+        "desert-athletic"
+    };
+
     static readonly Color[] teamColors =
     {
         new Color32(25, 75, 190, 255),
@@ -99,6 +110,22 @@ public static class BeALegendTeamCatalog
     public static Color GetTeamColor(int index)
     {
         return IsValidTeamIndex(index) ? teamColors[index] : teamColors[0];
+    }
+
+    public static string GetTeamStableId(int teamIndex)
+    {
+        return IsValidTeamIndex(teamIndex) ? teamStableIds[teamIndex] : string.Empty;
+    }
+
+    /// <summary>
+    /// Stable roster key: explicit club key plus squad shirt slot.
+    /// Shirt numbers are unique within each current 16-player catalog squad.
+    /// </summary>
+    public static string GetStablePlayerId(int teamIndex, int shirtNumber)
+    {
+        if (!IsValidTeamIndex(teamIndex) || shirtNumber < 1 || shirtNumber > SquadSize)
+            return string.Empty;
+        return teamStableIds[teamIndex] + ".player." + shirtNumber.ToString("00");
     }
 
     public static string GetPlayerName(int teamIndex, int shirtNumber)
