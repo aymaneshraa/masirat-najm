@@ -131,6 +131,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditSuccessfulSubstitutionLifecycle", AuditSuccessfulSubstitutionLifecycle);
         RunAudit("AuditDismissalAndSubstitutionIntegrity", AuditDismissalAndSubstitutionIntegrity);
         RunAudit("AuditMinimumPlayersToContinueMatch", AuditMinimumPlayersToContinueMatch);
+        RunAudit("AuditBroadcastCameraAspectFraming", AuditBroadcastCameraAspectFraming);
 
         report.AppendLine();
         report.AppendLine("PLAY MODE INTEGRATION RESULT: " +
@@ -359,6 +360,35 @@ public static class BeALegendPlayModeIntegrationTests
         return !float.IsNaN(value.x) && !float.IsInfinity(value.x) &&
             !float.IsNaN(value.y) && !float.IsInfinity(value.y) &&
             !float.IsNaN(value.z) && !float.IsInfinity(value.z);
+    }
+
+
+    static void AuditBroadcastCameraAspectFraming()
+    {
+        MethodInfo compensationMethod = typeof(BroadcastCamera).GetMethod(
+            "GetAspectCompensation", BindingFlags.Static | BindingFlags.NonPublic);
+        Check(compensationMethod != null, "Broadcast aspect compensation access",
+            "The audit must inspect the camera's production aspect-framing calculation.");
+        if (compensationMethod == null) return;
+
+        float widescreen = (float)compensationMethod.Invoke(null,
+            new object[] { 16f / 9f });
+        float fourThree = (float)compensationMethod.Invoke(null,
+            new object[] { 4f / 3f });
+        float portrait = (float)compensationMethod.Invoke(null,
+            new object[] { 9f / 16f });
+        float invalid = (float)compensationMethod.Invoke(null,
+            new object[] { float.NaN });
+
+        Check(Mathf.Abs(widescreen - 1f) < 0.001f,
+            "16:9 keeps authored broadcast distance",
+            "The reference widescreen composition must not be zoomed out.");
+        Check(fourThree > widescreen && portrait > fourThree,
+            "Narrow screens increase camera distance",
+            "4:3 and portrait layouts must progressively move the camera back to reduce pitch cropping.");
+        Check(invalid == 1f && portrait <= 3.5f,
+            "Aspect framing remains bounded",
+            "Invalid aspect values fall back safely and extreme portrait ratios cannot produce unbounded camera offsets.");
     }
 
     static void AuditAnimationRig()
