@@ -64,6 +64,8 @@ public class MatchRuntime : MonoBehaviour
     readonly List<FootballerAgent> offsideCandidates =
         new List<FootballerAgent>();
     readonly List<float> offsideDefenderProgressCache = new List<float>(16);
+    static readonly float[] FreeKickWallOffsets = { -1.65f, -0.55f, 0.55f, 1.65f };
+    readonly HashSet<Transform> freeKickWallChosenPlayers = new HashSet<Transform>();
     bool offsideCheckActive;
     bool offsideTeamHome;
 
@@ -4403,8 +4405,9 @@ public void Dribble()
         // clamping cannot collapse two different slots onto the same point.
         wallCenter.z = Mathf.Clamp(wallCenter.z, -31.35f, 31.35f);
         wallCenter.y = 0.9f;
-        float[] offsets = { -1.65f, -0.55f, 0.55f, 1.65f };
-        HashSet<Transform> chosenPlayers = new HashSet<Transform>();
+        float[] offsets = FreeKickWallOffsets;
+        HashSet<Transform> chosenPlayers = freeKickWallChosenPlayers;
+        chosenPlayers.Clear();
 
         for (int wallIndex = 0; wallIndex < offsets.Length; wallIndex++)
         {
