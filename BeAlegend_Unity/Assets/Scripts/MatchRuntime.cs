@@ -1690,6 +1690,7 @@ public class MatchRuntime : MonoBehaviour
                     ? Vector3.ProjectOnPlane(mate.forward, Vector3.up) : Vector3.zero;
                 if (receiverForward.sqrMagnitude > 0.01f)
                     target += receiverForward.normalized * 0.65f;
+                if (!IsFiniteVector(target)) continue;
                 float pressure = 0f;
                 if (opponents != null)
                 {
