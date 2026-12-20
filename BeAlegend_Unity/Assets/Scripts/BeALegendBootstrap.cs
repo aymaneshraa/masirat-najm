@@ -15,6 +15,7 @@ public class BeALegendBootstrap : MonoBehaviour
     bool gameBuilt;
     BeALegendMatchAudio matchAudio;
     bool resumeAfterApplicationPause;
+    bool applicationPaused;
 
     void OnApplicationPause(bool paused)
     {
@@ -22,8 +23,13 @@ public class BeALegendBootstrap : MonoBehaviour
         {
             BeALegendPlayerSettings.SavePendingChanges();
 
-            // Freeze gameplay only if it was actively running. Do not convert
-            // an intentional menu/half-time pause into a resumable match.
+            // Mobile platforms can deliver duplicate pause notifications.
+            // Preserve the original running/paused state until the matching
+            // resume callback instead of overwriting it on a second pause.
+            if (applicationPaused)
+                return;
+
+            applicationPaused = true;
             resumeAfterApplicationPause = Time.timeScale > 0f;
             if (resumeAfterApplicationPause)
                 Time.timeScale = 0f;
@@ -32,9 +38,16 @@ public class BeALegendBootstrap : MonoBehaviour
             return;
         }
 
+        if (!applicationPaused)
+        {
+            AudioListener.pause = Time.timeScale <= 0f;
+            return;
+        }
+
         if (resumeAfterApplicationPause)
             Time.timeScale = 1f;
         resumeAfterApplicationPause = false;
+        applicationPaused = false;
         AudioListener.pause = Time.timeScale <= 0f;
     }
 
