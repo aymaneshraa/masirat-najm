@@ -1561,8 +1561,13 @@ public static class CareerProgression
         if (offer == null) return false;
         if (accept)
         {
+            CareerScoutingTarget source = data.scoutingTargets.Find(x =>
+                x != null && x.playerId == playerId);
             if (data.clubTransferBudget < offer.transferFee ||
-                data.playerContracts.Exists(x => x != null && x.playerId == playerId && x.active))
+                data.playerContracts.Exists(x => x != null && x.playerId == playerId && x.active) ||
+                source == null || source.clubId != offer.sellingClubId ||
+                !BeALegendTeamCatalog.IsKnownMatchTeamId(offer.sellingClubId) ||
+                !BeALegendTeamCatalog.IsKnownMatchTeamId(offer.buyingClubId))
                 return false;
             data.clubTransferBudget -= offer.transferFee;
             data.playerContracts.Add(new CareerPlayerContract
@@ -1576,10 +1581,6 @@ public static class CareerProgression
                 remainingSeasons = offer.contractSeasons,
                 active = true
             });
-            CareerScoutingTarget source = data.scoutingTargets.Find(x =>
-                x != null && x.playerId == playerId);
-            if (source == null || source.clubId != offer.sellingClubId)
-                return false;
             CareerRosterAssignment assignment = data.rosterAssignments.Find(x =>
                 x != null && x.playerId == playerId);
             if (assignment == null)
