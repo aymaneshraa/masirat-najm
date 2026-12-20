@@ -27,6 +27,7 @@ public sealed class MatchSaveData
     public Vector3 ballPosition;
     public Vector3 ballVelocity;
     public bool hasBallSnapshot;
+    public string controlledHomePlayerId;
 
     public bool IsValid(out string reason)
     {
@@ -104,6 +105,19 @@ public sealed class MatchSaveData
         }
         if (homePlayerCount == 0 || awayPlayerCount == 0)
             return Fail("Both teams must have players in the saved roster.", out reason);
+        if (string.IsNullOrWhiteSpace(controlledHomePlayerId))
+            return Fail("Missing controlled home player identity.", out reason);
+        bool controlledPlayerFound = false;
+        for (int i = 0; i < players.Count; i++)
+        {
+            MatchSavePlayerData player = players[i];
+            if (player.stablePlayerId != controlledHomePlayerId) continue;
+            controlledPlayerFound = player.isHome && player.isActive && !player.isSentOff &&
+                !player.wasSubstitutedOut;
+            break;
+        }
+        if (!controlledPlayerFound)
+            return Fail("Controlled player must be an active, eligible home player.", out reason);
         if (homeSubstitutedOutCount != homeSubstitutionsUsed ||
             awaySubstitutedOutCount != awaySubstitutionsUsed)
             return Fail("Substitution counters do not match the retired players in the saved roster.", out reason);
