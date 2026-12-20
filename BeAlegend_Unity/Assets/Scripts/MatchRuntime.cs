@@ -4365,6 +4365,9 @@ public void Dribble()
             // count before dismissing the player. A straight red adds no yellow.
             if (!straightRed)
                 yellowCards[offender] = previousYellows + 1;
+            // Capture ownership before SendOff: eligibility correctly rejects
+            // dismissed players, so querying IsControlled afterwards is false.
+            bool offenderWasControlled = offender.home && IsControlled(offender);
             sentOffPlayers.Add(offender);
             // A dismissed player must not remain in a previously captured
             // offside snapshot after leaving active play.
@@ -4374,7 +4377,7 @@ public void Dribble()
             offender.SendOff();
             // Select a replacement controller first so the user's newly
             // controlled player is not reassigned during the tactical reshuffle.
-            if (offender.home && IsControlled(offender))
+            if (offenderWasControlled)
                 SelectNearestHomeOutfieldPlayer();
             RebalanceTeamAfterDismissal(offender);
 
