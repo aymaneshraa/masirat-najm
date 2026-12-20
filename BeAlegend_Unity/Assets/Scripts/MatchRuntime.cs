@@ -995,6 +995,84 @@ public class MatchRuntime : MonoBehaviour
         return true;
     }
 
+    /// <summary>
+    /// Preflights a loaded snapshot against the already-built live rosters.
+    /// This method is read-only: it never mutates the running match.
+    /// </summary>
+    public bool TryValidateMatchSaveCompatibility(MatchSaveData data,
+        string expectedHomeTeamId, string expectedAwayTeamId, out string reason)
+    {
+        if (data == null || !data.IsValid(out reason))
+            return false;
+        if (string.IsNullOrWhiteSpace(expectedHomeTeamId) ||
+            string.IsNullOrWhiteSpace(expectedAwayTeamId) ||
+            data.homeTeamId != expectedHomeTeamId ||
+            data.awayTeamId != expectedAwayTeamId)
+        {
+            reason = "The saved teams do not match the teams selected for this match.";
+            return false;
+        }
+        if (home == null || away == null || home.Length == 0 || away.Length == 0 ||
+            homeBench == null || awayBench == null)
+        {
+            reason = "The current match rosters are not initialized.";
+            return false;
+        }
+
+        Dictionary<string, FootballerAgent> livePlayers =
+            new Dictionary<string, FootballerAgent>(System.StringComparer.Ordinal);
+        if (!AddLiveRosterIdentities(home, true, livePlayers, out reason) ||
+            !AddLiveRosterIdentities(away, false, livePlayers, out reason) ||
+            !AddLiveRosterIdentities(homeBench, true, livePlayers, out reason) ||
+            !AddLiveRosterIdentities(awayBench, false, livePlayers, out reason))
+            return false;
+
+        if (livePlayers.Count != data.players.Count)
+        {
+            reason = "The saved roster size does not match the currently generated squads.";
+            return false;
+        }
+        for (int i = 0; i < data.players.Count; i++)
+        {
+            MatchSavePlayerData saved = data.players[i];
+            FootballerAgent live;
+            if (!livePlayers.TryGetValue(saved.stablePlayerId, out live) ||
+                live.home != saved.isHome || live.number != saved.shirtNumber)
+            {
+                reason = "A saved player identity, team assignment, or shirt number does not match the live roster.";
+                return false;
+            }
+        }
+        reason = string.Empty;
+        return true;
+    }
+
+    bool AddLiveRosterIdentities(IList<Transform> roster, bool expectedHome,
+        Dictionary<string, FootballerAgent> players, out string reason)
+    {
+        if (roster == null)
+        {
+            reason = "A live roster collection is missing.";
+            return false;
+        }
+        for (int i = 0; i < roster.Count; i++)
+        {
+            Transform entry = roster[i];
+            FootballerAgent agent = entry != null
+                ? entry.GetComponent<FootballerAgent>() : null;
+            if (agent == null || agent.home != expectedHome ||
+                string.IsNullOrWhiteSpace(agent.StablePlayerId) ||
+                players.ContainsKey(agent.StablePlayerId))
+            {
+                reason = "The live roster contains a missing component, wrong-team player, or duplicate/missing stable identity.";
+                return false;
+            }
+            players.Add(agent.StablePlayerId, agent);
+        }
+        reason = string.Empty;
+        return true;
+    }
+
     public bool TrySaveCurrentMatch(string matchId, string homeTeamId,
         string awayTeamId, out string reason)
     {
