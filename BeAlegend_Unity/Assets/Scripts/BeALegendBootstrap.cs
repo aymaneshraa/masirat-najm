@@ -667,7 +667,7 @@ public class BeALegendBootstrap : MonoBehaviour
                     "Squad and captain management remain available from the main menu.";
             } else if (page == 3) {
                 showPlayerProfile();
-            } else {
+            } else if (page == 4) {
                 careerPageTitle.text = "CAREER STATISTICS";
                 CareerSaveData stats = CareerProgression.Data;
                 careerPageBody.text =
@@ -682,6 +682,33 @@ public class BeALegendBootstrap : MonoBehaviour
                     "DRIBBLES: " + stats.dribbles + "\n\n" +
                     "COINS: " + stats.coins + "\n\n" +
                     "NOTE: THESE ARE SAVED CAREER-WIDE TOTALS, NOT INDIVIDUAL PLAYER OR CURRENT-SEASON STATISTICS.";
+            } else {
+                careerPageTitle.text = "MATCH HISTORY";
+                CareerSaveData historyData = CareerProgression.Data;
+                System.Text.StringBuilder history = new System.Text.StringBuilder();
+                history.AppendLine("LATEST COMPLETED CAREER MATCHES");
+                history.AppendLine();
+                if (historyData.recentMatches == null || historyData.recentMatches.Count == 0)
+                    history.AppendLine("NO COMPLETED MATCHES RECORDED YET.");
+                else
+                {
+                    for (int i = 0; i < historyData.recentMatches.Count; i++)
+                    {
+                        CareerMatchResult result = historyData.recentMatches[i];
+                        if (result == null) continue;
+                        history.AppendLine(result.homeTeamName + "  " +
+                            result.homeGoals + " - " + result.awayGoals + "  " +
+                            result.awayTeamName);
+                        if (result.completedUtcTicks > DateTime.MinValue.Ticks &&
+                            result.completedUtcTicks <= DateTime.MaxValue.Ticks)
+                            history.AppendLine(new DateTime(result.completedUtcTicks,
+                                DateTimeKind.Utc).ToLocalTime().ToString("dd MMM yyyy  HH:mm"));
+                        history.AppendLine();
+                    }
+                }
+                history.AppendLine("SHOWING UP TO 25 MOST RECENT RESULTS.");
+                history.AppendLine("UPCOMING FIXTURES ARE NOT SCHEDULED BY THE CURRENT CAREER SYSTEM.");
+                careerPageBody.text = history.ToString();
             }
         };
         int profilePlayerIndex = 0;
@@ -713,20 +740,23 @@ public class BeALegendBootstrap : MonoBehaviour
                 "RATINGS AND PERSONAL CAREER RECORDS WILL BE ADDED WITH THE CAREER SAVE SYSTEM.";
         };
         var careerOverviewTab = CreateMenuButton(careerPanel.transform, "OVERVIEW",
-            new Vector2(.035f,.15f), new Vector2(.205f,.23f));
+            new Vector2(.02f,.15f), new Vector2(.17f,.23f));
         var careerSquadTab = CreateMenuButton(careerPanel.transform, "SQUAD",
-            new Vector2(.225f,.15f), new Vector2(.395f,.23f));
+            new Vector2(.183f,.15f), new Vector2(.333f,.23f));
         var careerTacticsTab = CreateMenuButton(careerPanel.transform, "TACTICS",
-            new Vector2(.415f,.15f), new Vector2(.585f,.23f));
+            new Vector2(.346f,.15f), new Vector2(.496f,.23f));
         var careerProfileTab = CreateMenuButton(careerPanel.transform, "PROFILE",
-            new Vector2(.605f,.15f), new Vector2(.775f,.23f));
+            new Vector2(.509f,.15f), new Vector2(.659f,.23f));
         var careerStatisticsTab = CreateMenuButton(careerPanel.transform, "STATS",
-            new Vector2(.795f,.15f), new Vector2(.965f,.23f));
+            new Vector2(.672f,.15f), new Vector2(.822f,.23f));
+        var careerMatchesTab = CreateMenuButton(careerPanel.transform, "MATCHES",
+            new Vector2(.835f,.15f), new Vector2(.985f,.23f));
         careerOverviewTab.onClick.AddListener(() => showCareerPage(0));
         careerSquadTab.onClick.AddListener(() => showCareerPage(1));
         careerTacticsTab.onClick.AddListener(() => showCareerPage(2));
         careerProfileTab.onClick.AddListener(() => showCareerPage(3));
         careerStatisticsTab.onClick.AddListener(() => showCareerPage(4));
+        careerMatchesTab.onClick.AddListener(() => showCareerPage(5));
         var previousProfilePlayer = CreateMenuButton(careerPanel.transform, "PREVIOUS",
             new Vector2(.055f,.035f), new Vector2(.255f,.115f));
         previousProfilePlayer.onClick.AddListener(() => {
