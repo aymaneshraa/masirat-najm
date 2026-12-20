@@ -136,6 +136,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("Stable roster player identities", AuditStableRosterPlayerIdentities);
         RunAudit("Live match snapshot capture", AuditLiveMatchSnapshotCapture);
         RunAudit("Live match save restoration", AuditLiveMatchSaveRestoration);
+        RunAudit("Substitution save and restore lifecycle", AuditSubstitutionSaveRestoreLifecycle);
         RunAudit("Versioned match save data", AuditVersionedMatchSaveData);
         RunAudit("Match save store backup recovery", AuditMatchSaveStoreBackupRecovery);
         RunAudit("AuditBroadcastCameraAspectFraming", AuditBroadcastCameraAspectFraming);
@@ -2502,6 +2503,128 @@ public static class BeALegendPlayModeIntegrationTests
             {
                 UnityEngine.Object.DestroyImmediate(owner);
             }
+        }
+    }
+
+
+    static void AuditSubstitutionSaveRestoreLifecycle()
+    {
+        GameObject owner = new GameObject("Substitution Save Restore Audit");
+        GameObject outgoingObject = new GameObject("SaveRestore Outgoing #10");
+        GameObject incomingObject = new GameObject("SaveRestore Incoming #12");
+        GameObject teammateObject = new GameObject("SaveRestore Teammate #8");
+        GameObject awayObject = new GameObject("SaveRestore Away #9");
+        GameObject ballObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        outgoingObject.transform.SetParent(owner.transform, true);
+        incomingObject.transform.SetParent(owner.transform, true);
+        teammateObject.transform.SetParent(owner.transform, true);
+        awayObject.transform.SetParent(owner.transform, true);
+        ballObject.transform.SetParent(owner.transform, true);
+        incomingObject.SetActive(false);
+
+        try
+        {
+            MatchRuntime runtime = owner.AddComponent<MatchRuntime>();
+            FootballerAgent outgoing = outgoingObject.AddComponent<FootballerAgent>();
+            FootballerAgent incoming = incomingObject.AddComponent<FootballerAgent>();
+            FootballerAgent teammate = teammateObject.AddComponent<FootballerAgent>();
+            FootballerAgent awayAgent = awayObject.AddComponent<FootballerAgent>();
+            FootballerAgent[] agents = { outgoing, incoming, teammate, awayAgent };
+            string[] ids = {
+                "save-home.player.10", "save-home.player.12",
+                "save-home.player.08", "save-away.player.09"
+            };
+            int[] numbers = { 10, 12, 8, 9 };
+            for (int i = 0; i < agents.Length; i++)
+            {
+                agents[i].home = i != 3;
+                agents[i].number = numbers[i];
+                agents[i].match = runtime;
+                agents[i].SetStablePlayerId(ids[i]);
+                agents[i].CaptureFormationPosition();
+            }
+
+            runtime.home = new Transform[] { outgoing.transform, teammate.transform };
+            runtime.away = new Transform[] { awayAgent.transform };
+            runtime.ball = ballObject.AddComponent<Rigidbody>();
+            FieldInfo benchField = typeof(MatchRuntime).GetField(
+                "homeBench", BindingFlags.Instance | BindingFlags.NonPublic);
+            List<Transform> bench = benchField != null
+                ? benchField.GetValue(runtime) as List<Transform> : null;
+            Check(bench != null, "Save/restore substitution bench available",
+                "The lifecycle audit needs the same reserve collection used by live substitutions.");
+            if (bench == null) return;
+            bench.Add(incoming.transform);
+
+            bool substituted = runtime.SubstitutePlayer(true, 10, 12);
+            Check(substituted && runtime.HomeSubstitutionsUsed == 1,
+                "Substitution occurs before snapshot",
+                "The save fixture must contain a real accepted substitution, not manually fabricated flags.");
+            if (!substituted) return;
+
+            FieldInfo controlledIndexField = typeof(MatchRuntime).GetField(
+                "controlledIndex", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (controlledIndexField != null)
+                controlledIndexField.SetValue(runtime, 1);
+
+            MatchSaveData snapshot;
+            string reason;
+            bool captured = runtime.TryCreateMatchSaveData(
+                "substitution-restore-audit", "save-home", "save-away",
+                out snapshot, out reason);
+            Check(captured, "Substituted match snapshot captured", reason);
+            if (!captured) return;
+
+            Check(snapshot.players.Count == 4 &&
+                snapshot.homeSubstitutionsUsed == 1 &&
+                snapshot.players.Exists(p => p.stablePlayerId == "save-home.player.10" &&
+                    !p.isActive && p.wasSubstitutedOut) &&
+                snapshot.players.Exists(p => p.stablePlayerId == "save-home.player.12" &&
+                    p.isActive && !p.wasSubstitutedOut),
+                "Snapshot records outgoing and incoming identities",
+                "The outgoing player must be retired while the incoming player is active.");
+
+            incoming.transform.position = new Vector3(25f, 0.9f, 25f);
+            teammate.transform.position = new Vector3(24f, 0.9f, 24f);
+            runtime.homeScore = 7;
+            bool restored = runtime.TryRestoreMatchSaveData(
+                snapshot, "save-home", "save-away", out reason);
+            Check(restored, "Substituted match snapshot restores", reason);
+            if (restored)
+            {
+                Check(runtime.home.Length == 2 &&
+                    runtime.home[0] == incoming.transform &&
+                    runtime.home[1] == teammate.transform &&
+                    incoming.gameObject.activeInHierarchy && incoming.match == runtime,
+                    "Incoming substitute returns to active lineup",
+                    "The saved incoming player must be active in the same lineup slot.");
+                Check(runtime.homeBench.Count == 1 &&
+                    runtime.homeBench[0] == outgoing.transform &&
+                    !outgoing.gameObject.activeInHierarchy && outgoing.match == null,
+                    "Outgoing player returns to retired bench state",
+                    "The substituted-out player must remain inactive and detached.");
+                Check(runtime.HomeSubstitutionsUsed == 1 &&
+                    runtime.HomeSubstitutionsRemaining ==
+                        MatchRuntime.MaximumSubstitutionsPerTeam - 1 &&
+                    runtime.NextHomeSubstituteNumber == -1,
+                    "Substitution allowance and re-entry lock restored",
+                    "The used allowance remains one and the outgoing player cannot re-enter.");
+                Check(runtime.Controlled == teammate.transform,
+                    "Controlled player identity survives substituted save",
+                    "Manual control remains assigned to the saved active home player.");
+            }
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Substitution save and restore lifecycle",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(owner);
+            else
+                UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
