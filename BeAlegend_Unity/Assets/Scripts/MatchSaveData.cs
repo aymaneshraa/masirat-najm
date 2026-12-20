@@ -34,6 +34,7 @@ public sealed class MatchSaveData
     public List<CareerMatchPlayerStats> playerStats = new List<CareerMatchPlayerStats>();
     public string lastBallTouchPlayerId;
     public string pendingPassPlayerId;
+    public string pendingShotPlayerId;
 
     public bool IsValid(out string reason)
     {
@@ -156,7 +157,8 @@ public sealed class MatchSaveData
                     }
                 if (!foundHomePlayer || !stats.isHome)
                     return Fail("Player statistics must reference a saved home-team player.", out reason);
-                if (stats.goals < 0 || stats.shots < 0 || stats.passes < 0 ||
+                if (stats.goals < 0 || stats.shots < 0 || stats.shotsOnTarget < 0 ||
+                    stats.shotsOnTarget > stats.shots || stats.passes < 0 ||
                     stats.successfulTackles < 0 || stats.dribbles < 0 ||
                     stats.completedPasses < 0 || stats.failedPasses < 0 ||
                     stats.completedPasses > stats.passes ||
@@ -177,6 +179,20 @@ public sealed class MatchSaveData
                 }
             if (!pendingPassHasTrackedStats)
                 return Fail("Pending pass must reference a tracked home player.", out reason);
+        }
+        if (!string.IsNullOrWhiteSpace(pendingShotPlayerId))
+        {
+            bool pendingShotHasTrackedStats = false;
+            for (int i = 0; playerStats != null && i < playerStats.Count; i++)
+                if (playerStats[i] != null &&
+                    playerStats[i].playerId == pendingShotPlayerId &&
+                    playerStats[i].isHome)
+                {
+                    pendingShotHasTrackedStats = true;
+                    break;
+                }
+            if (!pendingShotHasTrackedStats)
+                return Fail("Pending shot must reference a tracked home player.", out reason);
         }
         if (!string.IsNullOrWhiteSpace(lastBallTouchPlayerId))
         {
