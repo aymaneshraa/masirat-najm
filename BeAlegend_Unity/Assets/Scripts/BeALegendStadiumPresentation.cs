@@ -175,35 +175,89 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
 
     void BuildGoalNets()
     {
-        // White net strings behind both goals, aligned with regulation goal dimensions.
+        // Both goals share one mesh and renderer instead of 114 individual
+        // LineRenderer objects, reducing hierarchy and draw-call overhead.
+        var vertices = new List<Vector3>(456);
+        var triangles = new List<int>(684);
         for (int side = -1; side <= 1; side += 2)
         {
             float backX = side * 55.8f;
             float goalX = side * 52.5f;
-            float halfWidth = 3.66f;
-            float height = 2.44f;
-            int verticalCount = 13;
+            const float halfWidth = 3.66f;
+            const float height = 2.44f;
+            const int verticalCount = 13;
             for (int i = 0; i < verticalCount; i++)
             {
                 float z = Mathf.Lerp(-halfWidth, halfWidth, i / (float)(verticalCount - 1));
-                CreateStadiumLine("Goal Net Floor String", new Vector3(goalX, 0.08f, z),
+                AddNetSegment(vertices, triangles, new Vector3(goalX, 0.08f, z),
                     new Vector3(backX, 0.08f, z));
-                CreateStadiumLine("Goal Net Back Vertical", new Vector3(backX, 0.08f, z),
+                AddNetSegment(vertices, triangles, new Vector3(backX, 0.08f, z),
                     new Vector3(backX, height, z));
-                CreateStadiumLine("Goal Net Roof String", new Vector3(goalX, height, z),
+                AddNetSegment(vertices, triangles, new Vector3(goalX, height, z),
                     new Vector3(backX, height, z));
             }
             for (int row = 0; row <= 5; row++)
             {
                 float y = Mathf.Lerp(0.08f, height, row / 5f);
-                CreateStadiumLine("Goal Net Back String", new Vector3(backX, y, -halfWidth),
+                AddNetSegment(vertices, triangles, new Vector3(backX, y, -halfWidth),
                     new Vector3(backX, y, halfWidth));
-                CreateStadiumLine("Goal Net Side String", new Vector3(goalX, y, -halfWidth),
+                AddNetSegment(vertices, triangles, new Vector3(goalX, y, -halfWidth),
                     new Vector3(backX, y, -halfWidth));
-                CreateStadiumLine("Goal Net Side String", new Vector3(goalX, y, halfWidth),
+                AddNetSegment(vertices, triangles, new Vector3(goalX, y, halfWidth),
                     new Vector3(backX, y, halfWidth));
             }
         }
+
+        var mesh = new Mesh { name = "Both Goals Combined Net Mesh" };
+        mesh.indexFormat = IndexFormat.UInt32;
+        mesh.SetVertices(vertices);
+        mesh.SetTriangles(triangles, 0);
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        generatedMeshes.Add(mesh);
+
+        var netObject = new GameObject("Goal Nets Combined");
+        netObject.transform.SetParent(transform, false);
+        netObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var renderer = netObject.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = MakeMaterial(new Color(0.88f, 0.91f, 0.92f));
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+    }
+
+    void AddNetSegment(List<Vector3> vertices, List<int> triangles, Vector3 start, Vector3 end)
+    {
+        Vector3 direction = end - start;
+        if (direction.sqrMagnitude <= 0.000001f)
+            return;
+
+        Vector3 reference = Mathf.Abs(Vector3.Dot(direction.normalized, Vector3.up)) > 0.95f
+            ? Vector3.forward
+            : Vector3.up;
+        Vector3 side = Vector3.Cross(direction.normalized, reference).normalized * 0.0125f;
+        Vector3 a = transform.InverseTransformPoint(start - side);
+        Vector3 b = transform.InverseTransformPoint(start + side);
+        Vector3 c = transform.InverseTransformPoint(end - side);
+        Vector3 d = transform.InverseTransformPoint(end + side);
+        int first = vertices.Count;
+        vertices.Add(a);
+        vertices.Add(b);
+        vertices.Add(c);
+        vertices.Add(d);
+
+        // Emit both windings so the fine net remains visible from either side.
+        triangles.Add(first);
+        triangles.Add(first + 1);
+        triangles.Add(first + 2);
+        triangles.Add(first + 2);
+        triangles.Add(first + 1);
+        triangles.Add(first + 3);
+        triangles.Add(first + 2);
+        triangles.Add(first + 1);
+        triangles.Add(first);
+        triangles.Add(first + 3);
+        triangles.Add(first + 1);
+        triangles.Add(first + 2);
     }
 
     void BuildAdvertisingBoards()
