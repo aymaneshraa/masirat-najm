@@ -3539,6 +3539,7 @@ public void Dribble()
             return false;
         Vector3 savedFormationPosition = outgoingAgent.FormationPosition;
         Quaternion savedFormationRotation = outgoingAgent.FormationRotation;
+        FootballerTacticalRole savedTacticalRole = outgoingAgent.TacticalRole;
         bool outgoingWasControlled = teamHome && activeIndex == controlledIndex;
 
         // Retire the outgoing player's input history before deactivation. This
@@ -3559,6 +3560,7 @@ public void Dribble()
         incomingAgent.match = this;
         incomingAgent.SetSubstitutionEntry(entryPosition, entryFacing,
             savedFormationPosition, savedFormationRotation);
+        incomingAgent.SetTacticalRole(savedTacticalRole);
         incomingAgent.gameObject.SetActive(true);
         // Awake/OnEnable may only initialize the animation driver after the
         // substitute is activated. Clear any old action triggers after that
