@@ -1747,7 +1747,8 @@ public class MatchRuntime : MonoBehaviour
             Mathf.Abs(keeper.transform.position.z) < 2f
                 ? (GetAttackDirection(keeper.home) * 0.68f)
                 : -Mathf.Sign(keeper.transform.position.z) * 0.55f).normalized;
-        return safeDirection * 7.8f;
+        Vector3 safeImpulse = safeDirection * 7.8f;
+        return IsFiniteVector(safeImpulse) ? safeImpulse : Vector3.zero;
     }
 
     public void CancelGoalkeeperBallHold(FootballerAgent keeper)
