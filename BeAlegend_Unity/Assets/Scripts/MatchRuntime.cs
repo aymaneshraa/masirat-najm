@@ -1701,7 +1701,9 @@ public class MatchRuntime : MonoBehaviour
                             continue;
                         Vector3 defenderOffset = opponent.position - target;
                         defenderOffset.y = 0f;
+                        if (!IsFiniteVector(defenderOffset)) continue;
                         float defenderDistance = defenderOffset.magnitude;
+                        if (!IsFiniteValue(defenderDistance)) continue;
                         if (defenderDistance < 6f)
                             pressure += (6f - defenderDistance) * 1.35f;
                     }
