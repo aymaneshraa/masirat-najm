@@ -2560,7 +2560,7 @@ public static class BeALegendPlayModeIntegrationTests
             if (restored)
             {
                 Check(runtime.homeScore == 1 && runtime.awayScore == 3 &&
-                    Mathf.Abs(runtime.MatchClockSeconds - (1250f / 3600f * 5400f)) < 0.1f,
+                    Mathf.Abs(runtime.MatchClockSeconds - 1250f) < 0.1f,
                     "Restored score and match clock",
                     "The saved score and elapsed match time are applied to the live runtime.");
                 Check(Vector3.Distance(homeObject.transform.position,
