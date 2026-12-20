@@ -1924,7 +1924,8 @@ public static class CareerProgression
         for (int i = 0; i < selection.formationPositions.Count; i++)
         {
             CareerFormationPlayerPosition other = selection.formationPositions[i];
-            if (other == null || other.playerId == playerId) continue;
+            if (other == null || other.playerId == playerId ||
+                !selection.startingXI.Contains(other.playerId)) continue;
             float dx = other.localX - localX;
             float dz = other.lateralZ - lateralZ;
             if (dx * dx + dz * dz < 16f) return false;
