@@ -156,6 +156,25 @@ public sealed class FootballerAnimationDriver : MonoBehaviour
         if (hasMoving) animator.SetBool(movingHash, false);
     }
 
+    public void ClearPendingActions()
+    {
+        // Full time and match teardown must not leave an unconsumed action
+        // trigger that can fire after the gameplay state has become terminal.
+        lastActionHash = 0;
+        lastActionTime = Time.time;
+        idleVariationTimer = 0f;
+
+        if (!IsAnimatorReady())
+            return;
+
+        foreach (int triggerHash in actionTriggers.Values)
+            animator.ResetTrigger(triggerHash);
+
+        if (hasSpeed) animator.SetFloat(speedHash, 0f);
+        if (hasSprint) animator.SetBool(sprintHash, false);
+        if (hasMoving) animator.SetBool(movingHash, false);
+    }
+
     public void SetLocomotion(float normalizedSpeed, bool sprinting)
     {
         if (!IsAnimatorReady()) return;
