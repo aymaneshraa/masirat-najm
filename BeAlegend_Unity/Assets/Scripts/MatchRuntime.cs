@@ -1539,7 +1539,9 @@ public class MatchRuntime : MonoBehaviour
 
     public bool TryBeginGoalkeeperBallHold(FootballerAgent keeper, float holdDuration)
     {
-        if (!IsEligibleGoalkeeperBallHolder(keeper) || ball == null ||
+        // A second catch request must not overwrite the original Rigidbody
+        // settings captured by the active holder.
+        if (goalkeeperBallHoldActive || !IsEligibleGoalkeeperBallHolder(keeper) || ball == null ||
             !IsFiniteVector(keeper.transform.position) ||
             !IsFiniteVector(ball.position) || !IsFiniteVector(ball.velocity) ||
             !IsFiniteVector(ball.angularVelocity) ||
