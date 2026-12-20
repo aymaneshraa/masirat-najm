@@ -2643,6 +2643,13 @@ public static class BeALegendPlayModeIntegrationTests
             "Duplicate player identity rejected",
             "A snapshot with the same player identity twice must not be loaded.");
 
+        MatchSaveData duplicateShirt = JsonUtility.FromJson<MatchSaveData>(json);
+        duplicateShirt.players[1].isHome = true;
+        duplicateShirt.players[1].shirtNumber = duplicateShirt.players[0].shirtNumber;
+        Check(!duplicateShirt.IsValid(out _),
+            "Duplicate shirt number within one team rejected",
+            "Two different players on the same team cannot share the same shirt number.");
+
         MatchSaveData future = JsonUtility.FromJson<MatchSaveData>(json);
         future.schemaVersion = MatchSaveData.CurrentSchemaVersion + 1;
         Check(!future.IsValid(out _),
