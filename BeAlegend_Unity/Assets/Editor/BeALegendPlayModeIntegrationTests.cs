@@ -260,6 +260,11 @@ public static class BeALegendPlayModeIntegrationTests
                 "Background suspends match audio",
                 "Audio must pause while the application is suspended.");
 
+            pauseHandler.Invoke(bootstrap, new object[] { true });
+            Check(Time.timeScale == 0f,
+                "Duplicate background callback preserves frozen state",
+                "A repeated pause notification must not change the original resume intent.");
+
             pauseHandler.Invoke(bootstrap, new object[] { false });
             Check(Time.timeScale == 1f,
                 "Foreground resumes active match",
