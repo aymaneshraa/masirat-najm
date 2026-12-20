@@ -134,6 +134,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditDismissalAndSubstitutionIntegrity", AuditDismissalAndSubstitutionIntegrity);
         RunAudit("AuditMinimumPlayersToContinueMatch", AuditMinimumPlayersToContinueMatch);
         RunAudit("Stable roster player identities", AuditStableRosterPlayerIdentities);
+        RunAudit("Live match snapshot capture", AuditLiveMatchSnapshotCapture);
         RunAudit("Versioned match save data", AuditVersionedMatchSaveData);
         RunAudit("AuditBroadcastCameraAspectFraming", AuditBroadcastCameraAspectFraming);
         RunAudit("AuditDuelContactFiniteInputs", AuditDuelContactFiniteInputs);
@@ -2434,6 +2435,77 @@ public static class BeALegendPlayModeIntegrationTests
                 UnityEngine.Object.Destroy(owner);
             else
                 UnityEngine.Object.DestroyImmediate(owner);
+        }
+    }
+
+    static void AuditLiveMatchSnapshotCapture()
+    {
+        GameObject owner = new GameObject("Live Match Snapshot Capture Audit");
+        GameObject homeObject = new GameObject("Snapshot Home Player");
+        GameObject awayObject = new GameObject("Snapshot Away Player");
+        GameObject ballObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        homeObject.transform.SetParent(owner.transform, true);
+        awayObject.transform.SetParent(owner.transform, true);
+        ballObject.transform.SetParent(owner.transform, true);
+        try
+        {
+            MatchRuntime runtime = owner.AddComponent<MatchRuntime>();
+            FootballerAgent homeAgent = homeObject.AddComponent<FootballerAgent>();
+            FootballerAgent awayAgent = awayObject.AddComponent<FootballerAgent>();
+            homeAgent.home = true;
+            homeAgent.number = 1;
+            homeAgent.match = runtime;
+            homeAgent.SetStablePlayerId("home-club.player.01");
+            awayAgent.home = false;
+            awayAgent.number = 1;
+            awayAgent.match = runtime;
+            awayAgent.SetStablePlayerId("away-club.player.01");
+            runtime.home = new Transform[] { homeObject.transform };
+            runtime.away = new Transform[] { awayObject.transform };
+            runtime.ball = ballObject.AddComponent<Rigidbody>();
+            runtime.homeScore = 3;
+            runtime.awayScore = 2;
+
+            MatchSaveData snapshot;
+            string reason;
+            bool captured = runtime.TryCreateMatchSaveData(
+                "capture-audit", "home-club", "away-club",
+                out snapshot, out reason);
+            Check(captured && snapshot != null && snapshot.players.Count == 2 &&
+                snapshot.homeScore == 3 && snapshot.awayScore == 2 &&
+                snapshot.hasBallSnapshot,
+                "Live match capture includes both teams, score, and ball",
+                captured ? "A valid live runtime produced a complete two-player audit snapshot." : reason);
+
+            awayAgent.SetStablePlayerId("home-club.player.01");
+            bool duplicateRejected = !runtime.TryCreateMatchSaveData(
+                "capture-audit", "home-club", "away-club",
+                out snapshot, out reason);
+            Check(duplicateRejected && snapshot == null,
+                "Live match capture rejects duplicate player IDs",
+                "A duplicate identity must fail before a partial snapshot is returned.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Live match snapshot capture",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (Application.isPlaying)
+            {
+                UnityEngine.Object.Destroy(owner);
+                UnityEngine.Object.Destroy(homeObject);
+                UnityEngine.Object.Destroy(awayObject);
+                UnityEngine.Object.Destroy(ballObject);
+            }
+            else
+            {
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(homeObject);
+                UnityEngine.Object.DestroyImmediate(awayObject);
+                UnityEngine.Object.DestroyImmediate(ballObject);
+            }
         }
     }
 
