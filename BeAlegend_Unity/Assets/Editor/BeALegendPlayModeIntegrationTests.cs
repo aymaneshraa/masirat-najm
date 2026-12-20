@@ -1981,6 +1981,9 @@ public static class BeALegendPlayModeIntegrationTests
             int relegatedMatchIndex = CareerProgression.GetMatchTeamIndexById(relegatedClubId);
             string originalPlayerId = BeALegendTeamCatalog.GetMatchStablePlayerId(
                 relegatedMatchIndex, 1);
+            int promotedMatchIndex = CareerProgression.GetMatchTeamIndexById(promotedClubId);
+            string originalPromotedPlayerId = BeALegendTeamCatalog.GetMatchStablePlayerId(
+                promotedMatchIndex, 1);
             season.seasonComplete = true;
             season.pendingPromotedTeamId = promotedClubId;
             season.pendingRelegatedTeamId = relegatedClubId;
@@ -2010,9 +2013,11 @@ public static class BeALegendPlayModeIntegrationTests
             Check(nextSeason.seasonTeamId == relegatedClubId &&
                 CareerProgression.IsSecondDivisionTeam(relegatedClubId) &&
                 BeALegendTeamCatalog.GetMatchStablePlayerId(
-                    CareerProgression.GetMatchTeamIndexById(relegatedClubId), 1) == originalPlayerId,
-                "Relegated career club and player identities are preserved",
-                "The player's club remains the same stable club and its 16-player catalog identity does not change.");
+                    CareerProgression.GetMatchTeamIndexById(relegatedClubId), 1) == originalPlayerId &&
+                BeALegendTeamCatalog.GetMatchStablePlayerId(
+                    CareerProgression.GetMatchTeamIndexById(promotedClubId), 1) == originalPromotedPlayerId,
+                "Promoted and relegated club/player identities are preserved",
+                "Both clubs keep their stable club IDs and all 16 roster player IDs when their division changes.");
             Check(nextSeason.seasonFixtures.Count == 20 &&
                 nextSeason.secondDivisionFixtures.Count == 2,
                 "New season schedules use exchanged membership",
