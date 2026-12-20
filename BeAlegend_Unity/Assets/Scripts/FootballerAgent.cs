@@ -1811,6 +1811,7 @@ public class FootballerAgent : MonoBehaviour
         }
         Vector3 ballPos = match.ball.position;
         float attack = AttackDirection;
+        bool defendingRightGoal = attack < 0f;
         Vector3 target;
         bool pressingOpponent = false;
         bool goalkeeperTrackingShot = false;
