@@ -138,6 +138,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditGoalkeeperContactReportsHandlingAndAnimationSeparately", AuditGoalkeeperContactReportsHandlingAndAnimationSeparately);
         RunAudit("AuditGoalkeeperReleaseRequiresValidHoldPose", AuditGoalkeeperReleaseRequiresValidHoldPose);
         RunAudit("AuditGoalkeeperDistributionTargetStaysInsidePitch", AuditGoalkeeperDistributionTargetStaysInsidePitch);
+        RunAudit("AuditGoalkeeperRejectsInvalidDistributionImpulse", AuditGoalkeeperRejectsInvalidDistributionImpulse);
 
         report.AppendLine();
         report.AppendLine("PLAY MODE INTEGRATION RESULT: " +
@@ -590,6 +591,34 @@ public static class BeALegendPlayModeIntegrationTests
         Check((inside - new Vector3(12f, 0.5f, -8f)).sqrMagnitude < 0.0001f,
             "Goalkeeper distribution preserves valid targets",
             "Targets already inside the safe pitch bounds must remain unchanged.");
+    }
+
+
+    static void AuditGoalkeeperRejectsInvalidDistributionImpulse()
+    {
+        MethodInfo validator = typeof(MatchRuntime).GetMethod(
+            "IsValidGoalkeeperDistributionImpulse",
+            BindingFlags.Static | BindingFlags.NonPublic);
+        Check(validator != null,
+            "Goalkeeper distribution impulse validator exists",
+            "A zero vector must not be accepted as a completed goalkeeper kick.");
+        if (validator == null) return;
+
+        bool zeroAccepted = (bool)validator.Invoke(null, new object[] { Vector3.zero });
+        bool normalAccepted = (bool)validator.Invoke(null, new object[] { new Vector3(6f, 2f, 1f) });
+        bool excessiveAccepted = (bool)validator.Invoke(null, new object[] { new Vector3(20f, 0f, 0f) });
+        bool invalidAccepted = (bool)validator.Invoke(null, new object[] {
+            new Vector3(float.NaN, 0f, 0f) });
+
+        Check(!zeroAccepted,
+            "Zero goalkeeper impulse is rejected",
+            "A failed direction calculation must not record a kick or create offside candidates.");
+        Check(normalAccepted,
+            "Normal goalkeeper distribution impulse is accepted",
+            "A finite impulse within the expected power range must be allowed.");
+        Check(!excessiveAccepted && !invalidAccepted,
+            "Excessive and non-finite goalkeeper impulses are rejected",
+            "Distribution must not inject extreme or invalid velocity into the ball.");
     }
 
     static void AuditAnimationRig()
