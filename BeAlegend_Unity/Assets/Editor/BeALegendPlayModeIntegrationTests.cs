@@ -2036,7 +2036,8 @@ public static class BeALegendPlayModeIntegrationTests
             "Club catalog dimensions", "The prototype catalog must expose five clubs with 16 players each.");
 
         Check(BeALegendTeamCatalog.SecondDivisionTeamCount == 2 &&
-            BeALegendTeamCatalog.TeamCount == 5,
+            BeALegendTeamCatalog.TeamCount == 5 &&
+            BeALegendTeamCatalog.MatchTeamCount == 7,
             "Independent second division catalog",
             "Two second-tier clubs must be available without changing the five legacy first-tier team indices.");
 
@@ -2065,6 +2066,15 @@ public static class BeALegendPlayModeIntegrationTests
                 squadNames.Count == BeALegendTeamCatalog.SquadSize,
                 "Second division complete squad " + team,
                 "Each second-tier club must expose 16 distinct player IDs and names.");
+            int matchIndex = BeALegendTeamCatalog.TeamCount + team;
+            Check(BeALegendTeamCatalog.GetMatchTeamStableId(matchIndex) == clubId &&
+                BeALegendTeamCatalog.GetMatchTeamName(matchIndex) == clubName &&
+                BeALegendTeamCatalog.GetMatchPlayerName(matchIndex, 1) ==
+                    BeALegendTeamCatalog.GetSecondDivisionPlayerName(team, 1) &&
+                BeALegendTeamCatalog.GetMatchStablePlayerId(matchIndex, 1) ==
+                    BeALegendTeamCatalog.GetSecondDivisionStablePlayerId(team, 1),
+                "Second division selectable match squad " + team,
+                "Each lower-tier club must resolve through the same match selection and stable roster APIs as first-tier clubs.");
             Check(BeALegendTeamCatalog.GetSecondDivisionStablePlayerId(team, 1) !=
                 BeALegendTeamCatalog.GetStablePlayerId(0, 1),
                 "Second division player namespace " + team,
@@ -2106,8 +2116,11 @@ public static class BeALegendPlayModeIntegrationTests
         }
 
         Check(!BeALegendTeamCatalog.AreDistinctTeams(1, 1) &&
-            BeALegendTeamCatalog.AreDistinctTeams(1, 2),
-            "Opposing team uniqueness", "The same club cannot be selected for both match sides.");
+            BeALegendTeamCatalog.AreDistinctTeams(1, 2) &&
+            !BeALegendTeamCatalog.AreDistinctMatchTeams(5, 5) &&
+            BeALegendTeamCatalog.AreDistinctMatchTeams(4, 5),
+            "Opposing team uniqueness across both divisions",
+            "The same club cannot be selected for both match sides, while a second-tier club can be selected as an opponent.");
 
         string[] keys = {
             BeALegendPlayerSettings.SelectedHomeTeamKey,
@@ -2144,6 +2157,11 @@ public static class BeALegendPlayModeIntegrationTests
                 "Persisted formation bounds", "Formation indices must remain within the three supported shapes.");
             Check(Mathf.Approximately(BeALegendPlayerSettings.MatchDurationMinutes, 12f),
                 "Persisted match duration", "The selected match duration must round-trip through PlayerPrefs.");
+            BeALegendPlayerSettings.SetSelectedTeams(5, 6);
+            Check(BeALegendPlayerSettings.SelectedHomeTeam == 5 &&
+                BeALegendPlayerSettings.SelectedAwayTeam == 6,
+                "Second division match selection persists",
+                "Both lower-tier club indices must be accepted by the normal home/away settings store.");
 
             PlayerPrefs.SetInt(BeALegendPlayerSettings.SelectedHomeTeamKey, 4);
             PlayerPrefs.SetInt(BeALegendPlayerSettings.SelectedAwayTeamKey, 4);
@@ -2153,7 +2171,7 @@ public static class BeALegendPlayModeIntegrationTests
             BeALegendPlayerSettings.Load();
 
             Check(BeALegendPlayerSettings.SelectedHomeTeam == 4 &&
-                BeALegendPlayerSettings.SelectedAwayTeam == 0,
+                BeALegendPlayerSettings.SelectedAwayTeam == 5,
                 "Repair duplicate stored clubs", "Loading stored duplicate clubs must select a different away team.");
             Check(BeALegendPlayerSettings.HomeFormation == 2 &&
                 BeALegendPlayerSettings.AwayFormation == 0,
