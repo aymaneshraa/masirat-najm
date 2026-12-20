@@ -168,6 +168,23 @@ public class BeALegendBootstrap : MonoBehaviour
             coinAward + " COINS");
         summary.AppendLine("CAREER TOTAL: LV " + career.level + "  /  " +
             career.experience + " XP  /  " + career.coins + " COINS");
+        CareerMatchResult completedMatch = career.recentMatches != null
+            ? career.recentMatches.Find(x => x != null && x.matchId == game.CurrentMatchId)
+            : null;
+        if (completedMatch != null && completedMatch.playerStats != null &&
+            completedMatch.playerStats.Count > 0)
+        {
+            summary.AppendLine();
+            summary.AppendLine("YOUR MATCH PERFORMANCE");
+            foreach (CareerMatchPlayerStats stats in completedMatch.playerStats)
+            {
+                if (stats == null) continue;
+                summary.AppendLine(stats.playerName + "  |  G " + stats.goals +
+                    "  SH " + stats.shots + "  P " + stats.passes +
+                    "  T " + stats.successfulTackles + "  D " + stats.dribbles);
+            }
+            summary.AppendLine("SH = SHOT ATTEMPTS  /  P = PASS ATTEMPTS");
+        }
         summary.AppendLine();
         summary.AppendLine(BuildNextFixtureSummary(career));
         return summary.ToString();
