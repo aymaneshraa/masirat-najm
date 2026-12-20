@@ -1070,6 +1070,7 @@ public class MatchRuntime : MonoBehaviour
 
     LineRenderer controlledPlayerRing;
     TextMesh controlledPlayerLabel;
+    Material controlledPlayerIndicatorMaterial;
     public void SetShield(bool value)
     {
         shieldHeld = !IsPlayerInputLocked && value;
@@ -1865,11 +1866,43 @@ public class MatchRuntime : MonoBehaviour
         }
     }
 
+    void OnDestroy()
+    {
+        ReleaseControlledPlayerIndicator();
+    }
+
+    void ReleaseControlledPlayerIndicator()
+    {
+        if (controlledPlayerRing != null)
+        {
+            GameObject ringObject = controlledPlayerRing.gameObject;
+            if (Application.isPlaying) Destroy(ringObject);
+            else DestroyImmediate(ringObject);
+            controlledPlayerRing = null;
+        }
+
+        if (controlledPlayerLabel != null)
+        {
+            GameObject labelObject = controlledPlayerLabel.gameObject;
+            if (Application.isPlaying) Destroy(labelObject);
+            else DestroyImmediate(labelObject);
+            controlledPlayerLabel = null;
+        }
+
+        if (controlledPlayerIndicatorMaterial != null)
+        {
+            if (Application.isPlaying) Destroy(controlledPlayerIndicatorMaterial);
+            else DestroyImmediate(controlledPlayerIndicatorMaterial);
+            controlledPlayerIndicatorMaterial = null;
+        }
+    }
+
     void CreateControlledPlayerIndicator()
     {
         if (controlledPlayerRing != null) return;
 
         GameObject marker = new GameObject("Controlled Player Indicator");
+        marker.transform.SetParent(transform, false);
         controlledPlayerRing = marker.AddComponent<LineRenderer>();
         controlledPlayerRing.useWorldSpace = true;
         controlledPlayerRing.loop = true;
@@ -1887,13 +1920,14 @@ public class MatchRuntime : MonoBehaviour
             Shader.Find("Standard");
         if (markerShader != null)
         {
-            Material markerMaterial = new Material(markerShader);
-            markerMaterial.color = new Color(1f, 0.88f, 0.05f, 1f);
-            controlledPlayerRing.material = markerMaterial;
+            controlledPlayerIndicatorMaterial = new Material(markerShader);
+            controlledPlayerIndicatorMaterial.color = new Color(1f, 0.88f, 0.05f, 1f);
+            controlledPlayerRing.sharedMaterial = controlledPlayerIndicatorMaterial;
         }
         controlledPlayerRing.enabled = false;
 
         GameObject labelObject = new GameObject("Controlled Player Number");
+        labelObject.transform.SetParent(transform, false);
         controlledPlayerLabel = labelObject.AddComponent<TextMesh>();
         controlledPlayerLabel.anchor = TextAnchor.LowerCenter;
         controlledPlayerLabel.alignment = TextAlignment.Center;
