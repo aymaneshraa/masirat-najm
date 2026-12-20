@@ -73,6 +73,10 @@ public class MatchRuntime : MonoBehaviour
     readonly bool[] defensiveMarkingDefenderAssigned = new bool[32];
     readonly bool[] defensiveMarkingAttackerAssigned = new bool[32];
     readonly float[,] defensiveMarkingScores = new float[32, 32];
+    // Reusable cross-defence workspace: near post, far post, six-yard centre, penalty spot.
+    readonly List<FootballerAgent> defensiveCrossDefenders = new List<FootballerAgent>(16);
+    readonly Vector3[] defensiveCrossZones = new Vector3[4];
+    readonly bool[] defensiveCrossDefenderAssigned = new bool[32];
     static readonly float[] FreeKickWallOffsets = { -1.65f, -0.55f, 0.55f, 1.65f };
     readonly HashSet<Transform> freeKickWallChosenPlayers = new HashSet<Transform>();
     bool offsideCheckActive;
@@ -166,6 +170,121 @@ public class MatchRuntime : MonoBehaviour
         if (float.IsNaN(matchLengthMinutes) || float.IsInfinity(matchLengthMinutes))
             return 90f;
         return Mathf.Clamp(matchLengthMinutes, 1f, 120f);
+    }
+
+    public bool TryGetDefensiveCrossCoverTarget(
+        FootballerAgent requestingDefender, Vector3 ballPosition, float attack,
+        out Vector3 coverTarget)
+    {
+        coverTarget = Vector3.zero;
+        if (requestingDefender == null || requestingDefender.match != this ||
+            !requestingDefender.isActiveAndEnabled ||
+            !requestingDefender.gameObject.activeInHierarchy ||
+            requestingDefender.IsSentOff || requestingDefender.IsRecoveringBalance ||
+            requestingDefender.IsGoalkeeper || ball == null ||
+            !IsFiniteVector(ballPosition) || !IsFiniteVector(ball.velocity))
+            return false;
+
+        Vector3 ballVelocity = ball.velocity;
+        // Only organize the box for an airborne delivery travelling toward this team's goal.
+        if (ballPosition.y < 2.2f || ballPosition.y > 9f ||
+            ballVelocity.y > 2.4f || ballVelocity.x * attack > -1.25f)
+            return false;
+
+        float discriminant = ballVelocity.y * ballVelocity.y +
+            19.6f * (ballPosition.y - 0.9f);
+        if (discriminant < 0f) return false;
+        float flightTime = (ballVelocity.y + Mathf.Sqrt(discriminant)) / 9.8f;
+        if (flightTime < 0.15f || flightTime > 2.15f) return false;
+
+        Vector3 landingPoint = ballPosition + ballVelocity * flightTime;
+        float ownGoalX = -attack * 49.2f;
+        float landingDepth = (landingPoint.x - ownGoalX) * attack;
+        if (landingDepth < 1.5f || landingDepth > 18.5f ||
+            Mathf.Abs(landingPoint.z) > 13f)
+            return false;
+
+        // A wide origin or meaningful lateral travel distinguishes a delivery
+        // into the box from a straight central clearance or long shot.
+        if (Mathf.Abs(ballPosition.z) < 5.2f &&
+            Mathf.Abs(ballVelocity.z) < 1.45f &&
+            Mathf.Abs(landingPoint.z) < 4.2f)
+            return false;
+
+        Transform[] defendingTeam = requestingDefender.home ? home : away;
+        if (defendingTeam == null) return false;
+        defensiveCrossDefenders.Clear();
+        for (int i = 0; i < defendingTeam.Length && defensiveCrossDefenders.Count < 32; i++)
+        {
+            Transform candidate = defendingTeam[i];
+            if (candidate == null || !candidate.gameObject.activeInHierarchy) continue;
+            FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+            if (agent == null || agent.match != this ||
+                agent.home != requestingDefender.home || !agent.isActiveAndEnabled ||
+                agent.IsSentOff || agent.IsRecoveringBalance || agent.IsGoalkeeper ||
+                !IsFiniteVector(candidate.position))
+                continue;
+            defensiveCrossDefenders.Add(agent);
+        }
+        int defenderCount = defensiveCrossDefenders.Count;
+        if (defenderCount == 0) return false;
+
+        float nearPostSign = Mathf.Abs(ballPosition.z) > 0.75f
+            ? Mathf.Sign(ballPosition.z)
+            : Mathf.Sign(landingPoint.z == 0f ? 1f : landingPoint.z);
+        float nearPostZ = nearPostSign * 2.35f;
+        float farPostZ = -nearPostZ;
+        defensiveCrossZones[0] = new Vector3(
+            ownGoalX + attack * 4.6f, 0.9f, nearPostZ);
+        defensiveCrossZones[1] = new Vector3(
+            ownGoalX + attack * 4.6f, 0.9f, farPostZ);
+        defensiveCrossZones[2] = new Vector3(
+            ownGoalX + attack * 5.8f, 0.9f,
+            Mathf.Clamp(landingPoint.z * 0.18f, -1.15f, 1.15f));
+        defensiveCrossZones[3] = new Vector3(
+            ownGoalX + attack * 10.5f, 0.9f,
+            Mathf.Clamp(landingPoint.z * 0.48f, -3.2f, 3.2f));
+
+        for (int i = 0; i < defenderCount; i++)
+            defensiveCrossDefenderAssigned[i] = false;
+
+        // Assign one defender to each priority zone. The first three protect
+        // both posts and the six-yard centre; the fourth guards the penalty spot.
+        int zoneCount = Mathf.Min(defenderCount, defensiveCrossZones.Length);
+        for (int zone = 0; zone < zoneCount; zone++)
+        {
+            int bestIndex = -1;
+            float bestScore = float.MaxValue;
+            int bestId = int.MaxValue;
+            for (int i = 0; i < defenderCount; i++)
+            {
+                if (defensiveCrossDefenderAssigned[i]) continue;
+                FootballerAgent candidate = defensiveCrossDefenders[i];
+                Vector3 offset = candidate.transform.position - defensiveCrossZones[zone];
+                offset.y = 0f;
+                float roleBonus = candidate.TacticalRole == FootballerTacticalRole.Defender
+                    ? 0.85f : 0f;
+                float lanePenalty = Mathf.Abs(
+                    candidate.FormationPosition.z - defensiveCrossZones[zone].z) * 0.16f;
+                float score = offset.magnitude + lanePenalty - roleBonus;
+                int candidateId = candidate.GetInstanceID();
+                if (score < bestScore - 0.0001f ||
+                    (Mathf.Abs(score - bestScore) <= 0.0001f && candidateId < bestId))
+                {
+                    bestScore = score;
+                    bestIndex = i;
+                    bestId = candidateId;
+                }
+            }
+            if (bestIndex < 0) break;
+            defensiveCrossDefenderAssigned[bestIndex] = true;
+            if (defensiveCrossDefenders[bestIndex] == requestingDefender)
+            {
+                coverTarget = defensiveCrossZones[zone];
+                return true;
+            }
+        }
+        return false;
     }
 
     public Transform GetDefensiveMarkingTarget(FootballerAgent requestingDefender, Vector3 ballPosition, float attack)
