@@ -6369,6 +6369,15 @@ public void Dribble()
         nextDribbleTime = 0f;
         refereeStatusText = null;
         refereeStatusUntil = 0f;
+        if (!string.IsNullOrWhiteSpace(pendingPassPlayerId))
+        {
+            CareerMatchPlayerStats pendingPassStats =
+                FindTrackedPlayerStats(pendingPassPlayerId);
+            if (pendingPassStats != null)
+                pendingPassStats.failedPasses = pendingPassStats.failedPasses == int.MaxValue
+                    ? int.MaxValue : pendingPassStats.failedPasses + 1;
+            pendingPassPlayerId = null;
+        }
         matchEnded = true;
         if (string.IsNullOrWhiteSpace(CurrentMatchId))
             CurrentMatchId = System.Guid.NewGuid().ToString("N");
