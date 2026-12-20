@@ -23,6 +23,7 @@ public class MatchRuntime : MonoBehaviour
     FootballerAgent pendingBallContactOwner;
     FootballerAgent lastBallTouchPlayer;
     string pendingPassPlayerId;
+    string pendingShotPlayerId;
     readonly List<CareerMatchPlayerStats> matchPlayerStats = new List<CareerMatchPlayerStats>();
     bool pendingGoalkeeperContact;
     bool pendingGoalkeeperContactIsCatch;
@@ -726,6 +727,29 @@ public class MatchRuntime : MonoBehaviour
         pendingPassPlayerId = null;
     }
 
+    void ResolvePendingShotOnGoalkeeperContact(FootballerAgent keeper)
+    {
+        if (string.IsNullOrWhiteSpace(pendingShotPlayerId))
+            return;
+        CareerMatchPlayerStats shooter = FindTrackedPlayerStats(pendingShotPlayerId);
+        if (shooter != null && keeper != null && keeper.IsGoalkeeper &&
+            keeper.home != shooter.isHome)
+            shooter.shotsOnTarget = shooter.shotsOnTarget == int.MaxValue
+                ? int.MaxValue : shooter.shotsOnTarget + 1;
+        pendingShotPlayerId = null;
+    }
+
+    void ResolvePendingShotAsGoal()
+    {
+        if (string.IsNullOrWhiteSpace(pendingShotPlayerId))
+            return;
+        CareerMatchPlayerStats shooter = FindTrackedPlayerStats(pendingShotPlayerId);
+        if (shooter != null)
+            shooter.shotsOnTarget = shooter.shotsOnTarget == int.MaxValue
+                ? int.MaxValue : shooter.shotsOnTarget + 1;
+        pendingShotPlayerId = null;
+    }
+
     void RecordControlledPlayerAction(FootballerAgent player, string action)
     {
         CareerMatchPlayerStats stats = GetOrCreateControlledPlayerStats(player);
@@ -771,6 +795,10 @@ public class MatchRuntime : MonoBehaviour
                 if (touchRoster[i] == player.transform) { belongsToRoster = true; break; }
         if (!belongsToRoster) return;
         ResolvePendingPassOnTouch(player, deliberatePlay);
+        // A keeper's verified contact is a shot on target (save/catch).
+        // Any other live player touch ends the pending shot as blocked/deflected.
+        if (!string.IsNullOrWhiteSpace(pendingShotPlayerId))
+            ResolvePendingShotOnGoalkeeperContact(player);
         bool possessionSideChanged = player.home != lastTouchHome;
         if (possessionSideChanged)
         {
@@ -1072,6 +1100,7 @@ public class MatchRuntime : MonoBehaviour
             lastBallTouchPlayerId = lastBallTouchPlayer != null
                 ? lastBallTouchPlayer.StablePlayerId : string.Empty,
             pendingPassPlayerId = pendingPassPlayerId ?? string.Empty,
+            pendingShotPlayerId = pendingShotPlayerId ?? string.Empty,
             playerStats = new List<CareerMatchPlayerStats>()
         };
 
@@ -1093,6 +1122,7 @@ public class MatchRuntime : MonoBehaviour
                 isHome = source.isHome,
                 goals = source.goals,
                 shots = source.shots,
+                shotsOnTarget = source.shotsOnTarget,
                 passes = source.passes,
                 completedPasses = source.completedPasses,
                 failedPasses = source.failedPasses,
@@ -1328,6 +1358,7 @@ public class MatchRuntime : MonoBehaviour
                     isHome = source.isHome,
                     goals = source.goals,
                     shots = source.shots,
+                    shotsOnTarget = source.shotsOnTarget,
                     passes = source.passes,
                     completedPasses = source.completedPasses,
                     failedPasses = source.failedPasses,
@@ -1337,6 +1368,7 @@ public class MatchRuntime : MonoBehaviour
             }
         }
         pendingPassPlayerId = data.pendingPassPlayerId;
+        pendingShotPlayerId = data.pendingShotPlayerId;
         lastBallTouchPlayer = null;
         if (!string.IsNullOrWhiteSpace(data.lastBallTouchPlayerId) &&
             livePlayers.TryGetValue(data.lastBallTouchPlayerId, out lastBallTouchPlayer))
@@ -4395,7 +4427,14 @@ public void Dribble()
             FindTrackedPlayerStats(lastBallTouchPlayer.StablePlayerId) != null)
             pendingPassPlayerId = lastBallTouchPlayer.StablePlayerId;
         else if (shot)
+        {
             pendingPassPlayerId = null;
+            pendingShotPlayerId = registerCareerStat && lastBallTouchPlayer != null &&
+                lastBallTouchPlayer.home && IsControlled(lastBallTouchPlayer) &&
+                !string.IsNullOrWhiteSpace(lastBallTouchPlayer.StablePlayerId) &&
+                FindTrackedPlayerStats(lastBallTouchPlayer.StablePlayerId) != null
+                ? lastBallTouchPlayer.StablePlayerId : null;
+        }
 
         if (registerCareerStat)
         {
@@ -5149,6 +5188,7 @@ public void Dribble()
         kickoffTeamHome = !homeScored;
         if (homeScored)
         {
+            ResolvePendingShotAsGoal();
             CareerProgression.RegisterGoal();
             // A player may be switched out after the shot but before the ball
             // crosses the line. Credit the tracked shooter by stable identity,
