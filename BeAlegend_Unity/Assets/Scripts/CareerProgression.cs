@@ -360,6 +360,35 @@ public static class CareerProgression
         return fixtures;
     }
 
+    public static bool RegisterSeasonFixtureResult(string fixtureId, string matchId,
+        int homeGoals, int awayGoals)
+    {
+        Load();
+        if (string.IsNullOrWhiteSpace(fixtureId) ||
+            string.IsNullOrWhiteSpace(matchId) ||
+            !string.Equals(fixtureId, matchId, StringComparison.Ordinal))
+            return false;
+        CareerSeasonFixture fixture = null;
+        foreach (CareerSeasonFixture candidate in data.seasonFixtures)
+            if (candidate != null && string.Equals(candidate.fixtureId, fixtureId,
+                StringComparison.Ordinal))
+            {
+                fixture = candidate;
+                break;
+            }
+        if (fixture == null || fixture.played ||
+            homeGoals < 0 || awayGoals < 0 ||
+            !data.registeredMatchIds.Contains(matchId))
+            return false;
+        fixture.homeGoals = homeGoals;
+        fixture.awayGoals = awayGoals;
+        fixture.matchId = matchId;
+        fixture.played = true;
+        data.seasonCurrentRound = Mathf.Clamp(fixture.round + 1, 1, 10);
+        Save();
+        return true;
+    }
+
     public static string GetTeamNameById(string teamId)
     {
         for (int i = 0; i < BeALegendTeamCatalog.TeamCount; i++)
