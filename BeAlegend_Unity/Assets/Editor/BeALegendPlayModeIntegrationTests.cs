@@ -114,6 +114,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditAnimationRelayOwnership", AuditAnimationRelayOwnership);
         RunAudit("AuditKickoffPhase", AuditKickoffPhase);
         RunAudit("AuditStadiumAndPitchFoundation", AuditStadiumAndPitchFoundation);
+        RunAudit("AuditStadiumCrowdShadowCost", AuditStadiumCrowdShadowCost);
         RunAudit("AuditBootstrapMaterialReuse", AuditBootstrapMaterialReuse);
         RunAudit("AuditPlayerPrefabLoadCache", AuditPlayerPrefabLoadCache);
         RunAudit("AuditCareerProgressionState", AuditCareerProgressionState);
@@ -1009,6 +1010,42 @@ public static class BeALegendPlayModeIntegrationTests
             Check(IsFiniteVector(size) && size.x >= 100f && size.z >= 65f,
                 "Pitch base dimensions", "The pitch foundation should cover the regulation-sized playable area; scale=" + size + ".");
         }
+    }
+
+    static void AuditStadiumCrowdShadowCost()
+    {
+        BeALegendStadiumPresentation[] stadiums =
+            FindActiveSceneObjects<BeALegendStadiumPresentation>();
+        if (stadiums.Length != 1 || stadiums[0] == null)
+        {
+            Check(false, "Stadium crowd shadow policy",
+                "Exactly one active stadium presentation is required.");
+            return;
+        }
+
+        Transform[] crowdRoots = stadiums[0].GetComponentsInChildren<Transform>(true);
+        int crowdRenderers = 0;
+        bool allCrowdShadowsDisabled = true;
+        for (int i = 0; i < crowdRoots.Length; i++)
+        {
+            Transform item = crowdRoots[i];
+            if (item == null || !item.name.Contains("Crowd Color"))
+                continue;
+
+            MeshRenderer crowd = item.GetComponent<MeshRenderer>();
+            if (crowd == null)
+                continue;
+
+            crowdRenderers++;
+            if (crowd.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off ||
+                crowd.receiveShadows)
+                allCrowdShadowsDisabled = false;
+        }
+
+        Check(crowdRenderers >= 3 && allCrowdShadowsDisabled,
+            "Stadium crowd shadow policy",
+            "All batched decorative crowd renderers should skip casting and receiving shadows; renderers=" +
+            crowdRenderers + ", compliant=" + allCrowdShadowsDisabled + ".");
     }
 
     static void AuditCareerProgressionState()
