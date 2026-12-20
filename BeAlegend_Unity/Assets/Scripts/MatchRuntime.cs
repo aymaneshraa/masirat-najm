@@ -3162,7 +3162,8 @@ public void Dribble()
         // Match the same world X/Z mapping used by FootballerAgent.MoveUser.
         Vector2 moveInput = ReadMoveInput();
         Vector3 requestedDirection = new Vector3(moveInput.x, 0f, moveInput.y);
-        bool hasRequestedDirection = requestedDirection.sqrMagnitude >= 0.16f;
+        bool hasRequestedDirection = passer != null && passer.home && IsControlled(passer) &&
+            requestedDirection.sqrMagnitude >= 0.16f;
         if (hasRequestedDirection)
             requestedDirection.Normalize();
 
