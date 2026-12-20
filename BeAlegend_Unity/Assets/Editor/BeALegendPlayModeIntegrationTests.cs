@@ -922,7 +922,8 @@ public static class BeALegendPlayModeIntegrationTests
 
     static void AuditBootstrapMaterialReuse()
     {
-        BeALegendBootstrap bootstrap = FindActiveSceneObjects<BeALegendBootstrap>()[0];
+        BeALegendBootstrap[] bootstraps = FindActiveSceneObjects<BeALegendBootstrap>();
+        BeALegendBootstrap bootstrap = bootstraps.Length > 0 ? bootstraps[0] : null;
         if (bootstrap == null)
         {
             Check(false, "Bootstrap shared materials", "The active runtime bootstrap must exist for material-cache verification.");
