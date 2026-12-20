@@ -1130,6 +1130,27 @@ public class BeALegendBootstrap : MonoBehaviour
         Slider matchDurationSlider = null;
         var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.20f,.115f), new Vector2(.48f,.185f));
         startButton.onClick.AddListener(() => {
+            // A completed match is terminal. Reinitialize the existing runtime
+            // with the newly selected teams before assigning the next fixture ID.
+            if (game.IsMatchEnded)
+            {
+                if (game.ball == null)
+                {
+                    subtitle.text = "NEXT MATCH COULD NOT START: MATCH BALL IS MISSING.";
+                    return;
+                }
+                game.Initialize(game.ball.gameObject, homeTeam, awayTeam,
+                    homeBench, awayBench);
+                if (game.IsMatchEnded)
+                {
+                    subtitle.text = "NEXT MATCH COULD NOT START: MATCH RESET FAILED.";
+                    return;
+                }
+                fullTimePanelShown = false;
+                if (fullTimePanel != null)
+                    fullTimePanel.SetActive(false);
+            }
+
             // The pre-match roster, team identity, and formation controls must
             // not remain editable when the same menu is reused as the pause menu.
             matchStarted = true;
