@@ -875,13 +875,24 @@ public static class CareerProgression
         data.appearances = AddSaturated(data.appearances, 1);
         data.experience = AddSaturated(data.experience, 100);
         data.coins = AddSaturated(data.coins, 25);
-        if (homeGoals > awayGoals)
+
+        // League rewards belong to the career club, not automatically to the
+        // home side. Friendly matches keep the established home-side fallback.
+        bool careerClubIsAway = fixture != null &&
+            !string.IsNullOrWhiteSpace(data.seasonTeamId) &&
+            string.Equals(fixture.awayTeamId, data.seasonTeamId, StringComparison.Ordinal);
+        bool careerClubIsHome = fixture != null &&
+            !string.IsNullOrWhiteSpace(data.seasonTeamId) &&
+            string.Equals(fixture.homeTeamId, data.seasonTeamId, StringComparison.Ordinal);
+        int careerGoals = careerClubIsAway ? awayGoals : homeGoals;
+        int opponentGoals = careerClubIsAway ? homeGoals : awayGoals;
+        if (careerGoals > opponentGoals)
         {
             data.wins = AddSaturated(data.wins, 1);
             data.experience = AddSaturated(data.experience, 100);
             data.coins = AddSaturated(data.coins, 50);
         }
-        else if (homeGoals == awayGoals)
+        else if (careerGoals == opponentGoals)
         {
             data.draws = AddSaturated(data.draws, 1);
             data.experience = AddSaturated(data.experience, 40);
