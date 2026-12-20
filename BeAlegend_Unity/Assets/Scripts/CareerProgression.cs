@@ -11,6 +11,8 @@ public class CareerMatchPlayerStats
     public int goals;
     public int shots;
     public int passes;
+    public int completedPasses;
+    public int failedPasses;
     public int successfulTackles;
     public int dribbles;
 }
@@ -1056,6 +1058,8 @@ public static class CareerProgression
                 goals = Mathf.Max(0, source.goals),
                 shots = Mathf.Max(0, source.shots),
                 passes = Mathf.Max(0, source.passes),
+                completedPasses = Mathf.Clamp(source.completedPasses, 0, Mathf.Max(0, source.passes)),
+                failedPasses = Mathf.Clamp(source.failedPasses, 0, Mathf.Max(0, source.passes) - Mathf.Clamp(source.completedPasses, 0, Mathf.Max(0, source.passes))),
                 successfulTackles = Mathf.Max(0, source.successfulTackles),
                 dribbles = Mathf.Max(0, source.dribbles)
             });
