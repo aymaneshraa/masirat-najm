@@ -1846,7 +1846,7 @@ public class FootballerAgent : MonoBehaviour
             // Step off the line for a through ball inside the defensive third,
             // but retreat to the goal line when a shot is already travelling in.
             float advance = 0f;
-            bool ballInOwnHalf = home ? ballPos.x < -27f : ballPos.x > 27f;
+            bool ballInOwnHalf = defendingRightGoal ? ballPos.x > 27f : ballPos.x < -27f;
             if (!shotTowardGoal && ballInOwnHalf && ballPos.y < 2.2f && distanceFromGoal < 22f)
             {
                 float ballDepth = Mathf.Clamp(22f - distanceFromGoal, 0f, 9f);
@@ -3111,12 +3111,13 @@ public class FootballerAgent : MonoBehaviour
         Vector3 ballPosition = match.ball.position;
         Vector3 ballVelocity = match.ball.velocity;
         float ownX = -AttackDirection * 49.2f;
+        bool defendingRightGoal = AttackDirection < 0f;
 
         // Secure a slow rebound or loose ball near the keeper before an attacker
         // can take a second touch. The ball is attached only at the Catch event.
         Vector3 looseBallOffset = ballPosition - transform.position;
         looseBallOffset.y = 0f;
-        bool inKeeperZone = home ? ballPosition.x < -38f : ballPosition.x > 38f;
+        bool inKeeperZone = defendingRightGoal ? ballPosition.x > 38f : ballPosition.x < -38f;
         if (inKeeperZone && ballPosition.y < 1.25f && ballVelocity.magnitude < 3.8f &&
             looseBallOffset.magnitude < 2.0f)
         {
@@ -3149,8 +3150,8 @@ public class FootballerAgent : MonoBehaviour
             }
         }
 
-        bool movingTowardGoal = home ? ballVelocity.x < -0.35f : ballVelocity.x > 0.35f;
-        bool beforeGoalTrigger = home ? ballPosition.x > -51.45f : ballPosition.x < 51.45f;
+        bool movingTowardGoal = defendingRightGoal ? ballVelocity.x > 0.35f : ballVelocity.x < -0.35f;
+        bool beforeGoalTrigger = defendingRightGoal ? ballPosition.x < 51.45f : ballPosition.x > -51.45f;
         if (!movingTowardGoal || !beforeGoalTrigger || ballPosition.y > 5.2f)
             return;
 
