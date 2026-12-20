@@ -125,6 +125,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditPlayerPrefabLoadCache", AuditPlayerPrefabLoadCache);
         RunAudit("AuditCareerProgressionState", AuditCareerProgressionState);
         RunAudit("Career match result idempotency", AuditCareerMatchResultIdempotency);
+        RunAudit("Per-match player statistics persistence", AuditCareerMatchPlayerStatsPersistence);
         RunAudit("Career season round-robin integrity", AuditCareerSeasonRoundRobinIntegrity);
         RunAudit("Career season fixture result registration", AuditCareerSeasonFixtureResultRegistration);
         RunAudit("Career completed match atomic persistence", AuditCareerCompletedMatchAtomicPersistence);
@@ -1619,6 +1620,94 @@ public static class BeALegendPlayModeIntegrationTests
         catch (Exception exception)
         {
             Check(false, "Career match result idempotency",
+                "The audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (hadPrimary) PlayerPrefs.SetString(primaryKey, oldPrimary);
+            else PlayerPrefs.DeleteKey(primaryKey);
+            if (hadBackup) PlayerPrefs.SetString(backupKey, oldBackup);
+            else PlayerPrefs.DeleteKey(backupKey);
+            dataField.SetValue(null, previousData);
+            PlayerPrefs.Save();
+        }
+    }
+
+    static void AuditCareerMatchPlayerStatsPersistence()
+    {
+        const string primaryKey = "BE_A_LEGEND_CAREER_V1";
+        const string backupKey = "BE_A_LEGEND_CAREER_V1_BACKUP";
+        bool hadPrimary = PlayerPrefs.HasKey(primaryKey);
+        bool hadBackup = PlayerPrefs.HasKey(backupKey);
+        string oldPrimary = PlayerPrefs.GetString(primaryKey, "");
+        string oldBackup = PlayerPrefs.GetString(backupKey, "");
+        FieldInfo dataField = typeof(CareerProgression).GetField(
+            "data", BindingFlags.Static | BindingFlags.NonPublic);
+        object previousData = dataField != null ? dataField.GetValue(null) : null;
+        if (dataField == null)
+        {
+            Check(false, "Player match-stat persistence setup",
+                "The audit could not isolate the cached career save.");
+            return;
+        }
+
+        try
+        {
+            PlayerPrefs.DeleteKey(primaryKey);
+            PlayerPrefs.DeleteKey(backupKey);
+            dataField.SetValue(null, null);
+            bool registered = CareerProgression.RegisterMatch(
+                "player-stats-audit-match", "HOME", "AWAY", 1, 0);
+            List<CareerMatchPlayerStats> firstSnapshot = new List<CareerMatchPlayerStats>
+            {
+                new CareerMatchPlayerStats
+                {
+                    playerId = "audit-home.player.09",
+                    playerName = "Audit Player",
+                    isHome = true,
+                    goals = 1,
+                    shots = 2,
+                    passes = 3,
+                    successfulTackles = 1,
+                    dribbles = 4
+                }
+            };
+            bool firstSave = CareerProgression.RegisterMatchPlayerStats(
+                "player-stats-audit-match", firstSnapshot);
+            firstSnapshot[0].shots = 5;
+            firstSnapshot.Add(new CareerMatchPlayerStats
+            {
+                playerId = "audit-home.player.09",
+                playerName = "Duplicate Identity",
+                isHome = true,
+                shots = 99
+            });
+            bool replacementSave = CareerProgression.RegisterMatchPlayerStats(
+                "player-stats-audit-match", firstSnapshot);
+            CareerSaveData saved = CareerProgression.Data;
+            CareerSaveData roundTrip = JsonUtility.FromJson<CareerSaveData>(
+                JsonUtility.ToJson(saved));
+            CareerMatchResult match = roundTrip.recentMatches.Find(x =>
+                x != null && x.matchId == "player-stats-audit-match");
+            bool valid = match != null && match.playerStats != null &&
+                match.playerStats.Count == 1 &&
+                match.playerStats[0].playerId == "audit-home.player.09" &&
+                match.playerStats[0].shots == 5 &&
+                match.playerStats[0].goals == 1 &&
+                match.playerStats[0].passes == 3 &&
+                match.playerStats[0].successfulTackles == 1 &&
+                match.playerStats[0].dribbles == 4;
+            Check(registered && firstSave && replacementSave && valid,
+                "Per-match stats persist and replace by stable player ID",
+                "The same player row must be replaced rather than duplicated, and all event counters must survive career JSON serialization.");
+            Check(!CareerProgression.RegisterMatchPlayerStats(
+                    "unknown-player-stats-match", firstSnapshot),
+                "Stats cannot attach to an unknown match",
+                "A player performance record must be linked to an existing completed match ID.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Per-match player-stat persistence",
                 "The audit raised " + exception.GetType().Name + ": " + exception.Message);
         }
         finally
