@@ -374,6 +374,21 @@ public class FootballerAgent : MonoBehaviour
         tacticalRole = role;
     }
 
+    // Update the AI's destination without teleporting the player. Used when
+    // the team reshapes after a dismissal so movement remains continuous.
+    public void SetTacticalAssignment(FootballerTacticalRole role, Vector3 position)
+    {
+        if (float.IsNaN(position.x) || float.IsInfinity(position.x) ||
+            float.IsNaN(position.y) || float.IsInfinity(position.y) ||
+            float.IsNaN(position.z) || float.IsInfinity(position.z))
+            return;
+
+        position.y = 0.9f;
+        tacticalRole = role;
+        formationPosition = position;
+        formationCaptured = true;
+    }
+
     public void SetFormationPosition(Vector3 position, Vector3 facing)
     {
         position.y = 0.9f;
