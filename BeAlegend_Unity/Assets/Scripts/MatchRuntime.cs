@@ -935,6 +935,114 @@ public class MatchRuntime : MonoBehaviour
         if (player == null) return 0;
         return yellowCards.TryGetValue(player, out int count) ? count : 0;
     }
+
+    /// <summary>
+    /// Builds a complete, validated snapshot of both starting rosters and benches.
+    /// Team identifiers are supplied by the caller so a save cannot guess club identity.
+    /// </summary>
+    public bool TryCreateMatchSaveData(string matchId, string homeTeamId,
+        string awayTeamId, out MatchSaveData data, out string reason)
+    {
+        data = null;
+        if (string.IsNullOrWhiteSpace(matchId) ||
+            string.IsNullOrWhiteSpace(homeTeamId) ||
+            string.IsNullOrWhiteSpace(awayTeamId) || homeTeamId == awayTeamId)
+        {
+            reason = "A match ID and two distinct team IDs are required.";
+            return false;
+        }
+        if (home == null || away == null || home.Length == 0 || away.Length == 0 ||
+            ball == null || ball.isKinematic || !IsFiniteVector(ball.position) ||
+            !IsFiniteVector(ball.velocity))
+        {
+            reason = "The live match, both active rosters, and a dynamic finite ball are required.";
+            return false;
+        }
+
+        MatchSaveData snapshot = new MatchSaveData
+        {
+            matchId = matchId.Trim(),
+            homeTeamId = homeTeamId.Trim(),
+            awayTeamId = awayTeamId.Trim(),
+            homeTeamName = homeTeamName,
+            awayTeamName = awayTeamName,
+            homeScore = homeScore,
+            awayScore = awayScore,
+            elapsedSeconds = elapsed,
+            matchLengthMinutes = GetSafeMatchLengthMinutes(),
+            secondHalfStarted = secondHalfStarted,
+            halfTimeActive = halfTimeActive,
+            matchEnded = matchEnded,
+            teamsSwitchedEnds = teamsSwitchedEnds,
+            homeSubstitutionsUsed = homeSubstitutionsUsed,
+            awaySubstitutionsUsed = awaySubstitutionsUsed,
+            ballPosition = ball.position,
+            ballVelocity = ball.velocity,
+            hasBallSnapshot = true
+        };
+
+        HashSet<string> capturedIds = new HashSet<string>(System.StringComparer.Ordinal);
+        if (!AppendSavePlayers(snapshot, home, true, capturedIds, out reason) ||
+            !AppendSavePlayers(snapshot, away, false, capturedIds, out reason) ||
+            !AppendSavePlayers(snapshot, homeBench, true, capturedIds, out reason) ||
+            !AppendSavePlayers(snapshot, awayBench, false, capturedIds, out reason))
+            return false;
+
+        if (!snapshot.IsValid(out reason))
+            return false;
+        data = snapshot;
+        reason = string.Empty;
+        return true;
+    }
+
+    bool AppendSavePlayers(MatchSaveData snapshot, IList<Transform> roster,
+        bool expectedHome, HashSet<string> capturedIds, out string reason)
+    {
+        if (roster == null)
+        {
+            reason = "A required roster or bench collection is missing.";
+            return false;
+        }
+        for (int i = 0; i < roster.Count; i++)
+        {
+            Transform entry = roster[i];
+            FootballerAgent agent = entry != null
+                ? entry.GetComponent<FootballerAgent>() : null;
+            if (agent == null || agent.home != expectedHome ||
+                string.IsNullOrWhiteSpace(agent.StablePlayerId) ||
+                !capturedIds.Add(agent.StablePlayerId) ||
+                !IsFiniteVector(entry.position))
+            {
+                reason = "A roster entry has a missing component, wrong team, duplicate/missing stable ID, or invalid position.";
+                return false;
+            }
+
+            Quaternion rotation = entry.rotation;
+            if (!IsFiniteValue(rotation.x) || !IsFiniteValue(rotation.y) ||
+                !IsFiniteValue(rotation.z) || !IsFiniteValue(rotation.w))
+            {
+                reason = "A roster entry has a non-finite rotation.";
+                return false;
+            }
+
+            snapshot.players.Add(new MatchSavePlayerData
+            {
+                stablePlayerId = agent.StablePlayerId,
+                isHome = expectedHome,
+                shirtNumber = agent.number,
+                isActive = agent.match == this && agent.isActiveAndEnabled &&
+                    entry.gameObject.activeInHierarchy,
+                isSentOff = agent.IsSentOff,
+                wasSubstitutedOut = agent.match != this,
+                yellowCards = GetYellowCardCount(agent),
+                position = entry.position,
+                rotation = rotation
+            });
+        }
+        reason = string.Empty;
+        return true;
+    }
+
     bool IsCurrentMatchRosterPlayer(FootballerAgent player)
     {
         if (player == null || player.match != this)
