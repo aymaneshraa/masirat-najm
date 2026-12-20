@@ -371,9 +371,10 @@ public static class BeALegendPlayModeIntegrationTests
             typeof(MatchRuntime).GetProperty("CurrentMatchId").GetSetMethod(true)
                 .Invoke(runtime, new object[] { "previous-saved-match" });
             reset.Invoke(runtime, null);
-            Check(string.IsNullOrEmpty(runtime.CurrentMatchId),
-                "New match does not inherit previous match identity",
-                "Initializing a new fixture must clear the previously restored match ID.");
+            Check(!string.IsNullOrWhiteSpace(runtime.CurrentMatchId) &&
+                runtime.CurrentMatchId != "previous-saved-match",
+                "New match receives a fresh stable identity",
+                "Initializing a new fixture must replace the previously restored match ID with a fresh non-empty identity.");
         }
         catch (Exception exception)
         {
