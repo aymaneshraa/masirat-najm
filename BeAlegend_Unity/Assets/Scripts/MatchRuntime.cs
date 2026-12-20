@@ -1452,8 +1452,7 @@ public class MatchRuntime : MonoBehaviour
             if (TryBeginGoalkeeperBallHold(keeper, holdDuration))
                 return;
 
-            Debug.LogWarning("[Be A Legend] Keeper could not secure the ball at the Catch contact frame; using a safe clearance.", keeper);
-            ResolveGoalkeeperContactFallback(keeper, false, clearanceImpulse, 0f);
+            Debug.LogWarning("[Be A Legend] Keeper catch contact was rejected because the ball left the secure-hold window; no delayed clearance was applied.", keeper);
             return;
         }
 
@@ -1487,8 +1486,20 @@ public class MatchRuntime : MonoBehaviour
             !IsEligibleGoalkeeperBallHolder(keeper))
             return;
 
-        if (isCatch && TryBeginGoalkeeperBallHold(keeper, holdDuration))
-            return;
+        if (isCatch)
+        {
+            if (TryBeginGoalkeeperBallHold(keeper, holdDuration))
+                return;
+
+            // A failed catch must not turn into a remote clearance: delayed
+            // animation callbacks may arrive after the ball has left reach.
+            Vector3 catchOffset = ball.position - keeper.transform.position;
+            catchOffset.y = 0f;
+            if (!IsFiniteVector(catchOffset) ||
+                catchOffset.magnitude > 1.9f ||
+                ball.position.y < -0.1f || ball.position.y > 2.45f)
+                return;
+        }
 
         RecordBallTouch(keeper, false);
         ApplyBallImpulse(clearanceImpulse, false, false);
