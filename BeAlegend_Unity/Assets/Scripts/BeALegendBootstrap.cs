@@ -185,25 +185,34 @@ public class BeALegendBootstrap : MonoBehaviour
         {
             summary.AppendLine();
             summary.AppendLine("YOUR MATCH PERFORMANCE");
+            summary.AppendLine("------------------------------");
             foreach (CareerMatchPlayerStats stats in completedMatch.playerStats)
             {
                 if (stats == null) continue;
                 int resolvedPasses = stats.completedPasses + stats.failedPasses;
                 string passAccuracy = resolvedPasses > 0
                     ? (stats.completedPasses * 100f / resolvedPasses).ToString("F0") + "%"
-                    : "--";
+                    : "N/A";
                 string shotAccuracy = stats.shots > 0
-                    ? (stats.shotsOnTarget * 100f / stats.shots).ToString("F0") + "%"
-                    : "--";
-                summary.AppendLine(stats.playerName + "  |  G " + stats.goals +
-                    "  SH " + stats.shots + " (" + stats.shotsOnTarget +
-                    " ON TARGET, " + shotAccuracy + ")  P " + stats.passes +
-                    "  (" + stats.completedPasses + " OK / " + stats.failedPasses +
-                    " LOST, " + passAccuracy + ")  T " + stats.successfulTackles +
-                    "  INT " + stats.interceptions + "  REC " + stats.ballRecoveries +
-                    "  D " + stats.dribbles);
+                    ? (Mathf.Clamp(stats.shotsOnTarget, 0, stats.shots) * 100f /
+                        stats.shots).ToString("F0") + "%"
+                    : "N/A";
+                summary.AppendLine(stats.playerName);
+                summary.AppendLine("ATTACK   Goals " + stats.goals +
+                    "  |  Shots " + stats.shots + "  |  On target " +
+                    stats.shotsOnTarget + "  |  Accuracy " + shotAccuracy);
+                summary.AppendLine("BUILD-UP Passes " + stats.passes +
+                    "  |  Completed " + stats.completedPasses +
+                    "  |  Incomplete " + stats.failedPasses +
+                    "  |  Accuracy " + passAccuracy);
+                summary.AppendLine("DEFENCE  Tackles " + stats.successfulTackles +
+                    "  |  Interceptions " + stats.interceptions +
+                    "  |  Recoveries " + stats.ballRecoveries);
+                summary.AppendLine("SKILL    Successful dribbles " + stats.dribbles);
+                summary.AppendLine("------------------------------");
             }
-            summary.AppendLine("P = ATTEMPTS  /  OK = TEAMMATE RECEPTION  /  INT = OPPOSITION BALL INTERCEPTED  /  REC = LOOSE BALL RECOVERED");
+            summary.AppendLine("Accuracy is based only on resolved attempts. N/A means no valid attempts were recorded.");
+            summary.AppendLine("Interceptions require controlled possession after an opponent touch; recoveries are loose-ball wins.");
         }
         summary.AppendLine();
         summary.AppendLine(BuildNextFixtureSummary(career));
