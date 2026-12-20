@@ -21,6 +21,8 @@ public class MatchRuntime : MonoBehaviour
     public string CurrentMatchId { get; private set; }
     public string homeTeamName = "HOME", awayTeamName = "AWAY";
     FootballerAgent pendingBallContactOwner;
+    FootballerAgent lastBallTouchPlayer;
+    readonly List<CareerMatchPlayerStats> matchPlayerStats = new List<CareerMatchPlayerStats>();
     bool pendingGoalkeeperContact;
     bool pendingGoalkeeperContactIsCatch;
     Vector3 pendingGoalkeeperContactImpulse;
@@ -672,6 +674,39 @@ public class MatchRuntime : MonoBehaviour
         if (kickoffPending)
             PositionKickoffPlayers();
     }
+    CareerMatchPlayerStats GetOrCreateControlledPlayerStats(FootballerAgent player)
+    {
+        if (player == null || !player.home || !IsControlled(player) ||
+            string.IsNullOrWhiteSpace(player.StablePlayerId))
+            return null;
+        for (int i = 0; i < matchPlayerStats.Count; i++)
+            if (matchPlayerStats[i] != null &&
+                matchPlayerStats[i].playerId == player.StablePlayerId)
+                return matchPlayerStats[i];
+        CareerMatchPlayerStats stats = new CareerMatchPlayerStats
+        {
+            playerId = player.StablePlayerId,
+            playerName = string.IsNullOrWhiteSpace(player.displayName)
+                ? player.name : player.displayName,
+            isHome = player.home
+        };
+        matchPlayerStats.Add(stats);
+        return stats;
+    }
+
+    void RecordControlledPlayerAction(FootballerAgent player, string action)
+    {
+        CareerMatchPlayerStats stats = GetOrCreateControlledPlayerStats(player);
+        if (stats == null) return;
+        if (action == "SHOT") stats.shots = stats.shots == int.MaxValue ? int.MaxValue : stats.shots + 1;
+        else if (action == "PASS") stats.passes = stats.passes == int.MaxValue ? int.MaxValue : stats.passes + 1;
+        else if (action == "TACKLE") stats.successfulTackles = stats.successfulTackles == int.MaxValue
+            ? int.MaxValue : stats.successfulTackles + 1;
+        else if (action == "DRIBBLE") stats.dribbles = stats.dribbles == int.MaxValue
+            ? int.MaxValue : stats.dribbles + 1;
+        else if (action == "GOAL") stats.goals = stats.goals == int.MaxValue ? int.MaxValue : stats.goals + 1;
+    }
+
     public void RecordBallTouch(FootballerAgent player, bool deliberatePlay = true)
     {
         if (matchEnded || halfTimeActive)
@@ -711,6 +746,7 @@ public class MatchRuntime : MonoBehaviour
             }
         }
         lastTouchHome = player.home;
+        lastBallTouchPlayer = player;
         lastBallTouchAt = Time.time;
 
         if (offsideCheckActive && deliberatePlay && player.home != offsideTeamHome)
@@ -1815,6 +1851,8 @@ public class MatchRuntime : MonoBehaviour
         // A successful new-match initialization starts a new logical identity.
         // Do not let a previously loaded match ID leak into the new fixture.
         ResetCurrentMatchIdentity();
+        lastBallTouchPlayer = null;
+        matchPlayerStats.Clear();
 
         // A reused MatchRuntime may be initialized after full time or half time,
         // both of which freeze the global clock. A new validated match must
@@ -3435,7 +3473,10 @@ public void Dribble()
             // This compatibility fallback can also resolve AI tackles when an animation
             // relay is unavailable, so it must use the same ownership gate as the event path.
             if (tacklerAgent != null && tacklerAgent.home && IsControlled(tacklerAgent))
+            {
+                RecordControlledPlayerAction(tacklerAgent, "TACKLE");
                 CareerProgression.RegisterSuccessfulTackle();
+            }
         }
         else if (poke)
         {
@@ -3653,6 +3694,7 @@ public void Dribble()
 
         RecordBallTouch(source);
         MarkOffsideCandidates(source);
+        if (registerCareerStat) RecordControlledPlayerAction(source, shot ? "SHOT" : "PASS");
         ApplyBallImpulse(impulse, shot, registerCareerStat);
     }
 
@@ -3830,7 +3872,10 @@ public void Dribble()
         // Animation callbacks and public gameplay entry points can outlive or bypass
         // the original input owner, so enforce ownership at the final successful-touch boundary.
         if (registerCareerStat && source.home && IsControlled(source))
+        {
+            RecordControlledPlayerAction(source, "DRIBBLE");
             CareerProgression.RegisterDribble();
+        }
         return true;
     }
 
@@ -4021,6 +4066,7 @@ public void Dribble()
         // Control may have changed while the animation was pending; revalidate
         // ownership at the actual contact frame before awarding career credit.
         bool careerStatStillOwned = registerCareerStat && source.home && IsControlled(source);
+        if (careerStatStillOwned) RecordControlledPlayerAction(source, shot ? "SHOT" : "PASS");
         ApplyBallImpulse(impulse, shot, careerStatStillOwned);
         if (setPieceActive && setPieceTaker == source)
             CompleteSetPieceLaunch();
@@ -4178,7 +4224,10 @@ public void Dribble()
             // Career progression belongs to the manually controlled home player;
             // AI tackles still resolve gameplay but must not credit the user profile.
             if (source.home && IsControlled(source))
+            {
+                RecordControlledPlayerAction(source, "TACKLE");
                 CareerProgression.RegisterSuccessfulTackle();
+            }
         }
         else if (confirmedPoke)
         {
@@ -4973,7 +5022,12 @@ public void Dribble()
         // The team that conceded restarts play.
         kickoffTeamHome = !homeScored;
         if (homeScored)
+        {
             CareerProgression.RegisterGoal();
+            if (lastBallTouchPlayer != null && lastBallTouchPlayer.home &&
+                IsControlled(lastBallTouchPlayer))
+                RecordControlledPlayerAction(lastBallTouchPlayer, "GOAL");
+        }
 
         // Trigger only real celebration clips present in the imported GLB.
         Transform[] celebratingTeam = homeScored ? home : away;
@@ -6195,6 +6249,7 @@ public void Dribble()
             CurrentMatchId = System.Guid.NewGuid().ToString("N");
         CareerProgression.RegisterCompletedMatch(CurrentMatchId,
             CurrentMatchId, homeTeamName, awayTeamName, homeScore, awayScore);
+        CareerProgression.RegisterMatchPlayerStats(CurrentMatchId, matchPlayerStats);
         if(scoreText)scoreText.text=$"FULL TIME   {homeScore} - {awayScore}";
         if (ball != null)
         {
