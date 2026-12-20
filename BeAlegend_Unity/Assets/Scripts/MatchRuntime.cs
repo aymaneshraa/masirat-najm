@@ -882,6 +882,8 @@ public class MatchRuntime : MonoBehaviour
     {
         if(matchEnded)return;
 
+        RecoverInvalidBallState();
+
         // Recover control if a selected player is disabled, dismissed, moved
         // out of the home roster, or otherwise removed without the normal
         // substitution/card callback. Missing roster/ball data must also clear
@@ -3838,6 +3840,48 @@ public void Dribble()
 
         PositionKickoffPlayers();
         SelectNearestHomeOutfieldPlayer();
+    }
+
+    void RecoverInvalidBallState()
+    {
+        if (ball == null)
+            return;
+
+        bool invalidPosition = !IsFiniteVector(ball.position);
+        bool invalidVelocity = !IsFiniteVector(ball.velocity);
+        bool invalidAngularVelocity = !IsFiniteVector(ball.angularVelocity);
+        if (!invalidPosition && !invalidVelocity && !invalidAngularVelocity)
+            return;
+
+        // Recover the ball at its last known valid position instead of allowing
+        // NaN/Infinity to spread through AI movement, goal sensors and restarts.
+        if (invalidPosition)
+        {
+            Vector3 safePosition = hasPreviousBallPosition &&
+                IsFiniteVector(previousBallPosition)
+                ? previousBallPosition : new Vector3(0f, 0.35f, 0f);
+            ball.position = safePosition;
+        }
+        if (invalidVelocity)
+            ball.velocity = Vector3.zero;
+        if (invalidAngularVelocity)
+            ball.angularVelocity = Vector3.zero;
+
+        // Retire animation callbacks calculated from the corrupted physics
+        // snapshot; they must not apply a stale impulse after recovery.
+        if (pendingGoalkeeperContact)
+            ClearPendingGoalkeeperContactState();
+        else if (pendingBallContactOwner != null)
+        {
+            FootballerAgent owner = pendingBallContactOwner;
+            pendingBallContactOwner = null;
+            owner.CancelPendingBallContactFromMatch();
+        }
+        CancelPendingSlideTackleContact(pendingSlideTackleOwner);
+
+        previousBallPosition = ball.position;
+        hasPreviousBallPosition = IsFiniteVector(previousBallPosition);
+        Debug.LogWarning("[Be A Legend] Invalid ball physics state was recovered; pending animation contacts were cancelled.", this);
     }
 
     void DetectBallOutOfPlay()
