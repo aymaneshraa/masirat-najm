@@ -26,9 +26,20 @@ public class GoalTrigger : MonoBehaviour
 
     void TryAwardGoal(Collider other)
     {
-        if (other == null || other.GetComponent<BallMarker>() == null) return;
+        if (other == null) return;
+
+        // Support compound ball colliders: the marker and Rigidbody may live
+        // on the root while the collider entering the goal belongs to a child.
+        // The exact MatchRuntime Rigidbody check below still prevents practice
+        // balls or stale match balls from scoring.
+        BallMarker marker = other.GetComponent<BallMarker>();
+        if (marker == null)
+            marker = other.GetComponentInParent<BallMarker>();
+        if (marker == null) return;
 
         Rigidbody ballBody = other.attachedRigidbody;
+        if (ballBody == null)
+            ballBody = marker.GetComponent<Rigidbody>();
         if (ballBody == null || !IsFiniteVector(ballBody.velocity))
             return;
 
@@ -44,7 +55,10 @@ public class GoalTrigger : MonoBehaviour
             cachedMatch.IsMatchEnded || cachedMatch.ball != ballBody)
             return;
 
-        Bounds ballBounds = other.bounds;
+        // Prefer the marker's root collider bounds so a child trigger/collider
+        // cannot make only part of a compound ball appear to have crossed the line.
+        Collider boundsCollider = marker.GetComponent<Collider>();
+        Bounds ballBounds = boundsCollider != null ? boundsCollider.bounds : other.bounds;
         Vector3 center = ballBounds.center;
         Vector3 extents = ballBounds.extents;
         if (!IsFiniteVector(center) || !IsFiniteVector(extents))
