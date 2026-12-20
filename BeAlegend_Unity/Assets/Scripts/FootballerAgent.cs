@@ -2460,74 +2460,9 @@ public class FootballerAgent : MonoBehaviour
 
     Vector3 GetDefensiveCoverTarget(Vector3 ballPos, float attack)
     {
-        Transform[] opponents = home ? match.away : match.home;
-        Transform[] teammates = home ? match.home : match.away;
-        Transform markedOpponent = null;
-        float bestScore = float.MaxValue;
-
-        if (opponents != null)
-        {
-            foreach (Transform opponent in opponents)
-            {
-                if (!IsTacticallyAvailableOpponent(opponent)) continue;
-                FootballerAgent opponentAgent = opponent.GetComponent<FootballerAgent>();
-                if (opponentAgent.IsGoalkeeper) continue;
-
-                // Prioritize opponents who are advanced and near our defensive lane.
-                float opponentProgress = opponent.position.x * -attack;
-                float laneDistance = Mathf.Abs(opponent.position.z - formationPosition.z);
-
-                // Defensive marking is a pitch-plane decision. Ignore jump height
-                // so an airborne attacker is not treated as farther from the ball
-                // or from a defender than their actual ground position suggests.
-                Vector3 opponentToBall = opponent.position - ballPos;
-                opponentToBall.y = 0f;
-                Vector3 candidateToOpponent = opponent.position - transform.position;
-                candidateToOpponent.y = 0f;
-                float distanceToBall = opponentToBall.magnitude;
-                float distanceToCandidate = candidateToOpponent.magnitude;
-
-                // Give each attacker one primary marker. A soft score penalty
-                // still allowed two nearby defenders to select the same runner
-                // when their distances differed by less than the old 1.25m margin.
-                // Resolve near-equal distances by instance ID so the assignment
-                // remains deterministic for every defender evaluating this threat.
-                bool assignedToCloserTeammate = false;
-                if (teammates != null)
-                {
-                    foreach (Transform teammate in teammates)
-                    {
-                        if (teammate == null || teammate == transform) continue;
-                        FootballerAgent teammateAgent = teammate.GetComponent<FootballerAgent>();
-                        if (teammateAgent == null || teammateAgent.match != match ||
-                            !teammateAgent.isActiveAndEnabled ||
-                            !teammate.gameObject.activeInHierarchy || teammateAgent.IsSentOff ||
-                            teammateAgent.IsRecoveringBalance ||
-                            teammateAgent.home != home || teammateAgent.IsGoalkeeper) continue;
-                        Vector3 teammateToOpponent = opponent.position - teammate.position;
-                        teammateToOpponent.y = 0f;
-                        float teammateDistance = teammateToOpponent.magnitude;
-                        bool clearlyCloser = teammateDistance + 0.05f < distanceToCandidate;
-                        bool tiedAndWins = Mathf.Abs(teammateDistance - distanceToCandidate) <= 0.05f &&
-                            teammateAgent.GetInstanceID() < GetInstanceID();
-                        if (clearlyCloser || tiedAndWins)
-                        {
-                            assignedToCloserTeammate = true;
-                            break;
-                        }
-                    }
-                }
-                if (assignedToCloserTeammate) continue;
-                float threatBonus = Mathf.Clamp(opponentProgress, -10f, 35f) * 0.12f;
-                float score = distanceToCandidate + laneDistance * 0.38f -
-                    threatBonus + Mathf.Clamp(distanceToBall - 4f, 0f, 18f) * 0.12f;
-                if (score < bestScore)
-                {
-                    bestScore = score;
-                    markedOpponent = opponent;
-                }
-            }
-        }
+        Transform markedOpponent = match != null
+            ? match.GetDefensiveMarkingTarget(this, ballPos, attack)
+            : null;
 
         Vector3 target = formationPosition;
         if (markedOpponent != null)
