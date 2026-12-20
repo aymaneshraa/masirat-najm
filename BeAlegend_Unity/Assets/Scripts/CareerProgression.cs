@@ -490,7 +490,11 @@ public static class CareerProgression
                 selection.startingRoles.RemoveAt(selection.startingRoles.Count - 1);
             for (int roleIndex = 0; roleIndex < selection.startingRoles.Count; roleIndex++)
                 if (selection.startingRoles[roleIndex] < -1 ||
-                    selection.startingRoles[roleIndex] >= Enum.GetValues(typeof(FootballerTacticalRole)).Length)
+                    selection.startingRoles[roleIndex] >= Enum.GetValues(typeof(FootballerTacticalRole)).Length ||
+                    (roleIndex == 0 && selection.startingRoles[roleIndex] >= 0 &&
+                        selection.startingRoles[roleIndex] != (int)FootballerTacticalRole.Goalkeeper) ||
+                    (roleIndex > 0 && selection.startingRoles[roleIndex] ==
+                        (int)FootballerTacticalRole.Goalkeeper))
                     selection.startingRoles[roleIndex] = -1;
             if (selection.substituteRoles == null) selection.substituteRoles = new List<int>();
             while (selection.substituteRoles.Count < selection.substitutes.Count)
@@ -501,7 +505,7 @@ public static class CareerProgression
                 if (selection.substituteRoles[roleIndex] < -1 ||
                     selection.substituteRoles[roleIndex] >= Enum.GetValues(typeof(FootballerTacticalRole)).Length)
                     selection.substituteRoles[roleIndex] = -1;
-            NormalizeSquadSelectionIds(selection.startingXI, selection.substitutes);
+            NormalizeSquadSelectionIds(selection.startingXI, selection.substitutes, selection.startingRoles, selection.substituteRoles);
             i++;
         }
         HashSet<string> seenOffers = new HashSet<string>(StringComparer.Ordinal);
@@ -1669,7 +1673,7 @@ public static class CareerProgression
         return contract != null ? contract.clubId : string.Empty;
     }
 
-    static void NormalizeSquadSelectionIds(List<string> starters, List<string> substitutes)
+    static void NormalizeSquadSelectionIds(List<string> starters, List<string> substitutes, List<int> starterRoles, List<int> substituteRoles)
     {
         HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < starters.Count;)
@@ -1678,6 +1682,7 @@ public static class CareerProgression
             if (string.IsNullOrWhiteSpace(id) || !seen.Add(id))
             {
                 starters.RemoveAt(i);
+                if (i < starterRoles.Count) starterRoles.RemoveAt(i);
                 continue;
             }
             starters[i] = id;
@@ -1689,6 +1694,7 @@ public static class CareerProgression
             if (string.IsNullOrWhiteSpace(id) || !seen.Add(id))
             {
                 substitutes.RemoveAt(i);
+                if (i < substituteRoles.Count) substituteRoles.RemoveAt(i);
                 continue;
             }
             substitutes[i] = id;
@@ -1749,11 +1755,19 @@ public static class CareerProgression
         }
         for (int i = selection.startingXI.Count - 1; i >= 0; i--)
             if (!availableIds.Contains(selection.startingXI[i]))
-            { selection.startingXI.RemoveAt(i); reconciled = true; }
+            {
+                selection.startingXI.RemoveAt(i);
+                if (i < selection.startingRoles.Count) selection.startingRoles.RemoveAt(i);
+                reconciled = true;
+            }
         for (int i = selection.substitutes.Count - 1; i >= 0; i--)
             if (!availableIds.Contains(selection.substitutes[i]) ||
                 selection.startingXI.Contains(selection.substitutes[i]))
-            { selection.substitutes.RemoveAt(i); reconciled = true; }
+            {
+                selection.substitutes.RemoveAt(i);
+                if (i < selection.substituteRoles.Count) selection.substituteRoles.RemoveAt(i);
+                reconciled = true;
+            }
         HashSet<string> selectedIds = new HashSet<string>(selection.startingXI, StringComparer.Ordinal);
         selectedIds.UnionWith(selection.substitutes);
         for (int shirt = 1; shirt <= BeALegendTeamCatalog.SquadSize; shirt++)
@@ -1761,9 +1775,15 @@ public static class CareerProgression
             string availableId = BeALegendTeamCatalog.GetMatchStablePlayerId(teamIndex, shirt);
             if (string.IsNullOrWhiteSpace(availableId) || !selectedIds.Add(availableId)) continue;
             if (selection.startingXI.Count < 11)
+            {
                 selection.startingXI.Add(availableId);
+                selection.startingRoles.Add(-1);
+            }
             else if (selection.substitutes.Count < 5)
+            {
                 selection.substitutes.Add(availableId);
+                selection.substituteRoles.Add(-1);
+            }
             else
                 break;
             reconciled = true;
