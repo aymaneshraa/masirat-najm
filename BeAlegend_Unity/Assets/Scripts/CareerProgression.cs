@@ -338,6 +338,7 @@ public static class CareerProgression
                 (BeALegendTeamCatalog.TeamCount - 1)) return true;
         data.seasonTeamId = playerTeamId;
         data.seasonCurrentRound = 1;
+        data.seasonComplete = false;
         data.seasonFixtures = BuildDoubleRoundRobin();
         Save();
         return data.seasonFixtures.Count ==
