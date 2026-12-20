@@ -58,6 +58,12 @@ public class MatchRuntime : MonoBehaviour
     float lastBallTouchAt = -10f;
     float lastGoalkeeperParryAt = -10f;
     bool lastGoalkeeperParryHome;
+    FootballerAgent goalkeeperReboundRunner;
+    bool goalkeeperReboundRunnerHome;
+    float goalkeeperReboundRunnerParryAt = -10f;
+    float nextGoalkeeperReboundRunnerEvaluationAt;
+    const float GoalkeeperReboundRunnerRecheckInterval = 0.22f;
+    const float GoalkeeperReboundRunnerSwitchAdvantage = 2.25f;
 
     readonly Dictionary<FootballerAgent, int> yellowCards =
         new Dictionary<FootballerAgent, int>();
@@ -317,8 +323,48 @@ public class MatchRuntime : MonoBehaviour
         Transform[] attackingTeam = requestingAttacker.home ? home : away;
         if (attackingTeam == null) return false;
 
+        bool sameParry = goalkeeperReboundRunner != null &&
+            goalkeeperReboundRunnerHome == requestingAttacker.home &&
+            Mathf.Abs(goalkeeperReboundRunnerParryAt - lastGoalkeeperParryAt) < 0.0001f;
+        bool cachedRunnerUsable = sameParry &&
+            goalkeeperReboundRunner.match == this &&
+            goalkeeperReboundRunner.home == requestingAttacker.home &&
+            goalkeeperReboundRunner.isActiveAndEnabled &&
+            goalkeeperReboundRunner.gameObject.activeInHierarchy &&
+            !goalkeeperReboundRunner.IsGoalkeeper &&
+            !goalkeeperReboundRunner.IsSentOff &&
+            !goalkeeperReboundRunner.IsRecoveringBalance;
+        if (cachedRunnerUsable)
+        {
+            Vector3 cachedOffset = predicted - goalkeeperReboundRunner.transform.position;
+            cachedOffset.y = 0f;
+            cachedRunnerUsable = cachedOffset.magnitude <= 23f;
+        }
+
+        // Keep one runner for a short interval so tiny changes in the moving
+        // ball's prediction cannot make teammates exchange the assignment each frame.
+        if (cachedRunnerUsable && Time.time < nextGoalkeeperReboundRunnerEvaluationAt)
+        {
+            if (goalkeeperReboundRunner == requestingAttacker)
+            {
+                Vector3 lane = planarVelocity.sqrMagnitude > 0.01f
+                    ? new Vector3(-planarVelocity.z, 0f, planarVelocity.x).normalized
+                    : Vector3.forward;
+                float side = Mathf.Sign(
+                    requestingAttacker.FormationPosition.z == 0f
+                        ? (requestingAttacker.number % 2 == 0 ? 1f : -1f)
+                        : requestingAttacker.FormationPosition.z);
+                attackTarget = predicted + lane * side * 0.85f;
+                attackTarget.x = Mathf.Clamp(attackTarget.x, -49f, 49f);
+                attackTarget.z = Mathf.Clamp(attackTarget.z, -30f, 30f);
+                return true;
+            }
+            return false;
+        }
+
         FootballerAgent bestRunner = null;
         float bestScore = float.MaxValue;
+        float cachedRunnerScore = float.MaxValue;
         int bestId = int.MaxValue;
         for (int i = 0; i < attackingTeam.Length; i++)
         {
@@ -340,6 +386,8 @@ public class MatchRuntime : MonoBehaviour
             float roleBonus = !agent.IsMidfielder ? 1.35f :
                 (agent.IsAttackingMidfielder ? 0.75f : 0f);
             float score = distance - roleBonus;
+            if (agent == goalkeeperReboundRunner && cachedRunnerUsable)
+                cachedRunnerScore = score;
             int candidateId = agent.GetInstanceID();
             if (score < bestScore - 0.0001f ||
                 (Mathf.Abs(score - bestScore) <= 0.0001f && candidateId < bestId))
@@ -350,6 +398,18 @@ public class MatchRuntime : MonoBehaviour
             }
         }
 
+        // A replacement must be meaningfully better, not merely centimetres
+        // closer. An invalid/out-of-range runner is replaced immediately.
+        if (cachedRunnerUsable && bestRunner != null &&
+            bestRunner != goalkeeperReboundRunner &&
+            bestScore > cachedRunnerScore - GoalkeeperReboundRunnerSwitchAdvantage)
+            bestRunner = goalkeeperReboundRunner;
+
+        goalkeeperReboundRunner = bestRunner;
+        goalkeeperReboundRunnerHome = requestingAttacker.home;
+        goalkeeperReboundRunnerParryAt = lastGoalkeeperParryAt;
+        nextGoalkeeperReboundRunnerEvaluationAt =
+            Time.time + GoalkeeperReboundRunnerRecheckInterval;
         if (bestRunner != requestingAttacker) return false;
 
         Vector3 laneOffset = planarVelocity.sqrMagnitude > 0.01f
@@ -1887,6 +1947,9 @@ public class MatchRuntime : MonoBehaviour
             return;
         lastGoalkeeperParryHome = keeper.home;
         lastGoalkeeperParryAt = Time.time;
+        goalkeeperReboundRunner = null;
+        goalkeeperReboundRunnerParryAt = -10f;
+        nextGoalkeeperReboundRunnerEvaluationAt = 0f;
     }
 
     public bool IsGoalkeeperBallHeldBy(FootballerAgent keeper)
