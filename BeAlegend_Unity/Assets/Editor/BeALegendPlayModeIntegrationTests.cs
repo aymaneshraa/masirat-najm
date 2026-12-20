@@ -1693,8 +1693,32 @@ public static class BeALegendPlayModeIntegrationTests
             bool replacementSave = CareerProgression.RegisterMatchPlayerStats(
                 "player-stats-audit-match", firstSnapshot);
             CareerSaveData saved = CareerProgression.Data;
+            CareerPlayerCareerStats aggregate = saved.playerCareerStats != null
+                ? saved.playerCareerStats.Find(x => x != null &&
+                    x.playerId == "audit-home.player.09") : null;
+            Check(aggregate != null && aggregate.matchesTracked == 1 &&
+                aggregate.goals == 1 && aggregate.shots == 5 &&
+                aggregate.shotsOnTarget == 1 && aggregate.interceptions == 2 &&
+                aggregate.ballRecoveries == 3 && aggregate.completedPasses == 2,
+                "Career player totals replace snapshots without double counting",
+                "Replacing the same match snapshot must update cumulative totals by delta and retain one tracked appearance.");
             CareerSaveData roundTrip = JsonUtility.FromJson<CareerSaveData>(
                 JsonUtility.ToJson(saved));
+            CareerPlayerCareerStats restoredAggregate = roundTrip.playerCareerStats != null
+                ? roundTrip.playerCareerStats.Find(x => x != null &&
+                    x.playerId == "audit-home.player.09") : null;
+            Check(restoredAggregate != null && restoredAggregate.shots == 5 &&
+                restoredAggregate.matchesTracked == 1,
+                "Player career totals survive JSON round trip",
+                "Persistent individual totals must remain available after career save serialization and reload.");
+            CareerSaveData legacySave = JsonUtility.FromJson<CareerSaveData>("{\\"level\\":2}");
+            MethodInfo normalize = typeof(CareerProgression).GetMethod("NormalizeData",
+                BindingFlags.Static | BindingFlags.NonPublic, null,
+                new Type[] { typeof(CareerSaveData) }, null);
+            if (normalize != null) normalize.Invoke(null, new object[] { legacySave });
+            Check(legacySave != null && legacySave.playerCareerStats != null,
+                "Legacy career save initializes new player totals safely",
+                "A save written before the new optional playerCareerStats field must normalize without failing.");
             CareerMatchResult match = roundTrip.recentMatches.Find(x =>
                 x != null && x.matchId == "player-stats-audit-match");
             bool valid = match != null && match.playerStats != null &&
