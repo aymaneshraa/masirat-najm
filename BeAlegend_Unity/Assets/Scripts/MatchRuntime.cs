@@ -67,6 +67,12 @@ public class MatchRuntime : MonoBehaviour
     readonly List<FootballerAgent> offsideCandidates =
         new List<FootballerAgent>();
     readonly List<float> offsideDefenderProgressCache = new List<float>(16);
+    // Reusable workspace for deterministic team-wide defensive marking assignments.
+    readonly List<FootballerAgent> defensiveMarkingDefenders = new List<FootballerAgent>(16);
+    readonly List<FootballerAgent> defensiveMarkingAttackers = new List<FootballerAgent>(16);
+    readonly bool[] defensiveMarkingDefenderAssigned = new bool[32];
+    readonly bool[] defensiveMarkingAttackerAssigned = new bool[32];
+    readonly float[,] defensiveMarkingScores = new float[32, 32];
     static readonly float[] FreeKickWallOffsets = { -1.65f, -0.55f, 0.55f, 1.65f };
     readonly HashSet<Transform> freeKickWallChosenPlayers = new HashSet<Transform>();
     bool offsideCheckActive;
@@ -160,6 +166,153 @@ public class MatchRuntime : MonoBehaviour
         if (float.IsNaN(matchLengthMinutes) || float.IsInfinity(matchLengthMinutes))
             return 90f;
         return Mathf.Clamp(matchLengthMinutes, 1f, 120f);
+    }
+
+    public Transform GetDefensiveMarkingTarget(FootballerAgent requestingDefender, Vector3 ballPosition, float attack)
+    {
+        if (requestingDefender == null || requestingDefender.match != this ||
+            !requestingDefender.isActiveAndEnabled ||
+            !requestingDefender.gameObject.activeInHierarchy ||
+            requestingDefender.IsSentOff || requestingDefender.IsRecoveringBalance ||
+            requestingDefender.IsGoalkeeper || !IsFiniteVector(ballPosition))
+            return null;
+
+        Transform[] defendingTeam = requestingDefender.home ? home : away;
+        Transform[] attackingTeam = requestingDefender.home ? away : home;
+        if (defendingTeam == null || attackingTeam == null) return null;
+
+        defensiveMarkingDefenders.Clear();
+        defensiveMarkingAttackers.Clear();
+        for (int i = 0; i < defendingTeam.Length && defensiveMarkingDefenders.Count < 32; i++)
+        {
+            Transform candidate = defendingTeam[i];
+            if (candidate == null || !candidate.gameObject.activeInHierarchy) continue;
+            FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+            if (agent == null || agent.match != this || agent.home != requestingDefender.home ||
+                !agent.isActiveAndEnabled || agent.IsSentOff || agent.IsRecoveringBalance ||
+                agent.IsGoalkeeper || !IsFiniteVector(candidate.position)) continue;
+            defensiveMarkingDefenders.Add(agent);
+        }
+        for (int i = 0; i < attackingTeam.Length && defensiveMarkingAttackers.Count < 32; i++)
+        {
+            Transform candidate = attackingTeam[i];
+            if (candidate == null || !candidate.gameObject.activeInHierarchy) continue;
+            FootballerAgent agent = candidate.GetComponent<FootballerAgent>();
+            if (agent == null || agent.match != this || agent.home != !requestingDefender.home ||
+                !agent.isActiveAndEnabled || agent.IsSentOff || agent.IsRecoveringBalance ||
+                agent.IsGoalkeeper || !IsFiniteVector(candidate.position)) continue;
+            defensiveMarkingAttackers.Add(agent);
+        }
+
+        int defenderCount = defensiveMarkingDefenders.Count;
+        int attackerCount = defensiveMarkingAttackers.Count;
+        if (defenderCount == 0 || attackerCount == 0 ||
+            defenderCount > 32 || attackerCount > 32) return null;
+
+        for (int d = 0; d < defenderCount; d++)
+        {
+            defensiveMarkingDefenderAssigned[d] = false;
+            FootballerAgent defender = defensiveMarkingDefenders[d];
+            for (int a = 0; a < attackerCount; a++)
+            {
+                defensiveMarkingAttackerAssigned[a] = false;
+                FootballerAgent attacker = defensiveMarkingAttackers[a];
+                Vector3 toAttacker = attacker.transform.position - defender.transform.position;
+                toAttacker.y = 0f;
+                Vector3 attackerToBall = attacker.transform.position - ballPosition;
+                attackerToBall.y = 0f;
+                float opponentProgress = attacker.transform.position.x * -attack;
+                float laneDistance = Mathf.Abs(
+                    attacker.transform.position.z - defender.FormationPosition.z);
+                float threatBonus = Mathf.Clamp(opponentProgress, -10f, 35f) * 0.12f;
+                defensiveMarkingScores[d, a] = toAttacker.magnitude +
+                    laneDistance * 0.38f - threatBonus +
+                    Mathf.Clamp(attackerToBall.magnitude - 4f, 0f, 18f) * 0.12f;
+            }
+        }
+
+        // Greedy minimum-cost matching assigns each live defender and attacker at most once.
+        // Every agent rebuilds the same deterministic team-wide result from the same roster snapshot.
+        int assignmentCount = Mathf.Min(defenderCount, attackerCount);
+        for (int assignment = 0; assignment < assignmentCount; assignment++)
+        {
+            int bestDefender = -1;
+            int bestAttacker = -1;
+            float bestScore = float.MaxValue;
+            int bestDefenderId = int.MaxValue;
+            int bestAttackerId = int.MaxValue;
+            for (int d = 0; d < defenderCount; d++)
+            {
+                if (defensiveMarkingDefenderAssigned[d]) continue;
+                int defenderId = defensiveMarkingDefenders[d].GetInstanceID();
+                for (int a = 0; a < attackerCount; a++)
+                {
+                    if (defensiveMarkingAttackerAssigned[a]) continue;
+                    int attackerId = defensiveMarkingAttackers[a].GetInstanceID();
+                    float score = defensiveMarkingScores[d, a];
+                    bool better = score < bestScore - 0.0001f;
+                    bool tied = Mathf.Abs(score - bestScore) <= 0.0001f;
+                    if (better || (tied && (defenderId < bestDefenderId ||
+                        (defenderId == bestDefenderId && attackerId < bestAttackerId))))
+                    {
+                        bestScore = score;
+                        bestDefender = d;
+                        bestAttacker = a;
+                        bestDefenderId = defenderId;
+                        bestAttackerId = attackerId;
+                    }
+                }
+            }
+            if (bestDefender < 0 || bestAttacker < 0) break;
+            defensiveMarkingDefenderAssigned[bestDefender] = true;
+            defensiveMarkingAttackerAssigned[bestAttacker] = true;
+        }
+
+        for (int d = 0; d < defenderCount; d++)
+            if (defensiveMarkingDefenders[d] == requestingDefender)
+                for (int a = 0; a < attackerCount; a++)
+                    if (defensiveMarkingScores[d, a] == float.MaxValue)
+                        return null;
+
+        // Re-run the same greedy pass to recover this defender's unique assigned attacker.
+        for (int d = 0; d < defenderCount; d++) defensiveMarkingDefenderAssigned[d] = false;
+        for (int a = 0; a < attackerCount; a++) defensiveMarkingAttackerAssigned[a] = false;
+        for (int assignment = 0; assignment < assignmentCount; assignment++)
+        {
+            int bestDefender = -1;
+            int bestAttacker = -1;
+            float bestScore = float.MaxValue;
+            int bestDefenderId = int.MaxValue;
+            int bestAttackerId = int.MaxValue;
+            for (int d = 0; d < defenderCount; d++)
+            {
+                if (defensiveMarkingDefenderAssigned[d]) continue;
+                int defenderId = defensiveMarkingDefenders[d].GetInstanceID();
+                for (int a = 0; a < attackerCount; a++)
+                {
+                    if (defensiveMarkingAttackerAssigned[a]) continue;
+                    int attackerId = defensiveMarkingAttackers[a].GetInstanceID();
+                    float score = defensiveMarkingScores[d, a];
+                    bool better = score < bestScore - 0.0001f;
+                    bool tied = Mathf.Abs(score - bestScore) <= 0.0001f;
+                    if (better || (tied && (defenderId < bestDefenderId ||
+                        (defenderId == bestDefenderId && attackerId < bestAttackerId))))
+                    {
+                        bestScore = score;
+                        bestDefender = d;
+                        bestAttacker = a;
+                        bestDefenderId = defenderId;
+                        bestAttackerId = attackerId;
+                    }
+                }
+            }
+            if (bestDefender < 0 || bestAttacker < 0) break;
+            defensiveMarkingDefenderAssigned[bestDefender] = true;
+            defensiveMarkingAttackerAssigned[bestAttacker] = true;
+            if (defensiveMarkingDefenders[bestDefender] == requestingDefender)
+                return defensiveMarkingAttackers[bestAttacker].transform;
+        }
+        return null;
     }
 
     public float GetAttackDirection(bool teamHome)
