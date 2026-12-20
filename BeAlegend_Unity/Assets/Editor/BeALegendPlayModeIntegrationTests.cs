@@ -1810,6 +1810,23 @@ public static class BeALegendPlayModeIntegrationTests
                 swappedSelection.substitutes.Count == 5 &&
                 swappedSelection.startingXI[0] == initialSelection.substitutes[0] &&
                 swappedSelection.substitutes[0] == initialSelection.startingXI[0];
+            bool roleRules = !CareerProgression.SetCareerSquadRole("cairo-falcons", 1,
+                    (int)FootballerTacticalRole.Goalkeeper) &&
+                !CareerProgression.SetCareerSubstituteRole("cairo-falcons", 0,
+                    (int)FootballerTacticalRole.Goalkeeper) &&
+                CareerProgression.SetCareerSquadRole("cairo-falcons", 1,
+                    (int)FootballerTacticalRole.AttackingMidfielder) &&
+                CareerProgression.SetCareerSubstituteRole("cairo-falcons", 1,
+                    (int)FootballerTacticalRole.WideForward);
+            bool roleSwap = roleRules &&
+                CareerProgression.SwapCareerSquadPlayers("cairo-falcons", 1, 1);
+            CareerClubSquadSelection roleSwappedSelection =
+                CareerProgression.GetCareerSquadSelection("cairo-falcons");
+            bool rolesFollowPlayers = roleSwap && roleSwappedSelection != null &&
+                roleSwappedSelection.startingRoles[1] ==
+                    (int)FootballerTacticalRole.WideForward &&
+                roleSwappedSelection.substituteRoles[1] ==
+                    (int)FootballerTacticalRole.AttackingMidfielder;
             CareerSaveData restored = JsonUtility.FromJson<CareerSaveData>(
                 JsonUtility.ToJson(agreed));
             bool persisted = restored != null && restored.transferOffers != null &&
@@ -1826,7 +1843,9 @@ public static class BeALegendPlayModeIntegrationTests
                 restored.clubSquadSelections.Exists(x => x != null &&
                     x.clubId == "cairo-falcons" && x.startingXI.Count == 11 &&
                     x.substitutes.Count == 5 &&
-                    x.startingXI[0] == initialSelection.substitutes[0]);
+                    x.startingXI[0] == initialSelection.substitutes[0] &&
+                    x.startingRoles[1] == (int)FootballerTacticalRole.WideForward &&
+                    x.substituteRoles[1] == (int)FootballerTacticalRole.AttackingMidfielder);
             Check(offerValid,
                 "Scouted player can receive a budget-checked transfer offer",
                 "A completed roster-context report should create one pending offer with explicit prototype terms.");
@@ -1845,6 +1864,9 @@ public static class BeALegendPlayModeIntegrationTests
             Check(selectionSeeded && selectionSwapValid,
                 "Career squad selection stores eleven starters and five substitutes with reversible swaps",
                 "Swapping a starter with a substitute must preserve unique player identities and both list sizes.");
+            Check(roleRules && rolesFollowPlayers,
+                "Tactical role constraints and player role ownership survive XI/bench swaps",
+                "Outfield players cannot be assigned as goalkeepers; saved roles must move with the player during a substitution-list swap.");
         }
         catch (Exception exception)
         {
