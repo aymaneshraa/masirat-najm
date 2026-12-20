@@ -33,6 +33,7 @@ jobs:
           projectPath: BeAlegend_Unity
           unityVersion: 6000.6.12f1
           targetPlatform: Android
+          containerRegistryImageVersion: '4'
           buildMethod: BeALegendCIBuilder.BuildAndroid
           buildsPath: Builds
           buildName: MasiratNajm
