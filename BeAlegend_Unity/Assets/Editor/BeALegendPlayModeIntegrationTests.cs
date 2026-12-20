@@ -2030,7 +2030,7 @@ public static class BeALegendPlayModeIntegrationTests
             int promotedMatchIndex = CareerProgression.GetMatchTeamIndexById(promotedClubId);
             string originalPromotedPlayerId = BeALegendTeamCatalog.GetMatchStablePlayerId(
                 promotedMatchIndex, 1);
-            bool rollover = CareerProgression.StartNewSeason(relegatedClubId);
+            bool rollover = CareerProgression.StartNewSeason(promotedClubId);
             CareerSaveData nextSeason = CareerProgression.Data;
             bool exchanged = rollover &&
                 nextSeason.firstDivisionTeamIds.Contains(promotedClubId) &&
@@ -2069,7 +2069,7 @@ public static class BeALegendPlayModeIntegrationTests
                 !nextSeason.completedSeasons[0].secondDivisionTeamIdsSnapshot.Contains(relegatedClubId);
             Check(archivePreserved, "Previous season archive remains immutable after rollover",
                 "The archived table and division membership snapshot must still describe the completed season.");
-            bool secondApplyRejected = !CareerProgression.StartNewSeason(relegatedClubId) &&
+            bool secondApplyRejected = !CareerProgression.StartNewSeason(promotedClubId) &&
                 nextSeason.movementAppliedSeasonNumber == 1;
             Check(secondApplyRejected, "Promotion and relegation rollover is idempotent",
                 "A second rollover request cannot repeat the same season's club exchange.");
