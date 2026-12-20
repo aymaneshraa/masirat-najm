@@ -18,6 +18,7 @@ public class CareerSaveData
 {
     public int level = 1, experience, appearances, wins, draws, losses, goals, coins, shots, passes, successfulTackles, dribbles;
     public List<CareerMatchResult> recentMatches = new List<CareerMatchResult>();
+    public List<string> registeredMatchIds = new List<string>();
 }
 
 public static class CareerProgression
@@ -229,6 +230,19 @@ public static class CareerProgression
         }
         if (target.recentMatches.Count > 25)
             target.recentMatches.RemoveRange(25, target.recentMatches.Count - 25);
+        if (target.registeredMatchIds == null)
+            target.registeredMatchIds = new List<string>();
+        HashSet<string> registeredIds = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < target.registeredMatchIds.Count;)
+        {
+            string id = target.registeredMatchIds[i];
+            if (string.IsNullOrWhiteSpace(id) || !registeredIds.Add(id))
+                target.registeredMatchIds.RemoveAt(i);
+            else
+                i++;
+        }
+        // Keep every completed match ID, even when its detailed history row
+        // ages out of the 25-result presentation window.
     }
     static int AddSaturated(int current, int amount)
     {
@@ -272,15 +286,11 @@ public static class CareerProgression
         if (string.IsNullOrWhiteSpace(matchId))
             return false;
         matchId = matchId.Trim();
-        for (int i = 0; i < data.recentMatches.Count; i++)
-        {
-            CareerMatchResult existing = data.recentMatches[i];
-            if (existing != null && string.Equals(existing.matchId, matchId,
-                StringComparison.Ordinal))
-                return false;
-        }
+        if (data.registeredMatchIds.Contains(matchId))
+            return false;
 
         homeGoals = Mathf.Max(0, homeGoals);
+        data.registeredMatchIds.Add(matchId);
         awayGoals = Mathf.Max(0, awayGoals);
         data.recentMatches.Insert(0, new CareerMatchResult
         {
