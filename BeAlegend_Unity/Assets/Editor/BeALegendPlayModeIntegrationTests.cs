@@ -1850,28 +1850,33 @@ public static class BeALegendPlayModeIntegrationTests
                     "ApplyCareerTacticalRoles", BindingFlags.Static | BindingFlags.NonPublic);
                 if (placementMethod != null)
                 {
-                    placementMethod.Invoke(null, new object[] {
-                        placementTeam, "cairo-falcons", 0, true
-                    });
-                    HashSet<string> uniquePositions = new HashSet<string>();
-                    bool allPlaced = true;
-                    for (int playerIndex = 0; playerIndex < placementTeam.Count; playerIndex++)
+                    formationPlacementValid = true;
+                    for (int formationIndex = 0;
+                        formationIndex < BeALegendTeamCatalog.FormationCount; formationIndex++)
                     {
-                        Transform playerTransform = placementTeam[playerIndex];
-                        FootballerAgent agent = playerTransform.GetComponent<FootballerAgent>();
-                        Vector3 position = agent.FormationPosition;
-                        string positionKey = position.x.ToString("F2") + "/" +
-                            position.z.ToString("F2");
-                        if (!uniquePositions.Add(positionKey) ||
-                            float.IsNaN(position.x) || float.IsInfinity(position.x) ||
-                            float.IsNaN(position.z) || float.IsInfinity(position.z))
-                            allPlaced = false;
+                        placementMethod.Invoke(null, new object[] {
+                            placementTeam, "cairo-falcons", formationIndex, true
+                        });
+                        HashSet<string> uniquePositions = new HashSet<string>();
+                        bool allPlaced = true;
+                        for (int playerIndex = 0; playerIndex < placementTeam.Count; playerIndex++)
+                        {
+                            Transform playerTransform = placementTeam[playerIndex];
+                            FootballerAgent agent = playerTransform.GetComponent<FootballerAgent>();
+                            Vector3 position = agent.FormationPosition;
+                            string positionKey = position.x.ToString("F2") + "/" +
+                                position.z.ToString("F2");
+                            if (!uniquePositions.Add(positionKey) ||
+                                float.IsNaN(position.x) || float.IsInfinity(position.x) ||
+                                float.IsNaN(position.z) || float.IsInfinity(position.z))
+                                allPlaced = false;
+                        }
+                        formationPlacementValid &= allPlaced && uniquePositions.Count == 11 &&
+                            placementTeam[0].GetComponent<FootballerAgent>().IsGoalkeeper &&
+                            placementTeam[0].GetComponent<FootballerAgent>().FormationPosition.x < -40f &&
+                            placementTeam[1].GetComponent<FootballerAgent>().TacticalRole ==
+                                FootballerTacticalRole.WideForward;
                     }
-                    formationPlacementValid = allPlaced && uniquePositions.Count == 11 &&
-                        placementTeam[0].GetComponent<FootballerAgent>().IsGoalkeeper &&
-                        placementTeam[0].GetComponent<FootballerAgent>().FormationPosition.x < -40f &&
-                        placementTeam[1].GetComponent<FootballerAgent>().TacticalRole ==
-                            FootballerTacticalRole.WideForward;
                 }
             }
             finally
