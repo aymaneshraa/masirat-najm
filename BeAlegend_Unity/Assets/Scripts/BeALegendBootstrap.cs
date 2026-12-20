@@ -856,9 +856,13 @@ public class BeALegendBootstrap : MonoBehaviour
         });
 
         Action showPlayerProfile = null;
+        var advanceScoutingButton = CreateMenuButton(careerPanel.transform,
+            "SCOUT NEXT TARGET", new Vector2(.59f,.48f), new Vector2(.91f,.57f));
+        advanceScoutingButton.gameObject.SetActive(false);
         Action<int> showCareerPage = page => {
             playSeasonFixtureButton.gameObject.SetActive(false);
             startNewSeasonButton.gameObject.SetActive(false);
+            advanceScoutingButton.gameObject.SetActive(false);
             careerPageBody.fontSize = page == 6 ? 15 : (page == 5 ? 14 : (page == 3 ? 15 : 20));
             if (page == 0) {
                 careerPageTitle.text = "CAREER OVERVIEW";
@@ -1019,6 +1023,46 @@ public class BeALegendBootstrap : MonoBehaviour
                 development.AppendLine("Comparison uses the newest up to 3 rated matches against the preceding up to 2 rated matches.");
                 development.AppendLine("This is a recent form indicator, not proof of long-term growth or a minutes-adjusted rating.");
                 careerPageBody.text = development.ToString();
+            } else if (page == 8) {
+                careerPageTitle.text = "SCOUTING NETWORK";
+                careerPageBody.fontSize = 14;
+                CareerSaveData scoutingData = CareerProgression.Data;
+                string scoutingClubId = !string.IsNullOrWhiteSpace(scoutingData.seasonTeamId)
+                    ? scoutingData.seasonTeamId
+                    : BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
+                CareerProgression.EnsureScoutingBoard(scoutingClubId);
+                scoutingData = CareerProgression.Data;
+                System.Text.StringBuilder scouting = new System.Text.StringBuilder();
+                scouting.AppendLine("SCOUTING SHORTLIST  /  CLUB OBSERVATION");
+                scouting.AppendLine("TARGETS ARE REAL CATALOGUE PLAYERS FROM OTHER CLUBS.");
+                scouting.AppendLine("SCOUTING STAGE TRACKS REPORT PROGRESS, NOT PLAYER ABILITY.");
+                scouting.AppendLine();
+                int shownTargets = 0;
+                bool hasUnfinishedTarget = false;
+                foreach (CareerScoutingTarget target in scoutingData.scoutingTargets)
+                {
+                    if (target == null) continue;
+                    shownTargets++;
+                    if (target.scoutingStage < 3) hasUnfinishedTarget = true;
+                    scouting.AppendLine(shownTargets + ". " + target.playerName +
+                        "  |  #" + target.shirtNumber.ToString("00"));
+                    scouting.AppendLine("CLUB: " + CareerProgression.GetTeamNameById(target.clubId));
+                    scouting.AppendLine("REPORT: " +
+                        CareerProgression.GetScoutingStageLabel(target.scoutingStage));
+                    if (target.scoutingStage >= 1)
+                        scouting.AppendLine("IDENTITY CONFIRMED: " + target.playerId);
+                    if (target.scoutingStage >= 2)
+                        scouting.AppendLine("SQUAD SOURCE CONFIRMED: " + target.clubId +
+                            "  |  CATALOGUE SHIRT #" + target.shirtNumber.ToString("00"));
+                    if (target.scoutingStage >= 3)
+                        scouting.AppendLine("FINAL NOTE: TECHNICAL ATTRIBUTES, AGE AND CONTRACT STATUS ARE NOT AVAILABLE IN CURRENT DATA.");
+                    scouting.AppendLine();
+                }
+                if (shownTargets == 0)
+                    scouting.AppendLine("NO SCOUTING TARGETS AVAILABLE FOR THIS CLUB.");
+                scouting.AppendLine("NO TRANSFER AVAILABILITY OR CONTRACT OFFER IS IMPLIED BY THIS SHORTLIST.");
+                advanceScoutingButton.gameObject.SetActive(hasUnfinishedTarget);
+                careerPageBody.text = scouting.ToString();
             } else if (page == 5) {
                 careerPageTitle.text = "MATCH HISTORY";
                 CareerSaveData historyData = CareerProgression.Data;
@@ -1383,6 +1427,18 @@ public class BeALegendBootstrap : MonoBehaviour
         careerOverviewTab.onClick.AddListener(() => showCareerPage(0));
         careerSquadTab.onClick.AddListener(() => showCareerPage(1));
         careerTacticsTab.onClick.AddListener(() => showCareerPage(2));
+        advanceScoutingButton.onClick.AddListener(() => {
+            CareerSaveData scoutingData = CareerProgression.Data;
+            string scoutingClubId = !string.IsNullOrWhiteSpace(scoutingData.seasonTeamId)
+                ? scoutingData.seasonTeamId
+                : BeALegendTeamCatalog.GetMatchTeamStableId(homeChoice);
+            CareerProgression.EnsureScoutingBoard(scoutingClubId);
+            CareerScoutingTarget nextTarget = scoutingData.scoutingTargets.Find(x =>
+                x != null && x.scoutingStage < 3);
+            if (nextTarget != null)
+                CareerProgression.AdvanceScoutingReport(nextTarget.playerId);
+            showCareerPage(8);
+        });
         careerProfileTab.onClick.AddListener(() => showCareerPage(3));
         careerStatisticsTab.onClick.AddListener(() => showCareerPage(4));
         careerMatchesTab.onClick.AddListener(() => showCareerPage(5));
@@ -1402,6 +1458,9 @@ public class BeALegendBootstrap : MonoBehaviour
         var playerDevelopmentTab = CreateMenuButton(careerPanel.transform, "FORM",
             new Vector2(.265f,.035f), new Vector2(.375f,.115f));
         playerDevelopmentTab.onClick.AddListener(() => showCareerPage(7));
+        var scoutingTab = CreateMenuButton(careerPanel.transform, "SCOUT",
+            new Vector2(.63f,.035f), new Vector2(.735f,.115f));
+        scoutingTab.onClick.AddListener(() => showCareerPage(8));
         var closeCareer = CreateMenuButton(careerPanel.transform, "BACK",
             new Vector2(.38f,.035f), new Vector2(.62f,.115f));
         closeCareer.onClick.AddListener(() => careerPanel.SetActive(false));
