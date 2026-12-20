@@ -2487,10 +2487,12 @@ public class FootballerAgent : MonoBehaviour
                 float distanceToBall = opponentToBall.magnitude;
                 float distanceToCandidate = candidateToOpponent.magnitude;
 
-                // Avoid assigning the same attacker to several defenders.
-                // A teammate who is clearly closer owns the primary mark; this
-                // defender then evaluates the next available threat in its lane.
-                int closerMarkingTeammates = 0;
+                // Give each attacker one primary marker. A soft score penalty
+                // still allowed two nearby defenders to select the same runner
+                // when their distances differed by less than the old 1.25m margin.
+                // Resolve near-equal distances by instance ID so the assignment
+                // remains deterministic for every defender evaluating this threat.
+                bool assignedToCloserTeammate = false;
                 if (teammates != null)
                 {
                     foreach (Transform teammate in teammates)
@@ -2505,12 +2507,17 @@ public class FootballerAgent : MonoBehaviour
                         Vector3 teammateToOpponent = opponent.position - teammate.position;
                         teammateToOpponent.y = 0f;
                         float teammateDistance = teammateToOpponent.magnitude;
-                        if (teammateDistance + 1.25f < distanceToCandidate)
-                            closerMarkingTeammates++;
+                        bool clearlyCloser = teammateDistance + 0.05f < distanceToCandidate;
+                        bool tiedAndWins = Mathf.Abs(teammateDistance - distanceToCandidate) <= 0.05f &&
+                            teammateAgent.GetInstanceID() < GetInstanceID();
+                        if (clearlyCloser || tiedAndWins)
+                        {
+                            assignedToCloserTeammate = true;
+                            break;
+                        }
                     }
                 }
-
-                float assignmentPenalty = closerMarkingTeammates * 5.5f;
+                if (assignedToCloserTeammate) continue;
                 float threatBonus = Mathf.Clamp(opponentProgress, -10f, 35f) * 0.12f;
                 float score = distanceToCandidate + laneDistance * 0.38f -
                     threatBonus + Mathf.Clamp(distanceToBall - 4f, 0f, 18f) * 0.12f +
