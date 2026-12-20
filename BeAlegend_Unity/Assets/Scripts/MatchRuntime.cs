@@ -1035,7 +1035,10 @@ public class MatchRuntime : MonoBehaviour
             hasBallSnapshot = true,
             controlledHomePlayerId = Controlled != null
                 ? Controlled.GetComponent<FootballerAgent>().StablePlayerId
-                : string.Empty
+                : string.Empty,
+            lastBallTouchPlayerId = lastBallTouchPlayer != null
+                ? lastBallTouchPlayer.StablePlayerId : string.Empty,
+            playerStats = new List<CareerMatchPlayerStats>()
         };
 
         HashSet<string> capturedIds = new HashSet<string>(System.StringComparer.Ordinal);
@@ -1044,6 +1047,23 @@ public class MatchRuntime : MonoBehaviour
             !AppendSavePlayers(snapshot, homeBench, true, capturedIds, out reason) ||
             !AppendSavePlayers(snapshot, awayBench, false, capturedIds, out reason))
             return false;
+
+        for (int i = 0; i < matchPlayerStats.Count; i++)
+        {
+            CareerMatchPlayerStats source = matchPlayerStats[i];
+            if (source == null) continue;
+            snapshot.playerStats.Add(new CareerMatchPlayerStats
+            {
+                playerId = source.playerId,
+                playerName = source.playerName,
+                isHome = source.isHome,
+                goals = source.goals,
+                shots = source.shots,
+                passes = source.passes,
+                successfulTackles = source.successfulTackles,
+                dribbles = source.dribbles
+            });
+        }
 
         if (!snapshot.IsValid(out reason))
             return false;
@@ -1258,6 +1278,38 @@ public class MatchRuntime : MonoBehaviour
         halfTimeActive = data.halfTimeActive;
         matchEnded = data.matchEnded;
         CurrentMatchId = data.matchId;
+        matchPlayerStats.Clear();
+        if (data.playerStats != null)
+        {
+            for (int i = 0; i < data.playerStats.Count; i++)
+            {
+                CareerMatchPlayerStats source = data.playerStats[i];
+                if (source == null) continue;
+                matchPlayerStats.Add(new CareerMatchPlayerStats
+                {
+                    playerId = source.playerId,
+                    playerName = source.playerName,
+                    isHome = source.isHome,
+                    goals = source.goals,
+                    shots = source.shots,
+                    passes = source.passes,
+                    successfulTackles = source.successfulTackles,
+                    dribbles = source.dribbles
+                });
+            }
+        }
+        lastBallTouchPlayer = null;
+        if (!string.IsNullOrWhiteSpace(data.lastBallTouchPlayerId) &&
+            livePlayers.TryGetValue(data.lastBallTouchPlayerId, out lastBallTouchPlayer))
+        {
+            lastTouchHome = lastBallTouchPlayer.home;
+            lastBallTouchAt = Time.time;
+        }
+        else
+        {
+            lastTouchHome = true;
+            lastBallTouchAt = -10f;
+        }
         teamsSwitchedEnds = data.teamsSwitchedEnds;
         homeSubstitutionsUsed = data.homeSubstitutionsUsed;
         awaySubstitutionsUsed = data.awaySubstitutionsUsed;
