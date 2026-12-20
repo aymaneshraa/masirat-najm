@@ -16,6 +16,10 @@ public class BeALegendBootstrap : MonoBehaviour
     BeALegendMatchAudio matchAudio;
     bool resumeAfterApplicationPause;
     bool applicationPaused;
+    bool matchStarted;
+    string activeMatchId;
+    string activeHomeTeamId;
+    string activeAwayTeamId;
 
     void OnApplicationPause(bool paused)
     {
@@ -30,6 +34,7 @@ public class BeALegendBootstrap : MonoBehaviour
                 return;
 
             applicationPaused = true;
+            TryAutoSaveActiveMatchOnSuspend();
             resumeAfterApplicationPause = Time.timeScale > 0f;
             if (resumeAfterApplicationPause)
                 Time.timeScale = 0f;
@@ -49,6 +54,26 @@ public class BeALegendBootstrap : MonoBehaviour
         resumeAfterApplicationPause = false;
         applicationPaused = false;
         AudioListener.pause = Time.timeScale <= 0f;
+    }
+
+    bool TryAutoSaveActiveMatchOnSuspend()
+    {
+        if (!matchStarted || runtimeMatch == null || runtimeMatch.IsMatchEnded ||
+            string.IsNullOrWhiteSpace(activeMatchId) ||
+            string.IsNullOrWhiteSpace(activeHomeTeamId) ||
+            string.IsNullOrWhiteSpace(activeAwayTeamId))
+            return false;
+
+        string reason;
+        if (!runtimeMatch.TrySaveCurrentMatch(activeMatchId, activeHomeTeamId,
+            activeAwayTeamId, out reason))
+        {
+            Debug.LogWarning("[Be A Legend] Suspend auto-save was skipped: " + reason);
+            return false;
+        }
+
+        Debug.Log("[Be A Legend] Active match auto-saved before application suspension.");
+        return true;
     }
 
     void OnApplicationQuit()
@@ -649,16 +674,14 @@ public class BeALegendBootstrap : MonoBehaviour
         squadButton.onClick.AddListener(() => { refreshRoster(); squadPanel.SetActive(true); });
 
         Slider matchDurationSlider = null;
-        bool matchStarted = false;
-        string activeMatchId = null;
         var startButton = CreateMenuButton(menu.transform, "KICK OFF", new Vector2(.20f,.115f), new Vector2(.48f,.185f));
         startButton.onClick.AddListener(() => {
             // The pre-match roster, team identity, and formation controls must
             // not remain editable when the same menu is reused as the pause menu.
             matchStarted = true;
-            string kickoffHomeId = BeALegendTeamCatalog.GetTeamStableId(homeChoice);
-            string kickoffAwayId = BeALegendTeamCatalog.GetTeamStableId(awayChoice);
-            activeMatchId = "match-" + kickoffHomeId + "-" + kickoffAwayId + "-" + DateTime.UtcNow.Ticks;
+            activeHomeTeamId = BeALegendTeamCatalog.GetTeamStableId(homeChoice);
+            activeAwayTeamId = BeALegendTeamCatalog.GetTeamStableId(awayChoice);
+            activeMatchId = "match-" + activeHomeTeamId + "-" + activeAwayTeamId + "-" + DateTime.UtcNow.Ticks;
             BeALegendPlayerSettings.SavePendingChanges();
             matchDurationSlider.interactable = false;
             homeCycle.interactable = false;
@@ -685,6 +708,8 @@ public class BeALegendBootstrap : MonoBehaviour
 
             matchStarted = true;
             activeMatchId = game.CurrentMatchId;
+            activeHomeTeamId = homeId;
+            activeAwayTeamId = awayId;
             BeALegendPlayerSettings.SavePendingChanges();
             matchDurationSlider.interactable = false;
             homeCycle.interactable = false;
@@ -702,12 +727,10 @@ public class BeALegendBootstrap : MonoBehaviour
         saveMatchButton.onClick.AddListener(() => {
             if (!matchStarted || game.IsMatchEnded)
                 return;
-            string homeId = BeALegendTeamCatalog.GetTeamStableId(homeChoice);
-            string awayId = BeALegendTeamCatalog.GetTeamStableId(awayChoice);
             string saveReason;
             if (string.IsNullOrEmpty(activeMatchId))
-                activeMatchId = "match-" + homeId + "-" + awayId + "-" + DateTime.UtcNow.Ticks;
-            if (game.TrySaveCurrentMatch(activeMatchId, homeId, awayId, out saveReason))
+                activeMatchId = "match-" + activeHomeTeamId + "-" + activeAwayTeamId + "-" + DateTime.UtcNow.Ticks;
+            if (game.TrySaveCurrentMatch(activeMatchId, activeHomeTeamId, activeAwayTeamId, out saveReason))
                 subtitle.text = "MATCH SAVED - YOU CAN CONTINUE IT LATER";
             else
                 subtitle.text = "SAVE FAILED: " + saveReason;
