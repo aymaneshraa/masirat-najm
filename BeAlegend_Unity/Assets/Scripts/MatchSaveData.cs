@@ -26,6 +26,8 @@ public sealed class MatchSaveData
     public List<MatchSavePlayerData> players = new List<MatchSavePlayerData>();
     public Vector3 ballPosition;
     public Vector3 ballVelocity;
+    // Optional for older schema-v1 JSON saves; absent values default to zero.
+    public Vector3 ballAngularVelocity;
     public bool hasBallSnapshot;
     public string controlledHomePlayerId;
 
@@ -126,7 +128,8 @@ public sealed class MatchSaveData
             awaySubstitutedOutCount != awaySubstitutionsUsed)
             return Fail("Substitution counters do not match the retired players in the saved roster.", out reason);
         if (hasBallSnapshot && (!IsFinite(ballPosition.x) || !IsFinite(ballPosition.y) || !IsFinite(ballPosition.z) ||
-            !IsFinite(ballVelocity.x) || !IsFinite(ballVelocity.y) || !IsFinite(ballVelocity.z)))
+            !IsFinite(ballVelocity.x) || !IsFinite(ballVelocity.y) || !IsFinite(ballVelocity.z) ||
+            !IsFinite(ballAngularVelocity.x) || !IsFinite(ballAngularVelocity.y) || !IsFinite(ballAngularVelocity.z)))
             return Fail("Invalid ball snapshot.", out reason);
         reason = string.Empty;
         return true;
