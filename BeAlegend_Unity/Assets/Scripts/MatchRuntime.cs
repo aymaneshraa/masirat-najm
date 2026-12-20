@@ -1409,6 +1409,8 @@ public class MatchRuntime : MonoBehaviour
         if (awaySubstitutes != null) foreach (Transform player in awaySubstitutes) if (player != null) nextRoster.Add(player);
         DetachPreviousMatchRoster(nextRoster);
 
+        Rigidbody previousBall = ball;
+        RetirePreviousOwnedBall(previousBall, incomingBall);
         ball = incomingBall;
         // A previous full-time freeze must never leak into the next match.
         if (ball != null)
@@ -1471,6 +1473,32 @@ public class MatchRuntime : MonoBehaviour
         CareerProgression.Load();
         lastSprintUseTime = Time.time;
     }
+
+    void RetirePreviousOwnedBall(Rigidbody previousBall, Rigidbody incomingBall)
+    {
+        // Reinitialization may supply a replacement ball. Only retire the old
+        // object when it belongs to this runtime hierarchy; externally-owned
+        // balls remain untouched.
+        if (previousBall == null || previousBall == incomingBall ||
+            !previousBall.transform.IsChildOf(transform))
+            return;
+
+        GameObject previousBallObject = previousBall.gameObject;
+        previousBall.velocity = Vector3.zero;
+        previousBall.angularVelocity = Vector3.zero;
+        previousBall.isKinematic = true;
+        previousBall.detectCollisions = false;
+
+        Collider[] colliders = previousBallObject.GetComponentsInChildren<Collider>(true);
+        for (int i = 0; i < colliders.Length; i++)
+            if (colliders[i] != null)
+                colliders[i].enabled = false;
+
+        previousBallObject.SetActive(false);
+        if (Application.isPlaying) Destroy(previousBallObject);
+        else DestroyImmediate(previousBallObject);
+    }
+
     void FixedUpdate()
     {
         // Track the ball at the physics cadence, not the rendered-frame cadence.
