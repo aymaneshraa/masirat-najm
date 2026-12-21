@@ -1238,6 +1238,23 @@ public class FootballerAgent : MonoBehaviour
         if (!hasMoveInput && horizontalVelocity.sqrMagnitude > 5.5f * 5.5f)
             return;
         Vector3 targetVelocity;
+        float runBlend = 0f;
+        float sprintBlend = 0f;
+        float receptionRunHandoffBlend = 0f;
+        float slowReceptionAccelerationBlend = 0f;
+        float normalRunTurnBlend = 0f;
+        float turnExitCarryBlend = 0f;
+        float gentleRunSteerBlend = 0f;
+        float slowdownControlBlend = 0f;
+        float slowdownMomentumHandoffBlend = 0f;
+        float turnPaceRecoveryContribution = 0f;
+        float runToDribbleTurnBlend = 0f;
+        float sprintToCloseControlBlend = 0f;
+        float sprintExitRecoveryBlend = 0f;
+        float resumeContainment = 0f;
+        float shortDribbleToRunBlend = 0f;
+        float sprintTurnContainment = 0f;
+        float turnExitSprintContainment = 0f;
         runBlend = 0f;
         sprintBlend = 0f;
         receptionRunHandoffBlend = 0f;
