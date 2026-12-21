@@ -1,0 +1,2 @@
+# Preserve the source archive's canonical LF line endings on every OS.
+Assets/StreamingAssets/OriginalGame/** text eol=lf
