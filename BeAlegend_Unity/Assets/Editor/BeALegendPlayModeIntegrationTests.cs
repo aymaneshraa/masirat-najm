@@ -2248,7 +2248,7 @@ public static class BeALegendPlayModeIntegrationTests
                 restoredAggregate.matchesTracked == 2,
                 "Player career totals survive JSON round trip",
                 "Persistent individual totals must remain available after career save serialization and reload.");
-            CareerSaveData legacySave = JsonUtility.FromJson<CareerSaveData>("{\\"level\\":2}");
+            CareerSaveData legacySave = JsonUtility.FromJson<CareerSaveData>("{\"level\":2}");
             MethodInfo normalize = typeof(CareerProgression).GetMethod("NormalizeData",
                 BindingFlags.Static | BindingFlags.NonPublic, null,
                 new Type[] { typeof(CareerSaveData) }, null);
@@ -4579,8 +4579,8 @@ public static class BeALegendPlayModeIntegrationTests
         // Historical schema-v1 snapshots predate controlledHomePlayerId.
         // JsonUtility leaves the newly-added field empty when it is absent.
         string legacyJson = json.Replace(
-            "\\"controlledHomePlayerId\\":\\"home-club.player.01\\"",
-            "\\"legacyUnknownField\\":\\"ignored\\"");
+            "\"controlledHomePlayerId\":\"home-club.player.01\"",
+            "\"legacyUnknownField\":\"ignored\"");
         MatchSaveData legacyWithoutController = JsonUtility.FromJson<MatchSaveData>(legacyJson);
         Check(legacyJson != json && legacyWithoutController != null &&
             string.IsNullOrEmpty(legacyWithoutController.controlledHomePlayerId) &&
