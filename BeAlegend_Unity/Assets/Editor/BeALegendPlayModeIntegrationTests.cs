@@ -103,6 +103,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("Application suspend and resume", AuditApplicationSuspendResume);
         RunAudit("Suspend auto-save requires active match", AuditSuspendAutoSaveRequiresActiveMatch);
         RunAudit("Roster ownership", AuditRosterOwnership);
+        RunAudit("Bench stays inactive during team setup", AuditRosterIdentityKeepsBenchInactive);
         RunAudit("New match identity isolation", AuditNewMatchClearsPreviousIdentity);
         RunAudit("AI participation", AuditAiParticipation);
         RunAudit("Broadcast camera", AuditBroadcastCamera);
@@ -309,6 +310,68 @@ public static class BeALegendPlayModeIntegrationTests
         {
             Time.timeScale = originalScale;
             AudioListener.pause = originalAudioPause;
+        }
+    }
+
+    static void AuditRosterIdentityKeepsBenchInactive()
+    {
+        GameObject owner = new GameObject("Roster Identity Activation Audit");
+        GameObject starterObject = new GameObject("Roster Identity Starter #1");
+        GameObject reserveObject = new GameObject("Roster Identity Reserve #12");
+        starterObject.transform.SetParent(owner.transform, true);
+        reserveObject.transform.SetParent(owner.transform, true);
+
+        try
+        {
+            FootballerAgent starter = starterObject.AddComponent<FootballerAgent>();
+            starter.home = true;
+            starter.number = 1;
+            FootballerAgent reserve = reserveObject.AddComponent<FootballerAgent>();
+            reserve.home = true;
+            reserve.number = 12;
+
+            string starterId = BeALegendTeamCatalog.GetMatchStablePlayerId(0, 1);
+            string reserveId = BeALegendTeamCatalog.GetMatchStablePlayerId(0, 12);
+            MethodInfo applyRosterIdentity = typeof(BeALegendBootstrap).GetMethod(
+                "ApplyRosterIdentity", BindingFlags.Static | BindingFlags.NonPublic);
+            Check(applyRosterIdentity != null &&
+                !string.IsNullOrWhiteSpace(starterId) &&
+                !string.IsNullOrWhiteSpace(reserveId),
+                "Roster identity activation audit access",
+                "The audit requires the roster assignment helper and two valid catalog identities.");
+            if (applyRosterIdentity == null ||
+                string.IsNullOrWhiteSpace(starterId) ||
+                string.IsNullOrWhiteSpace(reserveId))
+                return;
+
+            applyRosterIdentity.Invoke(null, new object[]
+            {
+                new List<Transform> { starter.transform }, 0, true,
+                new List<string> { starterId }, true
+            });
+            applyRosterIdentity.Invoke(null, new object[]
+            {
+                new List<Transform> { reserve.transform }, 0, true,
+                new List<string> { reserveId }, false
+            });
+
+            Check(starterObject.activeSelf && !reserveObject.activeSelf &&
+                starter.StablePlayerId == starterId &&
+                reserve.StablePlayerId == reserveId,
+                "Only the starting XI is activated",
+                "A valid reserve keeps its stable identity but remains inactive until a real substitution.");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Bench stays inactive during team setup",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(owner);
+            else
+                UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
