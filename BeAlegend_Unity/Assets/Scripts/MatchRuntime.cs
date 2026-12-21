@@ -270,7 +270,6 @@ public class MatchRuntime : MonoBehaviour
         {
             int bestIndex = -1;
             float bestScore = float.MaxValue;
-            int bestId = int.MaxValue;
             for (int i = 0; i < defenderCount; i++)
             {
                 if (defensiveCrossDefenderAssigned[i]) continue;
@@ -282,13 +281,10 @@ public class MatchRuntime : MonoBehaviour
                 float lanePenalty = Mathf.Abs(
                     candidate.FormationPosition.z - defensiveCrossZones[zone].z) * 0.16f;
                 float score = offset.magnitude + lanePenalty - roleBonus;
-                int candidateId = candidate.GetEntityId();
-                if (score < bestScore - 0.0001f ||
-                    (Mathf.Abs(score - bestScore) <= 0.0001f && candidateId < bestId))
+                if (score < bestScore - 0.0001f)
                 {
                     bestScore = score;
                     bestIndex = i;
-                    bestId = candidateId;
                 }
             }
             if (bestIndex < 0) break;
@@ -410,8 +406,7 @@ public class MatchRuntime : MonoBehaviour
             if (agent == goalkeeperReboundRunner && cachedRunnerUsable)
                 cachedRunnerScore = score;
             int candidateId = agent.GetEntityId();
-            if (score < bestScore - 0.0001f ||
-                (Mathf.Abs(score - bestScore) <= 0.0001f && candidateId < bestId))
+            if (score < bestScore - 0.0001f)
             {
                 bestScore = score;
                 bestRunner = agent;
@@ -624,27 +619,19 @@ public class MatchRuntime : MonoBehaviour
             int bestDefender = -1;
             int bestAttacker = -1;
             float bestScore = float.MaxValue;
-            int bestDefenderId = int.MaxValue;
-            int bestAttackerId = int.MaxValue;
             for (int d = 0; d < defenderCount; d++)
             {
                 if (defensiveMarkingDefenderAssigned[d]) continue;
-                int defenderId = defensiveMarkingDefenders[d].GetEntityId();
                 for (int a = 0; a < attackerCount; a++)
                 {
                     if (defensiveMarkingAttackerAssigned[a]) continue;
-                    int attackerId = defensiveMarkingAttackers[a].GetEntityId();
                     float score = defensiveMarkingScores[d, a];
                     bool better = score < bestScore - 0.0001f;
-                    bool tied = Mathf.Abs(score - bestScore) <= 0.0001f;
-                    if (better || (tied && (defenderId < bestDefenderId ||
-                        (defenderId == bestDefenderId && attackerId < bestAttackerId))))
+                    if (better)
                     {
                         bestScore = score;
                         bestDefender = d;
                         bestAttacker = a;
-                        bestDefenderId = defenderId;
-                        bestAttackerId = attackerId;
                     }
                 }
             }
