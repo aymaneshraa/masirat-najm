@@ -63,7 +63,43 @@ jobs:
           }
           (root / "IMPORT_SOURCE_MANIFEST.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+
+          import re
+          web = root / "www"
+          html = (web / "index.html").read_text(encoding="utf-8", errors="replace")
+          scripts = re.findall(r'<script\\b[^>]*?\\bsrc=["\\']([^"\\']+)["\\']', html, re.I)
+          styles = re.findall(r'<link\\b[^>]*?\\bhref=["\\']([^"\\']+\\.css(?:\\?[^"\\']*)?)["\\']', html, re.I)
+          key_files = [
+              "js/core.js", "js/app.js", "js/render3d.js", "js/render2d.js",
+              "js/rig.js", "js/skel.js", "js/stad3d.js", "js/season.js",
+              "js/competitions.js", "js/qteam2.js", "js/coach.js",
+              "js/v128-substitution-interaction.js", "js/v130-live-tactics.js",
+              "js/v131-player-duties.js", "js/v134-team-management.js",
+              "js/v145-career-control.js"
+          ]
+          lines = [
+              "# Original game source map for Unity migration", "",
+              "The files below are preserved from the original archive, not recreated.",
+              "The initial Unity import stores the full original web runtime in StreamingAssets.",
+              "Unity runtime hosting is a separate integration step; copying assets alone does not claim the game is already running inside Unity.", "",
+              f"- Source archive: porject1.zip",
+              f"- Source folder: b143",
+              f"- Imported files: {len(files)}",
+              f"- Imported bytes: {manifest['total_bytes']}", "",
+              "## Runtime script load order"
+          ]
+          lines.extend([f"{i+1}. `{src}`" for i, src in enumerate(scripts)])
+          lines += ["", "## Stylesheets"]
+          lines.extend([f"- `{href}`" for href in styles])
+          lines += ["", "## Core gameplay and career modules"]
+          lines.extend([f"- `{name}` ({(web/name).stat().st_size:,} bytes)" for name in key_files if (web/name).is_file()])
+          lines += ["", "## Host/runtime considerations",
+                    "- Original game uses browser APIs including WebGL/canvas, JavaScript, local storage and audio.",
+                    "- Android/Cordova native hooks must be checked before replacing the Cordova host with a Unity Android WebView.",
+                    "- Match, career, UI and asset loading must be validated in the embedded runtime before any native Unity rewrite is considered."]
+          (root / "SourceDocs" / "UNITY_MIGRATION_MAP.md").write_text("\\n".join(lines) + "\\n", encoding="utf-8")
           print(f"Imported {len(files)} files ({manifest['total_bytes']} bytes)")
+          print(f"Found {len(scripts)} script tags and {len(styles)} stylesheets in the actual game entry page.")
           print("Required match engine and career files validated.")
           PY
 
