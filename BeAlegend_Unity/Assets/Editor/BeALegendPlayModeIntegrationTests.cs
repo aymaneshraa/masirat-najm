@@ -65,10 +65,34 @@ public static class BeALegendPlayModeIntegrationTests
             Scene activeScene = SceneManager.GetActiveScene();
             if (activeScene.IsValid() && activeScene.isDirty)
             {
-                bool saveCurrent = EditorSceneManager.SaveCurrentModifiedScenesIfUserWants();
+                // Unity 6.0.6 does not expose SaveCurrentModifiedScenesIfUserWants
+                // on EditorSceneManager. Save an existing scene explicitly and
+                // leave untitled scenes untouched until the user saves them.
+                if (string.IsNullOrEmpty(activeScene.path))
+                {
+                    EditorUtility.DisplayDialog(
+                        "Save Current Scene",
+                        "The active scene is untitled and contains unsaved changes. " +
+                        "Save it manually with Ctrl+S, then run the smoke test again.",
+                        "OK");
+                    Debug.Log("[Be A Legend] Smoke test cancelled; the untitled scene was left untouched.");
+                    return false;
+                }
+
+                bool saveCurrent = EditorUtility.DisplayDialog(
+                    "Save Current Scene",
+                    "The active scene has unsaved changes. Save it before opening the match test scene?",
+                    "Save Scene",
+                    "Cancel");
                 if (!saveCurrent)
                 {
                     Debug.Log("[Be A Legend] Smoke test cancelled; the current unsaved scene was left untouched.");
+                    return false;
+                }
+
+                if (!EditorSceneManager.SaveScene(activeScene))
+                {
+                    Debug.LogError("[Be A Legend] Could not save the active scene; smoke test was not started.");
                     return false;
                 }
             }
