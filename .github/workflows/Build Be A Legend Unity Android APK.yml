@@ -2,6 +2,15 @@ name: Build Be A Legend Unity Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - be-a-legend-full-unity-build
+    paths:
+      - '.github/workflows/Build Be A Legend Unity Android APK.yml'
+      - 'BeAlegend_Unity/Assets/Scripts/OriginalGameWebViewHost.cs'
+      - 'BeAlegend_Unity/Assets/Editor/BeALegendCIBuilder.cs'
+      - 'BeAlegend_Unity/Assets/Editor/BeALegendAndroidBuildSetup.cs'
+      - 'BeAlegend_Unity/Assets/StreamingAssets/OriginalGame/**'
 
 permissions:
   contents: read
@@ -18,6 +27,46 @@ jobs:
     steps:
       - name: Check out project
         uses: actions/checkout@v4
+
+      - name: Set up Node.js for original game checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validate original game files and JavaScript
+        working-directory: BeAlegend_Unity/Assets/StreamingAssets/OriginalGame
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s www/index.html
+          test -s www/js/core.js
+          test -s www/js/app.js
+          test -s www/js/native-compat.js
+          grep -q 'js/native-compat.js' www/index.html
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path(".")
+          manifest = json.loads((root / "IMPORT_SOURCE_MANIFEST.json").read_text(encoding="utf-8"))
+          files = manifest.get("files", [])
+          if not files or len(files) != manifest.get("file_count"):
+              raise SystemExit("Import manifest count is empty or inconsistent.")
+          errors = []
+          for item in files:
+              path = root / item["path"]
+              if not path.is_file():
+                  errors.append(f"missing: {item['path']}")
+                  continue
+              data = path.read_bytes()
+              if len(data) != item["bytes"]:
+                  errors.append(f"size mismatch: {item['path']}")
+              elif hashlib.sha256(data).hexdigest() != item["sha256"]:
+                  errors.append(f"SHA-256 mismatch: {item['path']}")
+          if errors:
+              raise SystemExit("\\n".join(errors[:40]))
+          print(f"Verified {len(files)} imported files ({manifest.get('total_bytes')} bytes) by SHA-256.")
+          PY
+          node SourceDocs/OriginalScripts/check-web.mjs
 
       - name: Check Unity license secret
         shell: bash
