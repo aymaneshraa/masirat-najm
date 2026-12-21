@@ -2374,12 +2374,12 @@ public class BeALegendBootstrap : MonoBehaviour
                 selectedSubstitutes = selection.substitutes;
             }
         }
-        ApplyRosterIdentity(starters, teamIndex, isHome, selectedStarters);
-        ApplyRosterIdentity(substitutes, teamIndex, isHome, selectedSubstitutes);
+        ApplyRosterIdentity(starters, teamIndex, isHome, selectedStarters, true);
+        ApplyRosterIdentity(substitutes, teamIndex, isHome, selectedSubstitutes, false);
     }
 
     static void ApplyRosterIdentity(List<Transform> players, int teamIndex, bool isHome,
-        IList<string> selectedPlayerIds)
+        IList<string> selectedPlayerIds, bool activeOnPitch)
     {
         if (players == null)
             return;
@@ -2412,7 +2412,9 @@ public class BeALegendBootstrap : MonoBehaviour
                 continue;
             }
 
-            player.gameObject.SetActive(true);
+            // The same identity routine serves the starting XI and the bench.
+            // Keep valid substitutes inactive until MatchRuntime accepts a substitution.
+            player.gameObject.SetActive(activeOnPitch);
             if (!agent.SetStablePlayerId(stableId))
                 Debug.LogError("Could not assign stable roster identity to " + player.name, player);
             agent.displayName = playerName;
