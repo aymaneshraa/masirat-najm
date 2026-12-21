@@ -1102,10 +1102,13 @@ public class MatchRuntime : MonoBehaviour
         };
 
         HashSet<string> capturedIds = new HashSet<string>(System.StringComparer.Ordinal);
-        if (!AppendSavePlayers(snapshot, home, true, capturedIds, out reason) ||
-            !AppendSavePlayers(snapshot, away, false, capturedIds, out reason) ||
-            !AppendSavePlayers(snapshot, homeBench, true, capturedIds, out reason) ||
-            !AppendSavePlayers(snapshot, awayBench, false, capturedIds, out reason))
+        // Only members of the two active team arrays can be match-active. A bench
+        // object may become enabled temporarily or survive a stale scene state;
+        // it must never be promoted into the saved XI just because it is visible.
+        if (!AppendSavePlayers(snapshot, home, true, true, capturedIds, out reason) ||
+            !AppendSavePlayers(snapshot, away, false, true, capturedIds, out reason) ||
+            !AppendSavePlayers(snapshot, homeBench, true, false, capturedIds, out reason) ||
+            !AppendSavePlayers(snapshot, awayBench, false, false, capturedIds, out reason))
             return false;
 
         for (int i = 0; i < matchPlayerStats.Count; i++)
@@ -1486,7 +1489,7 @@ public class MatchRuntime : MonoBehaviour
     }
 
     bool AppendSavePlayers(MatchSaveData snapshot, IList<Transform> roster,
-        bool expectedHome, HashSet<string> capturedIds, out string reason)
+        bool expectedHome, bool isOnPitchRoster, HashSet<string> capturedIds, out string reason)
     {
         if (roster == null)
         {
@@ -1520,7 +1523,7 @@ public class MatchRuntime : MonoBehaviour
                 stablePlayerId = agent.StablePlayerId,
                 isHome = expectedHome,
                 shirtNumber = agent.number,
-                isActive = agent.match == this && agent.isActiveAndEnabled &&
+                isActive = isOnPitchRoster && agent.match == this && agent.isActiveAndEnabled &&
                     entry.gameObject.activeInHierarchy,
                 isSentOff = agent.IsSentOff,
                 wasSubstitutedOut = agent.match != this,
