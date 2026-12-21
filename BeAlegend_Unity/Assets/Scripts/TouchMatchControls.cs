@@ -13,6 +13,16 @@ public class TouchMatchControls : MonoBehaviour
     bool applicationPaused;
     bool controlsSuspended;
 
+    public void BindToMatch(MatchRuntime target)
+    {
+        if (game == target)
+            return;
+
+        ClearHeldControls();
+        game = target;
+        SyncInputTarget();
+    }
+
     void ClearHeldControls()
     {
         // Release virtual controls if a touch is interrupted by a scene or app transition.
