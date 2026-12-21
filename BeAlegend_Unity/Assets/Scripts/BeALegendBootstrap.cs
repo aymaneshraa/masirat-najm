@@ -787,10 +787,10 @@ public class BeALegendBootstrap : MonoBehaviour
             new Vector2(.08f,.20f), new Vector2(.30f,.27f));
         var careerPanel = new GameObject("Career Hub Panel", typeof(Image));
         careerPanel.transform.SetParent(menu.transform, false);
-        var careerRect = careerPanel.GetComponent<RectTransform>();
-        careerRect.anchorMin = new Vector2(.08f,.07f);
-        careerRect.anchorMax = new Vector2(.92f,.93f);
-        careerRect.offsetMin = careerRect.offsetMax = Vector2.zero;
+        var careerPanelRect = careerPanel.GetComponent<RectTransform>();
+        careerPanelRect.anchorMin = new Vector2(.08f,.07f);
+        careerPanelRect.anchorMax = new Vector2(.92f,.93f);
+        careerPanelRect.offsetMin = careerPanelRect.offsetMax = Vector2.zero;
         careerPanel.GetComponent<Image>().color = new Color(.012f,.032f,.055f,.995f);
         CreateMenuText(careerPanel.transform, "BE A LEGEND  /  CAREER HUB",
             new Vector2(.05f,.87f), new Vector2(.95f,.97f), 30).fontStyle = FontStyle.Bold;
@@ -923,7 +923,8 @@ public class BeALegendBootstrap : MonoBehaviour
         createTransferOfferButton.gameObject.SetActive(false);
         acceptTransferOfferButton.gameObject.SetActive(false);
         rejectTransferOfferButton.gameObject.SetActive(false);
-        Action<int> showCareerPage = page => {
+        Action<int> showCareerPage = null;
+        showCareerPage = page => {
             playSeasonFixtureButton.gameObject.SetActive(false);
             startNewSeasonButton.gameObject.SetActive(false);
             advanceScoutingButton.gameObject.SetActive(false);
