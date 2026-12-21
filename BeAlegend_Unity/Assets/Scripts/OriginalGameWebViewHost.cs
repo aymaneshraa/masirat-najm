@@ -45,6 +45,7 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
     AndroidJavaObject activity;
     AndroidJavaObject webView;
     AndroidJavaObject decorView;
+    AndroidJavaObject contentRoot;
     bool attached;
     bool attachRequested;
     string status = "جاري تجهيز ملفات اللعبة الأصلية…";
@@ -352,10 +353,16 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
             webView.Call("setFocusable", true);
             webView.Call("setFocusableInTouchMode", true);
 
+            // Insert the WebView into android.R.id.content above UnityPlayer's
+            // SurfaceView so the original game's actual UI is visible and receives touch.
+            contentRoot = activity.Call<AndroidJavaObject>("findViewById", 16908290);
+            if (contentRoot == null)
+                throw new InvalidOperationException("Android content root (android.R.id.content) was not found.");
+
             using (AndroidJavaObject layout =
                 new AndroidJavaObject("android.widget.FrameLayout$LayoutParams", -1, -1))
             {
-                decorView.Call("addView", webView, layout);
+                contentRoot.Call("addView", webView, layout);
             }
 
             webView.Call("setElevation", 100f);
@@ -461,8 +468,8 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
     {
         try
         {
-            if (decorView != null && webView != null)
-                decorView.Call("removeView", webView);
+            if (contentRoot != null && webView != null)
+                contentRoot.Call("removeView", webView);
         }
         catch { }
 
@@ -471,6 +478,8 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
         webView = null;
         decorView?.Dispose();
         decorView = null;
+        contentRoot?.Dispose();
+        contentRoot = null;
         attached = false;
     }
 #endif
