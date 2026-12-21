@@ -2,6 +2,11 @@ name: Import Original Game Into Unity
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - be-a-legend-full-unity-build
+    paths:
+      - '.github/workflows/Import Original Game Into Unity.yml'
 
 permissions:
   contents: write
