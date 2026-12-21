@@ -1213,8 +1213,8 @@ public static class BeALegendPlayModeIntegrationTests
                 "Touch controls match reference",
                 "TouchMatchControls must target the active MatchRuntime. " +
                 "matchCount=" + matches.Length +
-                ", controlsTarget=" + (touchControls.game != null ? touchControls.game.GetInstanceID().ToString() : "null") +
-                ", activeMatch=" + (currentMatch != null ? currentMatch.GetInstanceID().ToString() : "none") + ".");
+                ", controlsTarget=" + (touchControls.game != null ? touchControls.game.name : "null") +
+                ", activeMatch=" + (currentMatch != null ? currentMatch.name : "none") + ".");
             Check(touchControls.GetComponentInParent<Canvas>() != null,
                 "Touch controls HUD parent",
                 "The IMGUI touch-controls component must remain inside the gameplay HUD hierarchy.");
