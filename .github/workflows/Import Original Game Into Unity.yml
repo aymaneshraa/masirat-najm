@@ -52,6 +52,61 @@ jobs:
           cp "$SOURCE/README.md" "$SOURCE/package.json" "$SOURCE/config.xml" "$SOURCE/VERSION.txt" "$DEST/SourceDocs/"
           cp "$SOURCE"/UPDATE_NOTES_V*_AR.txt "$DEST/SourceDocs/" 2>/dev/null || true
           cp "$SOURCE"/V*_BUILD_MANIFEST.json "$DEST/SourceDocs/" 2>/dev/null || true
+          mkdir -p "$DEST/SourceDocs/OriginalScripts"
+          cp -a "$SOURCE/scripts/." "$DEST/SourceDocs/OriginalScripts/" 2>/dev/null || true
+          python3 - <<'PY'
+          from pathlib import Path
+          web = Path("BeAlegend_Unity/Assets/StreamingAssets/OriginalGame/www")
+          entry = web / "index.html"
+          html = entry.read_text(encoding="utf-8", errors="replace")
+          bridge_tag = '<script src="js/native-compat.js?v=1"></script>'
+          anchor = '<script src="js/i18n.js"></script>'
+          if bridge_tag not in html:
+              if anchor not in html:
+                  raise SystemExit("Could not find the original i18n script insertion point.")
+              html = html.replace(anchor, bridge_tag + "\\n" + anchor, 1)
+              entry.write_text(html, encoding="utf-8")
+          (web / "js" / "native-compat.js").write_text("""/* Unity WebView compatibility layer for the original Cordova-oriented game.
+             Preserve a real native bridge if a future Android plugin provides one.
+             Local career saves continue to use WebView localStorage when no bridge exists. */
+          (function (window) {
+            'use strict';
+            if (window.Nat) return;
+            function safeResolve(value) { return Promise.resolve(value); }
+            window.Nat = {
+              saveSet: function (payload) {
+                try {
+                  if (payload && payload.k != null)
+                    localStorage.setItem(String(payload.k), String(payload.v == null ? '' : payload.v));
+                  return safeResolve({ ok: true });
+                } catch (error) { return Promise.reject(error); }
+              },
+              saveGet: function (payload) {
+                try {
+                  var key = payload && payload.k != null ? String(payload.k) : '';
+                  return safeResolve({ v: localStorage.getItem(key) });
+                } catch (error) { return Promise.resolve({ v: null, error: String(error && error.message || error) }); }
+              },
+              openUrl: function (payload) {
+                var url = payload && payload.url ? String(payload.url) : '';
+                if (!url) return safeResolve({ ok: false });
+                try { window.location.href = url; return safeResolve({ ok: true }); }
+                catch (error) { return Promise.reject(error); }
+              },
+              ev: function () { return safeResolve({ ok: true }); },
+              pgsStatus: function () {
+                return safeResolve({
+                  available: false, signedIn: false, status: 'unavailable',
+                  reason: 'Google Play Games Services is not configured in this Unity WebView host.'
+                });
+              },
+              pgsSignIn: function () {
+                return Promise.reject(new Error('Google Play Games Services is not configured in this build.'));
+              }
+            };
+          })(window);
+          """, encoding="utf-8")
+          PY
           python3 - <<'PY'
           import hashlib, json
           from pathlib import Path
@@ -61,7 +116,7 @@ jobs:
               "source_archive": "porject1.zip",
               "source_folder": "b143",
               "source_version": "b143 archive snapshot (includes later V140/V145 feature modules)",
-              "import_strategy": "Preserve original web game files byte-for-byte under Unity StreamingAssets; no rewrite or replacement of the original game logic in this import step.",
+              "import_strategy": "Preserve original web gameplay files under Unity StreamingAssets; add a separate Unity-host compatibility shim and script tag before generating the per-file SHA-256 import manifest. Original match and career engine code remains unchanged.",
               "file_count": len(files),
               "total_bytes": sum(p.stat().st_size for p in files),
               "files": [{"path": p.relative_to(root).as_posix(), "bytes": p.stat().st_size,
