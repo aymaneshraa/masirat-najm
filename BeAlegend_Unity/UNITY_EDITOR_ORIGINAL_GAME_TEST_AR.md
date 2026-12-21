@@ -57,6 +57,6 @@ The `Unity prototype Animator parameters` audit is separate. It checks the optio
 
 Some Windows Git configurations convert text files from LF to CRLF on checkout. The original import manifest stores canonical LF byte counts and SHA-256 hashes. The Unity source validator therefore accepts a text file only when converting its CRLF/lone-CR line endings back to LF reproduces both the exact manifest byte count and SHA-256 hash. It does not relax validation for binary files or for other content changes.
 
-The Unity project now includes `BeAlegend_Unity/.gitattributes` to keep files under `Assets/StreamingAssets/OriginalGame` in LF form on future checkouts.
+The Unity project now includes `BeAlegend_Unity/.gitattributes` to keep text source files under `Assets/StreamingAssets/OriginalGame` in LF form on future checkouts. Binary media, meshes, images and font assets are deliberately excluded from line-ending conversion.
 
 A browser may cancel requests it no longer needs while loading or navigating. Such client disconnects are logged as informational preview messages; missing files, unsafe paths, and unexpected server errors remain visible as warnings/errors.
