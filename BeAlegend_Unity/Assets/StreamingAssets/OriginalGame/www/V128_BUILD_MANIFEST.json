@@ -1,0 +1,47 @@
+{
+  "feature_build": "V128 Substitution Interaction Fix",
+  "base": "V127 Pause Actions Candidate",
+  "project_origin": "porject1.zip",
+  "preserved_features": [
+    "V125 Match Analysis",
+    "V126 Premium Pause Menu",
+    "V127 Settings and Exit Confirmation",
+    "V109 hand-weight safety baseline"
+  ],
+  "files_added": [
+    "www/js/v128-substitution-interaction.js",
+    "www/tools/test_v128_substitutions.js",
+    "www/tools/test_v128_pause_wiring.js",
+    "www/UPDATE_NOTES_V128_AR.txt",
+    "UPDATE_NOTES_V128_AR.txt"
+  ],
+  "files_modified": [
+    "www/index.html",
+    "www/style.css",
+    "www/js/v121-pause-settings.js",
+    "www/js/v124-match-mode.js",
+    "www/VERSION.txt",
+    "VERSION.txt"
+  ],
+  "features": [
+    "unified substitution visibility/click mode gate",
+    "independent reliable substitution UI handler",
+    "starting player selection and bench replacement",
+    "queued substitution feedback until the next stoppage",
+    "pending substitutions counted toward five-sub limit"
+  ],
+  "gameplay_simulation_changed": false,
+  "ai_changed": false,
+  "hand_or_skeleton_changed": false,
+  "verification": {
+    "v128_runtime": "passed: pause button opens, player selection highlights, Match.sub queues the change, pending state is shown, duplicate protection and five-sub limit pass",
+    "v128_pause_wiring": "passed",
+    "v105_regression": "passed",
+    "v106_regression": "passed",
+    "v109_regression": "passed",
+    "v125_regression": "passed",
+    "v127_regression": "passed",
+    "web_check": "passed: 135 JavaScript files parsed and 132 local HTML references checked",
+    "android_visual_test": "not performed"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "build": "V140",
+  "name": "Content-Fit Pause Card",
+  "base": "V139 — Final Pause Layout Cleanup",
+  "scope": "Main pause card sizing only; removes inherited full-height blank space after Quick Snapshot was removed.",
+  "root_cause": [
+    "The shared .pcard rule in www/style.css sets height:100%.",
+    "V139 removed Quick Snapshot and reduced the grid rows, but did not override the inherited 100% card height.",
+    "As a result, the main pause card continued filling most of the screen with visible content clustered inside it."
+  ],
+  "fix": [
+    "Add v140fit class to #pause.",
+    "Override height to auto and min-height to zero only for the main pause card, excluding .v134management.",
+    "Retain max-height and scroll-safe overflow for short viewports and high zoom."
+  ],
+  "files_added": [
+    "www/js/v140-pause-content-height.js",
+    "UPDATE_NOTES_V140_AR.txt",
+    "www/UPDATE_NOTES_V140_AR.txt",
+    "scripts/test-v140-pause-content-height.mjs",
+    "www/V140_BUILD_MANIFEST.json"
+  ],
+  "files_modified": [
+    "www/index.html",
+    "VERSION.txt",
+    "www/VERSION.txt",
+    "README.md"
+  ],
+  "preserved": [
+    "V139 main pause ordering and hidden Quick Snapshot",
+    "V126 scoreboard hero",
+    "V134 Team Management panel sizing",
+    "V109 hand-safe baseline",
+    "53-bone skeleton",
+    "139 animations",
+    "all gameplay, tactics, substitutions and AI logic"
+  ],
+  "not_yet_verified": [
+    "Real Android device visual layout and touch testing; user confirmation required"
+  ],
+  "validation": [
+    "V140 content-height regression assertions passed",
+    "Web check passed: 146 JavaScript files parsed; required files and 143 local HTML references found",
+    "All V129–V139 regression test scripts passed",
+    "Core gameplay and rig/hand/reference assets verified byte-identical against V139",
+    "ZIP archive integrity verified"
+  ],
+  "sha256": {
+    "www/js/v140-pause-content-height.js": "c7ca4b87f880ab96c015daae1008ce6edc7cffba59db2140cf92a6c4db612ddf",
+    "www/index.html": "a9a4adb53174a5337219432f10d12b32ab84b96aead7491bdd93844f643d03c1",
+    "VERSION.txt": "08c94f5aab14e4e717c8e997ee318e004bb7de5ffd38b5d205bacaddf582c7f1",
+    "www/VERSION.txt": "08c94f5aab14e4e717c8e997ee318e004bb7de5ffd38b5d205bacaddf582c7f1",
+    "scripts/test-v140-pause-content-height.mjs": "ae5a663ce648114c05d68f90a7b7ec7cb78837952dff20991d7076dd3698b22a",
+    "www/js/core.js": "3bcc5f548e80a4f48ba2af76832e0f48561897f5c763d040597816de43d4188b",
+    "www/js/rig.js": "e91664f8797931f238c8e8a4939c1328795b3af4dd8aa8814fe751a4ed1e68ce",
+    "www/js/v109-hand-weight-safety.js": "8713c849df6ff8226b3b41becc38b942d74a6ee110dcf59d694fc1304a5a64ea",
+    "www/reference_assets/makehuman-base.glb": "f3cd655e44af0a79786b1b4349c4acf1ae342fe6bd0d5fc714e68470dea1b429",
+    "www/ceremonies/finger-rig.js": "84a18167c37deb5554996fc059dbc0ee988201d88b0da495c1c955453dc690fa"
+  }
+}

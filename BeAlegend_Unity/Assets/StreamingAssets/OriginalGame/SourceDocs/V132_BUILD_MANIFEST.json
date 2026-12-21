@@ -1,0 +1,37 @@
+{
+  "build": "V132",
+  "name": "Goalkeeper Role Awareness",
+  "base": "V131 Individual Player Duties (user-confirmed test completion)",
+  "origin": "porject1.zip -> V109 -> V125 -> V126 -> V127 -> V128 -> V129 -> V130 -> V131 -> V132",
+  "handBaseline": "V109 unchanged",
+  "changes": [
+    "Improved the selected sweeper-keeper duty with a bounded, tactic-aware line depth adjustment against an opposing ball carrier",
+    "Added reachable through-ball interception for low, unowned balls moving toward the user team penalty area",
+    "Interception is skipped when a teammate or opponent has a clear arrival advantage",
+    "Set pieces, penalties, active shots, keeper possession, dives and recovery states remain under the original engine behavior",
+    "Traditional keepers and opponent keepers are not changed"
+  ],
+  "preserved": [
+    "V109 hand mesh/weights safety baseline",
+    "53-bone skeleton and 139 animations",
+    "V125 match analysis",
+    "V126 premium pause menu",
+    "V127 settings and exit confirmation",
+    "V128 substitution interaction",
+    "V129 tactic/formation adherence",
+    "V130 live tactical board",
+    "V131 individual player duties"
+  ],
+  "validation": [
+    "V132 goalkeeper-role unit tests",
+    "V131 player-duty regression tests",
+    "V130 live-tactics regression tests",
+    "V129 tactical regression tests",
+    "JavaScript syntax and local asset reference checks",
+    "ZIP integrity check"
+  ],
+  "not_yet_verified": [
+    "Android visual layout",
+    "real-device keeper positioning and full-match gameplay behavior"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "build": "V135",
+  "name": "Compact Menu Polish",
+  "base": "V134 Unified Team Management",
+  "scope": "Presentation-only compact styling for pause menu and unified team-management tabs",
+  "files_added": ["www/js/v135-menu-compact.js", "www/UPDATE_NOTES_V135_AR.txt"],
+  "files_modified": ["www/index.html", "VERSION.txt"],
+  "preserved": ["V109 hand-safety baseline", "53-bone skeleton", "139 animations", "V125 match analysis", "V128 substitutions", "V129/V130 tactics", "V131 player roles", "V132 goalkeeper awareness", "V133 defensive channel cover", "V134 unified team-management functions"],
+  "validation": ["JavaScript syntax", "V134 integration regression", "V128 substitution regression", "V129 tactical regression", "V130 live-tactics regression", "V131 duties regression", "V132 goalkeeper regression", "V133 defensive-cover regression", "core/rig/hand safety hash preservation", "ZIP integrity"],
+  "not_yet_verified": ["Android real-device visual layout"]
+}

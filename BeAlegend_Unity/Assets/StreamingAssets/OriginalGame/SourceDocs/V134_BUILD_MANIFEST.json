@@ -1,0 +1,46 @@
+{
+  "build": "V134",
+  "name": "Unified Team Management",
+  "base": "V133 Full-back Channel Cover (user-confirmed test completion)",
+  "origin": "porject1.zip -> V109 hand-safe baseline -> V125 -> V126 -> V127 -> V128 -> V129 -> V130 -> V131 -> V132 -> V133 -> V134",
+  "handBaseline": "V109 unchanged",
+  "changes": [
+    "Replaces separate pause-menu entries for tactics, player roles, and substitutions with one Team Management entry",
+    "Adds internal Tactics, Player Roles, and Substitutions tabs",
+    "Embeds and reuses the original V130 live tactics panel and API",
+    "Embeds and reuses the original V131 individual player duties panel and API",
+    "Embeds and reuses the original V128 substitution panel and interaction handler",
+    "Prevents the legacy substitutions full-card takeover while Team Management is open",
+    "Keeps tactics and roles panels attached during module reinitialization",
+    "Shows an explicit unavailable message in modes that do not allow substitutions"
+  ],
+  "preserved": [
+    "V109 hand mesh/weights safety baseline",
+    "53-bone skeleton and 139 animations",
+    "V125 match analysis",
+    "V126 premium pause menu",
+    "V127 settings and 3-0 exit confirmation",
+    "V128 substitution rules and original Match.sub() execution path",
+    "V129 tactic/formation adherence",
+    "V130 live tactical board",
+    "V131 individual player duties",
+    "V132 sweeper goalkeeper role awareness",
+    "V133 defensive channel cover"
+  ],
+  "validation": [
+    "V134 team management integration checks",
+    "V129 tactical regression tests",
+    "V130 live-tactics regression tests",
+    "V131 player-duty regression tests",
+    "V132 goalkeeper-role regression tests",
+    "V133 defensive-channel-cover regression tests",
+    "JavaScript syntax and local asset reference checks",
+    "core.js, rig.js, and V109 hand-safety source preservation checks",
+    "ZIP integrity check"
+  ],
+  "not_yet_verified": [
+    "Android visual layout",
+    "full on-device substitution workflow",
+    "full-match tactical and role behavior on physical Android device"
+  ]
+}

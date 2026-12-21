@@ -1,0 +1,42 @@
+{
+  "build": "V133",
+  "name": "Full-back Channel Cover",
+  "base": "V132 Goalkeeper Role Awareness (user-confirmed test completion)",
+  "origin": "porject1.zip -> V109 hand-safe baseline -> V125 -> V126 -> V127 -> V128 -> V129 -> V130 -> V131 -> V132 -> V133",
+  "handBaseline": "V109 unchanged",
+  "changes": [
+    "Detects open-play counter-attacks into the same channel as an advanced full-back",
+    "Assigns one available central defensive midfielder or centre-back to cover the half-space behind the advanced full-back",
+    "Prefers a selected holding/ball-winning midfielder when arrival time is competitive",
+    "Adjusts cover depth modestly from the selected defensive line height",
+    "Mirrors targets for both team directions",
+    "Does not override the chaser, second defender, cut assignment, man marking, through-ball marking, lane screen, collective screen, or human-controlled player",
+    "Suspends during set pieces, penalties, shots, goalkeeper possession, and non-open-play phases"
+  ],
+  "preserved": [
+    "V109 hand mesh/weights safety baseline",
+    "53-bone skeleton and 139 animations",
+    "V125 match analysis",
+    "V126 premium pause menu",
+    "V127 settings and exit confirmation",
+    "V128 substitution interaction",
+    "V129 tactic/formation adherence",
+    "V130 live tactical board",
+    "V131 individual player duties",
+    "V132 sweeper goalkeeper role awareness"
+  ],
+  "validation": [
+    "V133 defensive-channel coverage unit tests",
+    "V129 tactical regression tests",
+    "V130 live-tactics regression tests",
+    "V131 player-duty regression tests",
+    "V132 goalkeeper-role regression tests",
+    "JavaScript syntax and local asset reference checks",
+    "V109 rig and hand-safety source-hash preservation",
+    "ZIP integrity check"
+  ],
+  "not_yet_verified": [
+    "Android visual layout",
+    "real-device defensive movement and full-match behavior"
+  ]
+}

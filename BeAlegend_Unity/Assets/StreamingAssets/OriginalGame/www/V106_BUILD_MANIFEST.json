@@ -1,0 +1,14 @@
+{
+  "version": "V106-rig-integrity-candidate",
+  "base": "V105",
+  "skeleton_joint_count": 53,
+  "body_animation_channels": 22,
+  "animation_clips_preserved": 139,
+  "finger_joints": 30,
+  "finger_weights_enabled": false,
+  "shoulder_arm_hierarchy_guard": true,
+  "preserved_existing_layers": ["V79 shoulder seam articulation", "V396 two-bone arm IK"],
+  "v103_shoulder_asset_available": false,
+  "gameplay_changed": false,
+  "visual_android_tested": false
+}

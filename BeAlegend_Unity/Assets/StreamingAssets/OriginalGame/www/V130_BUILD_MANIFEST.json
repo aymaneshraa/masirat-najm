@@ -1,0 +1,34 @@
+{
+  "build": "V130",
+  "name": "Live Tactical Board",
+  "base": "V129 Tactical AI & Plan Adherence",
+  "origin": "porject1.zip",
+  "handBaseline": "V109",
+  "status": "candidate",
+  "changes": [
+    "Pause-menu tactical board",
+    "Uses live engine TACTICS registry",
+    "Apply selected tactic and fixed/adaptive mode to human team during a paused match",
+    "Adaptive mode protects manual base selection for at least six match minutes"
+  ],
+  "preserved": [
+    "V109 hand mesh/weights safety baseline",
+    "53-bone skeleton",
+    "139 animations",
+    "V125 match analysis",
+    "V126 premium pause menu",
+    "V127 settings and exit confirmation",
+    "V128 substitution interaction",
+    "V129 tactical AI and formation/tactic adherence"
+  ],
+  "validation": [
+    "JavaScript syntax check",
+    "local asset reference check",
+    "V130 runtime API unit tests",
+    "zip integrity check"
+  ],
+  "not_yet_verified": [
+    "Android visual layout",
+    "real-device end-to-end match testing"
+  ]
+}

@@ -1,0 +1,126 @@
+/* v149 sample - inner screen on the menu card language (surface only). Scoped to #scr-settings. */
+#scr-settings{--em:47,208,138;--gd:245,196,81;
+  background:radial-gradient(105% 85% at 84% 4%,rgba(255,194,26,.13),transparent 60%),linear-gradient(162deg,#100E09 0%,#191510 46%,#080704 100%)!important}
+#scr-settings .topbar .ttl{color:#FFF8E6;text-shadow:0 1px 3px rgba(0,0,0,.55)}
+#scr-settings .topbar .btn,#scr-settings .settabs button,#scr-settings .seg button{
+  clip-path:none!important;border:0!important;border-radius:7px!important;position:relative;color:#F3FAF5;
+  background:linear-gradient(133deg,rgba(var(--em),.21) 0%,rgba(var(--em),.07) 38%,rgba(var(--gd),.05) 60%,rgba(var(--gd),.15) 100%),linear-gradient(180deg,rgba(26,37,30,.80),rgba(9,13,11,.90))!important;
+  box-shadow:inset 0 0 0 1px rgba(var(--gd),.38),inset 0 -2px 0 rgba(0,0,0,.45),0 4px 12px rgba(0,0,0,.34),0 0 10px -5px rgba(var(--gd),.30)!important;
+  text-shadow:0 1px 3px rgba(0,0,0,.55);transform:none!important}
+#scr-settings .settabs button{text-align:right;padding:0 12px;font-size:13px}
+#scr-settings .settabs button.on,#scr-settings .seg button.on{
+  background:linear-gradient(133deg,rgba(var(--em),.42) 0%,rgba(var(--em),.16) 40%,rgba(var(--gd),.20) 100%),linear-gradient(180deg,rgba(30,46,36,.92),rgba(9,13,11,.94))!important;
+  color:#FFE7B2;box-shadow:inset 0 0 0 1px rgba(var(--gd),.78),inset 0 -2px 0 rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.44),0 0 22px -5px rgba(var(--gd),.60)!important}
+#scr-settings .setpanes{clip-path:none!important;border:0!important;border-radius:7px!important;
+  background:linear-gradient(180deg,rgba(26,37,30,.55),rgba(9,13,11,.78))!important;
+  box-shadow:inset 0 0 0 1px rgba(var(--gd),.28),0 6px 16px rgba(0,0,0,.38)!important}
+#scr-settings .setH{color:#F5C451;letter-spacing:.2px}
+#scr-settings .setpane .field{padding:5px 8px;border-radius:7px;background:rgba(255,255,255,.025);box-shadow:inset 0 0 0 1px rgba(var(--gd),.12)}
+#scr-settings .setpane .field>label{color:#F8FCF9}
+#scr-settings .setpane>.sub{color:#B0BAB4}
+#scr-settings ::-webkit-scrollbar{width:6px;height:6px;background:transparent}
+#scr-settings ::-webkit-scrollbar-track{background:rgba(255,255,255,.04);border-radius:3px}
+#scr-settings ::-webkit-scrollbar-thumb{background:linear-gradient(90deg,rgba(245,196,81,.75),rgba(47,208,138,.55));border-radius:3px}
+#scr-settings ::-webkit-scrollbar-button,#scr-settings ::-webkit-scrollbar-corner{display:none;width:0;height:0;background:transparent}
+
+/* ===== v149 inner screens: shared card recipe (same as the approved Settings sample). Surface only. ===== */
+body .screen:not(#scr-title):not(#scr-credits){--em:47,208,138;--gd:245,196,81}
+body .screen:not(#scr-title):not(#scr-credits)::-webkit-scrollbar,
+body .screen:not(#scr-title):not(#scr-credits) ::-webkit-scrollbar{width:6px;height:6px;background:transparent}
+body .screen:not(#scr-title):not(#scr-credits) ::-webkit-scrollbar-track{background:rgba(255,255,255,.04);border-radius:3px}
+body .screen:not(#scr-title):not(#scr-credits) ::-webkit-scrollbar-thumb{background:linear-gradient(90deg,rgba(245,196,81,.75),rgba(47,208,138,.55));border-radius:3px}
+body .screen:not(#scr-title):not(#scr-credits) ::-webkit-scrollbar-button,
+body .screen:not(#scr-title):not(#scr-credits) ::-webkit-scrollbar-corner{display:none;width:0;height:0;background:transparent}
+/* cards */
+body .screen:not(#scr-title):not(#scr-credits) :is(.btn,.btn.ghost,.tile,.pill,.chip,.pm,.cday,.k,.segmini button,.preseg button,.cut.tile){
+  clip-path:none!important;border:0!important;border-radius:7px!important;color:#F3FAF5!important;text-shadow:0 1px 3px rgba(0,0,0,.55);
+  background:linear-gradient(133deg,rgba(var(--em),.21) 0%,rgba(var(--em),.07) 38%,rgba(var(--gd),.05) 60%,rgba(var(--gd),.15) 100%),linear-gradient(180deg,rgba(26,37,30,.80),rgba(9,13,11,.90))!important;
+  box-shadow:inset 0 0 0 1px rgba(var(--gd),.38),inset 0 -2px 0 rgba(0,0,0,.45),0 4px 12px rgba(0,0,0,.34),0 0 10px -5px rgba(var(--gd),.30)!important}
+/* selected / primary */
+body .screen:not(#scr-title):not(#scr-credits) :is(.btn.gold,.btn:not(.ghost),.chip.on,.segmini button.on,.preseg button.on,.k.gd,.cday.now,.pm.on,.tile.on){
+  background:linear-gradient(133deg,rgba(var(--em),.42) 0%,rgba(var(--em),.16) 40%,rgba(var(--gd),.20) 100%),linear-gradient(180deg,rgba(30,46,36,.92),rgba(9,13,11,.94))!important;
+  color:#FFE7B2!important;box-shadow:inset 0 0 0 1px rgba(var(--gd),.78),inset 0 -2px 0 rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.44),0 0 22px -5px rgba(var(--gd),.60)!important}
+/* containers */
+body .screen:not(#scr-title):not(#scr-credits) :is(.panel,.precard,.card,.pcc-strip,.segmini){
+  clip-path:none!important;border:0!important;border-radius:7px!important;
+  background:linear-gradient(180deg,rgba(26,37,30,.55),rgba(9,13,11,.78))!important;
+  box-shadow:inset 0 0 0 1px rgba(var(--gd),.28),0 6px 16px rgba(0,0,0,.38)!important}
+body .screen:not(#scr-title):not(#scr-credits) :is(.btn,.tile,.panel,.precard,.card)::before,
+body .screen:not(#scr-title):not(#scr-credits) :is(.btn,.tile,.panel,.precard,.card)::after{display:none!important}
+/* scrollbar: same treatment everywhere inside inner screens and the career shell */
+.screen *::-webkit-scrollbar,#cm *::-webkit-scrollbar{width:6px;height:6px;background:transparent}
+.screen *::-webkit-scrollbar-track,#cm *::-webkit-scrollbar-track{background:rgba(255,255,255,.04);border-radius:3px}
+.screen *::-webkit-scrollbar-thumb,#cm *::-webkit-scrollbar-thumb{background:linear-gradient(90deg,rgba(245,196,81,.75),rgba(47,208,138,.55));border-radius:3px}
+.screen *::-webkit-scrollbar-button,#cm *::-webkit-scrollbar-button,.screen *::-webkit-scrollbar-corner{display:none;width:0;height:0;background:transparent}
+/* stat tiles: keep label/value readable on the dark card */
+body .screen:not(#scr-title):not(#scr-credits) .k.ov,body .screen:not(#scr-title):not(#scr-credits) .k.ov *{color:#FFE7B2!important}
+body .screen:not(#scr-title):not(#scr-credits) .k *{text-shadow:none}
+/* career shell: top bar, icon buttons, continue button */
+#cm .cmh{background:linear-gradient(180deg,rgba(32,25,14,.95),rgba(9,7,5,.97))!important;box-shadow:inset 0 -1px 0 rgba(245,196,81,.45),0 8px 22px rgba(0,0,0,.5)!important}
+#cm .cmico{clip-path:none!important;border:0!important;border-radius:7px!important;color:#F3FAF5;
+  background:linear-gradient(133deg,rgba(47,208,138,.21),rgba(245,196,81,.12)),linear-gradient(180deg,rgba(26,37,30,.80),rgba(9,13,11,.90))!important;
+  box-shadow:inset 0 0 0 1px rgba(245,196,81,.38),0 4px 12px rgba(0,0,0,.34)!important}
+#cm .cmtabs button.on{color:#FFE7B2}
+#cm .cmtabs button.on::after{background:linear-gradient(90deg,#F5C451,#2FD08A)}
+body .adv{clip-path:none!important;border:0!important;border-radius:7px!important;color:#FFE7B2!important;
+  background:linear-gradient(133deg,rgba(47,208,138,.42) 0%,rgba(47,208,138,.16) 40%,rgba(245,196,81,.20) 100%),linear-gradient(180deg,rgba(30,46,36,.94),rgba(9,13,11,.96))!important;
+  box-shadow:inset 0 0 0 1px rgba(245,196,81,.78),inset 0 -2px 0 rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.44),0 0 22px -5px rgba(245,196,81,.60)!important}
+body .adv *{color:inherit!important}
+/* scrollers that set their own scrollbar colour/width elsewhere: same gold thin bar */
+body .screen .scroll,body .screen .qlist,body .screen .qgrid2,body .screen #qtGrid,body .screen .qt-side-grid{
+  scrollbar-width:thin!important;scrollbar-color:rgba(245,196,81,.7) rgba(255,255,255,.04)!important}
+/* daily reward pop-up */
+#rwPop>div{border-radius:7px!important;background:linear-gradient(180deg,rgba(26,37,30,.96),rgba(9,13,11,.98))!important;box-shadow:inset 0 0 0 1px rgba(245,196,81,.5),0 10px 30px rgba(0,0,0,.6)!important}
+#rwPop .btn{clip-path:none!important;border:0!important;border-radius:7px!important;color:#F3FAF5!important;
+  background:linear-gradient(133deg,rgba(47,208,138,.21),rgba(245,196,81,.12)),linear-gradient(180deg,rgba(26,37,30,.80),rgba(9,13,11,.90))!important;
+  box-shadow:inset 0 0 0 1px rgba(245,196,81,.38),0 4px 12px rgba(0,0,0,.34)!important}
+#rwPop .btn.gold{background:linear-gradient(133deg,rgba(47,208,138,.42),rgba(245,196,81,.20)),linear-gradient(180deg,rgba(30,46,36,.94),rgba(9,13,11,.96))!important;color:#FFE7B2!important;box-shadow:inset 0 0 0 1px rgba(245,196,81,.78),0 6px 18px rgba(0,0,0,.44),0 0 22px -5px rgba(245,196,81,.6)!important}
+/* more card-shaped controls found while going through the screens */
+body .screen:not(#scr-title):not(#scr-credits) :is(.seg button,.seg.tabs button,.hm-tile,.csq,.mrow,.csq.new,.csq:not(.act):not(.new)){
+  clip-path:none!important;border:0!important;border-radius:7px!important;color:#F3FAF5!important;text-shadow:0 1px 3px rgba(0,0,0,.55);
+  background:linear-gradient(133deg,rgba(47,208,138,.21) 0%,rgba(47,208,138,.07) 38%,rgba(245,196,81,.05) 60%,rgba(245,196,81,.15) 100%),linear-gradient(180deg,rgba(26,37,30,.80),rgba(9,13,11,.90))!important;
+  box-shadow:inset 0 0 0 1px rgba(245,196,81,.38),inset 0 -2px 0 rgba(0,0,0,.45),0 4px 12px rgba(0,0,0,.34),0 0 10px -5px rgba(245,196,81,.30)!important}
+body .screen:not(#scr-title):not(#scr-credits) :is(.seg button.on,.seg.tabs button.on,.csq.act,.mrow.sel,.mrow.unread.sel){
+  background:linear-gradient(133deg,rgba(47,208,138,.42) 0%,rgba(47,208,138,.16) 40%,rgba(245,196,81,.20) 100%),linear-gradient(180deg,rgba(30,46,36,.92),rgba(9,13,11,.94))!important;
+  color:#FFE7B2!important;box-shadow:inset 0 0 0 1px rgba(245,196,81,.78),inset 0 -2px 0 rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.44),0 0 22px -5px rgba(245,196,81,.60)!important}
+body .screen:not(#scr-title):not(#scr-credits) :is(.hm-tile,.csq,.mrow) :is(b,small,span,div){color:inherit!important}
+body .screen:not(#scr-title):not(#scr-credits) .hm-tile .ico{color:rgba(255,211,133,.94)!important}
+/* panels whose content brings its own light-paper text colours */
+#scr-news #nwBody,#scr-news #nwBody *,#scr-inbox #inView,#scr-inbox #inView *{color:#E9EFE9!important}
+#scr-news #nwBody h1,#scr-news #nwBody h2,#scr-news #nwBody h3,#scr-inbox #inView h2,#scr-inbox #inView h3{color:#F5C451!important}
+body .screen:not(#scr-title):not(#scr-credits) .ivc{clip-path:none!important;border:0!important;border-radius:7px!important;
+  background:linear-gradient(180deg,rgba(26,37,30,.55),rgba(9,13,11,.78))!important;box-shadow:inset 0 0 0 1px rgba(245,196,81,.28),0 6px 16px rgba(0,0,0,.38)!important}
+body .screen:not(#scr-title):not(#scr-credits) .topbar .ttl{color:#FFF8E6!important}
+/* pause menu (built by the pause JS files; same recipe, surface only) */
+body #pause#pause#pause .btn,body #pause#pause#pause .btn.ghost{clip-path:none!important;border:0!important;border-radius:7px!important;color:#F3FAF5!important;text-shadow:0 1px 3px rgba(0,0,0,.55)!important;
+  background:linear-gradient(133deg,rgba(47,208,138,.21) 0%,rgba(47,208,138,.07) 38%,rgba(245,196,81,.05) 60%,rgba(245,196,81,.15) 100%),linear-gradient(180deg,rgba(26,37,30,.80),rgba(9,13,11,.90))!important;
+  box-shadow:inset 0 0 0 1px rgba(245,196,81,.38),inset 0 -2px 0 rgba(0,0,0,.45),0 4px 12px rgba(0,0,0,.34),0 0 10px -5px rgba(245,196,81,.30)!important}
+body #pause#pause#pause #paRes{background:linear-gradient(133deg,rgba(47,208,138,.42) 0%,rgba(47,208,138,.16) 40%,rgba(245,196,81,.20) 100%),linear-gradient(180deg,rgba(30,46,36,.92),rgba(9,13,11,.94))!important;
+  color:#FFE7B2!important;box-shadow:inset 0 0 0 1px rgba(245,196,81,.78),inset 0 -2px 0 rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.44),0 0 22px -5px rgba(245,196,81,.60)!important}
+body #pause#pause#pause #paRes *{color:#FFE7B2!important}
+body #pause#pause#pause .pcard{border:0!important;border-radius:7px!important;clip-path:none!important;
+  background:linear-gradient(180deg,rgba(26,37,30,.55),rgba(9,13,11,.78))!important;box-shadow:inset 0 0 0 1px rgba(245,196,81,.28),0 6px 16px rgba(0,0,0,.38)!important}
+body #pause#pause#pause *::-webkit-scrollbar{width:6px;height:6px;background:transparent}
+body #pause#pause#pause *::-webkit-scrollbar-thumb{background:linear-gradient(90deg,rgba(245,196,81,.75),rgba(47,208,138,.55));border-radius:3px}
+body #pause#pause#pause *::-webkit-scrollbar-button{display:none;width:0;height:0}
+/* training drills: team picker, zone picker and in-match HUD (built by the training JS; surface only) */
+#v142pick .box,#v142zones .box{border-radius:7px!important;color:#F3FAF5!important;
+  background:linear-gradient(180deg,rgba(26,37,30,.96),rgba(9,13,11,.98))!important;
+  box-shadow:inset 0 0 0 1px rgba(245,196,81,.45),0 18px 44px rgba(0,0,0,.6)!important}
+#v142pick h3,#v142zones h3{color:#FFF8E6!important}
+#v142pick p,#v142zones .hint{color:#B9C6BC!important}
+#v142pick button,#v142zones button{clip-path:none!important;border:0!important;border-radius:7px!important;color:#F3FAF5!important;
+  background:linear-gradient(133deg,rgba(47,208,138,.21),rgba(245,196,81,.12)),linear-gradient(180deg,rgba(26,37,30,.85),rgba(9,13,11,.92))!important;
+  box-shadow:inset 0 0 0 1px rgba(245,196,81,.38),inset 0 -2px 0 rgba(0,0,0,.45),0 4px 12px rgba(0,0,0,.34)!important}
+#v142pick button.on,#v142pick button:active,#v142zones button:active{color:#FFE7B2!important;
+  background:linear-gradient(133deg,rgba(47,208,138,.42),rgba(245,196,81,.20)),linear-gradient(180deg,rgba(30,46,36,.94),rgba(9,13,11,.96))!important;
+  box-shadow:inset 0 0 0 1px rgba(245,196,81,.78),0 6px 18px rgba(0,0,0,.44),0 0 22px -5px rgba(245,196,81,.6)!important}
+#v142pick .r{color:#D8E3DA!important;opacity:1!important}
+#v142hud{clip-path:none!important;border-radius:7px!important;
+  background:linear-gradient(133deg,rgba(47,208,138,.30),rgba(245,196,81,.16)),linear-gradient(180deg,rgba(22,32,26,.94),rgba(9,13,11,.96))!important;
+  box-shadow:inset 0 0 0 1px rgba(245,196,81,.55),0 6px 18px rgba(0,0,0,.45)!important}
+#v142hud button{border-radius:7px!important;background:linear-gradient(180deg,rgba(26,37,30,.9),rgba(9,13,11,.95))!important;color:#F3FAF5!important;box-shadow:inset 0 0 0 1px rgba(245,196,81,.38)!important}
+#v142hud b{color:#F5C451!important}
+#v142pick .box *::-webkit-scrollbar,#v142zones .box *::-webkit-scrollbar{width:6px;height:6px}
+#v142pick .box *::-webkit-scrollbar-thumb{background:linear-gradient(90deg,rgba(245,196,81,.75),rgba(47,208,138,.55));border-radius:3px}
+#v142pick .box *::-webkit-scrollbar-button{display:none;width:0;height:0}

@@ -1,0 +1,9 @@
+{
+  "feature_build": "V126 Premium Match Pause Menu Candidate",
+  "base": "V125 Match Analysis Candidate",
+  "hand_rig_baseline": "V109 confirmed stable",
+  "files_added": ["js/v126-pause-premium.js"],
+  "files_modified": ["index.html", "../VERSION.txt"],
+  "scope": "Pause menu presentation only; retains original pause, stats, camera, substitutions and resume controls.",
+  "android_visual_test": "not performed"
+}

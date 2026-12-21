@@ -1,0 +1,49 @@
+{
+  "build": "V138",
+  "name": "Duplicate Score Strip Removal + High-Zoom Compact Menus",
+  "base": "V137 Pause Menu Cleanup + Friendly Side Selection",
+  "scope": "Pause UI only: remove repeated team/score row from team analysis and compact pause/team-management lists for reduced viewport/high zoom.",
+  "files_added": [
+    "www/js/v138-pause-zoom-deduplicate.js",
+    "UPDATE_NOTES_V138_AR.txt",
+    "www/UPDATE_NOTES_V138_AR.txt",
+    "scripts/test-v138-pause-deduplicate-zoom.mjs",
+    "www/V138_BUILD_MANIFEST.json"
+  ],
+  "files_modified": [
+    "www/js/v125-match-analysis.js",
+    "www/index.html",
+    "VERSION.txt",
+    "www/VERSION.txt",
+    "README.md",
+    "www/README_WEB_AR.txt"
+  ],
+  "preserved": [
+    "V109 hand-safe baseline",
+    "53-bone skeleton",
+    "139 animations",
+    "V125 team statistics values with generic home/away headings (no repeated club names)",
+    "V128 substitution interactions",
+    "V129/V130 tactical systems",
+    "V131 player duties",
+    "V132 goalkeeper role awareness",
+    "V133 defensive channel cover",
+    "V134 unified Team Management",
+    "V135/V136 compact menu refinements",
+    "V137 pause ordering, settings and friendly-only side selection",
+    "top V126 scoreboard and quick snapshot",
+    "3-0 quit confirmation"
+  ],
+  "validation": [
+    "JavaScript syntax",
+    "V138 duplicate lower scoreboard removal",
+    "high-zoom responsive CSS assertions",
+    "V128-V137 regression tests",
+    "web asset checks",
+    "core.js/rig.js/V109 hand and reference asset hash preservation",
+    "ZIP integrity"
+  ],
+  "not_yet_verified": [
+    "Android real-device visual layout and touch testing at 300% zoom"
+  ]
+}

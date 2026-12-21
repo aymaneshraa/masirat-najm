@@ -1,0 +1,26 @@
+{
+  "version": "V125-match-analysis",
+  "base": "V109 hand-weight safety baseline confirmed by user",
+  "feature": "Read-only live match analysis in pause menu",
+  "metrics": [
+    "possession",
+    "shots",
+    "shots_on_target",
+    "passes_attempted",
+    "passes_completed",
+    "pass_accuracy",
+    "tackles",
+    "fouls",
+    "yellow_cards",
+    "red_cards",
+    "top_player_contributions"
+  ],
+  "data_source": "Existing Match and player stats; no new gameplay counters",
+  "gameplay_changed": false,
+  "simulation_changed": false,
+  "hand_rig_changed": false,
+  "skeleton_joint_count": 53,
+  "animation_clips_preserved": 139,
+  "finger_weights_enabled": false,
+  "android_visual_tested": false
+}

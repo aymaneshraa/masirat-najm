@@ -1,0 +1,25 @@
+{
+  "build": "V129",
+  "name": "Tactical AI & Plan Adherence",
+  "base": "V128 Substitution Interaction",
+  "origin": "porject1.zip",
+  "handBaseline": "V109",
+  "status": "candidate",
+  "changes": [
+    "Pre-match tactical style selector for quick match",
+    "Fixed or adaptive tactical execution mode",
+    "AI preview shows formation and tactical style",
+    "Preserve explicitly selected formation/tactic in coach, career, cup, tournament and continental modes",
+    "Press intensity and defensive width respond more directly to selected tactical values",
+    "Coach career lineup supports all tactics plus fixed/adaptive execution choice"
+  ],
+  "preserved": [
+    "V109 hand mesh/weights safety baseline",
+    "53-bone skeleton",
+    "139 animations",
+    "V125 match analysis",
+    "V126 pause menu",
+    "V127 settings and exit confirmation",
+    "V128 substitution interaction"
+  ]
+}

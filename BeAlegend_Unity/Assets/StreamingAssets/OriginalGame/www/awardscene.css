@@ -1,0 +1,13 @@
+/* مشاهد جوايز الموسم: فوق تصميم رجل المباراة (.mo)، اللون والشعاع بيتغيّروا لكل جايزة */
+.mo.aw .mo-tag{background:var(--ac)}
+.mo.aw .mo-bar.t{box-shadow:inset 0 -1px 0 var(--ac)}
+.mo.aw .mo-bar.b{box-shadow:inset 0 1px 0 var(--ac)}
+.mo.aw .mo-beam{inset-inline-end:var(--bx);width:var(--bw);animation-name:awBeam}
+.mo.aw .mo-beam.b2{display:none}
+.mo.aw-world .mo-beam.b2,.mo.aw-cont .mo-beam.b2{display:block;inset-inline-end:calc(var(--bx) + 26vw);width:18vw;animation-delay:.6s}
+.mo.aw-scorer .mo-num,.mo.aw-world .mo-num{-webkit-text-stroke-color:var(--ac);opacity:.9}
+.mo.aw-world .mo-name{color:#FFF3C4}
+.mo.aw-young::before{background:linear-gradient(90deg,#0a1620ee 0%,#0a162099 32%,#0a162000 60%)}
+[dir=rtl] .mo.aw-young::before{background:linear-gradient(270deg,#0a1620ee 0%,#0a162099 32%,#0a162000 60%)}
+@keyframes awBeam{from{opacity:0}to{opacity:var(--bo,.12)}}
+.mo.lo .mo-beam.b2{display:none!important}

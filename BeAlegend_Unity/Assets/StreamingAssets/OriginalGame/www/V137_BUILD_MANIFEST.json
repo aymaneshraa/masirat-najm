@@ -1,0 +1,49 @@
+{
+  "build": "V137",
+  "name": "Pause Menu Cleanup, Minimal Pause Settings, Friendly Side Selection",
+  "base": "V136 Quick Snapshot Slightly Smaller",
+  "scope": "Pause UI organization and guarded friendly-only side switching; no gameplay engine or skeleton changes",
+  "files_added": [
+    "www/js/v137-pause-cleanup-side-switch.js",
+    "UPDATE_NOTES_V137_AR.txt",
+    "www/UPDATE_NOTES_V137_AR.txt",
+    "scripts/test-v137-pause-cleanup-side-switch.mjs",
+    "www/V137_BUILD_MANIFEST.json",
+    "scripts/test-v137-mode-guard.mjs"
+  ],
+  "files_modified": [
+    "www/index.html",
+    "VERSION.txt",
+    "www/VERSION.txt",
+    "README.md",
+    "www/README_WEB_AR.txt"
+  ],
+  "preserved": [
+    "V109 hand-safe baseline",
+    "53-bone skeleton",
+    "139 animations",
+    "V125 match analysis calculations and quick snapshot metrics",
+    "V128 substitution interactions",
+    "V129/V130 tactical systems",
+    "V131 player duties",
+    "V132 goalkeeper role awareness",
+    "V133 defensive channel cover",
+    "V134 unified Team Management",
+    "V135 compact menu polish",
+    "V136 quick snapshot sizing",
+    "Existing pause exit confirmation and 3-0 forfeit flow",
+    "Existing settings state and event handlers"
+  ],
+  "validation": [
+    "JavaScript syntax",
+    "V137 pause layout and friendly-only side switch tests",
+    "V128–V136 regression tests",
+    "web asset checks",
+    "core.js/rig.js/V109 hand and reference asset hash preservation",
+    "ZIP integrity",
+    "runtime tests for friendly-only side-switch gate"
+  ],
+  "not_yet_verified": [
+    "Android real-device visual layout and touch testing"
+  ]
+}

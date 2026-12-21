@@ -1,0 +1,19 @@
+{
+  "version": "V105-candidate",
+  "base": "V94",
+  "source_glb_sha256": "f3cd655e44af0a79786b1b4349c4acf1ae342fe6bd0d5fc714e68470dea1b429",
+  "skeleton_joint_count": 53,
+  "root_joint": 1,
+  "body_joints": 22,
+  "finger_joints": 30,
+  "animation_clips_preserved": 139,
+  "animation_channels": 22,
+  "vertex_count": 6459,
+  "triangle_count": 9319,
+  "hand_weights_restored": true,
+  "vertices_weighted_to_finger_joints": 0,
+  "finger_bone_translation_scale": 0.72,
+  "rest_pose_inverse_bind_max_error": 3.288237742739286e-06,
+  "visual_android_tested": false,
+  "v103_shoulder_layer_included": false
+}

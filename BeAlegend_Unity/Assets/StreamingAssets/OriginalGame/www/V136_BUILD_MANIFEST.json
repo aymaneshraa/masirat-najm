@@ -1,0 +1,41 @@
+{
+  "build": "V136",
+  "name": "Quick Snapshot Slightly Smaller",
+  "base": "V135 Compact Menu Polish",
+  "scope": "Presentation-only small reduction to the pause-menu quick snapshot card; all other menus and gameplay unchanged",
+  "files_added": [
+    "www/js/v136-quick-snapshot-compact.js",
+    "UPDATE_NOTES_V136_AR.txt",
+    "www/UPDATE_NOTES_V136_AR.txt",
+    "scripts/test-v136-quick-snapshot.mjs",
+    "www/V136_BUILD_MANIFEST.json"
+  ],
+  "files_modified": [
+    "www/index.html",
+    "VERSION.txt"
+  ],
+  "preserved": [
+    "V109 hand-safe baseline",
+    "53-bone skeleton",
+    "139 animations",
+    "V125 match analysis",
+    "V128 substitutions",
+    "V129/V130 tactics",
+    "V131 player roles",
+    "V132 goalkeeper awareness",
+    "V133 defensive channel cover",
+    "V134 unified team management",
+    "V135 compact menu styling"
+  ],
+  "validation": [
+    "JavaScript syntax",
+    "V135 compact-menu regression",
+    "V128–V134 system regressions",
+    "web asset checks",
+    "core/rig/hand baseline hash preservation",
+    "ZIP integrity"
+  ],
+  "not_yet_verified": [
+    "Android real-device visual layout"
+  ]
+}

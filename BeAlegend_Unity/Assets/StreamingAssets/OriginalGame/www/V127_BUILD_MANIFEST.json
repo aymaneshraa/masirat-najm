@@ -1,0 +1,45 @@
+{
+  "feature_build": "V127 Pause Actions Candidate",
+  "base": "V126 Premium Pause Menu Candidate",
+  "project_origin": "porject1.zip",
+  "preserved_features": [
+    "V125 Match Analysis",
+    "V126 Premium Pause Menu",
+    "V109 hand-weight safety baseline"
+  ],
+  "files_added": [
+    "www/js/v127-pause-actions.js",
+    "www/tools/test_v127_runtime.js",
+    "www/tools/test_v127_pause_wiring.js",
+    "UPDATE_NOTES_V127_AR.txt",
+    "www/UPDATE_NOTES_V127_AR.txt"
+  ],
+  "files_modified": [
+    "www/index.html",
+    "www/js/app.js",
+    "www/js/v121-pause-settings.js",
+    "www/VERSION.txt",
+    "VERSION.txt"
+  ],
+  "features": [
+    "Restored full Settings screen from the pause menu with return to the same paused match",
+    "Substitutions enabled for Quick, Cup, Coach, Tournament and Continental modes, while respecting Career/Legend and Training restrictions",
+    "Exit replaces the old withdrawal label",
+    "Exit asks for confirmation and explains that confirming records a 3-0 forfeit loss for the human-controlled side",
+    "Cancel, Escape, and Android Back close the confirmation without changing the match",
+    "Confirm passes the forfeit result into the match mode's normal onEnd result pipeline"
+  ],
+  "gameplay_simulation_changed": false,
+  "ai_changed": false,
+  "hand_or_skeleton_changed": false,
+  "verification": {
+    "web_check": "passed: 134 JavaScript files parsed and 131 local references checked",
+    "v105_regression": "passed",
+    "v106_regression": "passed",
+    "v109_regression": "passed",
+    "v125_regression": "passed",
+    "v127_forfeit_logic": "passed for home and away human-controlled sides",
+    "v127_pause_wiring": "passed",
+    "android_visual_test": "not performed"
+  }
+}

@@ -1,0 +1,18 @@
+مسيرة نجم
+Game version: v38
+Feature build: V140 — Content-Fit Pause Card
+Base: V138 — Scoreboard Deduplication + Compact Menus
+Origin chain: porject1.zip -> V109 hand-safe baseline -> V125 -> V126 -> V127 -> V128 -> V129 -> V130 -> V131 -> V132 -> V133 -> V134 -> V135 -> V136 -> V137 -> V138 -> V139 -> V140
+Pause scoreboard: removed legacy V109 .phead; V126 hero is the single team-name/score display
+Pause menu: Quick Snapshot removed from the pause card; detailed Match Analysis remains available
+Pause footer: Settings and Exit only
+Pause layout: four content-sized rows — scoreboard, Team Management, side/resume actions, settings/exit
+Side selection: friendly quick matches only; blocked for cups, tournaments, career/legend, coach and training
+Hand baseline: V109 unchanged; skeleton 53 bones; 139 animations preserved
+Pause card height: auto-sized to visible content; no inherited full-screen height
+Gameplay logic: unchanged
+Android packaging: Apache Cordova
+Cordova CLI: 13.0.0
+Cordova Android: 15.1.0
+Orientation: landscape
+Package ID: com.masiratnajm.game

@@ -1,0 +1,577 @@
+/* Android adaptive layout layer — v23
+   Uses the real available viewport (including Android WebView resizing),
+   scales spacing/type continuously, and allows content to scroll instead of clipping. */
+:root{
+  --app-vw:100vw;
+  --app-vh:100dvh;
+  --app-scale:1;
+  --app-gap:clamp(4px, 1.8vh, 12px);
+  --app-pad-x:clamp(8px, 2vw, 22px);
+  --app-pad-y:clamp(6px, 2vh, 16px);
+  --app-font:clamp(9px, 1.8vh, 15px);
+}
+html,body{
+  width:100%;height:100%;min-width:0;min-height:0;
+  overflow:hidden;overscroll-behavior:none;
+}
+#game,#ov{width:100%;height:100%;height:var(--app-vh);}
+.screen{
+  inset:0;width:100%;height:100%;height:var(--app-vh);min-width:0;min-height:0;
+  box-sizing:border-box;
+  padding:var(--app-pad-y) max(var(--app-pad-x),env(safe-area-inset-right))
+    max(var(--app-pad-y),env(safe-area-inset-bottom)) max(var(--app-pad-x),env(safe-area-inset-left));
+}
+.screen.on{min-height:0;}
+/* Keep the landscape-only game rule, but adapt to short and narrow devices. */
+@media (orientation:landscape){
+  .screen{gap:var(--app-gap);}
+  .screen.tab{padding-top:clamp(48px, 7.5vh, 70px);padding-bottom:clamp(52px, 8.5vh, 78px);}
+}
+/* Match/team selection: all columns shrink with available width; inner lists scroll. */
+body #scr-qteam .qt2.qt-pro{
+  inset:0;width:100%;height:100%;height:var(--app-vh);max-width:none;
+  box-sizing:border-box;gap:var(--app-gap);
+  padding:var(--app-pad-y) max(var(--app-pad-x),env(safe-area-inset-right))
+    max(var(--app-pad-y),env(safe-area-inset-bottom)) max(var(--app-pad-x),env(safe-area-inset-left));
+}
+body #scr-qteam .qt-header{height:clamp(30px, 7vh, 58px);}
+body #scr-qteam .qbody2{min-width:0;min-height:0;flex:1 1 0;overflow:hidden;}
+body #scr-qteam .qt-team-panel,body #scr-qteam .qt-pre-detail-view,
+body #scr-qteam .qt-pre-menu-view{min-width:0;min-height:0;}
+body #scr-qteam #qtGrid,
+body #scr-qteam .qt-league-menu,
+body #scr-qteam .qt-pre-detail-body{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+body #scr-qteam .qt-pre-detail-body{min-height:0;overflow:auto;}
+body #scr-qteam .qt-pre-categories{min-height:0;overflow:auto;grid-auto-rows:minmax(0,1fr);}
+body #scr-qteam .qt-settings-grid{min-width:0;}
+body #scr-qteam .qt-settings-group{min-width:0;}
+body #scr-qteam .qt-settings-group-content,
+body #scr-qteam .qt-pref-choice-row{min-width:0;}
+/* On very short landscape displays, prioritize usable content over fixed card heights. */
+@media (orientation:landscape) and (max-height:520px){
+  .screen{padding-top:max(4px,env(safe-area-inset-top));padding-bottom:max(4px,env(safe-area-inset-bottom));}
+  body #scr-qteam .qt2.qt-pro{padding-top:max(4px,env(safe-area-inset-top));padding-bottom:max(4px,env(safe-area-inset-bottom));}
+  body #scr-qteam .qt-header{height:clamp(28px,10vh,42px);}
+  body #scr-qteam .qt-pre-detail-head{padding-bottom:clamp(3px,1vh,8px);}
+  body #scr-qteam .qt-pre-categories{gap:clamp(4px,1vw,8px);}
+  body #scr-qteam .qt-pre-category{min-height:0;padding:clamp(5px,1.1vw,10px);}
+}
+/* Smaller phones: fluid columns instead of hard-coded pixel widths. */
+@media (max-width:700px){
+  body #scr-qteam #qtGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));}
+  body #scr-qteam .qt-league-menu{grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));}
+  body #scr-qteam .qt-settings-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+/* Touch scrolling is enabled only for content regions, not the game canvas. */
+body #scr-qteam #qtGrid,body #scr-qteam .qt-league-menu,
+body #scr-qteam .qt-pre-detail-body,body #scr-qteam .qt-pre-categories{
+  touch-action:pan-y;scrollbar-width:thin;
+}
+
+/* v24 — phone-first repair for the newly added match menus.
+   The previous styles contained several historical media-query layouts that
+   fought each other. These final, scoped rules establish one predictable
+   flex/scroll model without changing menu markup or game logic. */
+#scr-qteam,
+#scr-qteam .qt2.qt-pro{
+  width:100%;height:100%;height:var(--app-vh);min-width:0;min-height:0;
+  box-sizing:border-box;overflow:hidden;
+}
+#scr-qteam .qt2.qt-pro{
+  position:absolute;inset:0;max-width:none;margin:0;
+  display:flex;flex-direction:column;
+  padding: max(5px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-right))
+           max(5px,env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left));
+  gap:6px;
+}
+#scr-qteam .qt-header{flex:0 0 auto;min-width:0;min-height:30px;height:auto;max-height:54px;}
+#scr-qteam .qt-dual-picker{
+  flex:1 1 0;min-width:0;min-height:0;width:100%;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);gap:6px;overflow:hidden;
+}
+#scr-qteam .qt-team-panel{
+  min-width:0;min-height:0;height:100%;box-sizing:border-box;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;scrollbar-width:thin;
+  display:flex;flex-direction:column;gap:5px;padding:6px;
+}
+#scr-qteam .qt-team-panel>*{flex:0 0 auto;min-width:0;}
+#scr-qteam .qt-team-panel .qt-panel-head{min-height:22px;height:auto;}
+#scr-qteam .qt-team-panel .qt-panel-toolbar{min-height:30px;}
+#scr-qteam .qt-team-panel .qtabs{min-height:28px;}
+#scr-qteam .qt-team-panel .qt-match-side{height:clamp(58px,17vh,78px);min-height:58px;max-height:78px;flex:none;}
+#scr-qteam .qt-team-panel .qt-pick-card{min-height:0;height:100%;box-sizing:border-box;}
+#scr-qteam .qt-team-panel .qt-side-leagues{height:clamp(58px,16vh,74px);min-height:58px;max-height:74px;flex:none;overflow:visible;}
+#scr-qteam .qt-team-panel .qt-league-card{min-height:58px;height:100%;box-sizing:border-box;}
+#scr-qteam .qt-team-panel .qt-side-grid{height:clamp(108px,34vh,170px);min-height:108px;max-height:170px;flex:none;overflow:hidden;}
+#scr-qteam .qt-team-panel .qt-team-browser{height:100%;min-height:0;box-sizing:border-box;}
+#scr-qteam .qt-team-panel .qt-team-carousel{min-height:0;}
+#scr-qteam .qt-team-panel .qt-carousel-window{min-width:0;min-height:0;}
+#scr-qteam .qt-teams-footer{flex:0 0 auto;min-height:36px;height:auto;padding:3px 0;}
+#scr-qteam .qt-lineup-stage{
+  flex:1 1 0;min-width:0;min-height:0;width:100%;height:auto;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+#scr-qteam .qt-pre-menu-view,
+#scr-qteam .qt-pre-detail-view{
+  flex:1 1 0;min-width:0;min-height:0;height:100%;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+}
+#scr-qteam .qt-pre-title-row,
+#scr-qteam .qt-pre-lock-note,
+#scr-qteam .qt-lineup-footer,
+#scr-qteam .qt-pre-detail-head{flex:0 0 auto;}
+#scr-qteam .qt-pre-title-row{min-height:30px;}
+#scr-qteam .qt-lineup-matchup{flex:0 0 auto;min-height:82px;max-height:26vh;}
+#scr-qteam .qt-pre-lock-note{padding:5px 8px;}
+#scr-qteam .qt-pre-categories{
+  flex:0 0 auto;min-width:0;width:100%;height:auto;min-height:58px;max-height:76px;
+  display:flex;flex-direction:row;gap:4px;overflow-x:auto;overflow-y:hidden;
+  touch-action:pan-x;scroll-snap-type:x proximity;
+}
+#scr-qteam .qt-pre-category{flex:0 0 clamp(108px,16vw,138px);min-width:108px;min-height:48px;max-height:66px;}
+#scr-qteam .qt-lineup-footer{min-height:30px;padding:2px 0;}
+#scr-qteam .qt-pre-detail-body{flex:1 1 0;min-height:0;overflow-x:hidden;overflow-y:auto;}
+#scr-qteam .qt-ball-grid{grid-template-columns:repeat(auto-fit,minmax(92px,1fr));}
+#scr-qteam .qt-stadium-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));}
+#scr-qteam .qt-stadium-option{min-height:125px;}
+#scr-qteam .qt-settings-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+#scr-qteam button{max-width:100%;touch-action:manipulation;}
+
+/* Very short landscape phones: keep all primary controls reachable by scrolling. */
+@media (orientation:landscape) and (max-height:430px){
+  #scr-qteam .qt2.qt-pro{gap:4px;padding:4px max(5px,env(safe-area-inset-right)) 4px max(5px,env(safe-area-inset-left));}
+  #scr-qteam .qt-header{min-height:26px;max-height:38px;}
+  #scr-qteam .qt-team-panel{padding:4px;gap:4px;}
+  #scr-qteam .qt-team-panel .qt-panel-head{min-height:18px;}
+  #scr-qteam .qt-team-panel .qt-match-side{height:58px;min-height:58px;}
+  #scr-qteam .qt-team-panel .qt-side-leagues{height:58px;min-height:58px;}
+  #scr-qteam .qt-team-panel .qt-side-grid{height:112px;min-height:112px;}
+  #scr-qteam .qt-lineup-matchup{min-height:70px;max-height:22vh;}
+  #scr-qteam .qt-pre-categories{min-height:52px;max-height:62px;}
+  #scr-qteam .qt-pre-category{min-height:44px;max-height:54px;padding:4px 6px;}
+}
+
+/* Portrait preview in editors such as Acode: stack team panels and scroll the page. */
+@media (orientation:portrait) and (max-width:700px){
+  #scr-qteam{overflow-y:auto;overflow-x:hidden;}
+  #scr-qteam .qt2.qt-pro{position:relative;inset:auto;height:auto;min-height:var(--app-vh);overflow:visible;}
+  #scr-qteam .qt-dual-picker{flex:none;height:auto;display:flex;flex-direction:column;overflow:visible;}
+  #scr-qteam .qt-team-panel{height:auto;min-height:300px;max-height:none;overflow:visible;}
+  #scr-qteam .qt-team-panel .qt-side-grid{height:145px;max-height:none;}
+  #scr-qteam .qt-lineup-stage{overflow:visible;}
+  #scr-qteam .qt-pre-menu-view,#scr-qteam .qt-pre-detail-view{overflow:visible;}
+  #scr-qteam .qt-pre-categories{max-height:none;overflow-x:auto;}
+}
+
+/* v25 — four primary selection cards must always fit in the visible phone panel.
+   The panel uses proportional grid rows based on its actual available height;
+   no fixed card heights and no vertical scrolling are used in this stage. */
+@media (orientation:landscape) and (max-width:1000px){
+  #scr-qteam .qt2.qt-pro{
+    gap:clamp(2px,.8vh,6px);
+    padding-top:max(3px,env(safe-area-inset-top));
+    padding-bottom:max(3px,env(safe-area-inset-bottom));
+    padding-left:max(4px,env(safe-area-inset-left));
+    padding-right:max(4px,env(safe-area-inset-right));
+  }
+  #scr-qteam .qt-header{
+    flex:0 0 clamp(27px,8vh,42px);
+    height:clamp(27px,8vh,42px);
+    min-height:0;
+    max-height:none;
+    gap:clamp(4px,1vw,9px);
+  }
+  #scr-qteam .qt-header .qt-back{
+    width:clamp(27px,6vh,36px);
+    height:clamp(27px,6vh,36px);
+    border-radius:clamp(6px,1.5vh,10px);
+    font-size:clamp(20px,5vh,28px);
+  }
+  #scr-qteam .qt-heading small{font-size:clamp(6px,1.35vh,8px);letter-spacing:clamp(.3px,.2vw,1px)}
+  #scr-qteam .qt-heading h2{font-size:clamp(11px,2.7vh,17px);margin-top:1px}
+  #scr-qteam .qt-heading p{font-size:clamp(7px,1.55vh,9px);margin-top:1px}
+  #scr-qteam .qt-step{padding:clamp(3px,.8vh,6px);gap:4px;font-size:clamp(6px,1.3vh,8px)}
+  #scr-qteam .qt-step b{font-size:clamp(11px,2.5vh,15px)}
+  #scr-qteam .qt-dual-picker{
+    flex:1 1 0;
+    min-height:0;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr);
+    gap:clamp(3px,.8vw,7px);
+    overflow:hidden;
+  }
+  #scr-qteam .qt-team-panel{
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(13px,.42fr) minmax(20px,.62fr) minmax(43px,1.18fr) minmax(42px,1.12fr) minmax(58px,1.66fr);
+    align-content:stretch;
+    align-items:stretch;
+    gap:clamp(2px,.65vh,5px) !important;
+    height:100%;
+    min-height:0;
+    padding:clamp(3px,.8vw,6px) !important;
+    overflow:hidden !important;
+  }
+  #scr-qteam .qt-team-panel>*{
+    min-width:0 !important;
+    min-height:0 !important;
+    width:100%;
+    max-height:none !important;
+    flex:none !important;
+    overflow:hidden;
+  }
+  #scr-qteam .qt-team-panel .qt-panel-head{grid-row:1;height:auto;min-height:0;}
+  #scr-qteam .qt-team-panel .qt-panel-head>b{font-size:clamp(7px,1.45vh,10px);}
+  #scr-qteam .qt-team-panel .qt-panel-tag{min-width:clamp(25px,5vw,36px);height:clamp(15px,3.8vh,20px);font-size:clamp(6px,1.2vh,8px);}
+  #scr-qteam .qt-team-panel .qt-panel-toolbar{grid-row:2;display:flex;align-items:stretch;justify-content:center;min-height:0;}
+  #scr-qteam .qt-team-panel .qtabs{height:100%;min-height:0;padding:1px;gap:2px;}
+  #scr-qteam .qt-team-panel .qtabs button{min-height:0;height:100%;padding:1px 2px;font-size:clamp(7px,1.45vh,10px);line-height:1.05;}
+  #scr-qteam .qt-team-panel .qt-match-side{grid-row:3;height:100% !important;min-height:0 !important;max-height:none !important;flex:none !important;}
+  #scr-qteam .qt-team-panel .qt-pick-card{height:100%;min-height:0;padding:clamp(3px,.7vh,6px);gap:clamp(1px,.4vh,3px);border-radius:clamp(6px,1.4vh,10px);}
+  #scr-qteam .qt-team-panel .qt-pick-top{font-size:clamp(6px,1.15vh,8px);}
+  #scr-qteam .qt-team-panel .qt-pick-top i{font-size:clamp(6px,1.1vh,8px);}
+  #scr-qteam .qt-team-panel .qt-pick-filled-core,
+  #scr-qteam .qt-team-panel .qt-pick-empty-core{gap:clamp(3px,.8vw,7px);}
+  #scr-qteam .qt-team-panel .qt-pick-crest{width:clamp(25px,6vh,43px);height:clamp(25px,6vh,43px);border-radius:7px;}
+  #scr-qteam .qt-team-panel .qt-pick-info>strong{font-size:clamp(8px,1.8vh,12px);}
+  #scr-qteam .qt-team-panel .qt-pick-info>small{font-size:clamp(6px,1.15vh,8px);}
+  #scr-qteam .qt-team-panel .qt-pick-rating{gap:3px;margin-top:1px;}
+  #scr-qteam .qt-team-panel .qt-pick-rating b{font-size:clamp(11px,2.5vh,17px);}
+  #scr-qteam .qt-team-panel .qt-pick-rating i{font-size:clamp(6px,1vh,7px);}
+  #scr-qteam .qt-team-panel .qt-pick-bottom{padding-top:1px;font-size:clamp(6px,1vh,7px);}
+  #scr-qteam .qt-team-panel .qt-pick-plus{width:clamp(22px,5vh,32px);height:clamp(22px,5vh,32px);font-size:clamp(15px,3vh,21px);}
+  #scr-qteam .qt-team-panel .qt-pick-empty-core strong{font-size:clamp(8px,1.6vh,11px);}
+  #scr-qteam .qt-team-panel .qt-pick-empty-core small{font-size:clamp(6px,1vh,7px);}
+  #scr-qteam .qt-team-panel .qt-side-leagues{grid-row:4;height:100% !important;min-height:0 !important;max-height:none !important;flex:none !important;overflow:hidden;}
+  #scr-qteam .qt-team-panel .qt-league-card{height:100%;min-height:0;padding:clamp(3px,.7vh,6px);grid-template-columns:clamp(20px,4vw,29px) minmax(0,1fr) clamp(20px,4vw,29px);gap:clamp(2px,.55vw,5px);border-radius:clamp(6px,1.3vh,9px);}
+  #scr-qteam .qt-team-panel .qt-league-arrow{width:100%;height:auto;min-height:0;max-height:100%;font-size:clamp(15px,3.2vh,23px);border-radius:6px;}
+  #scr-qteam .qt-team-panel .qt-league-card-center{gap:clamp(1px,.35vh,3px);}
+  #scr-qteam .qt-team-panel .qt-league-card-top{font-size:clamp(6px,1vh,7px);}
+  #scr-qteam .qt-team-panel .qt-league-card-top b{font-size:clamp(7px,1.2vh,9px);}
+  #scr-qteam .qt-team-panel .qt-league-card-main{gap:clamp(2px,.5vw,5px);}
+  #scr-qteam .qt-team-panel .qt-league-card-main .qt-lt-icon{width:clamp(20px,4vh,29px);height:clamp(18px,3.5vh,25px);}
+  #scr-qteam .qt-team-panel .qt-league-card-main .qt-lt-icon .flag{width:clamp(17px,3.2vh,24px);}
+  #scr-qteam .qt-team-panel .qt-league-card-main .qt-lt-copy b{font-size:clamp(7px,1.45vh,10px);}
+  #scr-qteam .qt-team-panel .qt-league-card-main .qt-lt-copy small{font-size:clamp(6px,1vh,7px);}
+  #scr-qteam .qt-team-panel .qt-league-track{height:2px;flex:none;}
+  #scr-qteam .qt-team-panel .qt-league-card-hint{font-size:clamp(5px,.9vh,6px);line-height:1;}
+  #scr-qteam .qt-team-panel .qt-side-grid{grid-row:5;height:100% !important;min-height:0 !important;max-height:none !important;flex:none !important;overflow:hidden !important;padding:0;}
+  #scr-qteam .qt-team-panel .qt-team-browser{height:100%;min-height:0;max-height:none;display:flex;flex-direction:column;gap:clamp(2px,.45vh,4px);padding:clamp(3px,.7vh,6px);border-radius:clamp(6px,1.3vh,9px);overflow:hidden;}
+  #scr-qteam .qt-team-browser-head{min-height:0;flex:0 0 17%;gap:3px;}
+  #scr-qteam .qt-team-browser-head>span small{font-size:clamp(5px,.9vh,6px);}
+  #scr-qteam .qt-team-browser-head>span b{font-size:clamp(7px,1.25vh,9px);}
+  #scr-qteam .qt-browser-search{width:clamp(48px,10vw,78px);height:clamp(17px,4vh,23px);padding:0 3px;}
+  #scr-qteam .qt-browser-search input{font-size:clamp(6px,1vh,8px);}
+  #scr-qteam .qt-team-carousel{flex:1 1 0;min-height:0;grid-template-columns:clamp(18px,4vw,27px) minmax(0,1fr) clamp(18px,4vw,27px);gap:clamp(2px,.5vw,4px);}
+  #scr-qteam .qt-carousel-window{height:100%;min-height:0;max-height:none;}
+  #scr-qteam .qt-side-grid .qt-carousel-team{height:100%;min-height:0;padding:clamp(3px,.7vh,6px) 3px;gap:clamp(2px,.4vh,3px);border-radius:7px;}
+  #scr-qteam .qt-carousel-badge{width:clamp(23px,5.2vh,37px);height:clamp(23px,5.2vh,37px);border-radius:6px;}
+  #scr-qteam .qt-carousel-copy b{font-size:clamp(7px,1.35vh,10px);}
+  #scr-qteam .qt-carousel-copy small{font-size:clamp(5px,.9vh,6px);}
+  #scr-qteam .qt-carousel-rating b{font-size:clamp(11px,2.2vh,16px);}
+  #scr-qteam .qt-carousel-rating small{font-size:clamp(5px,.9vh,6px);}
+  #scr-qteam .qt-carousel-action{min-height:0;padding:1px 3px;font-size:clamp(5px,.9vh,6px);}
+  #scr-qteam .qt-carousel-arrow{width:100%;height:auto;min-height:0;max-height:70%;font-size:clamp(15px,3vh,21px);}
+  #scr-qteam .qt-carousel-status{min-height:0;flex:0 0 10%;font-size:clamp(5px,.85vh,6px);}
+  #scr-qteam .qt-carousel-status b{font-size:clamp(6px,1vh,7px);}
+  #scr-qteam .qt-teams-footer{min-height:0;flex:0 0 auto;padding:1px 0;}
+  #scr-qteam .qt-teams-footer .qt-footer-hint{font-size:clamp(6px,1vh,7px);}
+  #scr-qteam .qt-actions .btn{min-height:clamp(23px,5vh,30px);padding:3px 8px;font-size:clamp(7px,1.2vh,9px);}
+}
+
+/* On extra-short landscape phones, compress the same four cards proportionally. */
+@media (orientation:landscape) and (max-width:1000px) and (max-height:400px){
+  #scr-qteam .qt-team-panel{
+    grid-template-rows:minmax(11px,.35fr) minmax(17px,.52fr) minmax(37px,1.05fr) minmax(36px,1fr) minmax(50px,1.55fr);
+    gap:2px !important;
+    padding:2px !important;
+  }
+  #scr-qteam .qt2.qt-pro{gap:2px;}
+  #scr-qteam .qt-header{flex-basis:25px;height:25px;}
+  #scr-qteam .qt-team-panel .qt-pick-crest{width:24px;height:24px;}
+  #scr-qteam .qt-team-panel .qt-league-card-hint{display:none;}
+  #scr-qteam .qt-team-browser{padding:2px;gap:1px;}
+}
+
+/* v27 — clean pre-match flow: compact labels, ordered sections, bottom navigation */
+#scr-qteam .qt-pre-detail-head{display:flex;align-items:center;justify-content:center;min-height:34px;padding:2px 4px;gap:6px;}
+#scr-qteam #qtPrefDetailBack,
+#scr-qteam #qtPrefDetailDesc,
+#scr-qteam #qtPrefDetailStep{display:none!important;}
+#scr-qteam .qt-pre-detail-head>div{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;}
+#scr-qteam .qt-pre-detail-head>div>small{display:none!important;}
+#scr-qteam .qt-pre-detail-head>div>b{font-size:clamp(14px,2.7vh,19px);line-height:1.1;}
+#scr-qteam .qt-pre-detail-body{display:flex;flex-direction:column;gap:7px;overflow-x:hidden;overflow-y:auto;padding:4px 3px 0;}
+#scr-qteam #qtPrefDynamic{display:flex;flex-direction:column;gap:7px;min-width:0;}
+#scr-qteam .qt-pref-bottom-nav{position:sticky;bottom:0;z-index:20;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 2px max(5px,env(safe-area-inset-bottom));margin-top:auto;background:linear-gradient(180deg,rgba(8,17,27,.72),rgba(8,17,27,.98) 35%);border-top:1px solid rgba(255,255,255,.12);}
+#scr-qteam .qt-pref-bottom-nav .btn{min-width:clamp(92px,18vw,150px);min-height:38px;padding:6px 16px;font-size:clamp(12px,2vh,15px);}
+#scr-qteam .qt-pref-bottom-nav .qt-pref-next-button{margin-inline-start:auto;}
+#scr-qteam .qt-pref-actions{display:none!important;}
+/* Remove explanatory paragraphs that consume phone space; retain option names and selected states. */
+#scr-qteam .qt-stadium-intro small,
+#scr-qteam .qt-pitch-design>header small,
+#scr-qteam .qt-weather-panel>header small,
+#scr-qteam .qt-weather-select>small,
+#scr-qteam .qt-stadium-note,
+#scr-qteam .qt-ball-intro small,
+#scr-qteam .qt-settings-intro>small,
+#scr-qteam .qt-settings-footer-note,
+#scr-qteam .qt-settings-group>header small,
+#scr-qteam .qt-camera-intro small,
+#scr-qteam .qt-camera-tracking>header small,
+#scr-qteam .qt-camera-track-options small,
+#scr-qteam .qt-camera-note,
+#scr-qteam .qt-formation-top small,
+#scr-qteam .qt-formation-controls-head small,
+#scr-qteam .qt-plan-preview-card header small,
+#scr-qteam .qt-kit-preview-copy small,
+#scr-qteam .qt-kit-color-field small,
+#scr-qteam .qt-kit-socks-fixed{display:none!important;}
+#scr-qteam .qt-stadium-intro,
+#scr-qteam .qt-ball-intro,
+#scr-qteam .qt-settings-intro,
+#scr-qteam .qt-camera-intro{padding:3px 6px;margin:0;min-height:0;}
+#scr-qteam .qt-stadium-grid{gap:6px;grid-template-columns:repeat(3,minmax(0,1fr));}
+#scr-qteam .qt-stadium-option{min-height:0;padding:5px;}
+#scr-qteam .qt-stadium-art{height:clamp(42px,10vh,76px);}
+#scr-qteam .qt-stadium-copy small{display:none!important;}
+#scr-qteam .qt-grass-grid{gap:5px;grid-template-columns:repeat(4,minmax(0,1fr));}
+#scr-qteam .qt-grass-option{min-height:0;padding:5px 3px;}
+#scr-qteam .qt-grass-option small{display:none!important;}
+#scr-qteam .qt-time-grid{gap:5px;grid-template-columns:repeat(3,minmax(0,1fr));}
+#scr-qteam .qt-time-option{min-height:0;padding:5px;}
+#scr-qteam .qt-time-option small{display:none!important;}
+#scr-qteam .qt-ball-grid{gap:6px;grid-template-columns:repeat(5,minmax(0,1fr));}
+#scr-qteam .qt-ball-option{min-height:0;padding:5px 3px;}
+#scr-qteam .qt-ball-option small{display:none!important;}
+#scr-qteam .qt-camera-modes{gap:6px;grid-template-columns:repeat(5,minmax(0,1fr));}
+#scr-qteam .qt-camera-mode{min-width:0;padding:5px 3px;}
+#scr-qteam .qt-camera-mode small{display:none!important;}
+#scr-qteam .qt-camera-tracking{margin-top:4px;padding:6px;}
+#scr-qteam .qt-camera-track-options{gap:5px;grid-template-columns:repeat(3,minmax(0,1fr));}
+#scr-qteam .qt-camera-sliders{gap:8px;margin-top:5px;}
+#scr-qteam .qt-settings-grid{gap:7px;}
+#scr-qteam .qt-settings-group{padding:6px;}
+#scr-qteam .qt-settings-group>header{margin-bottom:4px;}
+#scr-qteam .qt-formation-match-preview{gap:6px;}
+#scr-qteam .qt-plan-preview-card{padding:5px;}
+#scr-qteam .qt-kit-preview{min-height:0;padding:5px;}
+#scr-qteam .qt-kit-options{gap:5px;}
+#scr-qteam .qt-kit-option{min-height:0;padding:4px;}
+#scr-qteam .qt-kit-color-editor{padding:6px;}
+#scr-qteam .qt-pre-menu-view .qt-pre-title-row small,
+#scr-qteam .qt-pre-lock-note{display:none!important;}
+#scr-qteam .qt-pre-categories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(42px,1fr);height:auto;max-height:none;overflow:visible;gap:6px;}
+#scr-qteam .qt-pre-category{min-width:0;width:100%;max-width:none;min-height:42px;max-height:none;flex:none;padding:5px 7px;}
+#scr-qteam .qt-pre-category small,
+#scr-qteam .qt-pre-status,
+#scr-qteam .qt-pre-arrow{display:none!important;}
+#scr-qteam .qt-lineup-matchup{min-height:62px;max-height:17vh;}
+@media (orientation:landscape) and (max-height:520px){
+  #scr-qteam .qt-pre-detail-head{min-height:27px;}
+  #scr-qteam .qt-pref-bottom-nav{padding-top:4px;padding-bottom:4px;}
+  #scr-qteam .qt-pref-bottom-nav .btn{min-height:31px;padding:3px 12px;}
+  #scr-qteam .qt-stadium-art{height:clamp(34px,9vh,52px);}
+  #scr-qteam .qt-lineup-matchup{min-height:54px;}
+}
+
+
+/* v28 — remove the upper detail header; use only the bottom Back / Next bar */
+#scr-qteam .qt-pre-detail-head{display:none!important;height:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;}
+#scr-qteam .qt-pre-detail-view{gap:0!important;padding-top:0!important;}
+#scr-qteam .qt-pre-detail-body{flex:1 1 0!important;min-height:0!important;padding-top:2px!important;}
+#scr-qteam .qt-pref-bottom-nav{direction:rtl!important;display:flex!important;flex-direction:row!important;justify-content:space-between!important;align-items:center!important;width:100%;margin-top:auto!important;}
+#scr-qteam .qt-pref-bottom-nav #qtPrefPrev{order:1!important;margin:0!important;}
+#scr-qteam .qt-pref-bottom-nav .qt-pref-next-button{order:2!important;margin:0!important;}
+
+
+/* v29 — optional prematch setup and always-available kickoff action. */
+#scr-qteam #qtPreCategories #qtGo{display:none !important;}
+#scr-qteam .qt-lineup-footer{
+  display:flex;align-items:center;justify-content:space-between;gap:clamp(6px,1.2vw,14px);
+  min-height:clamp(42px,8vh,58px);padding:4px 0;
+}
+#scr-qteam .qt-lineup-footer #qtLineupBack{
+  flex:0 1 auto;min-width:0;min-height:clamp(34px,6.5vh,44px);
+  padding:clamp(6px,1vh,10px) clamp(10px,1.5vw,18px);font-size:clamp(11px,1.8vh,14px);
+}
+#scr-qteam .qt-lineup-footer .qt-actions{flex:1 1 auto;display:flex;align-items:center;justify-content:flex-start;min-width:0;}
+#scr-qteam .qt-lineup-footer .qt-kickoff-hint{font-size:clamp(9px,1.5vh,12px);white-space:nowrap;}
+#scr-qteam .qt-lineup-footer #qtGo{
+  display:flex !important;flex:0 0 auto;align-items:center;justify-content:center;gap:8px;
+  min-width:clamp(142px,23vw,210px);min-height:clamp(38px,7vh,50px);max-height:54px;
+  margin-inline-start:auto;padding:6px clamp(10px,1.8vw,20px);border:1px solid #f4d477;
+  border-radius:12px;background:linear-gradient(135deg,#f4d477,#d6a83e);color:#18212a;
+  box-shadow:0 4px 16px #0004;font-weight:900;
+}
+#scr-qteam .qt-lineup-footer #qtGo .qt-pre-icon{font-size:clamp(15px,2.5vh,21px);}
+#scr-qteam .qt-lineup-footer #qtGo .qt-pre-copy{display:flex;flex-direction:column;align-items:flex-start;gap:0;line-height:1.15;}
+#scr-qteam .qt-lineup-footer #qtGo .qt-pre-copy b{font-size:clamp(12px,2vh,16px);}
+#scr-qteam .qt-lineup-footer #qtGo .qt-pre-copy small{font-size:clamp(8px,1.3vh,10px);}
+#scr-qteam .qt-lineup-footer #qtGo .qt-pre-status{font-size:clamp(8px,1.2vh,10px);}
+#scr-qteam .qt-lineup-footer #qtGo:disabled{opacity:.48;filter:saturate(.55);cursor:not-allowed;}
+#scr-qteam .qt-pre-lock-note{font-size:clamp(9px,1.5vh,12px);line-height:1.35;}
+#scr-qteam .qt-pre-title-row b{font-size:clamp(13px,2.1vh,17px);}
+#scr-qteam .qt-pre-title-row small{font-size:clamp(9px,1.45vh,12px);}
+@media (orientation:landscape) and (max-height:430px){
+  #scr-qteam .qt-lineup-footer{min-height:36px;padding:2px 0;gap:5px;}
+  #scr-qteam .qt-lineup-footer #qtLineupBack{min-height:31px;font-size:10px;padding:4px 8px;}
+  #scr-qteam .qt-lineup-footer #qtGo{min-width:130px;min-height:34px;padding:4px 9px;}
+  #scr-qteam .qt-lineup-footer #qtGo .qt-pre-copy b{font-size:11px;}
+  #scr-qteam .qt-lineup-footer #qtGo .qt-pre-copy small{font-size:7px;}
+  #scr-qteam .qt-lineup-footer .qt-kickoff-hint{font-size:8px;}
+}
+@media (orientation:landscape) and (max-width:520px){
+  #scr-qteam .qt-lineup-footer{gap:4px;}
+  #scr-qteam .qt-lineup-footer #qtLineupBack{font-size:9px;padding-inline:6px;}
+  #scr-qteam .qt-lineup-footer #qtGo{min-width:118px;gap:5px;padding-inline:6px;}
+  #scr-qteam .qt-lineup-footer .qt-kickoff-hint{display:none;}
+}
+
+/* Keep every quick-match navigation control in the bottom bar on phones. */
+#scr-qteam .qt-header{display:none !important;}
+#scr-qteam .qt-teams-footer{display:flex;align-items:center;justify-content:space-between;gap:clamp(6px,1.2vw,14px);min-height:clamp(40px,7.5vh,54px);padding:3px 0;}
+#scr-qteam .qt-teams-footer #qtBack{
+  display:flex;align-items:center;justify-content:center;flex:0 0 auto;
+  width:auto;height:auto;min-width:clamp(74px,12vw,112px);min-height:clamp(34px,6.5vh,44px);
+  padding:6px 12px;border-radius:10px;font-size:clamp(10px,1.7vh,13px);
+}
+#scr-qteam .qt-teams-footer .qt-footer-hint{flex:1 1 auto;min-width:0;text-align:center;font-size:clamp(9px,1.45vh,12px);}
+#scr-qteam .qt-teams-footer .qt-actions{flex:0 0 auto;margin-inline-start:auto;}
+#scr-qteam .qt-teams-footer #qtNext{min-height:clamp(34px,6.5vh,44px);padding:6px clamp(12px,1.8vw,20px);font-size:clamp(11px,1.8vh,14px);}
+@media (orientation:landscape) and (max-height:430px){
+  #scr-qteam .qt-teams-footer{min-height:34px;padding:1px 0;gap:4px;}
+  #scr-qteam .qt-teams-footer #qtBack,#scr-qteam .qt-teams-footer #qtNext{min-height:30px;padding:4px 8px;font-size:9px;}
+  #scr-qteam .qt-teams-footer .qt-footer-hint{font-size:8px;}
+}
+@media (orientation:landscape) and (max-width:520px){
+  #scr-qteam .qt-teams-footer .qt-footer-hint{display:none;}
+  #scr-qteam .qt-teams-footer #qtBack{min-width:66px;padding-inline:6px;}
+}
+
+
+/* v30 — matched bottom actions: Back and Kick-off share equal touch targets. */
+#scr-qteam .qt-lineup-footer{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:clamp(8px,2vw,18px)!important;}
+#scr-qteam .qt-lineup-footer #qtLineupBack,
+#scr-qteam .qt-lineup-footer #qtGo{
+  box-sizing:border-box!important;flex:1 1 0!important;width:0!important;min-width:0!important;max-width:220px!important;
+  min-height:clamp(36px,6.5vh,46px)!important;height:clamp(36px,6.5vh,46px)!important;
+  margin:0!important;padding:5px clamp(8px,1.4vw,16px)!important;border-radius:10px!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;
+  white-space:nowrap!important;font-size:clamp(11px,1.8vh,14px)!important;
+}
+#scr-qteam .qt-lineup-footer .qt-actions{display:contents!important;}
+#scr-qteam .qt-lineup-footer .qt-kickoff-hint{display:none!important;}
+#scr-qteam .qt-lineup-footer #qtGo .qt-pre-copy{display:block!important;line-height:1.1!important;}
+#scr-qteam .qt-lineup-footer #qtGo .qt-pre-copy b{font-size:inherit!important;}
+#scr-qteam .qt-lineup-footer #qtGo .qt-pre-icon{font-size:1em!important;}
+#scr-qteam .qt-lineup-footer #qtGo{background:linear-gradient(135deg,#f4d477,#d6a83e)!important;color:#18212a!important;border:1px solid #f4d477!important;}
+@media (orientation:landscape) and (max-width:520px){
+ #scr-qteam .qt-lineup-footer{gap:8px!important;}
+ #scr-qteam .qt-lineup-footer #qtLineupBack,#scr-qteam .qt-lineup-footer #qtGo{max-width:none!important;min-height:35px!important;height:35px!important;font-size:11px!important;padding-inline:5px!important;}
+}
+
+/* V30 cleanup: hide redundant English micro-labels in the quick-match category tiles. */
+#scr-qteam .qt-pre-menu-view .qt-pre-category .qt-pre-copy small{display:none!important;}
+
+/* V32: clean team identity card and persistent crest visibility */
+#scr-qteam .qt-carousel-badge,
+#scr-qteam .qt-pick-crest,
+#scr-qteam .qt-club-mark{overflow:visible!important;}
+#scr-qteam .qt-carousel-badge .qcr-safe,
+#scr-qteam .qt-pick-crest .qcr-safe,
+#scr-qteam .qt-club-mark .qcr-safe{
+  display:grid!important;place-items:center!important;width:82%!important;height:82%!important;
+  min-width:0!important;min-height:0!important;max-width:70px!important;max-height:70px!important;
+  flex:none!important;visibility:visible!important;opacity:1!important;overflow:visible!important;
+}
+#scr-qteam .qt-carousel-badge .qcr-safe svg,
+#scr-qteam .qt-pick-crest .qcr-safe svg,
+#scr-qteam .qt-club-mark .qcr-safe svg{
+  display:block!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;
+  visibility:visible!important;opacity:1!important;overflow:visible!important;
+}
+#scr-qteam .qcr-safe.qcr-fallback{border-radius:8px;background:linear-gradient(145deg,#d7e2e5,#526a73);color:#102027;font-weight:900;font-size:clamp(9px,1.5vh,15px)}
+#scr-qteam .qt-carousel-copy{gap:0!important}
+#scr-qteam .qt-carousel-copy small{display:none!important}
+#scr-qteam .qt-pick-bottom>span:first-child:not(.qt-pick-change){display:none!important}
+#scr-qteam .qt-browser-rating-label{
+  flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:0;
+  padding:3px 8px;border:1px solid rgba(69,217,206,.25);border-radius:7px;
+  color:#8fe9e0;background:rgba(20,120,116,.13);font-size:clamp(7px,1.1vh,10px);font-weight:800;white-space:nowrap
+}
+#scr-qteam .qt-carousel-rating small{font-size:clamp(7px,1.05vh,9px)!important;color:#9db3b8!important}
+#scr-qteam .qt-side-grid .qt-carousel-team{justify-content:center!important;align-items:center!important}
+#scr-qteam .qt-carousel-action{margin-top:2px}
+
+
+/* V33 — consolidated phone landscape team selector repair.
+   One bordered card per side: league/region above, selectable team below. */
+#scr-qteam .qt-header{display:none!important;height:0!important;min-height:0!important;max-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;}
+#scr-qteam .qt2.qt-pro{display:flex!important;flex-direction:column!important;min-height:0!important;overflow:hidden!important;gap:clamp(4px,1vh,9px)!important;}
+#scr-qteam .qt-dual-picker{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;flex:1 1 0!important;min-height:0!important;min-width:0!important;overflow:hidden!important;gap:clamp(6px,1vw,12px)!important;}
+#scr-qteam .qt-team-panel{display:flex!important;flex-direction:column!important;min-width:0!important;min-height:0!important;height:100%!important;max-height:none!important;overflow:hidden!important;gap:clamp(5px,.9vh,9px)!important;padding:clamp(6px,1vw,11px)!important;}
+#scr-qteam .qt-team-panel>*{width:100%!important;min-width:0!important;}
+#scr-qteam .qt-team-panel .qt-panel-head{flex:0 0 auto!important;min-height:clamp(22px,4vh,32px)!important;}
+#scr-qteam .qt-team-panel .qt-panel-toolbar{flex:0 0 auto!important;min-height:clamp(30px,5vh,42px)!important;}
+#scr-qteam .qt-team-panel .qtabs{height:100%!important;min-height:0!important;}
+#scr-qteam .qt-team-panel .qtabs button{min-height:0!important;height:100%!important;font-size:clamp(11px,1.8vh,15px)!important;}
+#scr-qteam .qt-team-panel .qt-legacy-selected{display:none!important;}
+#scr-qteam .qt-single-selector{display:flex!important;flex:1 1 0!important;flex-direction:column!important;min-width:0!important;min-height:0!important;width:100%!important;overflow:hidden!important;border:1px solid rgba(61,211,199,.38)!important;border-radius:clamp(12px,2vh,18px)!important;background:linear-gradient(155deg,rgba(19,39,47,.97),rgba(7,14,20,.99))!important;box-shadow:inset 0 1px rgba(255,255,255,.07),0 8px 20px rgba(0,0,0,.2)!important;}
+#scr-qteam .away-selector{border-color:rgba(230,185,79,.42)!important;}
+#scr-qteam .qt-team-panel .qt-side-leagues{position:relative!important;z-index:1!important;display:flex!important;flex:0 0 34%!important;width:100%!important;height:auto!important;min-height:76px!important;max-height:none!important;overflow:hidden!important;padding:clamp(6px,1.2vh,12px)!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.14)!important;border-radius:0!important;background:linear-gradient(180deg,rgba(49,112,111,.19),rgba(8,18,24,.06))!important;}
+#scr-qteam .away-selector .qt-side-leagues{background:linear-gradient(180deg,rgba(133,103,48,.2),rgba(8,18,24,.06))!important;}
+#scr-qteam .qt-team-panel .qt-league-card{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;padding:2px!important;gap:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;}
+#scr-qteam .qt-team-panel .qt-league-arrow{display:none!important;}
+#scr-qteam .qt-team-panel .qt-league-card-center{display:flex!important;flex:1 1 auto!important;align-items:center!important;justify-content:center!important;min-width:0!important;min-height:0!important;gap:clamp(4px,.8vh,8px)!important;text-align:center!important;}
+#scr-qteam .qt-team-panel .qt-league-card-top{width:100%!important;justify-content:center!important;gap:10px!important;font-size:clamp(9px,1.45vh,12px)!important;}
+#scr-qteam .qt-team-panel .qt-league-card-top b{font-size:clamp(10px,1.5vh,13px)!important;}
+#scr-qteam .qt-team-panel .qt-league-card-main{display:flex!important;align-items:center!important;justify-content:center!important;gap:clamp(10px,2vw,20px)!important;min-width:0!important;}
+#scr-qteam .qt-team-panel .qt-league-card-main .qt-lt-icon{display:grid!important;place-items:center!important;flex:0 0 auto!important;width:clamp(42px,7vh,68px)!important;height:clamp(34px,6vh,56px)!important;}
+#scr-qteam .qt-team-panel .qt-league-card-main .qt-lt-icon .flag{display:block!important;width:clamp(34px,5.8vh,54px)!important;height:auto!important;max-height:42px!important;object-fit:contain!important;}
+#scr-qteam .qt-team-panel .qt-league-card-main .qt-lt-copy{align-items:center!important;text-align:center!important;min-width:0!important;}
+#scr-qteam .qt-team-panel .qt-league-card-main .qt-lt-copy b{font-size:clamp(13px,2.1vh,19px)!important;line-height:1.2!important;}
+#scr-qteam .qt-team-panel .qt-league-card-main .qt-lt-copy small{font-size:clamp(9px,1.35vh,12px)!important;}
+#scr-qteam .qt-team-panel .qt-league-track{width:min(72%,260px)!important;flex:0 0 3px!important;height:3px!important;}
+#scr-qteam .qt-team-panel .qt-league-card-hint{font-size:clamp(8px,1.2vh,10px)!important;}
+#scr-qteam .qt-team-panel .qt-side-grid{display:flex!important;flex:1 1 0!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:hidden!important;padding:clamp(7px,1.2vh,13px)!important;}
+#scr-qteam .qt-team-panel .qt-team-browser{display:flex!important;flex:1 1 0!important;flex-direction:column!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;gap:clamp(5px,.9vh,9px)!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;overflow:hidden!important;}
+#scr-qteam .qt-team-browser-head{display:flex!important;flex:0 0 auto!important;min-height:24px!important;justify-content:space-between!important;align-items:center!important;}
+#scr-qteam .qt-team-browser-head>span b{font-size:clamp(11px,1.8vh,15px)!important;}
+#scr-qteam .qt-browser-rating-label{font-size:clamp(9px,1.4vh,12px)!important;}
+#scr-qteam .qt-team-carousel{display:flex!important;flex:1 1 0!important;min-height:0!important;width:100%!important;align-items:stretch!important;gap:0!important;}
+#scr-qteam .qt-carousel-arrow{display:none!important;}
+#scr-qteam .qt-carousel-window{display:flex!important;flex:1 1 0!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-height:none!important;}
+#scr-qteam .qt-side-grid .qt-carousel-team{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:clamp(10px,2vw,22px)!important;width:100%!important;height:100%!important;min-height:0!important;padding:clamp(8px,1.5vh,16px)!important;border-radius:14px!important;}
+#scr-qteam .qt-carousel-badge{display:grid!important;place-items:center!important;flex:0 0 auto!important;width:clamp(50px,9vh,88px)!important;height:clamp(50px,9vh,88px)!important;min-width:50px!important;min-height:50px!important;max-width:88px!important;max-height:88px!important;}
+#scr-qteam .qt-carousel-badge .qflag{display:grid!important;place-items:center!important;width:100%!important;height:100%!important;}
+#scr-qteam .qt-carousel-badge .qflag .flag{display:block!important;width:100%!important;max-width:88px!important;height:auto!important;max-height:68px!important;object-fit:contain!important;}
+#scr-qteam .qt-carousel-copy{min-width:0!important;max-width:58%!important;text-align:start!important;}
+#scr-qteam .qt-carousel-copy b{font-size:clamp(13px,2.2vh,20px)!important;line-height:1.25!important;white-space:normal!important;}
+#scr-qteam .qt-carousel-rating{flex:0 0 auto!important;}
+#scr-qteam .qt-carousel-rating b{font-size:clamp(19px,3.4vh,30px)!important;}
+#scr-qteam .qt-carousel-rating small{font-size:clamp(8px,1.25vh,11px)!important;}
+#scr-qteam .qt-carousel-status{display:flex!important;flex:0 0 auto!important;min-height:18px!important;justify-content:center!important;font-size:clamp(9px,1.3vh,12px)!important;}
+#scr-qteam .qt-teams-footer{display:flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:space-between!important;min-height:clamp(40px,7.5vh,54px)!important;gap:8px!important;}
+#scr-qteam .qt-teams-footer #qtBack{display:flex!important;}
+@media (orientation:landscape) and (max-height:520px){
+ #scr-qteam .qt-team-panel{gap:4px!important;padding:4px!important;}
+ #scr-qteam .qt-team-panel .qt-panel-head{min-height:19px!important;}
+ #scr-qteam .qt-team-panel .qt-panel-toolbar{min-height:27px!important;}
+ #scr-qteam .qt-team-panel .qt-side-leagues{flex-basis:35%!important;min-height:66px!important;padding:4px!important;}
+ #scr-qteam .qt-team-panel .qt-side-grid{padding:5px!important;}
+ #scr-qteam .qt-carousel-badge{width:46px!important;height:46px!important;min-width:46px!important;min-height:46px!important;}
+ #scr-qteam .qt-teams-footer{min-height:34px!important;}
+}
+@media (orientation:portrait) and (max-width:700px){
+ #scr-qteam .qt-dual-picker{display:flex!important;flex-direction:column!important;overflow-y:auto!important;}
+ #scr-qteam .qt-team-panel{flex:0 0 330px!important;min-height:300px!important;height:330px!important;}
+}
+
+/* V33.1 — put the actual back action beside Next in the bottom navigation. */
+#scr-qteam .qt-teams-footer .qt-bottom-back{display:flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;min-width:clamp(70px,11vw,112px)!important;min-height:clamp(34px,6.5vh,44px)!important;padding:5px 12px!important;font-size:clamp(11px,1.7vh,14px)!important;}
+#scr-qteam .qt-teams-footer .qt-footer-hint{flex:1 1 auto!important;min-width:0!important;text-align:center!important;}
+@media (orientation:landscape) and (max-width:520px){#scr-qteam .qt-teams-footer .qt-footer-hint{display:none!important;}#scr-qteam .qt-teams-footer .qt-bottom-back{min-width:62px!important;padding-inline:6px!important;}}

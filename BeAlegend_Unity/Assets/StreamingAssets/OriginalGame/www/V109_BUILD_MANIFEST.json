@@ -1,0 +1,19 @@
+{
+  "version": "V109-hand-weight-safety-candidate",
+  "base": "V106 visually confirmed by user; exact V106 hand skin weights retained",
+  "skeleton_joint_count": 53,
+  "body_animation_channels": 22,
+  "animation_clips_preserved": 139,
+  "finger_joints": 30,
+  "finger_weights_enabled": false,
+  "finger_bones_present_but_unweighted": true,
+  "hand_mesh_weight_policy": "V106 exact baseline; active influences use joints 0..22 only",
+  "shoulder_arm_hierarchy_guard": true,
+  "preserved_existing_layers": [
+    "V79 shoulder seam articulation",
+    "V396 two-bone arm IK"
+  ],
+  "v107_v108_weight_transfer_loaded": false,
+  "gameplay_changed": false,
+  "android_visual_tested": false
+}

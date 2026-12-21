@@ -1,0 +1,72 @@
+{
+  "build": "V139",
+  "name": "Final Pause Layout Cleanup",
+  "base": "V138 — Duplicate Score Strip Removal + High-Zoom Compact Menus",
+  "scope": "Pause menu only: remove legacy V109 duplicate scoreboard row, remove Quick Snapshot from pause card, and leave Settings/Exit as the only footer controls.",
+  "root_cause": [
+    "V109 creates a .phead row containing team names, score and clock below the newer V126 hero scoreboard.",
+    "V138 hid .v125-score inside analysis but did not target the legacy .phead row in the main pause menu.",
+    "V126 continues to create #v126Summary, which V137 had explicitly placed between match controls and the Settings/Exit footer."
+  ],
+  "files_added": [
+    "www/js/v139-pause-final-layout.js",
+    "UPDATE_NOTES_V139_AR.txt",
+    "www/UPDATE_NOTES_V139_AR.txt",
+    "scripts/test-v139-pause-final-layout.mjs",
+    "www/V139_BUILD_MANIFEST.json"
+  ],
+  "files_modified": [
+    "www/index.html",
+    "VERSION.txt",
+    "www/VERSION.txt",
+    "README.md"
+  ],
+  "preserved": [
+    "V109 hand-safe baseline",
+    "53-bone skeleton",
+    "139 animations",
+    "V125 detailed Match Analysis panel",
+    "V128 substitution interactions",
+    "V129/V130 tactical systems",
+    "V131 player duties",
+    "V132 goalkeeper role awareness",
+    "V133 defensive channel cover",
+    "V134 unified Team Management",
+    "V137 friendly-only side selection",
+    "V138 responsive compact styles",
+    "top V126 scoreboard and score data",
+    "3-0 quit confirmation"
+  ],
+  "behavior": [
+    "Only the V126 top hero retains team names, score and clock.",
+    "Legacy V109 .phead is removed at runtime and hidden defensively.",
+    "Quick Snapshot is not shown on the main pause card; detailed Match Analysis remains available.",
+    "Pause card has four rows: top scoreboard, Team Management, side-switch/resume, Settings/Exit.",
+    "If side switching is unavailable, the layout becomes scoreboard, Team Management, resume, Settings/Exit."
+  ],
+  "validation": [
+    "JavaScript syntax — 145 files parsed",
+    "V139 actual legacy scoreboard removal assertions",
+    "Quick Snapshot hidden in main pause card assertions",
+    "4-row responsive layout assertions",
+    "V128–V138 regression tests",
+    "web asset checks",
+    "core.js/rig.js/V109 hand/reference hash preservation",
+    "ZIP integrity"
+  ],
+  "not_yet_verified": [
+    "Android real-device visual layout and touch testing at 300% browser zoom"
+  ],
+  "sha256": {
+    "www/js/v109-match-ui.js": "1ea39e7a858b669dfa6077b699e21fe4143683233e6fe224dabce637e77b5233",
+    "www/js/v125-match-analysis.js": "5d6a3221b8db5ec86c5b09741b150fd53be3838c8b9c1d811dcdba2574f3d480",
+    "www/js/v126-pause-premium.js": "47f13bb7f3f3496ca4270f1d2967244561ec5dadde0f6d4a48d69fa17e9e9b21",
+    "www/js/v137-pause-cleanup-side-switch.js": "e0004715e4a4223dd5083e39cf5844118b2514f498c2a412349e2cc3514ae707",
+    "www/js/v138-pause-zoom-deduplicate.js": "2a0445dee2bac2a17eecf1b64d4c7805871c0ce243af1f2d35173e3e370fc1c8",
+    "www/js/v139-pause-final-layout.js": "550d867a0bcc416727e88db4ccc9091214bd68e2c8bef241ef674aeb91c3daf2",
+    "www/index.html": "34c34f8d7dfade31ea2b52f2b28d3b13def7f2066b451684133ee4a62b8bfdfa",
+    "www/js/core.js": "3bcc5f548e80a4f48ba2af76832e0f48561897f5c763d040597816de43d4188b",
+    "www/js/rig.js": "e91664f8797931f238c8e8a4939c1328795b3af4dd8aa8814fe751a4ed1e68ce",
+    "www/js/v109-hand-weight-safety.js": "8713c849df6ff8226b3b41becc38b942d74a6ee110dcf59d694fc1304a5a64ea"
+  }
+}

@@ -1,0 +1,43 @@
+"use strict";
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+const src = fs.readFileSync(path.join(__dirname, '../js/v128-substitution-interaction.js'), 'utf8');
+function classList() { const set = new Set(); return { add(x) { set.add(x); }, remove(x) { set.delete(x); }, contains(x) { return set.has(x); } }; }
+const button = { style: {}, onclick: null };
+const box = { style: { display: 'none' }, innerHTML: '', onclick: null };
+const pause = { classList: classList() };
+const map = { paSubs: button, subPanel: box, pause };
+const document = { readyState: 'complete', getElementById(id) { return map[id] || null; }, addEventListener() {}, head: { appendChild() {} }, createElement() { return { appendChild() {}, setAttribute() {} }; }, createTextNode(text) { return { textContent: text }; } };
+const window = { App: null, addEventListener() {}, __v122: null, toast(msg) { toasts.push(msg); } };
+const toasts = [];
+const ctx = { window, document, App: null, console, setInterval() { return 1; }, clearInterval() {}, setTimeout() {}, Number, String, Math, Array, Object, isFinite };
+vm.runInNewContext(src, ctx, { filename: 'v128-substitution-interaction.js' });
+const api = window.__V128Subs;
+function need(ok, msg) { if (!ok) throw new Error(msg); }
+need(api && typeof api.modeAllowed === 'function', 'V128 did not install');
+const human = { team: 0 };
+const player = { name: 'Starter', stam: 50, role: 'MF' };
+const substitute = { name: 'Bench', stam: 100, role: 'MF' };
+const team = { subs: 0, pl: [player], bench: [substitute] };
+const match = { human, t: [team, {}], mode: 'career', phase: 'play', subQ: [], sub(t, out, inp) { this.subQ.push({ t, out, inp }); return true; } };
+const quickApp = { quick: true, mode: 'career', match };
+ctx.App = quickApp; window.App = quickApp;
+need(api.modeAllowed(quickApp, match), 'Quick match must allow substitutions even when a stale career flag exists');
+need(!api.modeAllowed({ quick: false, mode: 'career', c: {} }, { human, t: [team, {}], mode: 'career' }), 'Career/Legend must remain restricted');
+need(api.modeAllowed({ quick: false, mode: 'cup', match }, match), 'Cup match must allow substitutions');
+need(typeof button.onclick === 'function' && typeof box.onclick === 'function', 'Button/panel click handlers were not installed');
+button.onclick({ preventDefault() {} });
+need(box.style.display === 'block' && pause.classList.contains('v121subs'), 'Tapping substitutions must open the actual panel');
+function rowEvent(selector, value) { return { preventDefault() {}, target: { closest(sel) { return sel === selector ? { getAttribute() { return String(value); } } : null; } } }; }
+box.onclick(rowEvent('[data-v128-out]', 0));
+need(box.innerHTML.includes('out'), 'Selecting a starting player must visibly mark the outgoing player');
+box.onclick(rowEvent('[data-v128-in]', 0));
+need(match.subQ.length === 1, 'Selecting a substitute must invoke Match.sub and queue during active play');
+need(box.innerHTML.includes('تبديل معلّق') && box.innerHTML.includes('قيد الانتظار'), 'Queued substitution must be visible in the panel');
+need(api.pendingCount(match, team) === 1, 'Queued substitution must be counted');
+need(!api.performSwap(match, team, player, substitute).ok, 'Duplicate pending players must be rejected');
+team.subs = 4;
+match.subQ = [{ t: team, out: { name: 'A' }, inp: { name: 'B' } }];
+need(!api.performSwap(match, team, player, substitute).ok, 'Pending substitutions must count against the five-sub limit');
+console.log(JSON.stringify({ ok: true, tested: ['quick with stale career flag','career restriction','cup permission','button opens real panel','outgoing player selection','queued substitution invokes engine','pending substitution visible','duplicate pending protection','five-sub limit includes queued changes'] }));

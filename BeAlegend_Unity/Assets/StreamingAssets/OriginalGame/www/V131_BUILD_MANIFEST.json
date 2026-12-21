@@ -1,0 +1,38 @@
+{
+  "build": "V131",
+  "name": "Individual Player Duties",
+  "base": "V130 Live Tactical Board (confirmed tested)",
+  "origin": "porject1.zip",
+  "handBaseline": "V109",
+  "status": "candidate",
+  "changes": [
+    "Added in-match Player Roles panel from the pause menu for the human-controlled team",
+    "Role categories derive from the active formation slot (GK, full-back, centre-back, DM, CM, wide midfielder, winger, striker)",
+    "Per-player duties: stay-back/overlap/invert, cover/stopper/build-up, anchor/ball-winner/deep playmaker, box-to-box/playmaker, hold width/inside/track back, target/poacher/false nine, sweeper keeper",
+    "Small bounded positional adjustments are layered over the selected team shape and tactic",
+    "Role adjustments are suspended during set pieces and never affect opponent players",
+    "Role assignments are stored on the active player objects for the current match"
+  ],
+  "preserved": [
+    "V109 hand mesh/weights safety baseline",
+    "53-bone skeleton and 139 animations",
+    "V125 match analysis",
+    "V126 premium pause menu",
+    "V127 settings and exit confirmation",
+    "V128 substitution interaction",
+    "V129 tactic/formation adherence",
+    "V130 live tactical board"
+  ],
+  "validation": [
+    "JavaScript syntax check",
+    "local asset reference check",
+    "V131 role transformation unit tests",
+    "V129 tactical regression tests",
+    "V130 live-tactics regression tests",
+    "zip integrity check"
+  ],
+  "not_yet_verified": [
+    "Android visual layout",
+    "real-device role selection and full match behavior"
+  ]
+}

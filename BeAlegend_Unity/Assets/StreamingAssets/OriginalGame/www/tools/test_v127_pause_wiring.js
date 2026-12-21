@@ -1,0 +1,21 @@
+"use strict";
+const fs = require('fs');
+const path = require('path');
+const root = path.join(__dirname, '..');
+const read = p => fs.readFileSync(path.join(root, p), 'utf8');
+const index = read('index.html');
+const pause = read('js/v127-pause-actions.js');
+const app = read('js/app.js');
+const settings = read('js/v121-pause-settings.js');
+const mode = read('js/v124-match-mode.js');
+function need(ok, msg) { if (!ok) throw new Error(msg); }
+need(index.indexOf('js/v126-pause-premium.js') < index.indexOf('js/v127-pause-actions.js'), 'V127 must load after V126');
+need(index.includes('id="paSubs"') && pause.includes("b.id = 'paSettings'"), 'Settings/substitution controls are not wired');
+need(pause.includes("T('الإعدادات', 'Settings')") && pause.includes("window.show('settings')"), 'Settings screen is not opened');
+need(pause.includes('backToPause();') && pause.includes("window.show('match')"), 'Settings return-to-paused-match path is missing');
+need(pause.includes("T('خروج', 'Exit')") && pause.includes('3–0') && pause.includes('finishExit'), 'Exit confirmation and 3-0 flow are missing');
+need(app.includes('isQuitOpen()') && app.indexOf('isQuitOpen()') < app.indexOf('togglePause();return;'), 'Android back should close the confirmation before unpausing');
+need(settings.includes("['quick', 'cup', 'coach', 'tournament', 'continental']"), 'Substitution mode allow-list is missing');
+need(mode.includes('if (a.quick || modes.some(function (v) { return allowed.indexOf(v) >= 0; })) return true;'), 'V124 substitution mode gate is missing');
+need(!/paSubs\{[^}]*display\s*:\s*block\s*!important/i.test(pause), 'V127 must not override hidden substitutions in restricted modes');
+console.log(JSON.stringify({ok:true, tested:['settings open/return','substitution mode gate','restricted-mode hide preserved','exit label and 3-0 confirmation','Android back cancels dialog']}));
