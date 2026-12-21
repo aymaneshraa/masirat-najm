@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Text;
 using System.Reflection;
@@ -38,34 +39,8 @@ public static class BeALegendPlayModeIntegrationTests
             return;
         }
 
-        Scene activeScene = SceneManager.GetActiveScene();
-        if (!activeScene.IsValid() || activeScene.path != MatchScenePath)
-        {
-            Debug.LogError("[Be A Legend] Open Assets/Scenes/BeALegendMatch.unity as the active scene before running the integration smoke test.");
+        if (!PrepareMatchSceneForSmokeTest())
             return;
-        }
-
-        if (activeScene.isDirty)
-        {
-            Debug.LogError("[Be A Legend] Save the active match scene before running the integration smoke test. The runner will not discard unsaved scene changes.");
-            return;
-        }
-
-        bool sceneEnabled = false;
-        EditorBuildSettingsScene[] buildScenes = EditorBuildSettings.scenes;
-        for (int i = 0; i < buildScenes.Length; i++)
-        {
-            if (buildScenes[i].path == MatchScenePath && buildScenes[i].enabled)
-            {
-                sceneEnabled = true;
-                break;
-            }
-        }
-        if (!sceneEnabled)
-        {
-            Debug.LogError("[Be A Legend] The match scene is not enabled in Build Settings; the integration smoke test was not started.");
-            return;
-        }
 
         passed = 0;
         failed = 0;
@@ -74,6 +49,114 @@ public static class BeALegendPlayModeIntegrationTests
         SessionState.SetBool(ReportPendingKey, false);
         SessionState.SetString(ReportKey, string.Empty);
         EditorApplication.isPlaying = true;
+    }
+
+    static bool PrepareMatchSceneForSmokeTest()
+    {
+        if (EditorApplication.isCompiling || EditorApplication.isUpdating ||
+            EditorApplication.isPlayingOrWillChangePlaymode)
+        {
+            Debug.LogWarning("[Be A Legend] Wait for Unity to finish importing and compiling before starting the smoke test.");
+            return false;
+        }
+
+        try
+        {
+            Scene activeScene = SceneManager.GetActiveScene();
+            if (activeScene.IsValid() && activeScene.isDirty)
+            {
+                bool saveCurrent = EditorSceneManager.SaveCurrentModifiedScenesIfUserWants();
+                if (!saveCurrent)
+                {
+                    Debug.Log("[Be A Legend] Smoke test cancelled; the current unsaved scene was left untouched.");
+                    return false;
+                }
+            }
+
+            if (!File.Exists(MatchScenePath))
+            {
+                bool createScene = EditorUtility.DisplayDialog(
+                    "Create Match Test Scene",
+                    "The project does not contain Assets/Scenes/BeALegendMatch.unity. " +
+                    "Create and save a clean test scene now? The match runtime will be generated when Play Mode starts.",
+                    "Create Scene",
+                    "Cancel");
+                if (!createScene)
+                    return false;
+
+                string folder = Path.GetDirectoryName(MatchScenePath);
+                if (!Directory.Exists(folder))
+                    Directory.CreateDirectory(folder);
+
+                // This is called only from an explicit user menu action in Edit Mode.
+                // Never create or replace scenes from an automatic startup callback.
+                Scene generated = EditorSceneManager.NewScene(
+                    NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                if (!generated.IsValid())
+                {
+                    Debug.LogError("[Be A Legend] Unity could not create a valid match test scene.");
+                    return false;
+                }
+
+                bool saved = EditorSceneManager.SaveScene(generated, MatchScenePath);
+                if (!saved || !File.Exists(MatchScenePath))
+                {
+                    Debug.LogError("[Be A Legend] The match test scene could not be saved to " + MatchScenePath + ".");
+                    return false;
+                }
+
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                Debug.Log("[Be A Legend] Created and saved the match test scene.");
+            }
+            else if (!activeScene.IsValid() || activeScene.path != MatchScenePath)
+            {
+                EditorSceneManager.OpenScene(MatchScenePath, OpenSceneMode.Single);
+            }
+
+            Scene matchScene = SceneManager.GetActiveScene();
+            if (!matchScene.IsValid() || matchScene.path != MatchScenePath)
+            {
+                Debug.LogError("[Be A Legend] Unity did not make the match test scene active.");
+                return false;
+            }
+
+            if (matchScene.isDirty)
+            {
+                Debug.LogError("[Be A Legend] Save the match test scene before running the smoke test.");
+                return false;
+            }
+
+            EditorBuildSettingsScene[] buildScenes =
+                EditorBuildSettings.scenes ?? new EditorBuildSettingsScene[0];
+            bool enabled = false;
+            for (int i = 0; i < buildScenes.Length; i++)
+            {
+                if (buildScenes[i] != null && buildScenes[i].path == MatchScenePath)
+                {
+                    if (!buildScenes[i].enabled)
+                        buildScenes[i] = new EditorBuildSettingsScene(MatchScenePath, true);
+                    enabled = true;
+                    break;
+                }
+            }
+
+            if (!enabled)
+            {
+                Array.Resize(ref buildScenes, buildScenes.Length + 1);
+                buildScenes[buildScenes.Length - 1] =
+                    new EditorBuildSettingsScene(MatchScenePath, true);
+            }
+            EditorBuildSettings.scenes = buildScenes;
+            AssetDatabase.SaveAssets();
+
+            Debug.Log("[Be A Legend] Match test scene is active and enabled in Build Settings.");
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Debug.LogError("[Be A Legend] Could not prepare the match test scene: " + exception);
+            return false;
+        }
     }
 
     static void HandlePlayModeStateChanged(PlayModeStateChange state)
