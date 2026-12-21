@@ -381,7 +381,6 @@ public class MatchRuntime : MonoBehaviour
         FootballerAgent bestRunner = null;
         float bestScore = float.MaxValue;
         float cachedRunnerScore = float.MaxValue;
-        int bestId = int.MaxValue;
         for (int i = 0; i < attackingTeam.Length; i++)
         {
             Transform candidate = attackingTeam[i];
@@ -405,12 +404,10 @@ public class MatchRuntime : MonoBehaviour
             float score = distance - roleBonus;
             if (agent == goalkeeperReboundRunner && cachedRunnerUsable)
                 cachedRunnerScore = score;
-            int candidateId = agent.GetEntityId();
             if (score < bestScore - 0.0001f)
             {
                 bestScore = score;
                 bestRunner = agent;
-                bestId = candidateId;
             }
         }
 
@@ -515,7 +512,6 @@ public class MatchRuntime : MonoBehaviour
         {
             int bestIndex = -1;
             float bestScore = float.MaxValue;
-            int bestId = int.MaxValue;
             for (int i = 0; i < defenderCount; i++)
             {
                 if (defensiveCrossDefenderAssigned[i]) continue;
@@ -527,13 +523,10 @@ public class MatchRuntime : MonoBehaviour
                 float lanePenalty = Mathf.Abs(
                     candidate.FormationPosition.z - defensiveCrossZones[zone].z) * 0.14f;
                 float score = offset.magnitude + lanePenalty - roleBonus;
-                int candidateId = candidate.GetEntityId();
                 if (score < bestScore - 0.0001f ||
-                    (Mathf.Abs(score - bestScore) <= 0.0001f && candidateId < bestId))
                 {
                     bestScore = score;
                     bestIndex = i;
-                    bestId = candidateId;
                 }
             }
             if (bestIndex < 0) break;
