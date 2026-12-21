@@ -325,13 +325,25 @@ public static class BeALegendPlayModeIntegrationTests
         {
             FootballerAgent starter = starterObject.AddComponent<FootballerAgent>();
             starter.home = true;
-            starter.number = 1;
             FootballerAgent reserve = reserveObject.AddComponent<FootballerAgent>();
             reserve.home = true;
-            reserve.number = 12;
 
-            string starterId = BeALegendTeamCatalog.GetMatchStablePlayerId(0, 1);
-            string reserveId = BeALegendTeamCatalog.GetMatchStablePlayerId(0, 12);
+            List<string> availableIds = new List<string>();
+            List<int> availableShirts = new List<int>();
+            for (int shirt = 1; shirt <= BeALegendTeamCatalog.SquadSize; shirt++)
+            {
+                string playerId = BeALegendTeamCatalog.GetMatchStablePlayerId(0, shirt);
+                if (string.IsNullOrWhiteSpace(playerId) || availableIds.Contains(playerId))
+                    continue;
+                availableIds.Add(playerId);
+                availableShirts.Add(shirt);
+                if (availableIds.Count == 2) break;
+            }
+            string starterId = availableIds.Count > 0 ? availableIds[0] : string.Empty;
+            string reserveId = availableIds.Count > 1 ? availableIds[1] : string.Empty;
+            if (availableShirts.Count > 0) starter.number = availableShirts[0];
+            if (availableShirts.Count > 1) reserve.number = availableShirts[1];
+
             MethodInfo applyRosterIdentity = typeof(BeALegendBootstrap).GetMethod(
                 "ApplyRosterIdentity", BindingFlags.Static | BindingFlags.NonPublic);
             Check(applyRosterIdentity != null &&
