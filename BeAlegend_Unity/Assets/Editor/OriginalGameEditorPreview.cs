@@ -69,6 +69,7 @@ public static class OriginalGameEditorPreview
                 Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
             long totalBytes = 0;
             int verified = 0;
+            int windowsLineEndingFiles = 0;
 
             try
             {
@@ -87,13 +88,35 @@ public static class OriginalGameEditorPreview
                         throw new FileNotFoundException("Original game source file is missing: " + item.path, fullPath);
 
                     byte[] bytes = File.ReadAllBytes(fullPath);
-                    if (bytes.LongLength != item.bytes)
-                        throw new InvalidDataException("Source size mismatch: " + item.path);
-                    string actualHash = ComputeSha256(bytes);
-                    if (!string.Equals(actualHash, item.sha256, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidDataException("Source SHA-256 mismatch: " + item.path);
+                    byte[] canonicalBytes = bytes;
+                    bool exactSize = bytes.LongLength == item.bytes;
+                    bool exactHash = exactSize &&
+                        string.Equals(ComputeSha256(bytes), item.sha256, StringComparison.OrdinalIgnoreCase);
 
-                    totalBytes += bytes.LongLength;
+                    if (!exactHash)
+                    {
+                        // Git for Windows may check out text files with CRLF even though
+                        // the source archive and manifest were created with LF. Accept
+                        // only a line-ending-only conversion: after canonicalizing CRLF
+                        // to LF, both the exact byte count and SHA-256 must match.
+                        if (!IsLineEndingSensitiveTextFile(item.path))
+                            throw new InvalidDataException(
+                                "Source size/hash mismatch (binary files must match exactly): " + item.path);
+
+                        canonicalBytes = NormalizeTextLineEndings(bytes);
+                        if (canonicalBytes.LongLength != item.bytes)
+                            throw new InvalidDataException(
+                                "Source size mismatch after Windows line-ending normalization: " + item.path);
+
+                        string normalizedHash = ComputeSha256(canonicalBytes);
+                        if (!string.Equals(normalizedHash, item.sha256, StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidDataException(
+                                "Source SHA-256 mismatch after Windows line-ending normalization: " + item.path);
+
+                        windowsLineEndingFiles++;
+                    }
+
+                    totalBytes += canonicalBytes.LongLength;
                     verified++;
                     if (i % 12 == 0 || i == manifest.files.Length - 1)
                     {
@@ -140,7 +163,8 @@ public static class OriginalGameEditorPreview
                 "Source: " + manifest.source_archive + "\n" +
                 "Snapshot: " + manifest.source_version + "\n" +
                 "Files verified: " + verified + " / " + manifest.file_count + "\n" +
-                "Bytes verified: " + totalBytes.ToString("N0") + "\n\n" +
+                "Bytes verified (canonical LF): " + totalBytes.ToString("N0") + "\n" +
+                "Windows line-ending conversions normalized: " + windowsLineEndingFiles + "\n\n" +
                 "This validates the original HTML/JavaScript/WebGL game source, not the separate Unity prototype Animator rig.";
             Debug.Log("[Masiret Nagm] " + message.Replace("\n", " | "));
             EditorUtility.DisplayDialog("Original Game Source - PASS", message, "OK");
@@ -150,6 +174,48 @@ public static class OriginalGameEditorPreview
             EditorUtility.ClearProgressBar();
             Debug.LogError("[Masiret Nagm] Original game source validation failed: " + exception);
             EditorUtility.DisplayDialog("Original Game Source - FAIL", exception.Message, "OK");
+        }
+    }
+
+    static bool IsLineEndingSensitiveTextFile(string path)
+    {
+        string extension = Path.GetExtension(path ?? string.Empty).ToLowerInvariant();
+        switch (extension)
+        {
+            case ".txt": case ".md": case ".mjs": case ".js": case ".cjs":
+            case ".json": case ".html": case ".htm": case ".css": case ".xml":
+            case ".yml": case ".yaml": case ".webmanifest": case ".svg":
+            case ".csv": case ".tsv": case ".sh": case ".py": case ".cs":
+            case ".gradle": case ".properties": case ".toml": case ".ini":
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    static byte[] NormalizeTextLineEndings(byte[] bytes)
+    {
+        if (bytes == null || bytes.Length == 0)
+            return bytes ?? new byte[0];
+
+        using (MemoryStream normalized = new MemoryStream(bytes.Length))
+        {
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                byte value = bytes[i];
+                if (value == 13)
+                {
+                    // Fold both CRLF and lone CR into the manifest's canonical LF.
+                    if (i + 1 < bytes.Length && bytes[i + 1] == 10)
+                        i++;
+                    normalized.WriteByte(10);
+                }
+                else
+                {
+                    normalized.WriteByte(value);
+                }
+            }
+            return normalized.ToArray();
         }
     }
 
@@ -330,6 +396,21 @@ public static class OriginalGameEditorPreview
                     if (method == "GET")
                         stream.Write(body, 0, body.Length);
                 }
+            }
+            catch (IOException exception)
+            {
+                // Browsers routinely cancel speculative, replaced, or no-longer-needed
+                // asset requests. A closed client socket is not a game-source failure.
+                Debug.Log("[Masiret Nagm] Preview client closed a request before the response completed: " +
+                    exception.Message);
+            }
+            catch (SocketException exception)
+            {
+                Debug.Log("[Masiret Nagm] Preview client disconnected: " + exception.Message);
+            }
+            catch (ObjectDisposedException)
+            {
+                // Unity is shutting down or the preview server is being stopped.
             }
             catch (Exception exception)
             {
