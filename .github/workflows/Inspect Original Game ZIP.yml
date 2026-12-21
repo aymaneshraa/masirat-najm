@@ -1,0 +1,94 @@
+name: Inspect Original Game ZIP
+
+on:
+  workflow_dispatch:
+    inputs:
+      zip_path:
+        description: 'Original game ZIP path in the repository'
+        required: true
+        type: string
+        default: 'porject1.zip'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-source:
+    name: Inspect original game source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Inspect ZIP structure and game systems
+        env:
+          ZIP_PATH: ${{ inputs.zip_path }}
+        run: |
+          python3 - <<'PY'
+          import os, re, json, zipfile
+          from pathlib import Path
+
+          archive = Path(os.environ["ZIP_PATH"])
+          if not archive.is_file():
+              raise SystemExit(f"Archive not found: {archive}")
+
+          terms = re.compile(
+              r"career|legend|match|fixture|league|season|transfer|contract|"
+              r"squad|formation|tactic|player|football|goal|shot|pass|"
+              r"substitut|save|database|standings|tournament|cup|"
+              r"مسيرة|مباراة|لاعب|انتقال|تشكيل|دوري",
+              re.IGNORECASE
+          )
+          text_ext = {".js", ".html", ".json", ".css", ".xml", ".ts", ".txt"}
+          report = []
+          manifest = []
+
+          with zipfile.ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt ZIP member: {bad}")
+              files = [i for i in z.infolist() if not i.is_dir()]
+              print(f"ARCHIVE: {archive} ({archive.stat().st_size} bytes)")
+              print(f"FILES: {len(files)}")
+              print("\n=== COMPLETE FILE MANIFEST ===")
+              for i in files:
+                  print(f"{i.file_size:>10}  {i.filename}")
+                  manifest.append({"path": i.filename, "size": i.file_size})
+
+              print("\n=== GAME CODE INVENTORY ===")
+              for info in files:
+                  p = Path(info.filename)
+                  if p.suffix.lower() not in text_ext or info.file_size > 2_000_000:
+                      continue
+                  try:
+                      data = z.read(info).decode("utf-8-sig", errors="replace")
+                  except Exception:
+                      continue
+                  matches = [(n, line.strip()) for n, line in enumerate(data.splitlines(), 1)
+                             if terms.search(line)]
+                  if matches:
+                      print(f"\n--- {info.filename} ({len(matches)} matching lines) ---")
+                      for n, line in matches[:35]:
+                          print(f"{n}: {line[:260]}")
+                      report.append({
+                          "path": info.filename,
+                          "matching_lines": len(matches),
+                          "samples": [{"line": n, "text": line[:260]} for n, line in matches[:35]]
+                      })
+
+          Path("source-audit.json").write_text(
+              json.dumps({"archive": str(archive), "files": manifest, "game_code": report},
+                         ensure_ascii=False, indent=2),
+              encoding="utf-8"
+          )
+          print("\nAUDIT_JSON: source-audit.json")
+          PY
+
+      - name: Upload source audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: original-game-source-audit
+          path: source-audit.json
+          if-no-files-found: error
+          retention-days: 14
