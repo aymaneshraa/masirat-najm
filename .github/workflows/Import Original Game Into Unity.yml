@@ -67,8 +67,8 @@ jobs:
           import re
           web = root / "www"
           html = (web / "index.html").read_text(encoding="utf-8", errors="replace")
-          scripts = re.findall(r'<script\\b[^>]*?\\bsrc=["\\']([^"\\']+)["\\']', html, re.I)
-          styles = re.findall(r'<link\\b[^>]*?\\bhref=["\\']([^"\\']+\\.css(?:\\?[^"\\']*)?)["\\']', html, re.I)
+          scripts = re.findall(r'<script\b[^>]*?\bsrc=["\']([^"\']+)["\']', html, re.I)
+          styles = re.findall(r'<link\b[^>]*?\bhref=["\']([^"\']+\.css(?:\?[^"\']*)?)["\']', html, re.I)
           key_files = [
               "js/core.js", "js/app.js", "js/render3d.js", "js/render2d.js",
               "js/rig.js", "js/skel.js", "js/stad3d.js", "js/season.js",
@@ -97,7 +97,7 @@ jobs:
                     "- Original game uses browser APIs including WebGL/canvas, JavaScript, local storage and audio.",
                     "- Android/Cordova native hooks must be checked before replacing the Cordova host with a Unity Android WebView.",
                     "- Match, career, UI and asset loading must be validated in the embedded runtime before any native Unity rewrite is considered."]
-          (root / "SourceDocs" / "UNITY_MIGRATION_MAP.md").write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+          (root / "SourceDocs" / "UNITY_MIGRATION_MAP.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
           print(f"Imported {len(files)} files ({manifest['total_bytes']} bytes)")
           print(f"Found {len(scripts)} script tags and {len(styles)} stylesheets in the actual game entry page.")
           print("Required match engine and career files validated.")
