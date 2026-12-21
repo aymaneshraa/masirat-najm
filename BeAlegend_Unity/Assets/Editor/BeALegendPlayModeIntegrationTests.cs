@@ -117,6 +117,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditBenchRosterContract", AuditBenchRosterContract);
         RunAudit("AuditRuntimeSkinnedMeshIntegrity", AuditRuntimeSkinnedMeshIntegrity);
         RunAudit("AuditAnimationRelayOwnership", AuditAnimationRelayOwnership);
+        RunAudit("Animation relay resolves only its own player foot bones", AuditAnimationRelayUsesOwningPlayerHierarchy);
         RunAudit("AuditKickoffPhase", AuditKickoffPhase);
         RunAudit("AuditStadiumAndPitchFoundation", AuditStadiumAndPitchFoundation);
         RunAudit("AuditStadiumCrowdShadowCost", AuditStadiumCrowdShadowCost);
@@ -1429,6 +1430,72 @@ public static class BeALegendPlayModeIntegrationTests
             "Animation event ownership closure",
             "Expected 22 player-to-Animator-to-Relay and root-driver chains; inspected=" + inspected +
             ", valid relays=" + validRelayOwners + ", valid drivers=" + validDriverOwners + ".");
+    }
+
+    static void AuditAnimationRelayUsesOwningPlayerHierarchy()
+    {
+        GameObject sharedRoot = new GameObject("Shared Match Player Container");
+        try
+        {
+            GameObject firstPlayer = new GameObject("Foot Bone Owner A");
+            GameObject secondPlayer = new GameObject("Foot Bone Owner B");
+            firstPlayer.transform.SetParent(sharedRoot.transform, false);
+            secondPlayer.transform.SetParent(sharedRoot.transform, false);
+            firstPlayer.transform.position = new Vector3(-50f, 0f, 0f);
+            secondPlayer.transform.position = new Vector3(50f, 0f, 0f);
+
+            FootballerAgent firstAgent = firstPlayer.AddComponent<FootballerAgent>();
+            FootballerAgent secondAgent = secondPlayer.AddComponent<FootballerAgent>();
+
+            GameObject firstRig = new GameObject("Animator Rig A");
+            GameObject secondRig = new GameObject("Animator Rig B");
+            firstRig.transform.SetParent(firstPlayer.transform, false);
+            secondRig.transform.SetParent(secondPlayer.transform, false);
+            firstRig.AddComponent<Animator>();
+            secondRig.AddComponent<Animator>();
+
+            GameObject firstFoot = new GameObject("Bip01_R_Foot");
+            GameObject secondFoot = new GameObject("Bip01_R_Foot");
+            firstFoot.transform.SetParent(firstRig.transform, false);
+            secondFoot.transform.SetParent(secondRig.transform, false);
+            firstFoot.transform.localPosition = new Vector3(0f, 0f, 0.25f);
+            secondFoot.transform.localPosition = new Vector3(0f, 0f, 0.25f);
+
+            FootballerAnimationEventRelay firstRelay =
+                firstRig.AddComponent<FootballerAnimationEventRelay>();
+            FootballerAnimationEventRelay secondRelay =
+                secondRig.AddComponent<FootballerAnimationEventRelay>();
+
+            Vector3 firstContact = firstRelay.ContactPoint;
+            Vector3 secondContact = secondRelay.ContactPoint;
+            float firstError = Vector3.Distance(firstContact,
+                firstFoot.transform.position + firstFoot.transform.forward * 0.18f);
+            float secondError = Vector3.Distance(secondContact,
+                secondFoot.transform.position + secondFoot.transform.forward * 0.18f);
+            bool ownersCorrect =
+                firstRelay.GetComponentInParent<FootballerAgent>() == firstAgent &&
+                secondRelay.GetComponentInParent<FootballerAgent>() == secondAgent;
+
+            Check(ownersCorrect && firstError < 0.01f && secondError < 0.01f &&
+                Vector3.Distance(firstContact, secondContact) > 90f,
+                "Shared match container cannot cross-bind player feet",
+                "Each AnimationEvent relay must resolve its own player's foot even when all players share one scene root. " +
+                "Measured contact points: A=" + firstContact.ToString("F2") +
+                ", B=" + secondContact.ToString("F2") +
+                ", point errors=" + firstError.ToString("F3") + "/" + secondError.ToString("F3") + ".");
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Animation relay uses owning player hierarchy",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(sharedRoot);
+            else
+                UnityEngine.Object.DestroyImmediate(sharedRoot);
+        }
     }
 
     static void AuditKickoffPhase()
