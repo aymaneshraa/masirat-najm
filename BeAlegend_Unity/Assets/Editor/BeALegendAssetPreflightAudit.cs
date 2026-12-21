@@ -2,6 +2,7 @@
 using System;
 using System.Text;
 using System.IO;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
@@ -288,7 +289,7 @@ public static class BeALegendAssetPreflightAudit
             AnimationClip expectedClip = null;
             if (sourceActions.ContainsKey(actionName))
             {
-                Object[] sourceAssets = AssetDatabase.LoadAllAssetsAtPath(ModelPath);
+                UnityEngine.Object[] sourceAssets = AssetDatabase.LoadAllAssetsAtPath(ModelPath);
                 for (int assetIndex = 0; assetIndex < sourceAssets.Length; assetIndex++)
                 {
                     AnimationClip candidate = sourceAssets[assetIndex] as AnimationClip;
@@ -548,7 +549,7 @@ public static class BeALegendAssetPreflightAudit
         GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
         Require(model != null, "The imported character model could not be loaded.");
 
-        Object[] assets = AssetDatabase.LoadAllAssetsAtPath(ModelPath);
+        UnityEngine.Object[] assets = AssetDatabase.LoadAllAssetsAtPath(ModelPath);
         int verified = 0;
         for (int requiredIndex = 0; requiredIndex < RequiredSourceAnimationNames.Length; requiredIndex++)
         {
@@ -616,7 +617,7 @@ public static class BeALegendAssetPreflightAudit
             blend.blendParameter == "Speed" && !blend.useAutomaticThresholds,
             "Locomotion BlendTree must be a manual-threshold Simple1D tree driven by Speed.");
 
-        Object[] sourceAssets = AssetDatabase.LoadAllAssetsAtPath(ModelPath);
+        UnityEngine.Object[] sourceAssets = AssetDatabase.LoadAllAssetsAtPath(ModelPath);
         string[] expectedNames = { "idle", "walk", "run" };
         float[] expectedThresholds = { 0f, 0.45f, 1f };
         ChildMotion[] children = blend.children;
