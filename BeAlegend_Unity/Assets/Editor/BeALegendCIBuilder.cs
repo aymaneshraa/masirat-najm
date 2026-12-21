@@ -15,10 +15,6 @@ using UnityEngine.SceneManagement;
 public static class BeALegendCIBuilder
 {
     const string MatchScenePath = "Assets/Scenes/BeALegendMatch.unity";
-    const string PlayerPrefabPath = "Assets/Resources/Players/BeALegendPlayer.prefab";
-    const string AnimatorControllerPath = "Assets/Resources/Players/BeALegend.controller";
-    const string AvatarPath = "Assets/Resources/Players/BeALegendAvatar.asset";
-    const string ModelPath = "Assets/Art/Characters/Sports_Male_01_animations.glb";
     const string OutputDirectory = "Builds/Android";
     const string OutputPath = OutputDirectory + "/MasiratNajm.apk";
 
@@ -44,20 +40,11 @@ public static class BeALegendCIBuilder
             Require(File.Exists(Path.Combine(Application.dataPath, "Scripts/OriginalGameWebViewHost.cs")),
                 "OriginalGameWebViewHost.cs is missing from the Unity project.");
 
-            Require(AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath) != null,
-                "The source GLB did not import. Check glTFast package resolution and import errors.");
-
-            // Generate the character runtime assets using the same editor pipeline
-            // used by the project's Character Tools menu.
-            BeALegendCharacterSetup.BuildPlayerPrefab();
-            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            Require(AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath) != null,
-                "Player prefab generation did not produce " + PlayerPrefabPath + ".");
-            Require(AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(AnimatorControllerPath) != null,
-                "Animator controller generation did not produce " + AnimatorControllerPath + ".");
-            Avatar avatar = AssetDatabase.LoadAssetAtPath<Avatar>(AvatarPath);
-            Require(avatar != null && avatar.isValid,
-                "The generated Generic Avatar is missing or invalid.");
+            // The original V143 game contains its own match engine, stadium,
+            // player rigs, animations, teams and career system. Android must host
+            // that original runtime rather than build the unrelated Unity prototype
+            // capsules/pitch. Keep the legacy prototype source intact for editor
+            // development, but do not require its GLB/prefab pipeline for this APK.
 
             EnsureMatchScene();
             AssetDatabase.SaveAssets();
