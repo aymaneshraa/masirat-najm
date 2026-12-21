@@ -136,13 +136,13 @@ public static class OriginalGameEditorPreview
             if (totalBytes != manifest.total_bytes)
                 throw new InvalidDataException("The verified total source byte count does not match the manifest.");
 
-            string message = "Original game source is intact.\\n\\n" +
-                "Source: " + manifest.source_archive + "\\n" +
-                "Snapshot: " + manifest.source_version + "\\n" +
-                "Files verified: " + verified + " / " + manifest.file_count + "\\n" +
-                "Bytes verified: " + totalBytes.ToString("N0") + "\\n\\n" +
+            string message = "Original game source is intact.\n\n" +
+                "Source: " + manifest.source_archive + "\n" +
+                "Snapshot: " + manifest.source_version + "\n" +
+                "Files verified: " + verified + " / " + manifest.file_count + "\n" +
+                "Bytes verified: " + totalBytes.ToString("N0") + "\n\n" +
                 "This validates the original HTML/JavaScript/WebGL game source, not the separate Unity prototype Animator rig.";
-            Debug.Log("[Masiret Nagm] " + message.Replace("\\n", " | "));
+            Debug.Log("[Masiret Nagm] " + message.Replace("\n", " | "));
             EditorUtility.DisplayDialog("Original Game Source - PASS", message, "OK");
         }
         catch (Exception exception)
