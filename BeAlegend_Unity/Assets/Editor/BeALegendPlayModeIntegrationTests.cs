@@ -39,6 +39,14 @@ public static class BeALegendPlayModeIntegrationTests
             return;
         }
 
+        string playerAssetProblem;
+        if (!BeALegendCharacterSetup.EnsureBuiltPlayerAssetsForSmokeTest(out playerAssetProblem))
+        {
+            Debug.LogError("[Be A Legend] Play Mode smoke test stopped before entering Play Mode: " +
+                playerAssetProblem);
+            return;
+        }
+
         if (!PrepareMatchSceneForSmokeTest())
             return;
 
@@ -1049,6 +1057,7 @@ public static class BeALegendPlayModeIntegrationTests
             "StumbleTrigger", "FallTrigger", "GetUpTrigger", "HeaderTrigger"
         };
 
+        string controllerDiagnostic = "none";
         for (int i = 0; i < agents.Length; i++)
         {
             FootballerAgent agent = agents[i];
@@ -1082,12 +1091,30 @@ public static class BeALegendPlayModeIntegrationTests
             for (int t = 0; t < expectedTriggers.Length; t++)
                 if (!triggerNames.Contains(expectedTriggers[t]))
                     complete = false;
+            if (string.Equals(controllerDiagnostic, "none", StringComparison.Ordinal))
+            {
+                StringBuilder parameterSummary = new StringBuilder();
+                for (int p = 0; p < parameters.Length; p++)
+                {
+                    if (p > 0) parameterSummary.Append(", ");
+                    parameterSummary.Append(parameters[p].name);
+                    parameterSummary.Append(":");
+                    parameterSummary.Append(parameters[p].type);
+                }
+                controllerDiagnostic = "player=" + agent.name +
+                    ", controller=" + animator.runtimeAnimatorController.name +
+                    ", controllerType=" + animator.runtimeAnimatorController.GetType().Name +
+                    ", parameterCount=" + parameters.Length +
+                    ", parameters=[" + parameterSummary + "]";
+            }
             if (complete)
                 completeControllers++;
         }
 
         Check(inspected == 22, "Animator parameter inspection", "Expected 22 active controllers to inspect; found " + inspected + ".");
-        Check(completeControllers == 22, "Locomotion and action parameters", "All controllers should expose Speed/ Sprint/ Moving and all 23 action triggers; complete=" + completeControllers + "/22.");
+        Check(completeControllers == 22, "Locomotion and action parameters",
+            "All controllers should expose Speed/ Sprint/ Moving and all 23 action triggers; complete=" +
+            completeControllers + "/22. Runtime sample: " + controllerDiagnostic + ".");
     }
 
     static void AuditGeneratedAnimationEvents()
