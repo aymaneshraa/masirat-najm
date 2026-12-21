@@ -1,4 +1,5 @@
 using UnityEngine;
+using System;
 using UnityEngine.UI;
 using System.Collections.Generic;
 
@@ -281,7 +282,7 @@ public class MatchRuntime : MonoBehaviour
                 float lanePenalty = Mathf.Abs(
                     candidate.FormationPosition.z - defensiveCrossZones[zone].z) * 0.16f;
                 float score = offset.magnitude + lanePenalty - roleBonus;
-                int candidateId = candidate.GetInstanceID();
+                int candidateId = candidate.GetEntityId();
                 if (score < bestScore - 0.0001f ||
                     (Mathf.Abs(score - bestScore) <= 0.0001f && candidateId < bestId))
                 {
@@ -447,7 +448,7 @@ public class MatchRuntime : MonoBehaviour
 
     public bool TryGetDefensiveGroundBallCoverTarget(
         FootballerAgent requestingDefender, Vector3 ballPosition, float attack,
-        out Vector3 coverTarget)
+        bool allowLooseRebound, out Vector3 coverTarget)
     {
         coverTarget = Vector3.zero;
         if (requestingDefender == null || requestingDefender.match != this ||
@@ -701,7 +702,7 @@ public class MatchRuntime : MonoBehaviour
         if (string.IsNullOrWhiteSpace(playerId)) return null;
         for (int i = 0; i < matchPlayerStats.Count; i++)
             if (matchPlayerStats[i] != null &&
-                string.Equals(matchPlayerStats[i].playerId, playerId, StringComparison.Ordinal))
+                string.Equals(matchPlayerStats[i].playerId, playerId, System.StringComparison.Ordinal))
                 return matchPlayerStats[i];
         return null;
     }
@@ -1163,7 +1164,12 @@ public class MatchRuntime : MonoBehaviour
     public bool TryValidateMatchSaveCompatibility(MatchSaveData data,
         string expectedHomeTeamId, string expectedAwayTeamId, out string reason)
     {
-        if (data == null || !data.IsValid(out reason))
+        if (data == null)
+        {
+            reason = "Missing match save data.";
+            return false;
+        }
+        if (!data.IsValid(out reason))
             return false;
         if (string.IsNullOrWhiteSpace(expectedHomeTeamId) ||
             string.IsNullOrWhiteSpace(expectedAwayTeamId) ||
@@ -3734,10 +3740,10 @@ public void Dribble()
             if (facing.sqrMagnitude < 0.01f) facing = goalDirection;
             float bodyAlignment = Mathf.Clamp01((Vector3.Dot(facing, goalDirection) + 0.15f) / 1.15f);
 
-            Vector3 ballOffset = ball.position - p.position;
-            ballOffset.y = 0f;
-            float ballSide = ballOffset.sqrMagnitude > 0.01f
-                ? Vector3.Dot(ballOffset.normalized, p.right)
+            Vector3 shotBallOffset = ball.position - p.position;
+            shotBallOffset.y = 0f;
+            float ballSide = shotBallOffset.sqrMagnitude > 0.01f
+                ? Vector3.Dot(shotBallOffset.normalized, p.right)
                 : 0f;
             float ballAlignment = 1f - Mathf.Clamp01(Mathf.Abs(ballSide) - 0.15f) * 0.42f;
 
