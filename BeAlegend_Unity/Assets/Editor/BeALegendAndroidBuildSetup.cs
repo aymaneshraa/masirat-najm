@@ -9,7 +9,7 @@ using UnityEngine;
 /// </summary>
 public static class BeALegendAndroidBuildSetup
 {
-    const int MinimumSupportedAndroidApi = 23;
+    const int MinimumSupportedAndroidApi = 24;
 
     [MenuItem("Be A Legend/Android/Configure 64-bit Android Build")]
     public static void ConfigureAndroidBuild()
@@ -18,7 +18,13 @@ public static class BeALegendAndroidBuildSetup
             NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
 
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
+        PlayerSettings.Android.forceInternetPermission = true;
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+        PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+        PlayerSettings.allowedAutorotateToLandscapeRight = true;
+        PlayerSettings.allowedAutorotateToPortrait = false;
+        PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
         PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
 
         AssetDatabase.SaveAssets();
@@ -54,7 +60,7 @@ public static class BeALegendAndroidBuildSetup
 
         AndroidSdkVersions minimum = PlayerSettings.Android.minSdkVersion;
         Require((int)minimum >= MinimumSupportedAndroidApi,
-            "Android minimum API must be 23 or newer; current value is " + minimum + ".");
+            "Android minimum API must be 24 or newer; current value is " + minimum + ".");
 
         AndroidSdkVersions target = PlayerSettings.Android.targetSdkVersion;
         Require(target == AndroidSdkVersions.AndroidApiLevelAuto ||
