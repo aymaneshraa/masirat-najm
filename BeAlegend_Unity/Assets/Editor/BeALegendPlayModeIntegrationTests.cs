@@ -339,23 +339,35 @@ public static class BeALegendPlayModeIntegrationTests
 
         AudioSource[] sources = audioSystems[0].GetComponents<AudioSource>();
         bool hasLoopingAmbience = false;
-        bool hasOneShotCueSource = false;
         for (int i = 0; i < sources.Length; i++)
         {
             AudioSource source = sources[i];
-            if (source == null || source.clip == null) continue;
-            if (source.loop && source.clip.length >= 3f)
+            if (source != null && source.enabled && source.loop &&
+                source.clip != null && source.clip.length >= 3f)
                 hasLoopingAmbience = true;
-            if (!source.loop)
-                hasOneShotCueSource = true;
         }
+
+        FieldInfo cueSourceField = typeof(BeALegendMatchAudio).GetField(
+            "cueSource", BindingFlags.Instance | BindingFlags.NonPublic);
+        FieldInfo whistleClipField = typeof(BeALegendMatchAudio).GetField(
+            "whistleClip", BindingFlags.Instance | BindingFlags.NonPublic);
+        FieldInfo goalClipField = typeof(BeALegendMatchAudio).GetField(
+            "goalClip", BindingFlags.Instance | BindingFlags.NonPublic);
+        AudioSource cueSource = cueSourceField != null
+            ? cueSourceField.GetValue(audioSystems[0]) as AudioSource : null;
+        AudioClip whistleClip = whistleClipField != null
+            ? whistleClipField.GetValue(audioSystems[0]) as AudioClip : null;
+        AudioClip goalClip = goalClipField != null
+            ? goalClipField.GetValue(audioSystems[0]) as AudioClip : null;
+        bool hasOneShotCueSource = cueSource != null && cueSource.enabled &&
+            !cueSource.loop && whistleClip != null && goalClip != null;
 
         Check(hasLoopingAmbience,
             "Stadium ambience source",
             "A looping ambience clip must be attached and playing during the match.");
         Check(hasOneShotCueSource,
             "Match event cue source",
-            "A one-shot source must be available for goals and referee whistles.");
+            "An enabled non-looping AudioSource and generated whistle/goal clips must be available for PlayOneShot.");
     }
 
     static void AuditApplicationSuspendResume()
@@ -488,10 +500,7 @@ public static class BeALegendPlayModeIntegrationTests
         }
         finally
         {
-            if (Application.isPlaying)
-                UnityEngine.Object.Destroy(owner);
-            else
-                UnityEngine.Object.DestroyImmediate(owner);
+            UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
@@ -580,8 +589,7 @@ public static class BeALegendPlayModeIntegrationTests
         }
         finally
         {
-            if (Application.isPlaying) UnityEngine.Object.Destroy(owner);
-            else UnityEngine.Object.DestroyImmediate(owner);
+            UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
@@ -820,7 +828,9 @@ public static class BeALegendPlayModeIntegrationTests
         try
         {
             FootballerAgent agent = owner.AddComponent<FootballerAgent>();
-            FootballerAnimationDriver driver = owner.AddComponent<FootballerAnimationDriver>();
+            FootballerAnimationDriver driver = owner.GetComponent<FootballerAnimationDriver>();
+            if (driver == null)
+                driver = owner.AddComponent<FootballerAnimationDriver>();
             FieldInfo driverField = typeof(FootballerAgent).GetField(
                 "animationDriver", BindingFlags.Instance | BindingFlags.NonPublic);
             FieldInfo lastActionField = typeof(FootballerAnimationDriver).GetField(
@@ -1194,12 +1204,26 @@ public static class BeALegendPlayModeIntegrationTests
         if (controls.Length == 1)
         {
             TouchMatchControls touchControls = controls[0];
-            Check(touchControls.isActiveAndEnabled && touchControls.gameObject.activeInHierarchy,
+            MatchRuntime currentMatch = matches.Length == 1 ? matches[0] : null;
+            bool controlsShouldBeEnabled = currentMatch != null &&
+                !currentMatch.IsKickoffPending && !currentMatch.IsMatchEnded;
+            bool controlsLifecycleValid = touchControls.gameObject.activeInHierarchy &&
+                touchControls.enabled == controlsShouldBeEnabled;
+            Check(controlsLifecycleValid,
                 "Touch controls lifecycle",
-                "OnGUI touch controls must be enabled and active in the match scene.");
-            Check(matches.Length == 1 && touchControls.game == matches[0],
+                currentMatch == null
+                    ? "The active scene must contain exactly one MatchRuntime."
+                    : "Controls must remain disabled before KICK OFF and after full time, and enabled during live gameplay. " +
+                      "kickoffPending=" + currentMatch.IsKickoffPending +
+                      ", matchEnded=" + currentMatch.IsMatchEnded +
+                      ", componentEnabled=" + touchControls.enabled + ".");
+            bool referenceValid = currentMatch != null && touchControls.game == currentMatch;
+            Check(referenceValid,
                 "Touch controls match reference",
-                "TouchMatchControls must send input to the current MatchRuntime.");
+                "TouchMatchControls must target the active MatchRuntime. " +
+                "matchCount=" + matches.Length +
+                ", controlsTarget=" + (touchControls.game != null ? touchControls.game.GetInstanceID().ToString() : "null") +
+                ", activeMatch=" + (currentMatch != null ? currentMatch.GetInstanceID().ToString() : "none") + ".");
             Check(touchControls.GetComponentInParent<Canvas>() != null,
                 "Touch controls HUD parent",
                 "The IMGUI touch-controls component must remain inside the gameplay HUD hierarchy.");
@@ -1598,10 +1622,7 @@ public static class BeALegendPlayModeIntegrationTests
         }
         finally
         {
-            if (Application.isPlaying)
-                UnityEngine.Object.Destroy(sharedRoot);
-            else
-                UnityEngine.Object.DestroyImmediate(sharedRoot);
+            UnityEngine.Object.DestroyImmediate(sharedRoot);
         }
     }
 
