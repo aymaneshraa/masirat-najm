@@ -79,7 +79,12 @@ public sealed class FootballerAnimationEventRelay : MonoBehaviour
 
     void CacheContactFoot()
     {
-        Transform hierarchyRoot = transform.root;
+        // Resolve bones only inside the FootballerAgent that owns this relay.
+        // transform.root may be a shared match container holding all 22 players;
+        // scanning it can bind this relay to another player's identically named
+        // foot bone, producing contact points tens of metres away.
+        FootballerAgent ownerAgent = GetComponentInParent<FootballerAgent>();
+        Transform hierarchyRoot = ownerAgent != null ? ownerAgent.transform : transform;
         if (hierarchyRoot == null)
             return;
 
