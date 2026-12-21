@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/Build Be A Legend Unity Android APK.yml'
       - 'BeAlegend_Unity/Assets/Scripts/OriginalGameWebViewHost.cs'
+      - 'BeAlegend_Unity/Assets/Scripts/BeALegendBootstrap.cs'
       - 'BeAlegend_Unity/Assets/Editor/BeALegendCIBuilder.cs'
       - 'BeAlegend_Unity/Assets/Editor/BeALegendAndroidBuildSetup.cs'
       - 'BeAlegend_Unity/Assets/StreamingAssets/OriginalGame/**'
