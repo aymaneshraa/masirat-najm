@@ -1,2 +1,14 @@
-# Preserve the source archive's canonical LF line endings on every OS.
-Assets/StreamingAssets/OriginalGame/** text eol=lf
+# Keep text-based original game source in canonical LF form on Windows.
+# Binary assets (MP3, GLB, PNG, JPG, fonts, WebP) are intentionally not matched.
+Assets/StreamingAssets/OriginalGame/**/*.mjs text eol=lf
+Assets/StreamingAssets/OriginalGame/**/*.js text eol=lf
+Assets/StreamingAssets/OriginalGame/**/*.cjs text eol=lf
+Assets/StreamingAssets/OriginalGame/**/*.json text eol=lf
+Assets/StreamingAssets/OriginalGame/**/*.txt text eol=lf
+Assets/StreamingAssets/OriginalGame/**/*.md text eol=lf
+Assets/StreamingAssets/OriginalGame/**/*.html text eol=lf
+Assets/StreamingAssets/OriginalGame/**/*.css text eol=lf
+Assets/StreamingAssets/OriginalGame/**/*.xml text eol=lf
+Assets/StreamingAssets/OriginalGame/**/*.webmanifest text eol=lf
+Assets/StreamingAssets/OriginalGame/**/*.py text eol=lf
+Assets/StreamingAssets/OriginalGame/**/*.LICENSE text eol=lf
