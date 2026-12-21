@@ -21,7 +21,7 @@ using UnityEngine.Android;
 public sealed class OriginalGameWebViewHost : MonoBehaviour
 {
     [Serializable]
-    sealed class ImportFile
+    public sealed class ImportFile
     {
         public string path;
         public long bytes;
@@ -29,7 +29,7 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
     }
 
     [Serializable]
-    sealed class ImportManifest
+    public sealed class ImportManifest
     {
         public string source_archive;
         public string source_version;
@@ -358,6 +358,7 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
                 decorView.Call("addView", webView, layout);
             }
 
+            webView.Call("setElevation", 100f);
             webView.Call("bringToFront");
             webView.Call("requestFocus");
             webView.Call("loadUrl", entryUrl);
