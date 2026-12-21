@@ -41,6 +41,7 @@ jobs:
           DEST="BeAlegend_Unity/Assets/StreamingAssets/OriginalGame"
           mkdir -p "$DEST"
           rm -rf "$DEST/www" "$DEST/SourceDocs"
+          rm -f "$DEST/IMPORT_SOURCE_MANIFEST.json"
           cp -a "$SOURCE/www" "$DEST/www"
           mkdir -p "$DEST/SourceDocs"
           cp "$SOURCE/README.md" "$SOURCE/package.json" "$SOURCE/config.xml" "$SOURCE/VERSION.txt" "$DEST/SourceDocs/"
@@ -54,7 +55,7 @@ jobs:
           manifest = {
               "source_archive": "porject1.zip",
               "source_folder": "b143",
-              "source_version": "V143 family (verified by archived version and update manifests)",
+              "source_version": "b143 archive snapshot (includes later V140/V145 feature modules)",
               "import_strategy": "Preserve original web game files byte-for-byte under Unity StreamingAssets; no rewrite or replacement of the original game logic in this import step.",
               "file_count": len(files),
               "total_bytes": sum(p.stat().st_size for p in files),
