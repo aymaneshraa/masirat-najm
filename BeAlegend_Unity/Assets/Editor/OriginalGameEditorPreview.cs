@@ -7,6 +7,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
+using System.Security.Cryptography;
 
 /// <summary>
 /// Starts a localhost HTTP server from Unity Editor and opens the exact
@@ -27,6 +28,141 @@ public static class OriginalGameEditorPreview
     {
         EditorApplication.quitting += StopServer;
         AssemblyReloadEvents.beforeAssemblyReload += StopServer;
+    }
+
+    [Serializable]
+    sealed class EditorImportFile
+    {
+        public string path;
+        public long bytes;
+        public string sha256;
+    }
+
+    [Serializable]
+    sealed class EditorImportManifest
+    {
+        public string source_archive;
+        public string source_version;
+        public int file_count;
+        public long total_bytes;
+        public EditorImportFile[] files;
+    }
+
+    [MenuItem("Tools/Masiret Nagm/Validate Original Game Source")]
+    public static void ValidateOriginalGameSource()
+    {
+        string sourceRoot = Path.GetFullPath(Path.Combine(Application.dataPath,
+            "StreamingAssets/OriginalGame"));
+        string manifestPath = Path.Combine(sourceRoot, "IMPORT_SOURCE_MANIFEST.json");
+        try
+        {
+            if (!File.Exists(manifestPath))
+                throw new FileNotFoundException("Original game import manifest is missing.", manifestPath);
+
+            EditorImportManifest manifest = JsonUtility.FromJson<EditorImportManifest>(
+                File.ReadAllText(manifestPath, Encoding.UTF8));
+            if (manifest == null || manifest.files == null || manifest.files.Length == 0 ||
+                manifest.file_count != manifest.files.Length)
+                throw new InvalidDataException("Original game import manifest is empty or inconsistent.");
+
+            string rootPrefix = sourceRoot.TrimEnd(Path.DirectorySeparatorChar,
+                Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            long totalBytes = 0;
+            int verified = 0;
+
+            try
+            {
+                for (int i = 0; i < manifest.files.Length; i++)
+                {
+                    EditorImportFile item = manifest.files[i];
+                    if (item == null || string.IsNullOrWhiteSpace(item.path) ||
+                        string.IsNullOrWhiteSpace(item.sha256))
+                        throw new InvalidDataException("Invalid import-manifest entry at index " + i + ".");
+
+                    string relative = item.path.Replace('/', Path.DirectorySeparatorChar);
+                    string fullPath = Path.GetFullPath(Path.Combine(sourceRoot, relative));
+                    if (!fullPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("Unsafe path in source manifest: " + item.path);
+                    if (!File.Exists(fullPath))
+                        throw new FileNotFoundException("Original game source file is missing: " + item.path, fullPath);
+
+                    byte[] bytes = File.ReadAllBytes(fullPath);
+                    if (bytes.LongLength != item.bytes)
+                        throw new InvalidDataException("Source size mismatch: " + item.path);
+                    string actualHash = ComputeSha256(bytes);
+                    if (!string.Equals(actualHash, item.sha256, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("Source SHA-256 mismatch: " + item.path);
+
+                    totalBytes += bytes.LongLength;
+                    verified++;
+                    if (i % 12 == 0 || i == manifest.files.Length - 1)
+                    {
+                        EditorUtility.DisplayProgressBar("Validating Original Game Source",
+                            "Checking " + (i + 1) + " / " + manifest.files.Length + ": " + item.path,
+                            (i + 1f) / manifest.files.Length);
+                    }
+                }
+            }
+            finally
+            {
+                EditorUtility.ClearProgressBar();
+            }
+
+            string webRoot = Path.Combine(sourceRoot, "www");
+            string[] requiredFiles =
+            {
+                "index.html",
+                "js/native-compat.js",
+                "js/core.js",
+                "js/app.js",
+                "js/rig.js",
+                "js/stad3d.js",
+                "js/v143-menu-hero.js"
+            };
+            for (int i = 0; i < requiredFiles.Length; i++)
+            {
+                string requiredPath = Path.Combine(webRoot,
+                    requiredFiles[i].Replace('/', Path.DirectorySeparatorChar));
+                if (!File.Exists(requiredPath))
+                    throw new FileNotFoundException("Required original gameplay file is missing: " +
+                        requiredFiles[i], requiredPath);
+            }
+
+            string index = File.ReadAllText(Path.Combine(webRoot, "index.html"), Encoding.UTF8);
+            if (index.IndexOf("native-compat.js", StringComparison.Ordinal) < 0 ||
+                index.IndexOf("v143-menu-hero.js", StringComparison.Ordinal) < 0)
+                throw new InvalidDataException("The original entry page does not load the required Unity compatibility and V143 menu scripts.");
+
+            if (totalBytes != manifest.total_bytes)
+                throw new InvalidDataException("The verified total source byte count does not match the manifest.");
+
+            string message = "Original game source is intact.\\n\\n" +
+                "Source: " + manifest.source_archive + "\\n" +
+                "Snapshot: " + manifest.source_version + "\\n" +
+                "Files verified: " + verified + " / " + manifest.file_count + "\\n" +
+                "Bytes verified: " + totalBytes.ToString("N0") + "\\n\\n" +
+                "This validates the original HTML/JavaScript/WebGL game source, not the separate Unity prototype Animator rig.";
+            Debug.Log("[Masiret Nagm] " + message.Replace("\\n", " | "));
+            EditorUtility.DisplayDialog("Original Game Source - PASS", message, "OK");
+        }
+        catch (Exception exception)
+        {
+            EditorUtility.ClearProgressBar();
+            Debug.LogError("[Masiret Nagm] Original game source validation failed: " + exception);
+            EditorUtility.DisplayDialog("Original Game Source - FAIL", exception.Message, "OK");
+        }
+    }
+
+    static string ComputeSha256(byte[] bytes)
+    {
+        using (SHA256 sha = SHA256.Create())
+        {
+            byte[] digest = sha.ComputeHash(bytes);
+            StringBuilder result = new StringBuilder(digest.Length * 2);
+            for (int i = 0; i < digest.Length; i++)
+                result.Append(digest[i].ToString("x2"));
+            return result.ToString();
+        }
     }
 
     [MenuItem("Tools/Masiret Nagm/Preview Original Game in Browser")]
