@@ -1,0 +1,37 @@
+# اختبار اللعبة الأصلية من Unity Editor
+
+## لماذا توجد أداة Preview منفصلة؟
+
+مضيف Android الموجود في `Assets/Scripts/OriginalGameWebViewHost.cs` يستخدم Android WebView الأصلي، ولذلك لا يعمل داخل Windows Unity Editor كما يعمل على الهاتف. Unity Editor لا يوفّر مكوّن WebView محليًا عامًا على Windows.
+
+أداة الاختبار هذه تشغّل خادم HTTP محليًا على `127.0.0.1` من داخل Unity Editor، ثم تفتح صفحة اللعبة الأصلية في المتصفح الافتراضي. المتصفح يقرأ نفس ملفات المصدر المحفوظة في:
+
+`Assets/StreamingAssets/OriginalGame/www`
+
+هذا يختبر HTML وJavaScript وWebGL والموارد المحلية الفعلية، وليس مشهد الـUnity prototype.
+
+## الخطوات
+
+1. افتح Unity Hub.
+2. أضف مجلد `BeAlegend_Unity` كمشروع.
+3. استخدم Unity `6000.6.12f1`.
+4. انتظر انتهاء Import وCompile.
+5. من القائمة العلوية اختر:
+   `Tools > Masiret Nagm > Preview Original Game in Browser`
+6. سيفتح المتصفح الافتراضي على عنوان محلي `http://127.0.0.1:<port>/index.html`.
+7. اختبر القائمة، المباراة السريعة، الكاميرا، التحكم، والحفظ. أبقِ Unity Editor مفتوحًا أثناء الاختبار حتى يظل الخادم المحلي يعمل.
+8. لإيقاف الخادم اختر:
+   `Tools > Masiret Nagm > Stop Original Game Preview`
+
+## تفسير النتائج
+
+- إذا ظهرت القائمة الأصلية وبدأت المباراة: مصدر اللعبة الأصلي يعمل على بيئة Chromium/Windows، وننتقل بعدها لاختبار Android WebView.
+- إذا ظهرت صفحة فارغة أو خطأ: افتح أدوات المطور في المتصفح (F12)، وانسخ أول JavaScript error وأي طلب محلي يرجع 404.
+- إذا لم تظهر قائمة Tools: راجع Unity Console؛ أداة Preview لم تُحمّل بسبب خطأ C# أو لم يكتمل Compile.
+
+## حدود هذا الاختبار
+
+- هذه المعاينة تفتح المتصفح خارج نافذة Game View، لكنها تُشغّل من قائمة Unity وتقرأ ملفات المشروع نفسها.
+- اختبار المتصفح لا يثبت وحده نجاح Android WebView أو Android JNI أو صلاحية APK.
+- خدمات Google Play Games وأي خدمة Cordova native غير موصولة هنا؛ طبقة التوافق المحلية لا تدّعي تسجيل دخول Google Play.
+- لا يتم تعديل أو استبدال ملفات محرك المباراة الأصلية أثناء هذا الاختبار.
