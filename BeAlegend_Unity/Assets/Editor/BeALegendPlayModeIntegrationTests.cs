@@ -3777,6 +3777,12 @@ public static class BeALegendPlayModeIntegrationTests
                 (bool)kickoffField.GetValue(match);
             Check(secondHalfKickerHome != openingTeamHome && match.IsKickoffPending,
                 "Second-half kickoff ownership", "The team that did not take the opening kickoff must restart the second half.");
+            Check(ball != null && !ball.isKinematic &&
+                ball.detectCollisions && ball.useGravity &&
+                ball.velocity.sqrMagnitude < 0.0001f &&
+                ball.angularVelocity.sqrMagnitude < 0.0001f,
+                "Second-half kickoff restores dynamic ball",
+                "The ball must be dynamic, collision-enabled, gravity-enabled and stationary before the second-half kickoff.");
         }
         catch (Exception exception)
         {
@@ -3796,12 +3802,15 @@ public static class BeALegendPlayModeIntegrationTests
             }
             if (ball != null)
             {
-                ball.position = ballPosition;
-                ball.velocity = ballVelocity;
-                ball.angularVelocity = ballAngularVelocity;
-                ball.isKinematic = ballKinematic;
+                // Restore kinematic state only after velocity fields have been
+                // restored while the body is dynamic.
+                ball.isKinematic = false;
                 ball.detectCollisions = ballDetectCollisions;
                 ball.useGravity = ballGravity;
+                ball.velocity = ballVelocity;
+                ball.angularVelocity = ballAngularVelocity;
+                ball.position = ballPosition;
+                ball.isKinematic = ballKinematic;
             }
             foreach (KeyValuePair<System.Reflection.FieldInfo, object> item in savedState)
                 item.Key.SetValue(match, item.Value);
