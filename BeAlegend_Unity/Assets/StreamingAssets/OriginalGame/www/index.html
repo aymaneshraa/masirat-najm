@@ -22,6 +22,7 @@ window.__bootPrevDied=function(){try{if(!prev||!prev.s)return false;var has=func
 window.__bootTrail=function(force){try{if(!prev||!prev.s||(!force&&!window.__bootPrevDied()))return '';return 'boot trail (previous launch, ms since start, js heap MB): '+prev.s.map(function(r){return r[0]+'@'+r[1]+'ms/'+r[2]+'MB';}).join(', ')+(prev.hb?' | last heartbeat '+prev.hb[0]+'ms/'+prev.hb[1]+'MB':' | no heartbeat')+(prev.v===2?' | taps '+prev.tp+(prev.tp?' (last @'+prev.lt+'ms)':'')+' | went background '+prev.hd+'x | max js stall '+prev.gap+'ms':'');}catch(e){return '';}};
 window.__bc('start');var hbn=0,hbl=Date.now(),hbi=setInterval(function(){try{var nw=Date.now();cur.gap=Math.max(cur.gap,nw-hbl-1000);hbl=nw;cur.hb=[nw-t0,hp()];save();if(++hbn>=90)clearInterval(hbi);}catch(e){}},1000);/* (v223) لمسات وصلت للعبة + خروج للخلفية: عشان التقرير يفرّق بين لمس مش واصل أصلاً وبين لعبة مش بترد */try{addEventListener('pointerdown',function(){cur.tp++;cur.lt=Date.now()-t0;if(cur.tp<=30)save();},{capture:true,passive:true});document.addEventListener('visibilitychange',function(){if(document.hidden){cur.hd++;save();}else if(cur.hd){cur.s.push(['back',Date.now()-t0,hp()]);save();}});addEventListener('pagehide',function(){cur.hd++;save();});}catch(e){}})();
 </script>
+<script src="js/native-compat.js?v=1"></script>
 <script src="js/i18n.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
