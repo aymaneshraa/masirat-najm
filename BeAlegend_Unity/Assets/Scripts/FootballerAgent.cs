@@ -1238,6 +1238,23 @@ public class FootballerAgent : MonoBehaviour
         if (!hasMoveInput && horizontalVelocity.sqrMagnitude > 5.5f * 5.5f)
             return;
         Vector3 targetVelocity;
+        runBlend = 0f;
+        sprintBlend = 0f;
+        receptionRunHandoffBlend = 0f;
+        slowReceptionAccelerationBlend = 0f;
+        normalRunTurnBlend = 0f;
+        turnExitCarryBlend = 0f;
+        gentleRunSteerBlend = 0f;
+        slowdownControlBlend = 0f;
+        slowdownMomentumHandoffBlend = 0f;
+        turnPaceRecoveryContribution = 0f;
+        runToDribbleTurnBlend = 0f;
+        sprintToCloseControlBlend = 0f;
+        sprintExitRecoveryBlend = 0f;
+        resumeContainment = 0f;
+        shortDribbleToRunBlend = 0f;
+        sprintTurnContainment = 0f;
+        turnExitSprintContainment = 0f;
 
         if (hasMoveInput)
         {
@@ -1245,12 +1262,12 @@ public class FootballerAgent : MonoBehaviour
             // previous sprint velocity into the ball after a sharp turn.
             float maxBallSpeed = match.IsSprintHeld ? 5.0f : 3.9f;
             float runSpeed = Mathf.Min(planarMoveVelocity.magnitude, maxBallSpeed);
-            float runBlend = Mathf.Clamp01(runSpeed / Mathf.Max(maxBallSpeed, 0.1f));
+            runBlend = Mathf.Clamp01(runSpeed / Mathf.Max(maxBallSpeed, 0.1f));
             // Smooth the handoff from a controlled ground reception into a
             // normal run when the receiver is already moving with the pass.
             // Opposing-direction first touches retain their stronger correction.
             float receptionRunHandoffPace = Mathf.InverseLerp(0.6f, 2.4f, runSpeed);
-            float receptionRunHandoffBlend = receptionCarryBlend *
+            receptionRunHandoffBlend = receptionCarryBlend *
                 (1f - receptionTurnBlend) *
                 Mathf.SmoothStep(0f, 1f, receptionRunHandoffPace) *
                 (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
@@ -1258,7 +1275,7 @@ public class FootballerAgent : MonoBehaviour
             // move the player ahead of the ball. Restore a little lead and response
             // only while the reception window is active and the ball remains slow.
             float slowReceptionAccelerationPace = Mathf.InverseLerp(0.35f, 1.8f, runSpeed);
-            float slowReceptionAccelerationBlend = receptionCarryBlend *
+            slowReceptionAccelerationBlend = receptionCarryBlend *
                 (1f - receptionTurnBlend) *
                 Mathf.SmoothStep(0f, 1f, slowReceptionAccelerationPace) *
                 (1f - Mathf.InverseLerp(1.4f, 3.0f, horizontalVelocity.magnitude));
@@ -1267,10 +1284,10 @@ public class FootballerAgent : MonoBehaviour
             // button alone. This avoids a sudden forward target jump when sprint
             // is pressed before the player's acceleration has caught up.
             float sprintTopSpeed = Mathf.Max(speed * 1.45f, speed + 0.1f);
-            float sprintBlend = Mathf.InverseLerp(speed, sprintTopSpeed, planarMoveVelocity.magnitude);
+            sprintBlend = Mathf.InverseLerp(speed, sprintTopSpeed, planarMoveVelocity.magnitude);
             // During a sharp change of direction at normal running pace,
             // tighten the next touch briefly without stacking with sprint turns.
-            float normalRunTurnBlend = runBlend *
+            normalRunTurnBlend = runBlend *
                 Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(dribbleTurnBlend)) *
                 (1f - sprintBlend);
             // As the player exits a turn and the ball's roll realigns with
@@ -1283,7 +1300,7 @@ public class FootballerAgent : MonoBehaviour
                 Mathf.Clamp01(dribbleTurnBlend * 1.5f));
             float turnExitSpeedFade = 1f - Mathf.SmoothStep(0f, 1f,
                 Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
-            float turnExitCarryBlend = rapidTurnBlend * runBlend * (1f - sprintBlend) *
+            turnExitCarryBlend = rapidTurnBlend * runBlend * (1f - sprintBlend) *
                 turnExitAlignment * turnExitSharpnessFade * turnExitSpeedFade;
             // Gentle steering changes during a normal run need a small,
             // progressive lead adjustment before a full turn is registered.
@@ -1292,7 +1309,7 @@ public class FootballerAgent : MonoBehaviour
                 Mathf.InverseLerp(0.10f, 0.55f, dribbleTurnBlend));
             float gentleRunSteerFade = 1f - Mathf.SmoothStep(0f, 1f,
                 Mathf.InverseLerp(0.65f, 1f, dribbleTurnBlend));
-            float gentleRunSteerBlend = runBlend * (1f - sprintBlend) *
+            gentleRunSteerBlend = runBlend * (1f - sprintBlend) *
                 gentleRunSteerProgress * gentleRunSteerFade *
                 (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
 
@@ -1324,7 +1341,7 @@ public class FootballerAgent : MonoBehaviour
             // Detect only that forward-speed gap, then shorten the next touch
             // lead and increase control response by a small bounded amount.
             float forwardSpeedExcess = Mathf.Max(0f, ballForwardSpeed - runSpeed);
-            float slowdownControlBlend = Mathf.InverseLerp(0.35f, 2.0f, forwardSpeedExcess);
+            slowdownControlBlend = Mathf.InverseLerp(0.35f, 2.0f, forwardSpeedExcess);
             // As the carrier settles from a run into a walk, bring the next
             // touch point slightly closer only when the ball still rolls ahead.
             // This reduces separation without forcing an abrupt stop or affecting turns.
@@ -1343,7 +1360,7 @@ public class FootballerAgent : MonoBehaviour
             // During a straight, gentle deceleration, retain a trace of the
             // ball's existing roll so the touch does not feel abruptly stopped.
             // Turning and faster balls fade this handoff out automatically.
-            float slowdownMomentumHandoffBlend = slowdownControlBlend *
+            slowdownMomentumHandoffBlend = slowdownControlBlend *
                 (1f - dribbleTurnBlend) *
                 (1f - Mathf.InverseLerp(3.0f, 4.6f, horizontalVelocity.magnitude));
             // Once the player rebuilds pace after a turn-induced slowdown,
@@ -1357,7 +1374,7 @@ public class FootballerAgent : MonoBehaviour
             // Pace recovery is nested inside the broader turn-exit handoff.
             // Reduce its separate contribution as that parent blend rises,
             // preventing the same exit phase from being counted twice.
-            float turnPaceRecoveryContribution = turnPaceRecoveryBlend *
+            turnPaceRecoveryContribution = turnPaceRecoveryBlend *
                 (1f - turnExitCarryBlend * 0.5f);
             // As the player accelerates again while residual ball momentum is
             // still ahead, gently restore the normal corrective touch response.
@@ -1370,25 +1387,25 @@ public class FootballerAgent : MonoBehaviour
             // When pace drops while the stick turns, contain the old forward
             // roll for a short interval. Favor a fresh direction change, but
             // fade the assist for fast balls that should remain free. 
-            float runToDribbleTurnBlend = slowdownControlBlend * dribbleTurnBlend *
+            runToDribbleTurnBlend = slowdownControlBlend * dribbleTurnBlend *
                 Mathf.Lerp(0.35f, 1f, rapidTurnBlend) *
                 (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
             // When the player drops out of sprint pace, briefly tighten the
             // next touch if the ball still carries forward sprint momentum.
             // Fade this out for very fast balls so the close-control assist
             // cannot brake a pass or clearance that should remain free.
-            float sprintToCloseControlBlend = sprintBlend * slowdownControlBlend *
+            sprintToCloseControlBlend = sprintBlend * slowdownControlBlend *
                 (1f - Mathf.InverseLerp(4.6f, 5.0f, ballForwardSpeed));
             // After sprint pace has fallen back to a normal run, briefly retain
             // a small close-control bias if the ball still carries excess speed.
             // This is separate from active-sprint containment and fades for turns
             // and genuinely fast balls.
-            float sprintExitRecoveryBlend = (1f - sprintBlend) * slowdownControlBlend *
+            sprintExitRecoveryBlend = (1f - sprintBlend) * slowdownControlBlend *
                 Mathf.InverseLerp(2.0f, 3.2f, runSpeed) *
                 (1f - dribbleTurnBlend) *
                 (1f - Mathf.InverseLerp(4.2f, 5.0f, horizontalVelocity.magnitude));
             float resumeBallSpeedExcess = Mathf.Max(0f, ballForwardSpeed - runSpeed);
-            float resumeContainment = moveResumeBlend *
+            resumeContainment = moveResumeBlend *
                 Mathf.InverseLerp(0.25f, 1.5f, resumeBallSpeedExcess);
             desiredLead = Mathf.Max(0.22f,
                 desiredLead - momentumLeadReduction
@@ -1405,7 +1422,7 @@ public class FootballerAgent : MonoBehaviour
             // touch point move forward gradually with the player's real pace.
             // Exclude full sprint so this handoff does not stack with sprint lead.
             float shortDribbleToRunPace = Mathf.InverseLerp(1.0f, 3.0f, runSpeed);
-            float shortDribbleToRunBlend =
+            shortDribbleToRunBlend =
                 Mathf.SmoothStep(0f, 1f, shortDribbleToRunPace) * (1f - sprintBlend);
             desiredLead = Mathf.Min(0.78f,
                 desiredLead + shortDribbleToRunBlend * 0.04f
@@ -1428,11 +1445,11 @@ public class FootballerAgent : MonoBehaviour
             // outside the next stride while the player's momentum redirects.
             // Bring the touch point a little closer only when sprint and turn
             // overlap; normal running and straight sprinting keep their lead.
-            float sprintTurnContainment = sprintBlend * dribbleTurnBlend;
+            sprintTurnContainment = sprintBlend * dribbleTurnBlend;
             // If sprint begins just as a sharp turn is ending, briefly keep
             // the touch target compact while the ball finishes aligning.
             // This handoff fades as the recent-turn window expires or alignment recovers.
-            float turnExitSprintContainment = rapidTurnBlend * sprintBlend *
+            turnExitSprintContainment = rapidTurnBlend * sprintBlend *
                 (1f - dribbleTurnBlend) *
                 (1f - Mathf.InverseLerp(0.35f, 0.80f, velocityAlignment));
             desiredLead = Mathf.Max(0.22f,
@@ -2522,7 +2539,7 @@ public class FootballerAgent : MonoBehaviour
     {
         Vector3 crossCoverTarget;
         if (match != null &&
-            match.TryGetDefensiveCrossCoverTarget(this, ballPos, attack, out crossCoverTarget))
+            match.TryGetDefensiveCrossCoverTarget(this, ballPos, attack, false, out crossCoverTarget))
         {
             // During a dangerous wide delivery, preserve separate post and box zones
             // instead of collapsing all cover defenders onto individual runners.
