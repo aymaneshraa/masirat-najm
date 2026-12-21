@@ -3412,6 +3412,26 @@ public class FootballerAgent : MonoBehaviour
         if (saveAnimationStarted)
             BeginGoalkeeperDive(predictedCrossingZ, timeToGoal, lowSave);
     }
+    bool IsEligiblePassReceiver(FootballerAgent passer, Transform candidateTransform)
+    {
+        if (passer == null || candidateTransform == null || candidateTransform == passer.transform)
+            return false;
+        FootballerAgent candidate = candidateTransform.GetComponent<FootballerAgent>();
+        return candidate != null && candidate.match == passer.match &&
+            candidate.home == passer.home && candidate.isActiveAndEnabled &&
+            candidate.gameObject.activeInHierarchy && !candidate.IsSentOff;
+    }
+
+    bool IsEligiblePassOpponent(FootballerAgent passer, Transform candidateTransform)
+    {
+        if (passer == null || candidateTransform == null)
+            return false;
+        FootballerAgent candidate = candidateTransform.GetComponent<FootballerAgent>();
+        return candidate != null && candidate.match == passer.match &&
+            candidate.home != passer.home && candidate.isActiveAndEnabled &&
+            candidate.gameObject.activeInHierarchy && !candidate.IsSentOff;
+    }
+
     Transform FindAdvancedTeammate(float attack)
     {
         Transform best = null;
