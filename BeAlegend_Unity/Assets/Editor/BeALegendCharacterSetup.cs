@@ -1466,6 +1466,34 @@ public static class BeALegendCharacterSetup
             }
         }
 
+        string[] requiredRuntimeActions =
+        {
+            "IdleVariant2", "IdleVariant3", "Cheer", "Clap", "Dance", "Talk", "Wave",
+            "Shoot", "Pass", "ThrowIn", "Tackle", "Dribble", "Catch",
+            "SaveCenter", "SaveLeft", "SaveRight", "SaveLowCenter", "SaveLowLeft",
+            "SaveLowRight", "Stumble", "Fall", "GetUp", "Header"
+        };
+        foreach (string actionName in requiredRuntimeActions)
+        {
+            string requiredTrigger = actionName + "Trigger";
+            bool foundTrigger = false;
+            foreach (AnimatorControllerParameter parameter in controller.parameters)
+            {
+                if (parameter.name == requiredTrigger &&
+                    parameter.type == AnimatorControllerParameterType.Trigger)
+                {
+                    foundTrigger = true;
+                    break;
+                }
+            }
+
+            if (!foundTrigger)
+            {
+                problem = "Animator Controller is missing runtime action trigger: " + requiredTrigger;
+                return false;
+            }
+        }
+
         if (prefab == null)
         {
             problem = "Player Prefab is missing: " + prefabPath;
@@ -2023,6 +2051,50 @@ public static class BeALegendCharacterSetup
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
         return true;
+    }
+
+    public static bool EnsureBuiltPlayerAssetsForSmokeTest(out string problem)
+    {
+        problem = null;
+        if (!EnsureBuildFolders())
+        {
+            problem = "Could not prepare the player asset folders.";
+            return false;
+        }
+
+        if (!TryRecoverInterruptedBuild())
+        {
+            problem = "An interrupted player-build transaction could not be recovered. Preserve the backup folder.";
+            return false;
+        }
+
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        if (ValidateBuildAssets(OutputFolder, out problem))
+            return true;
+
+        string initialProblem = problem;
+        bool rebuild = EditorUtility.DisplayDialog(
+            "Build Required Player Animation Assets",
+            "The approved player prefab/controller is missing or incomplete:\\n\\n" +
+            initialProblem + "\\n\\n" +
+            "Rebuild the Generic Avatar, all 23 action triggers, animation clips, controller and player prefab now? " +
+            "The existing approved asset set will be kept unless the complete new set passes validation.",
+            "Build Player Assets",
+            "Cancel");
+        if (!rebuild)
+        {
+            problem = "Player animation asset rebuild was cancelled. " + initialProblem;
+            return false;
+        }
+
+        BuildPlayerPrefab();
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        if (ValidateBuildAssets(OutputFolder, out problem))
+            return true;
+
+        problem = "The rebuilt player assets did not pass validation. Initial issue: " +
+            initialProblem + ". Rebuild result: " + problem;
+        return false;
     }
 
     [MenuItem("Be A Legend/Character Tools/Build Player Prefab")]
