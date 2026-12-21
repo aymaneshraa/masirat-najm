@@ -402,9 +402,18 @@ public sealed class BeALegendStadiumPresentation : MonoBehaviour
         if (materialCache.TryGetValue(color, out cached) && cached != null)
             return cached;
 
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (shader == null) shader = Shader.Find("Standard");
+        // Select a shader that belongs to the active render pipeline. Asking
+        // for URP/Lit in a Built-in project can return a missing shader in an
+        // Android player, which renders every runtime mesh bright magenta.
+        bool usesScriptablePipeline =
+            UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null;
+        Shader shader = usesScriptablePipeline
+            ? Shader.Find("Universal Render Pipeline/Lit")
+            : Shader.Find("Standard");
         if (shader == null) shader = Shader.Find("Unlit/Color");
+        if (shader == null)
+            shader = usesScriptablePipeline ? Shader.Find("Standard") :
+                Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Hidden/InternalErrorShader");
         if (shader == null)
         {
