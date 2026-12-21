@@ -269,8 +269,15 @@ public class BeALegendBootstrap : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
+#if UNITY_ANDROID && !UNITY_EDITOR
+        // Android builds now launch the preserved original V143 game through
+        // OriginalGameWebViewHost. Do not also spawn the unrelated prototype
+        // pitch, capsule teams, or prototype HUD over the original game.
+        return;
+#else
         if (FindAnyObjectByType<BeALegendBootstrap>() == null)
             new GameObject("BE A LEGEND - Runtime").AddComponent<BeALegendBootstrap>();
+#endif
     }
 
     void Awake()
