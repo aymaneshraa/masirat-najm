@@ -12,6 +12,23 @@
 
 ## الخطوات
 
+## Validate the original source before previewing
+
+From Unity's top menu choose:
+
+`Tools > Masiret Nagm > Validate Original Game Source`
+
+This new command reads `Assets/StreamingAssets/OriginalGame/IMPORT_SOURCE_MANIFEST.json`, checks all imported files against their expected size and SHA-256 hash, and confirms that the original V143 entry page loads the Unity compatibility shim and original menu module. A successful result should report 297 of 297 imported files verified.
+
+Then choose:
+
+`Tools > Masiret Nagm > Preview Original Game in Browser`
+
+This runs the original b143 HTML/JavaScript/WebGL game in the system browser using the same files bundled into the Android APK.
+
+The `Unity prototype Animator parameters` audit is separate. It checks the optional native Unity prototype player's Animator Controller (22 player instances). It is not a test of the original b143 WebGL rig, which is implemented in the original JavaScript game source.
+
+
 1. افتح Unity Hub.
 2. أضف مجلد `BeAlegend_Unity` كمشروع.
 3. استخدم Unity `6000.6.12f1`.
