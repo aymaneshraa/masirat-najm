@@ -48,7 +48,7 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
     AndroidJavaObject contentRoot;
     bool attached;
     bool attachRequested;
-    string status = "جاري تجهيز ملفات اللعبة الأصلية…";
+    string status = "Preparing original game files...";
     string errorMessage = "";
     float progress;
 
@@ -102,12 +102,12 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
             Application.persistentDataPath, OriginalStreamingRoot, "www", "index.html");
         if (!File.Exists(entryPath))
         {
-            SetFailure("ملف تشغيل اللعبة الأصلي index.html غير موجود بعد الاستخراج.");
+            SetFailure("Original game entry page is missing after extraction: www/index.html.");
             yield break;
         }
 
         string entryUrl = "file://" + entryPath.Replace("\\", "/");
-        status = "جاري فتح محرك المباراة الأصلي…";
+        status = "Opening original match engine...";
 
         for (int attempt = 0; attempt < 12 && !attachRequested; attempt++)
         {
@@ -117,7 +117,7 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
         }
 
         if (!attachRequested)
-            SetFailure("تعذر الوصول إلى Android Activity لفتح اللعبة.");
+            SetFailure("Android Activity was not available to open the original game.");
     }
 
     IEnumerator ExtractOriginalGame()
@@ -125,13 +125,14 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
         string streamingRoot = Application.streamingAssetsPath.TrimEnd('/');
         string manifestUrl = streamingRoot + "/" + ManifestRelativePath;
 
-        status = "قراءة فهرس ملفات اللعبة…";
+        status = "Reading original game manifest...";
         using (UnityWebRequest request = UnityWebRequest.Get(manifestUrl))
         {
+            request.timeout = 30;
             yield return request.SendWebRequest();
             if (request.result != UnityWebRequest.Result.Success)
             {
-                SetFailure("تعذر قراءة فهرس ملفات اللعبة: " + request.error);
+                SetFailure("Could not read the original game manifest: " + request.error);
                 yield break;
             }
 
@@ -142,14 +143,14 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
             }
             catch (Exception exception)
             {
-                SetFailure("فهرس ملفات اللعبة غير صالح: " + exception.Message);
+                SetFailure("Original game manifest JSON is invalid: " + exception.Message);
                 yield break;
             }
 
             if (manifest == null || manifest.files == null ||
                 manifest.files.Length == 0 || manifest.file_count != manifest.files.Length)
             {
-                SetFailure("فهرس الاستيراد ناقص أو لا يطابق عدد الملفات.");
+                SetFailure("Import manifest is incomplete or its file count is inconsistent.");
                 yield break;
             }
 
@@ -166,7 +167,7 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
                 string relative = item != null ? item.path : null;
                 if (!IsSafeRelativePath(relative))
                 {
-                    SetFailure("مسار ملف غير آمن داخل فهرس اللعبة.");
+                    SetFailure("Unsafe file path in the original game manifest.");
                     yield break;
                 }
 
@@ -176,7 +177,7 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
                     Path.DirectorySeparatorChar;
                 if (!destination.StartsWith(rootPrefix, StringComparison.Ordinal))
                 {
-                    SetFailure("مسار ملف خرج عن مجلد اللعبة.");
+                    SetFailure("An extracted file path escaped the original game folder.");
                     yield break;
                 }
 
@@ -202,28 +203,32 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
                     string sourceUrl = BuildStreamingAssetUrl(streamingRoot,
                         OriginalStreamingRoot + "/" + relative);
 
+                    status = "Downloading " + (i + 1) + " / " +
+                        manifest.files.Length + ": " + relative;
+                    progress = completed / (float)manifest.files.Length;
                     using (UnityWebRequest fileRequest = UnityWebRequest.Get(sourceUrl))
                     {
+                        fileRequest.timeout = 45;
                         fileRequest.downloadHandler = new DownloadHandlerBuffer();
                         yield return fileRequest.SendWebRequest();
 
                         if (fileRequest.result != UnityWebRequest.Result.Success)
                         {
-                            SetFailure("فشل استخراج الملف " + relative + ": " + fileRequest.error);
+                            SetFailure("Could not extract " + relative + ": " + fileRequest.error);
                             yield break;
                         }
 
                         byte[] data = fileRequest.downloadHandler.data;
                         if (data == null || data.LongLength != item.bytes)
                         {
-                            SetFailure("حجم الملف لا يطابق الفهرس: " + relative);
+                            SetFailure("File size does not match the import manifest: " + relative);
                             yield break;
                         }
 
                         if (!string.Equals(Hash(data), item.sha256,
                             StringComparison.OrdinalIgnoreCase))
                         {
-                            SetFailure("بصمة SHA-256 غير مطابقة للملف: " + relative);
+                            SetFailure("SHA-256 verification failed for: " + relative);
                             yield break;
                         }
 
@@ -237,8 +242,8 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
 
                 completed++;
                 progress = completed / (float)manifest.files.Length;
-                status = "تجهيز ملفات اللعبة الأصلية " + completed + " / " +
-                    manifest.files.Length + "  (" + Mathf.RoundToInt(progress * 100f) + "%)";
+                status = "Verified " + completed + " / " + manifest.files.Length +
+                    " files (" + Mathf.RoundToInt(progress * 100f) + "%)";
             }
 
             string marker = Path.Combine(persistentRoot, ".original-game-import-complete");
@@ -250,7 +255,7 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
                 manifest.file_count + ", bytes=" + manifest.total_bytes +
                 ", downloadedThisLaunch=" + transferredBytes);
 
-            status = "تم تجهيز اللعبة. جاري بدء المباراة…";
+            status = "Original game files are ready. Starting the game...";
             progress = 1f;
         }
     }
@@ -376,7 +381,7 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
         }
         catch (Exception exception)
         {
-            SetFailure("فشل فتح اللعبة الأصلية: " + exception.Message);
+            SetFailure("Could not open the original game WebView: " + exception.Message);
             Debug.LogError("[Masiret Original Host] WebView attach failed: " + exception);
             RemoveWebView();
         }
@@ -441,21 +446,23 @@ public sealed class OriginalGameWebViewHost : MonoBehaviour
         float width = Mathf.Min(Screen.width * 0.84f, 720f);
         float left = (Screen.width - width) * 0.5f;
         float top = Screen.height * 0.38f;
-        GUI.Label(new Rect(left, top, width, 56f), "مسيرة نجم", titleStyle);
-        GUI.Label(new Rect(left, top + 64f, width, 64f),
-            string.IsNullOrEmpty(errorMessage) ? status : errorMessage, bodyStyle);
+        GUI.Label(new Rect(left, top, width, 56f), "MASIRET NAGM", titleStyle);
+        string visibleMessage = string.IsNullOrEmpty(errorMessage) ? status : "ERROR: " + errorMessage;
+        GUI.Label(new Rect(left, top + 64f, width, 82f), visibleMessage, bodyStyle);
 
         if (string.IsNullOrEmpty(errorMessage))
         {
-            GUI.Box(new Rect(left, top + 142f, width, 12f), GUIContent.none);
-            GUI.Box(new Rect(left, top + 142f, width * progress, 12f), GUIContent.none);
+            GUI.Box(new Rect(left, top + 154f, width, 12f), GUIContent.none);
+            GUI.Box(new Rect(left, top + 154f, width * Mathf.Clamp01(progress), 12f), GUIContent.none);
+            GUI.Label(new Rect(left, top + 174f, width, 28f),
+                Mathf.RoundToInt(progress * 100f) + "%", bodyStyle);
         }
     }
 
     void SetFailure(string message)
     {
         errorMessage = message;
-        status = "تعذر تشغيل اللعبة الأصلية";
+        status = "Original game could not start.";
         Debug.LogError("[Masiret Original Host] " + message);
     }
 
