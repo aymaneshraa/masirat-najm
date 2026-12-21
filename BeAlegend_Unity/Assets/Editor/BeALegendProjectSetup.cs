@@ -12,9 +12,22 @@ public static class BeALegendProjectSetup
     static BeALegendProjectSetup()
     {
         EditorApplication.delayCall += EnsureMainScene;
+        EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
     }
+
+    static void OnPlayModeStateChanged(PlayModeStateChange state)
+    {
+        // Scene assets are created only after returning to Edit Mode.
+        // A delayed callback can otherwise fire while Unity is entering Play Mode.
+        if (state == PlayModeStateChange.EnteredEditMode)
+            EditorApplication.delayCall += EnsureMainScene;
+    }
+
     static void EnsureMainScene()
     {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+            return;
+
         const string folder="Assets/Scenes";
         const string scenePath=folder+"/BeALegendMatch.unity";
         if(!Directory.Exists(folder))Directory.CreateDirectory(folder);
