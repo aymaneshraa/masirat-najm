@@ -1112,9 +1112,10 @@ public static class BeALegendPlayModeIntegrationTests
         }
 
         Check(inspected == 22, "Animator parameter inspection", "Expected 22 active controllers to inspect; found " + inspected + ".");
-        Check(completeControllers == 22, "Locomotion and action parameters",
-            "All controllers should expose Speed/ Sprint/ Moving and all 23 action triggers; complete=" +
-            completeControllers + "/22. Runtime sample: " + controllerDiagnostic + ".");
+        Check(completeControllers == 22, "Unity prototype Animator parameters",
+            "The optional Unity prototype rig requires Speed/ Sprint/ Moving and 23 action triggers; complete=" +
+            completeControllers + "/22. This does not measure the original b143 WebGL animation engine. Runtime sample: " +
+            controllerDiagnostic + ".");
     }
 
     static void AuditGeneratedAnimationEvents()
