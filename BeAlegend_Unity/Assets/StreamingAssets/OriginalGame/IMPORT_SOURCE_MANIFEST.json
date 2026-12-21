@@ -2,10 +2,80 @@
   "source_archive": "porject1.zip",
   "source_folder": "b143",
   "source_version": "b143 archive snapshot (includes later V140/V145 feature modules)",
-  "import_strategy": "Preserve original web game files byte-for-byte under Unity StreamingAssets; no rewrite or replacement of the original game logic in this import step.",
-  "file_count": 282,
-  "total_bytes": 22939020,
+  "import_strategy": "Preserve original web gameplay files under Unity StreamingAssets; add a separate Unity-host compatibility shim and script tag before generating the per-file SHA-256 import manifest. Original match and career engine code remains unchanged.",
+  "file_count": 297,
+  "total_bytes": 22988854,
   "files": [
+    {
+      "path": "SourceDocs/OriginalScripts/check-web.mjs",
+      "bytes": 1931,
+      "sha256": "fd50f4620383ee65c612689ad4ea184fe0cb363f48581d66f6c638d427814131"
+    },
+    {
+      "path": "SourceDocs/OriginalScripts/test-v129-tactical-follow.mjs",
+      "bytes": 5615,
+      "sha256": "45875635ef0afddeace7b68cfdf1d81b7f85b3dadc2848e542adc93411901394"
+    },
+    {
+      "path": "SourceDocs/OriginalScripts/test-v130-live-tactics.mjs",
+      "bytes": 4533,
+      "sha256": "76b7ab019bc6912ad010be119c913ddddf98752ea54489c790a446c98e7f045e"
+    },
+    {
+      "path": "SourceDocs/OriginalScripts/test-v131-player-duties.mjs",
+      "bytes": 4328,
+      "sha256": "56051e8a11b96cdc3d384bf0d8a299f0f1a314199e8a75f8acec8e2008bd4b01"
+    },
+    {
+      "path": "SourceDocs/OriginalScripts/test-v132-goalkeeper-role.mjs",
+      "bytes": 5088,
+      "sha256": "a197347c5203b55860eb4930a0377f5684ec9b1aac387f11a638b0327810ff69"
+    },
+    {
+      "path": "SourceDocs/OriginalScripts/test-v133-defensive-channel-cover.mjs",
+      "bytes": 5634,
+      "sha256": "a79f46e1f7d705d48a5791068885ce6a63ffb558d221c5815b2eb599a33ec41b"
+    },
+    {
+      "path": "SourceDocs/OriginalScripts/test-v134-team-management.mjs",
+      "bytes": 2735,
+      "sha256": "46dc6d79a747054b9575f6a76affad1bdfa766cbfc416633affb6cf2ca63ec18"
+    },
+    {
+      "path": "SourceDocs/OriginalScripts/test-v135-menu-compact.mjs",
+      "bytes": 2191,
+      "sha256": "81f6eda886624950ee7e33e74e4f6bb0f26b28ab86c1dafca94d0a00bbfa4b69"
+    },
+    {
+      "path": "SourceDocs/OriginalScripts/test-v136-quick-snapshot.mjs",
+      "bytes": 1521,
+      "sha256": "962f890470b082c4c327a68c3cdc6a2577d810dffdcb017af0a0a2a5542692b0"
+    },
+    {
+      "path": "SourceDocs/OriginalScripts/test-v137-mode-guard.mjs",
+      "bytes": 3642,
+      "sha256": "be522e2840fb0eeceb35ffad7369ed4e680d59b0488fac4944032cef2e325719"
+    },
+    {
+      "path": "SourceDocs/OriginalScripts/test-v137-pause-cleanup-side-switch.mjs",
+      "bytes": 4077,
+      "sha256": "89b9ca8c2de25001d975de53717cf38e006a19f683bb846f912a313278adea35"
+    },
+    {
+      "path": "SourceDocs/OriginalScripts/test-v138-pause-deduplicate-zoom.mjs",
+      "bytes": 2741,
+      "sha256": "9a3ce8c27e8e882819f21841a01dc9008729b3ac9275e15000036e5bf45fdda9"
+    },
+    {
+      "path": "SourceDocs/OriginalScripts/test-v139-pause-final-layout.mjs",
+      "bytes": 2321,
+      "sha256": "a482db3a76977a734e09f75783dff13f66bfa1d2babdd5b96c3dbad4a3e5d0c0"
+    },
+    {
+      "path": "SourceDocs/OriginalScripts/test-v140-pause-content-height.mjs",
+      "bytes": 1727,
+      "sha256": "ae5a663ce648114c05d68f90a7b7ec7cb78837952dff20991d7076dd3698b22a"
+    },
     {
       "path": "SourceDocs/README.md",
       "bytes": 9368,
@@ -533,8 +603,8 @@
     },
     {
       "path": "www/index.html",
-      "bytes": 66488,
-      "sha256": "e3dbef82b91e76e1b4b00b7163feebfa37dd4d32899b3a141587d85007c85d3e"
+      "bytes": 66537,
+      "sha256": "6a67c82bccd39af5883d3a8a42aa3db95d9c9b19e9c0ee5d9e491cd1e095b81b"
     },
     {
       "path": "www/inner-v149.css",
@@ -675,6 +745,11 @@
       "path": "www/js/moves2.js",
       "bytes": 35197,
       "sha256": "4d401e03c2bb1ceed49c779339160ce621be2b293078b05941e01a945157c579"
+    },
+    {
+      "path": "www/js/native-compat.js",
+      "bytes": 1701,
+      "sha256": "477e4da3134be33ffcbc13538949d68ed10792b2d6592480640ecbdf2acaee92"
     },
     {
       "path": "www/js/orientation.js",
