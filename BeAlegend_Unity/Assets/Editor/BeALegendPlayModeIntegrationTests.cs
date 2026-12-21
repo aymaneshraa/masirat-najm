@@ -3580,8 +3580,14 @@ public static class BeALegendPlayModeIntegrationTests
                 !float.IsNaN(formationRotation.w) &&
                 !float.IsInfinity(formationRotation.w);
             bool snapshotValid = IsFiniteVector(formationPosition) && rotationFinite &&
-                formationRotation.sqrMagnitude > 0.9f &&
-                formationRotation.sqrMagnitude < 1.1f;
+                (formationRotation.x * formationRotation.x +
+                 formationRotation.y * formationRotation.y +
+                 formationRotation.z * formationRotation.z +
+                 formationRotation.w * formationRotation.w) > 0.9f &&
+                (formationRotation.x * formationRotation.x +
+                 formationRotation.y * formationRotation.y +
+                 formationRotation.z * formationRotation.z +
+                 formationRotation.w * formationRotation.w) < 1.1f;
             if (snapshotValid)
                 validSnapshots++;
 
