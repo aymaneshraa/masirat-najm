@@ -11,6 +11,7 @@ on:
       - 'BeAlegend_Unity/Assets/Scripts/BroadcastCamera.cs'
       - 'BeAlegend_Unity/Assets/Editor/BeALegendProjectSetup.cs'
       - 'BeAlegend_Unity/Assets/Scripts/BeALegendBootstrap.cs'
+      - 'BeAlegend_Unity/Assets/Scripts/TouchMatchControls.cs'
       - 'BeAlegend_Unity/Assets/Scripts/MatchRuntime.cs'
       - 'BeAlegend_Unity/Assets/Scripts/FootballerAnimationEventRelay.cs'
       - 'BeAlegend_Unity/Assets/Editor/BeALegendPlayModeIntegrationTests.cs'
