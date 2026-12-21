@@ -90,6 +90,10 @@ public class BeALegendBootstrap : MonoBehaviour
 
     void Update()
     {
+        if (touchControls != null && runtimeMatch != null &&
+            touchControls.game != runtimeMatch)
+            touchControls.BindToMatch(runtimeMatch);
+
         if (matchAudio != null && runtimeMatch != null)
             matchAudio.Tick(runtimeMatch);
 
@@ -669,7 +673,7 @@ public class BeALegendBootstrap : MonoBehaviour
         var careerRect=careerGO.GetComponent<RectTransform>();careerRect.anchorMin=new Vector2(.015f,.91f);careerRect.anchorMax=new Vector2(.34f,.985f);careerRect.offsetMin=careerRect.offsetMax=Vector2.zero;
         var careerLabel=careerGO.GetComponent<Text>();careerLabel.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");careerLabel.alignment=TextAnchor.MiddleLeft;careerLabel.fontSize=20;careerLabel.color=Color.white;careerLabel.horizontalOverflow=HorizontalWrapMode.Wrap;game.careerText=careerLabel;
         touchControls = new GameObject("Touch Controls").AddComponent<TouchMatchControls>();
-        touchControls.game = game;
+        touchControls.BindToMatch(game);
         touchControls.transform.SetParent(canvas.transform, false);
         touchControls.enabled = false;
 
