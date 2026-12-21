@@ -5268,12 +5268,16 @@ public void Dribble()
         }
         if (ball)
         {
-            ball.velocity = Vector3.zero;
-            ball.angularVelocity = Vector3.zero;
-            ball.position = new Vector3(0f, .35f, 0f);
+            // Kickoff always restores the ball to a live physics body.
+            // Switch out of kinematic mode before writing velocity to avoid
+            // Unity warnings and guarantee that the next touch can move the ball.
             ball.isKinematic = false;
             ball.detectCollisions = true;
             ball.useGravity = true;
+            ball.velocity = Vector3.zero;
+            ball.angularVelocity = Vector3.zero;
+            ball.position = new Vector3(0f, .35f, 0f);
+            ball.WakeUp();
         }
 
         // A goal ends the previous phase of play: restore every player to the
