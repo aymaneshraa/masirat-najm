@@ -238,7 +238,8 @@ public static class MatchSaveStore
 
     public static bool Save(MatchSaveData data, out string reason)
     {
-        if (data == null || !data.IsValid(out reason)) return false;
+        if (data == null) { reason = "Missing match save data."; return false; }
+        if (!data.IsValid(out reason)) return false;
         try
         {
             data.savedUtcTicks = DateTime.UtcNow.Ticks;
@@ -356,7 +357,8 @@ public static class MatchSaveStore
         if (string.IsNullOrEmpty(json)) { reason = "Save slot is empty."; return false; }
         try { data = JsonUtility.FromJson<MatchSaveData>(json); }
         catch (Exception exception) { reason = "Invalid JSON: " + exception.GetType().Name; data = null; return false; }
-        if (data == null || !data.IsValid(out reason)) { data = null; return false; }
+        if (data == null) { reason = "Deserialized save is empty."; return false; }
+        if (!data.IsValid(out reason)) { data = null; return false; }
         return true;
     }
 
