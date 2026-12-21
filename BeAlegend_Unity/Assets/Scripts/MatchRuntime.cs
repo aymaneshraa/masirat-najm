@@ -523,7 +523,7 @@ public class MatchRuntime : MonoBehaviour
                 float lanePenalty = Mathf.Abs(
                     candidate.FormationPosition.z - defensiveCrossZones[zone].z) * 0.14f;
                 float score = offset.magnitude + lanePenalty - roleBonus;
-                if (score < bestScore - 0.0001f ||
+                if (score < bestScore - 0.0001f)
                 {
                     bestScore = score;
                     bestIndex = i;
