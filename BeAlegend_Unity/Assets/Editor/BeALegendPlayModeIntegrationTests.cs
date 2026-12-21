@@ -151,6 +151,7 @@ public static class BeALegendPlayModeIntegrationTests
         RunAudit("AuditMinimumPlayersToContinueMatch", AuditMinimumPlayersToContinueMatch);
         RunAudit("Stable roster player identities", AuditStableRosterPlayerIdentities);
         RunAudit("Live match snapshot capture", AuditLiveMatchSnapshotCapture);
+        RunAudit("Active match roster excludes bench entries", AuditBenchPlayersNeverCountAsActiveInMatchSave);
         RunAudit("Live match save restoration", AuditLiveMatchSaveRestoration);
         RunAudit("Substitution save and restore lifecycle", AuditSubstitutionSaveRestoreLifecycle);
         RunAudit("Versioned match save data", AuditVersionedMatchSaveData);
@@ -4154,6 +4155,110 @@ public static class BeALegendPlayModeIntegrationTests
         }
     }
 
+
+    static void AuditBenchPlayersNeverCountAsActiveInMatchSave()
+    {
+        GameObject owner = new GameObject("Bench Active-State Save Audit");
+        GameObject ballObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        ballObject.transform.SetParent(owner.transform, true);
+        List<GameObject> ownedPlayers = new List<GameObject>();
+
+        try
+        {
+            MatchRuntime runtime = owner.AddComponent<MatchRuntime>();
+            List<Transform> homeRoster = new List<Transform>();
+            for (int shirt = 1; shirt <= 11; shirt++)
+            {
+                GameObject player = new GameObject("Save Audit Home #" + shirt);
+                player.transform.SetParent(owner.transform, true);
+                ownedPlayers.Add(player);
+                FootballerAgent agent = player.AddComponent<FootballerAgent>();
+                agent.home = true;
+                agent.number = shirt;
+                agent.match = runtime;
+                agent.SetStablePlayerId("home-club.player." + shirt.ToString("00"));
+                homeRoster.Add(player.transform);
+            }
+
+            GameObject awayObject = new GameObject("Save Audit Away #1");
+            awayObject.transform.SetParent(owner.transform, true);
+            ownedPlayers.Add(awayObject);
+            FootballerAgent awayAgent = awayObject.AddComponent<FootballerAgent>();
+            awayAgent.home = false;
+            awayAgent.number = 1;
+            awayAgent.match = runtime;
+            awayAgent.SetStablePlayerId("away-club.player.01");
+
+            // Simulate a reserve whose GameObject is accidentally left active
+            // while its reference is still in the bench collection.
+            GameObject reserveObject = new GameObject("Save Audit Active Bench #12");
+            reserveObject.transform.SetParent(owner.transform, true);
+            ownedPlayers.Add(reserveObject);
+            FootballerAgent reserveAgent = reserveObject.AddComponent<FootballerAgent>();
+            reserveAgent.home = true;
+            reserveAgent.number = 12;
+            reserveAgent.match = runtime;
+            reserveAgent.SetStablePlayerId("home-club.player.12");
+
+            runtime.home = homeRoster.ToArray();
+            runtime.away = new Transform[] { awayObject.transform };
+            runtime.ball = ballObject.AddComponent<Rigidbody>();
+
+            FieldInfo benchField = typeof(MatchRuntime).GetField(
+                "homeBench", BindingFlags.Instance | BindingFlags.NonPublic);
+            List<Transform> homeBench = benchField != null
+                ? benchField.GetValue(runtime) as List<Transform> : null;
+            Check(homeBench != null,
+                "Active bench save audit access",
+                "The audit requires the runtime's live reserve collection.");
+            if (homeBench == null) return;
+            homeBench.Add(reserveObject.transform);
+
+            FieldInfo controlledIndexField = typeof(MatchRuntime).GetField(
+                "controlledIndex", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (controlledIndexField != null)
+                controlledIndexField.SetValue(runtime, 0);
+
+            MatchSaveData snapshot;
+            string reason;
+            bool captured = runtime.TryCreateMatchSaveData(
+                "active-bench-audit", "home-club", "away-club",
+                out snapshot, out reason);
+            int activeHomePlayers = 0;
+            MatchSavePlayerData savedReserve = null;
+            if (captured && snapshot != null && snapshot.players != null)
+            {
+                for (int i = 0; i < snapshot.players.Count; i++)
+                {
+                    MatchSavePlayerData saved = snapshot.players[i];
+                    if (saved == null || !saved.isHome) continue;
+                    if (saved.isActive) activeHomePlayers++;
+                    if (saved.stablePlayerId == reserveAgent.StablePlayerId)
+                        savedReserve = saved;
+                }
+            }
+
+            Check(captured && snapshot != null && activeHomePlayers == 11 &&
+                savedReserve != null && !savedReserve.isActive &&
+                !savedReserve.wasSubstitutedOut,
+                "Bench object cannot become a twelfth active player",
+                captured
+                    ? "The eleven home lineup entries remain active and the active-looking reserve is saved as a bench player."
+                    : reason);
+        }
+        catch (Exception exception)
+        {
+            Check(false, "Active match roster excludes bench entries",
+                "Audit raised " + exception.GetType().Name + ": " + exception.Message);
+        }
+        finally
+        {
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(owner);
+            else
+                UnityEngine.Object.DestroyImmediate(owner);
+        }
+    }
 
     static void AuditSubstitutionSaveRestoreLifecycle()
     {
