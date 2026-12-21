@@ -11,6 +11,8 @@ on:
       - 'BeAlegend_Unity/Assets/Scripts/BroadcastCamera.cs'
       - 'BeAlegend_Unity/Assets/Editor/BeALegendProjectSetup.cs'
       - 'BeAlegend_Unity/Assets/Scripts/BeALegendBootstrap.cs'
+      - 'BeAlegend_Unity/Assets/Scripts/MatchRuntime.cs'
+      - 'BeAlegend_Unity/Assets/Editor/BeALegendPlayModeIntegrationTests.cs'
       - 'BeAlegend_Unity/Assets/Editor/BeALegendCIBuilder.cs'
       - 'BeAlegend_Unity/Assets/Editor/OriginalGameEditorPreview.cs'
       - 'BeAlegend_Unity/Assets/Editor/BeALegendAndroidBuildSetup.cs'
