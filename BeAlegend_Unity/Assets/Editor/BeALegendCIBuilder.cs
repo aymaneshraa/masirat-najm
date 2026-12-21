@@ -69,6 +69,9 @@ public static class BeALegendCIBuilder
             PlayerSettings.SetScriptingBackend(
                 NamedBuildTarget.Android,
                 ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetApplicationIdentifier(
+                NamedBuildTarget.Android, "com.masiratnajm.game");
+            PlayerSettings.productName = "مسيرة نجم";
             EditorUserBuildSettings.buildAppBundle = false;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
