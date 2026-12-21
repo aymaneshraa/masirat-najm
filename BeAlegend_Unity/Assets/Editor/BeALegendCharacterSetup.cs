@@ -2075,8 +2075,8 @@ public static class BeALegendCharacterSetup
         string initialProblem = problem;
         bool rebuild = EditorUtility.DisplayDialog(
             "Build Required Player Animation Assets",
-            "The approved player prefab/controller is missing or incomplete:\\n\\n" +
-            initialProblem + "\\n\\n" +
+            "The approved player prefab/controller is missing or incomplete:\n\n" +
+            initialProblem + "\n\n" +
             "Rebuild the Generic Avatar, all 23 action triggers, animation clips, controller and player prefab now? " +
             "The existing approved asset set will be kept unless the complete new set passes validation.",
             "Build Player Assets",
