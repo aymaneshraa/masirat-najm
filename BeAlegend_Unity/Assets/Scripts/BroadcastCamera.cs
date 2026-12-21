@@ -37,7 +37,30 @@ public class BroadcastCamera : MonoBehaviour
         cam.farClipPlane = 220f;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(.38f,.58f,.76f);
-        if (GetComponent<AudioListener>() == null) gameObject.AddComponent<AudioListener>();
+        EnsureSingleAudioListener();
+    }
+
+    void EnsureSingleAudioListener()
+    {
+        // The scene may already contain a listener on Unity's Main Camera.
+        // Keep exactly one listener, positioned on this broadcast camera.
+        AudioListener[] listeners = FindObjectsByType<AudioListener>(FindObjectsSortMode.None);
+        AudioListener primary = GetComponent<AudioListener>();
+        if (primary == null)
+            primary = gameObject.AddComponent<AudioListener>();
+
+        for (int i = 0; i < listeners.Length; i++)
+        {
+            AudioListener listener = listeners[i];
+            if (listener == null || listener == primary)
+                continue;
+
+            listener.enabled = false;
+            if (Application.isPlaying)
+                Destroy(listener);
+            else
+                DestroyImmediate(listener);
+        }
     }
 
     static bool IsFiniteVector(Vector3 value)
