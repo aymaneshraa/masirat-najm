@@ -17,6 +17,7 @@ public class BeALegendBootstrap : MonoBehaviour
     bool fullTimePanelShown;
     bool gameBuilt;
     BeALegendMatchAudio matchAudio;
+    TouchMatchControls touchControls;
     bool resumeAfterApplicationPause;
     bool applicationPaused;
     bool matchStarted;
@@ -117,6 +118,7 @@ public class BeALegendBootstrap : MonoBehaviour
             if (fullTimeSummaryText != null)
                 fullTimeSummaryText.text = BuildFullTimeSummary(runtimeMatch);
             fullTimePanel.SetActive(true);
+            if (touchControls != null) touchControls.enabled = false;
         }
     }
 
@@ -620,9 +622,18 @@ public class BeALegendBootstrap : MonoBehaviour
         if (sharedMaterialCache.TryGetValue(c, out cached) && cached != null)
             return cached;
 
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (shader == null) shader = Shader.Find("Standard");
+        // Select a shader that belongs to the active render pipeline. Asking
+        // for URP/Lit in a Built-in project can return a missing shader in an
+        // Android player, which renders every runtime mesh bright magenta.
+        bool usesScriptablePipeline =
+            UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null;
+        Shader shader = usesScriptablePipeline
+            ? Shader.Find("Universal Render Pipeline/Lit")
+            : Shader.Find("Standard");
         if (shader == null) shader = Shader.Find("Unlit/Color");
+        if (shader == null)
+            shader = usesScriptablePipeline ? Shader.Find("Standard") :
+                Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null)
         {
             Debug.LogError("[Be A Legend] No compatible shader is available for runtime materials.", this);
@@ -650,7 +661,10 @@ public class BeALegendBootstrap : MonoBehaviour
         var careerGO=new GameObject("Career Stats",typeof(Text));careerGO.transform.SetParent(canvas.transform,false);
         var careerRect=careerGO.GetComponent<RectTransform>();careerRect.anchorMin=new Vector2(.015f,.91f);careerRect.anchorMax=new Vector2(.34f,.985f);careerRect.offsetMin=careerRect.offsetMax=Vector2.zero;
         var careerLabel=careerGO.GetComponent<Text>();careerLabel.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");careerLabel.alignment=TextAnchor.MiddleLeft;careerLabel.fontSize=20;careerLabel.color=Color.white;careerLabel.horizontalOverflow=HorizontalWrapMode.Wrap;game.careerText=careerLabel;
-        var controls=new GameObject("Touch Controls").AddComponent<TouchMatchControls>();controls.game=game;controls.transform.SetParent(canvas.transform,false);
+        touchControls = new GameObject("Touch Controls").AddComponent<TouchMatchControls>();
+        touchControls.game = game;
+        touchControls.transform.SetParent(canvas.transform, false);
+        touchControls.enabled = false;
 
         halfTimePanel = new GameObject("Half Time Overlay", typeof(Image));
         halfTimePanel.transform.SetParent(canvas.transform, false);
@@ -1947,6 +1961,7 @@ public class BeALegendBootstrap : MonoBehaviour
             AudioListener.pause = false;
             Time.timeScale = 1f;
             menu.SetActive(false);
+            if (touchControls != null) touchControls.enabled = true;
         });
 
         var continueButton = CreateMenuButton(menu.transform, "CONTINUE SAVED MATCH",
@@ -1975,6 +1990,7 @@ public class BeALegendBootstrap : MonoBehaviour
             squadButton.interactable = false;
             AudioListener.pause = Time.timeScale <= 0f;
             menu.SetActive(false);
+            if (touchControls != null) touchControls.enabled = true;
         });
 
         var settingsButton = CreateMenuButton(menu.transform, "SETTINGS", new Vector2(.20f,.035f), new Vector2(.48f,.105f));
@@ -2042,6 +2058,7 @@ public class BeALegendBootstrap : MonoBehaviour
             AudioListener.pause = paused;
             Time.timeScale = paused ? 0f : 1f;
             menu.SetActive(paused);
+            if (touchControls != null) touchControls.enabled = !paused;
             saveMatchButton.gameObject.SetActive(paused && matchStarted && !game.IsMatchEnded);
             if (paused) subtitle.text = "MATCH PAUSED";
             else subtitle.text = "THE ROAD TO FOOTBALL LEGEND";
@@ -2069,6 +2086,7 @@ public class BeALegendBootstrap : MonoBehaviour
             "CAREER HUB", new Vector2(.08f,.07f), new Vector2(.46f,.19f));
         openCareerAfterMatch.onClick.AddListener(() => {
             fullTimePanel.SetActive(false);
+            if (touchControls != null) touchControls.enabled = false;
             menu.SetActive(true);
             careerButton.onClick.Invoke();
         });
