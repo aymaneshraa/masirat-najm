@@ -28,6 +28,22 @@ public static class BeALegendCIBuilder
         {
             Debug.Log("[Be A Legend CI] Starting Android build preflight.");
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+            // The original playable game is the required Android entry point.
+            // Fail early instead of silently building the unrelated prototype scene.
+            string originalRoot = Path.Combine(Application.dataPath,
+                "StreamingAssets/OriginalGame");
+            Require(File.Exists(Path.Combine(originalRoot, "www/index.html")),
+                "Original game entry page is missing from StreamingAssets/OriginalGame/www/index.html.");
+            Require(File.Exists(Path.Combine(originalRoot, "www/js/core.js")),
+                "Original match engine core.js is missing from the imported source.");
+            Require(File.Exists(Path.Combine(originalRoot, "www/js/app.js")),
+                "Original career/game app.js is missing from the imported source.");
+            Require(File.Exists(Path.Combine(originalRoot, "www/js/native-compat.js")),
+                "The Unity WebView native compatibility shim is missing.");
+            Require(File.Exists(Path.Combine(Application.dataPath, "Scripts/OriginalGameWebViewHost.cs")),
+                "OriginalGameWebViewHost.cs is missing from the Unity project.");
+
             Require(AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath) != null,
                 "The source GLB did not import. Check glTFast package resolution and import errors.");
 
@@ -55,7 +71,8 @@ public static class BeALegendCIBuilder
                 ScriptingImplementation.IL2CPP);
             EditorUserBuildSettings.buildAppBundle = false;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+            Screen.orientation = ScreenOrientation.LandscapeLeft;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
 
             string androidAudit = BeALegendAndroidBuildSetup.AuditAndroidBuildSettings();
