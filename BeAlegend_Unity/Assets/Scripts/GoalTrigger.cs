@@ -64,7 +64,7 @@ public class GoalTrigger : MonoBehaviour
         ballBody.GetComponentsInChildren(true, ballColliders);
         Bounds ballBounds = new Bounds();
         bool hasBallBounds = false;
-        for (int i = 0; i < ballColliders.Length; i++)
+        for (int i = 0; i < ballColliders.Count; i++)
         {
             Collider candidate = ballColliders[i];
             if (candidate == null || !candidate.enabled ||
