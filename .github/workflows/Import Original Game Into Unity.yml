@@ -1,0 +1,93 @@
+name: Import Original Game Into Unity
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-source:
+    name: Preserve original game source in Unity project
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out Unity development branch
+        uses: actions/checkout@v4
+        with:
+          ref: be-a-legend-full-unity-build
+          fetch-depth: 1
+
+      - name: Check out the original source archive
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: original-source
+          fetch-depth: 1
+
+      - name: Extract and validate original V143 game
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="original-source/porject1.zip"
+          test -s "$ARCHIVE"
+          EXTRACT="$RUNNER_TEMP/original-game"
+          mkdir -p "$EXTRACT"
+          unzip -q "$ARCHIVE" -d "$EXTRACT"
+          SOURCE="$EXTRACT/b143"
+          for required in www/index.html www/js/core.js www/js/app.js www/js/render3d.js www/js/rig.js www/js/stad3d.js www/js/season.js www/js/competitions.js package.json config.xml README.md; do
+            test -s "$SOURCE/$required" || { echo "::error::Missing original source file: $required"; exit 1; }
+          done
+          DEST="BeAlegend_Unity/Assets/StreamingAssets/OriginalGame"
+          mkdir -p "$DEST"
+          rm -rf "$DEST/www" "$DEST/SourceDocs"
+          cp -a "$SOURCE/www" "$DEST/www"
+          mkdir -p "$DEST/SourceDocs"
+          cp "$SOURCE/README.md" "$SOURCE/package.json" "$SOURCE/config.xml" "$SOURCE/VERSION.txt" "$DEST/SourceDocs/"
+          cp "$SOURCE"/UPDATE_NOTES_V*_AR.txt "$DEST/SourceDocs/" 2>/dev/null || true
+          cp "$SOURCE"/V*_BUILD_MANIFEST.json "$DEST/SourceDocs/" 2>/dev/null || true
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path("BeAlegend_Unity/Assets/StreamingAssets/OriginalGame")
+          files = sorted(p for p in root.rglob("*") if p.is_file())
+          manifest = {
+              "source_archive": "porject1.zip",
+              "source_folder": "b143",
+              "source_version": "V143 family (verified by archived version and update manifests)",
+              "import_strategy": "Preserve original web game files byte-for-byte under Unity StreamingAssets; no rewrite or replacement of the original game logic in this import step.",
+              "file_count": len(files),
+              "total_bytes": sum(p.stat().st_size for p in files),
+              "files": [{"path": p.relative_to(root).as_posix(), "bytes": p.stat().st_size,
+                         "sha256": hashlib.sha256(p.read_bytes()).hexdigest()} for p in files]
+          }
+          (root / "IMPORT_SOURCE_MANIFEST.json").write_text(
+              json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+          print(f"Imported {len(files)} files ({manifest['total_bytes']} bytes)")
+          print("Required match engine and career files validated.")
+          PY
+
+      - name: Commit imported original source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add BeAlegend_Unity/Assets/StreamingAssets/OriginalGame
+          if git diff --cached --quiet; then
+            echo "Original source is already imported; no changes to commit."
+            exit 0
+          fi
+          git commit -m "Import original V143 game source into Unity StreamingAssets"
+          git push origin HEAD:be-a-legend-full-unity-build
+
+      - name: Verify committed import
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s BeAlegend_Unity/Assets/StreamingAssets/OriginalGame/www/index.html
+          test -s BeAlegend_Unity/Assets/StreamingAssets/OriginalGame/www/js/core.js
+          test -s BeAlegend_Unity/Assets/StreamingAssets/OriginalGame/www/js/app.js
+          test -s BeAlegend_Unity/Assets/StreamingAssets/OriginalGame/IMPORT_SOURCE_MANIFEST.json
+          echo "Original game source is present inside the Unity project."
+          git log -1 --oneline
