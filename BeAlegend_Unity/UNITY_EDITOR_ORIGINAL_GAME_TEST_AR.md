@@ -52,3 +52,11 @@ The `Unity prototype Animator parameters` audit is separate. It checks the optio
 - اختبار المتصفح لا يثبت وحده نجاح Android WebView أو Android JNI أو صلاحية APK.
 - خدمات Google Play Games وأي خدمة Cordova native غير موصولة هنا؛ طبقة التوافق المحلية لا تدّعي تسجيل دخول Google Play.
 - لا يتم تعديل أو استبدال ملفات محرك المباراة الأصلية أثناء هذا الاختبار.
+
+## Windows source validation note
+
+Some Windows Git configurations convert text files from LF to CRLF on checkout. The original import manifest stores canonical LF byte counts and SHA-256 hashes. The Unity source validator therefore accepts a text file only when converting its CRLF/lone-CR line endings back to LF reproduces both the exact manifest byte count and SHA-256 hash. It does not relax validation for binary files or for other content changes.
+
+The Unity project now includes `BeAlegend_Unity/.gitattributes` to keep files under `Assets/StreamingAssets/OriginalGame` in LF form on future checkouts.
+
+A browser may cancel requests it no longer needs while loading or navigating. Such client disconnects are logged as informational preview messages; missing files, unsafe paths, and unexpected server errors remain visible as warnings/errors.
