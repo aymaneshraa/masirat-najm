@@ -814,10 +814,7 @@ public static class BeALegendPlayModeIntegrationTests
         }
         finally
         {
-            if (Application.isPlaying)
-                UnityEngine.Object.Destroy(owner);
-            else
-                UnityEngine.Object.DestroyImmediate(owner);
+            UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
@@ -855,10 +852,7 @@ public static class BeALegendPlayModeIntegrationTests
         }
         finally
         {
-            if (Application.isPlaying)
-                UnityEngine.Object.Destroy(owner);
-            else
-                UnityEngine.Object.DestroyImmediate(owner);
+            UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
@@ -898,10 +892,7 @@ public static class BeALegendPlayModeIntegrationTests
         }
         finally
         {
-            if (Application.isPlaying)
-                UnityEngine.Object.Destroy(owner);
-            else
-                UnityEngine.Object.DestroyImmediate(owner);
+            UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
@@ -1854,8 +1845,7 @@ public static class BeALegendPlayModeIntegrationTests
         }
         finally
         {
-            if (Application.isPlaying) UnityEngine.Object.Destroy(owner);
-            else UnityEngine.Object.DestroyImmediate(owner);
+            UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
@@ -2217,8 +2207,7 @@ public static class BeALegendPlayModeIntegrationTests
                 foreach (GameObject placementObject in placementObjects)
                     if (placementObject != null)
                     {
-                        if (Application.isPlaying) UnityEngine.Object.Destroy(placementObject);
-                        else UnityEngine.Object.DestroyImmediate(placementObject);
+                        UnityEngine.Object.DestroyImmediate(placementObject);
                     }
             }
             CareerSaveData restored = JsonUtility.FromJson<CareerSaveData>(
@@ -3926,18 +3915,9 @@ public static class BeALegendPlayModeIntegrationTests
         }
         finally
         {
-            if (Application.isPlaying)
-            {
-                UnityEngine.Object.Destroy(owner);
-                UnityEngine.Object.Destroy(nextBallObject);
-                UnityEngine.Object.Destroy(externalOwner);
-            }
-            else
-            {
-                UnityEngine.Object.DestroyImmediate(owner);
-                UnityEngine.Object.DestroyImmediate(nextBallObject);
-                UnityEngine.Object.DestroyImmediate(externalOwner);
-            }
+            UnityEngine.Object.DestroyImmediate(owner);
+            UnityEngine.Object.DestroyImmediate(nextBallObject);
+            UnityEngine.Object.DestroyImmediate(externalOwner);
         }
     }
 
@@ -3995,16 +3975,8 @@ public static class BeALegendPlayModeIntegrationTests
         }
         finally
         {
-            if (Application.isPlaying)
-            {
-                UnityEngine.Object.Destroy(owner);
-                UnityEngine.Object.Destroy(externalPlayerObject);
-            }
-            else
-            {
-                UnityEngine.Object.DestroyImmediate(owner);
-                UnityEngine.Object.DestroyImmediate(externalPlayerObject);
-            }
+            UnityEngine.Object.DestroyImmediate(owner);
+            UnityEngine.Object.DestroyImmediate(externalPlayerObject);
         }
     }
 
@@ -4120,10 +4092,7 @@ public static class BeALegendPlayModeIntegrationTests
         }
         finally
         {
-            if (Application.isPlaying)
-                UnityEngine.Object.Destroy(owner);
-            else
-                UnityEngine.Object.DestroyImmediate(owner);
+            UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
@@ -4249,10 +4218,7 @@ public static class BeALegendPlayModeIntegrationTests
         }
         finally
         {
-            if (Application.isPlaying)
-                UnityEngine.Object.Destroy(owner);
-            else
-                UnityEngine.Object.DestroyImmediate(owner);
+            UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
@@ -4314,10 +4280,7 @@ public static class BeALegendPlayModeIntegrationTests
         }
         finally
         {
-            if (Application.isPlaying)
-                UnityEngine.Object.Destroy(owner);
-            else
-                UnityEngine.Object.DestroyImmediate(owner);
+            UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
@@ -4414,14 +4377,7 @@ public static class BeALegendPlayModeIntegrationTests
         }
         finally
         {
-            if (Application.isPlaying)
-            {
-                UnityEngine.Object.Destroy(owner);
-            }
-            else
-            {
-                UnityEngine.Object.DestroyImmediate(owner);
-            }
+            UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
@@ -4523,10 +4479,7 @@ public static class BeALegendPlayModeIntegrationTests
         }
         finally
         {
-            if (Application.isPlaying)
-                UnityEngine.Object.Destroy(owner);
-            else
-                UnityEngine.Object.DestroyImmediate(owner);
+            UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
@@ -4646,10 +4599,7 @@ public static class BeALegendPlayModeIntegrationTests
         }
         finally
         {
-            if (Application.isPlaying)
-                UnityEngine.Object.Destroy(owner);
-            else
-                UnityEngine.Object.DestroyImmediate(owner);
+            UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
@@ -4830,10 +4780,7 @@ public static class BeALegendPlayModeIntegrationTests
         }
         finally
         {
-            if (Application.isPlaying)
-                UnityEngine.Object.Destroy(owner);
-            else
-                UnityEngine.Object.DestroyImmediate(owner);
+            UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
@@ -5233,10 +5180,7 @@ public static class BeALegendPlayModeIntegrationTests
         }
         finally
         {
-            if (Application.isPlaying)
-                UnityEngine.Object.Destroy(owner);
-            else
-                UnityEngine.Object.DestroyImmediate(owner);
+            UnityEngine.Object.DestroyImmediate(owner);
         }
     }
 
