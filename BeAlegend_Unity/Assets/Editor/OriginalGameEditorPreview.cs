@@ -186,7 +186,7 @@ public static class OriginalGameEditorPreview
             case ".json": case ".html": case ".htm": case ".css": case ".xml":
             case ".yml": case ".yaml": case ".webmanifest": case ".svg":
             case ".csv": case ".tsv": case ".sh": case ".py": case ".cs":
-            case ".gradle": case ".properties": case ".toml": case ".ini":
+            case ".gradle": case ".properties": case ".toml": case ".ini": case ".license":
                 return true;
             default:
                 return false;
