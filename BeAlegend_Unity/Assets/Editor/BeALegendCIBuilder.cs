@@ -105,22 +105,12 @@ public static class BeALegendCIBuilder
             Directory.CreateDirectory(folder);
         if (!File.Exists(MatchScenePath))
         {
-            Scene previous = SceneManager.GetActiveScene();
-            Scene generated = default(Scene);
-            bool saved = false;
-            try
-            {
-                generated = EditorSceneManager.NewScene(
-                    NewSceneSetup.EmptyScene, NewSceneMode.Additive);
-                saved = EditorSceneManager.SaveScene(generated, MatchScenePath);
-            }
-            finally
-            {
-                if (previous.IsValid() && previous.isLoaded)
-                    SceneManager.SetActiveScene(previous);
-                if (generated.IsValid() && generated.isLoaded)
-                    EditorSceneManager.CloseScene(generated, true);
-            }
+            // In batch mode Unity may leave an untitled, unsaved scene active.
+            // Additive scene creation is rejected in that state, so replace it
+            // with a clean scene and save the required build scene directly.
+            Scene generated = EditorSceneManager.NewScene(
+                NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            bool saved = EditorSceneManager.SaveScene(generated, MatchScenePath);
             Require(saved, "Unity could not create the generated match scene.");
         }
 
