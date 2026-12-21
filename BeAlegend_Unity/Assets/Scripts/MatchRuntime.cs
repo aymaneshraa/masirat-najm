@@ -409,7 +409,7 @@ public class MatchRuntime : MonoBehaviour
             float score = distance - roleBonus;
             if (agent == goalkeeperReboundRunner && cachedRunnerUsable)
                 cachedRunnerScore = score;
-            int candidateId = agent.GetInstanceID();
+            int candidateId = agent.GetEntityId();
             if (score < bestScore - 0.0001f ||
                 (Mathf.Abs(score - bestScore) <= 0.0001f && candidateId < bestId))
             {
@@ -532,7 +532,7 @@ public class MatchRuntime : MonoBehaviour
                 float lanePenalty = Mathf.Abs(
                     candidate.FormationPosition.z - defensiveCrossZones[zone].z) * 0.14f;
                 float score = offset.magnitude + lanePenalty - roleBonus;
-                int candidateId = candidate.GetInstanceID();
+                int candidateId = candidate.GetEntityId();
                 if (score < bestScore - 0.0001f ||
                     (Mathf.Abs(score - bestScore) <= 0.0001f && candidateId < bestId))
                 {
@@ -629,11 +629,11 @@ public class MatchRuntime : MonoBehaviour
             for (int d = 0; d < defenderCount; d++)
             {
                 if (defensiveMarkingDefenderAssigned[d]) continue;
-                int defenderId = defensiveMarkingDefenders[d].GetInstanceID();
+                int defenderId = defensiveMarkingDefenders[d].GetEntityId();
                 for (int a = 0; a < attackerCount; a++)
                 {
                     if (defensiveMarkingAttackerAssigned[a]) continue;
-                    int attackerId = defensiveMarkingAttackers[a].GetInstanceID();
+                    int attackerId = defensiveMarkingAttackers[a].GetEntityId();
                     float score = defensiveMarkingScores[d, a];
                     bool better = score < bestScore - 0.0001f;
                     bool tied = Mathf.Abs(score - bestScore) <= 0.0001f;
@@ -717,7 +717,7 @@ public class MatchRuntime : MonoBehaviour
         {
             bool differentTeammate = nextPlayer.home && deliberatePlay &&
                 !string.Equals(pendingPassPlayerId, nextPlayer.StablePlayerId,
-                    StringComparison.Ordinal);
+                    System.StringComparison.Ordinal);
             if (differentTeammate)
                 passerStats.completedPasses = passerStats.completedPasses == int.MaxValue
                     ? int.MaxValue : passerStats.completedPasses + 1;
